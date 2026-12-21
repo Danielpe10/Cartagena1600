@@ -15,7 +15,8 @@ docs/archive/reviews/2026-12/2026-12-07_c16-tracer_player-routes-vs-gates.md). A
 the hold; an unknown port is refused, never replaced by a default. A cancel is checked for standing (the
 order is one the player has) and recorded.
 
-A head-count is bounded by the most hands any building may hold (config.MAX_ABSOLUTE_WORKERS), not
+A head-count is bounded by the most hands the player's building may hold (Building.hands_ceiling:
+config.MAX_WORKERS_BY_GOOD for the mill and the bakery, else config.MAX_ABSOLUTE_WORKERS), not
 by today's room: a mill or workshop grows its room by selling out, up to that bound, and a target
 above today's room is kept for when it does (buildings/mill.py, workshop.py). A farm's room does
 not grow under a player's order.

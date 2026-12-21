@@ -79,3 +79,34 @@ def test_a_house_under_orders_grows_by_the_same_line(monkeypatch, kind, out, att
     assert _hire(e, b, out, 76, sold=10, shelf=3, monkeypatch=monkeypatch) == 80
     assert b.workers == 80
     assert _hire(e, b, out, 20, sold=10, shelf=4, monkeypatch=monkeypatch) == 20
+
+
+@pytest.mark.parametrize("kind,out,attr", [("workshops", "bread", "finished"), ("mills", "flour", "intermediate")])
+def test_a_works_is_idle_only_above_what_it_keeps(monkeypatch, kind, out, attr):
+    """The idle streak reads the same line (QA F4): a shelf at the kept 3 with nothing sold is not idle stock
+    (before: 3 > 2, so four such turns cut the room); a shelf above it is."""
+    def quiet_turns(shelf):
+        e, b = _works(kind, out, attr)
+        monkeypatch.setattr(b.owner.profile, "target_inventory", 3)
+        monkeypatch.setattr(b.owner.profile, "max_workers", 6)
+        b._capacity_top, b._sold_out_streak, b._idle_streak = 30, 0, 0
+        for _ in range(config.CAPACITY_CONTRACT_STREAK):
+            b.owner.sold_last_turn = {out: 0}
+            b.inventory[out] = shelf
+            b.decide_hiring(e.town)
+        return b._capacity_top
+    assert quiet_turns(3) == 30
+    assert quiet_turns(4) == 30 - config.CAPACITY_EXPAND_STEP
+
+
+def test_the_players_head_count_is_bounded_by_its_works_ceiling(monkeypatch):
+    """A player's WORKERS order on a bakery is cut at 80, on any other works at 40 (QA F3)."""
+    from c1600.orders import agent_actions, player_gates
+    monkeypatch.setattr(agent_actions, "_decide", lambda *a, **k: None)
+    from types import SimpleNamespace
+    e = SimEngine(seed=1700, scenario="cartagena_1600", verbose=False)
+    for out, top in (("bread", 80), ("clothing", 40)):
+        w = next(x for a in e.agents for x in getattr(a, "workshops", []) or [] if x.chain.finished == out)
+        p = SimpleNamespace(name="Don Diego", buildings=[SimpleNamespace(agent=SimpleNamespace(buildings=[w]))])
+        passed, _gate, _msg, value = player_gates.workers(e, p, 0, 1000)
+        assert passed and value == top

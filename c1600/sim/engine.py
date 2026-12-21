@@ -69,7 +69,7 @@ from c1600.systems import fiel as _fiel
 from c1600.systems import agua as _agua
 from c1600.systems import rescate as _rescate
 from c1600.systems import prologo as _prologo
-from c1600.sim.resources import BASE_PRICES, RECIPES, TEXTILES_CHAIN, SPIRITS_CHAIN, TOBACCO_CHAIN, CACAO_CHAIN, GRAIN_CHAIN, MEAT_CHAIN, FISH_CHAIN, INDIGO_CHAIN, QUINA_CHAIN, GOLD_CHAIN, IRON_CHAIN, TIMBER_CHAIN, BRICK_CHAIN, STONE_CHAIN, TILE_CHAIN, WATER_CHAIN, building_inputs, building_good
+from c1600.sim.resources import BASE_PRICES, RECIPES, TEXTILES_CHAIN, SPIRITS_CHAIN, TOBACCO_CHAIN, CACAO_CHAIN, GRAIN_CHAIN, MEAT_CHAIN, FISH_CHAIN, INDIGO_CHAIN, QUINA_CHAIN, GOLD_CHAIN, IRON_CHAIN, TIMBER_CHAIN, BRICK_CHAIN, STONE_CHAIN, TILE_CHAIN, WATER_CHAIN, building_inputs
 from c1600.sim.events import draw_event, calendar_events, aggregate_mods, apply_penalties, tick_durations, handle_import_arrival
 from c1600.systems.town import Town
 from c1600.systems.market import Market, set_alcabala_rate as _set_alcabala_rate, set_alcabala_rates as _set_alcabala_rates
@@ -3515,8 +3515,7 @@ class SimEngine:
             elif max_cap is None:
                 tag = ""
             else:
-                _top = a.hands_ceiling(building_good(a)) if hasattr(a, "hands_ceiling") else config.MAX_ABSOLUTE_WORKERS
-                tag = "AT MAX" if max_cap >= _top else ""
+                tag = "AT MAX" if max_cap >= config.MAX_ABSOLUTE_WORKERS else ""
             cap_str = str(max_cap) if max_cap is not None else "—"
             capital = getattr(a, "capital", None)
             k_str   = f"  capital={capital:.0f}PoE(×{1.0+capital/config.CAPITAL_SCALE:.2f})" if capital else ""

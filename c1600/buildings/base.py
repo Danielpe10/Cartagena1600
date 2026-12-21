@@ -288,7 +288,7 @@ class Building:
         """The stock at or below which a turn that sold counts as sold out: what the owner keeps
         back on the shelf when it posts its sales (profile.target_inventory), never below
         config.SOLD_OUT_SHELF_MIN. Read by decide_hiring, so the works grows when it sells all it offers."""
-        keep = getattr(getattr(self.owner, "profile", None), "target_inventory", 5)
+        keep = getattr(getattr(self.owner, "profile", None), "target_inventory", 5)   # post_sell_orders' own default
         return max(float(config.SOLD_OUT_SHELF_MIN), float(keep))
 
     def staffing_cap(self, out_good: str, ideal: int) -> int:
