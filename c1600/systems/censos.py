@@ -461,7 +461,7 @@ def shown(b: CensoBook, name: str) -> List[dict]:
 
 # --------------------------------------------------------------------------- the run's report
 def report(log: List[dict]) -> Optional[dict]:
-    """The convent's book over a run, read from the turn logs alone (for run.txt and report.html): the fund and what is
+    """The convent's book over a run, read from the turn logs alone (for run.txt): the fund and what is
     lent out at the last turn, the run's totals, the censos still open and the remates not yet sold (a building in an
     open remate is in no house, so no other part of the report shows it). None when no turn carries the book."""
     turns = [tl for tl in log if tl.get("censos")]

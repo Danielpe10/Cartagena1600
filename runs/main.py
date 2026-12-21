@@ -40,10 +40,6 @@ def parse_args():
                    help="Also write JSON log to PATH")
     p.add_argument("--no-txt", action="store_true",
                    help="Skip automatic .txt log file")
-    p.add_argument("--no-html", action="store_true",
-                   help="Skip automatic .html report")
-    p.add_argument("--html",    type=str, default=None, metavar="PATH",
-                   help="Write .html report to a specific PATH instead of auto-named")
     p.add_argument("--txt",    type=str, default=None, metavar="PATH",
                    help="Write .txt log to a specific PATH instead of auto-named")
     p.add_argument("--merchants", type=int, default=0, metavar="N",
@@ -103,18 +99,6 @@ def main():
                 f"run_{ts}_s{args.seed}_t{args.turns}.txt"
             )
         sim.export_txt(txt_path)
-
-    # ── HTML output ───────────────────────────────────────────────────
-    if not args.no_html:
-        if args.html:
-            html_path = args.html
-        else:
-            ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-            html_path = os.path.join(
-                logs_dir,
-                f"run_{ts}_s{args.seed}_t{args.turns}.html"
-            )
-        sim.export_html(html_path)
 
     # ── JSON output (optional) ────────────────────────────────────────
     if args.export:

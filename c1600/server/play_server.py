@@ -172,7 +172,7 @@ def get_log():
 
 @app.route('/end_run', methods=['POST'])
 def end_run():
-    """Save the current simulation log to disk (txt + html) and return the file paths."""
+    """Save the current simulation log to disk (run.txt) and the run's record as it stands; return the paths."""
     import glob as _glob
     import datetime as _dt
     if _sim is None:
@@ -185,17 +185,12 @@ def end_run():
         seed      = getattr(_sim, "seed", 1700)
         base_name = f"run_{ts}_s{seed}_t{n_turns}"
         txt_path  = os.path.join(logs_dir, base_name + ".txt")
-        html_path = os.path.join(logs_dir, base_name + ".html")
         try:
             _sim.export_txt(txt_path)
         except Exception as e:
             return jsonify({"ok": False, "error": f"export_txt: {e}"}), 500
-        try:
-            _sim.export_html(html_path)
-        except Exception as e:
-            html_path = None   # txt saved successfully; html failed non-fatally
         folder = _recorder.checkpoint("Guardar log") if _recorder else None   # the record as it stands; the game goes on
-    return jsonify({"ok": True, "txt": txt_path, "html": html_path, "turns": n_turns, "folder": folder})
+    return jsonify({"ok": True, "txt": txt_path, "turns": n_turns, "folder": folder})
 
 
 def scenario_for(start: str, scenario: Optional[str] = None) -> str:
