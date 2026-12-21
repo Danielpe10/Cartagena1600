@@ -1240,6 +1240,11 @@ def _house_room(a: dict, turn: int) -> dict:
                 "made": _goods_list(b.get("production_this_turn"))}
         if b.get("land"):
             room["fields"] = int(b.get("land") or 0)
+        chain = resources.COMMODITY_CHAINS.get(str(b.get("chain")))
+        if chain is not None:                                   # what the works takes in and gives out, by its stage of the chain
+            stage = {"farm": (None, chain.raw), "mill": (chain.raw, chain.intermediate),
+                     "workshop": (chain.intermediate, chain.finished)}.get(kind, (None, None))
+            room["uses"], room["makes"] = stage
         if kind == "bodega":
             room["capacity"] = round(float(b.get("capacity") or 0), 1)
             room["used"] = round(float(b.get("capacity_used") or 0), 1)

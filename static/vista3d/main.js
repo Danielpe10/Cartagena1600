@@ -2170,6 +2170,7 @@ function cityStart(groundDone) {
   if (!groundDone) buildGround();
   const tb1 = performance.now();
   buildPlacements();
+  if (ROOM_Q && ROOM) buildRoom();                                  // the inside of a building (plan D)
   const tb2 = performance.now(), col = new THREE.Color();
   if (moverMesh) { scene.remove(moverMesh); moverMesh.geometry.dispose(); }
   if (!moverMat) moverMat = clouded(new THREE.MeshLambertMaterial({ vertexColors: false }));
@@ -2193,7 +2194,7 @@ function cityFinish(made, facesMs) {
   buildWallLine();
   buildCornerMap();
   const ts = performance.now(); buildSight(); const sight = Math.round(performance.now() - ts);   // the line-of-sight grid: what it adds to a redraw, in ms
-  if (!scene.getObjectByName('sea')) {                               // the sea beyond the map, a block under the street
+  if (!ROOM_Q && !scene.getObjectByName('sea')) {                               // the sea beyond the map, a block under the street
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), seaed(clouded(new THREE.MeshLambertMaterial({ color: (VOX.ground['0'] || ['#2f7fa8'])[0] })), true));
     sea.name = 'sea'; sea.rotation.x = -Math.PI / 2; sea.position.set(COLS / 2, -B - 0.01, ROWS / 2); sea.receiveShadow = true;
     scene.add(sea);
@@ -4216,6 +4217,328 @@ async function pollThoughts() {
   try { const d = await getJSON('/api/spectate/thoughts?since=' + lastThoughtId); takeThoughts(d.thoughts); } catch (e) { /* away */ }
 }
 
+/* ---------------------------------------------------------------- inside a building (plan D) */
+/* ?room=<house id or name>[&b=<n>]: the inside of one of a house's works, drawn from /api/spectate/house/<id> (read from
+   the turn log) after the approved rooms concepts (studio/voxels.json concept_rooms, _food, _works; Daniel, 2026-12-21).
+   A doll's-house cutaway: the two far walls stand, the near two are cut away. Goods stand as lots on plank platforms, a
+   piece for every so many units; the house's cash is one iron-bound chest; the works' places for hands are filled as its
+   hands are, the rest left empty; what was made this turn stands on its own bench by the door. No city, no turns. */
+const ROOM_Q = Q.get('room');
+let ROOM = null, roomB = Math.max(0, parseInt(Q.get('b') || '0', 10) || 0), roomFigs = [], roomMesh = null, roomGeo = null;
+const RO = 1.5;                                                       // the room's far corner on its board
+function rb(u0, y0, v0, u1, y1, v1, col, jit = 0) { box(RO + Math.min(u0, u1), Math.min(y0, y1), RO + Math.min(v0, v1), RO + Math.max(u0, u1), Math.max(y0, y1), RO + Math.max(v0, v1), col, jit); }
+function roomKind(r) { const K = VOX.props.room.kinds; return Object.assign({}, K[r.type] || K.mill, K[r.type + ':' + r.chain] || {}); }
+function roomSize(r) { return roomKind(r).size || VOX.props.room.size; }
+function goodLook(g) { const R = VOX.props.room; return R.goods[g] || R.default_good; }
+function darker(col, k = 0.25) { return '#' + new THREE.Color(col).lerp(new THREE.Color('#1a120c'), k).getHexString(); }
+function ownerCol(name, i) { const O = VOX.props.room.owners; return i === 0 ? O[0] : O[1 + hash(name || '') % (O.length - 1)]; }
+
+function piece(g, u, v, y, s, salt) {                                 // one piece of a good, in a cell s across, standing on y; the height to stack the next on (0: not stacked)
+  const L = goodLook(g), c = L.col, c2 = L.col2 || darker(c), R = VOX.props.room, j = ((salt % 5) - 2) * 0.012;
+  const at = (a, b, w, hgt, d, col, dy = 0) => rb(u + a - w / 2, y + dy, v + b - d / 2, u + a + w / 2, y + dy + hgt, v + b + d / 2, col, j);
+  switch (L.form) {
+    case 'bale': at(0, 0, s * 0.9, s * 0.62, s * 0.72, c); at(-s * 0.22, 0, s * 0.06, s * 0.64, s * 0.74, R.rope); at(s * 0.22, 0, s * 0.06, s * 0.64, s * 0.74, R.rope); return s * 0.62;
+    case 'bundle': at(0, 0, s * 0.95, s * 0.42, s * 0.5, c); at(0, 0, s * 0.95, s * 0.12, s * 0.5, darker(c, 0.15), s * 0.42); at(0, 0, s * 0.08, s * 0.56, s * 0.54, c2); return s * 0.54;
+    case 'roll': at(0, -s * 0.15, s * 0.85, s * 0.24, s * 0.24, c); at(0, s * 0.15, s * 0.85, s * 0.24, s * 0.24, darker(c, 0.1)); return s * 0.24;
+    case 'sack': at(0, 0, s * 0.62, s * 0.56, s * 0.62, c); at(0, 0, s * 0.4, s * 0.1, s * 0.4, darker(c, 0.15), s * 0.56); at(0, 0, s * 0.2, s * 0.08, s * 0.2, c2, s * 0.66); return s * 0.66;
+    case 'pouch': at(0, 0, s * 0.36, s * 0.3, s * 0.36, R.sacking); at(0, 0, s * 0.2, s * 0.06, s * 0.2, c, s * 0.3); return s * 0.36;
+    case 'jar': at(0, 0, s * 0.44, s * 0.5, s * 0.44, c); at(0, 0, s * 0.54, s * 0.2, s * 0.54, c, s * 0.12); at(0, 0, s * 0.24, s * 0.12, s * 0.24, darker(c, 0.2), s * 0.5); return 0;
+    case 'crock': at(0, 0, s * 0.5, s * 0.46, s * 0.5, c); at(0, 0, s * 0.42, s * 0.06, s * 0.42, c2, s * 0.46); return 0;
+    case 'cask': at(0, 0, s * 0.56, s * 0.72, s * 0.56, c); at(0, 0, s * 0.62, s * 0.08, s * 0.62, R.iron, s * 0.14); at(0, 0, s * 0.62, s * 0.08, s * 0.62, R.iron, s * 0.52); at(0, 0, s * 0.44, s * 0.03, s * 0.44, darker(c), s * 0.72); return s * 0.75;
+    case 'bolt': at(0, 0, s * 0.95, s * 0.3, s * 0.3, c); at(s * 0.48, 0, s * 0.04, s * 0.18, s * 0.18, darker(c, 0.15), s * 0.06); return s * 0.3;
+    case 'folded': for (let k = 0; k < 3; k++) at(0, 0, s * 0.7, s * 0.1, s * 0.56, k % 2 ? c2 : c, k * s * 0.1); return s * 0.3;
+    case 'crate': at(0, 0, s * 0.72, s * 0.6, s * 0.72, c); at(0, 0, s * 0.74, s * 0.08, s * 0.74, c2, s * 0.26); return s * 0.6;
+    case 'cake': at(0, 0, s * 0.56, s * 0.16, s * 0.56, c); at(0, 0, s * 0.4, s * 0.04, s * 0.4, darker(c, 0.1), s * 0.16); return s * 0.2;
+    case 'loaf': at(0, 0, s * 0.5, s * 0.26, s * 0.42, c); at(0, 0, s * 0.36, s * 0.06, s * 0.3, darker(c, 0.15), s * 0.26); return 0;
+    case 'slab': at(0, 0, s * 0.8, s * 0.14, s * 0.5, c); at(0, 0, s * 0.8, s * 0.04, s * 0.5, '#e8d8c8', s * 0.14); return s * 0.18;
+    case 'basket': at(0, 0, s * 0.7, s * 0.34, s * 0.7, c); at(0, 0, s * 0.56, s * 0.04, s * 0.56, c2, s * 0.32); return 0;
+    case 'bar': for (let k = 0; k < 3; k++) at(-s * 0.16 + k * s * 0.16, 0, s * 0.12, s * 0.09, s * 0.36, k % 2 ? darker(c, 0.08) : c); return s * 0.09;
+    case 'coin': at(0, 0, s * 0.26, s * 0.16, s * 0.26, c); at(s * 0.2, s * 0.1, s * 0.22, s * 0.1, s * 0.22, darker(c, 0.08)); return 0;
+    case 'heap': at(0, 0, s * 0.9, s * 0.18, s * 0.8, c); at(0, 0, s * 0.62, s * 0.16, s * 0.56, darker(c, 0.06), s * 0.18); at(0, 0, s * 0.32, s * 0.14, s * 0.3, c, s * 0.34); return 0;
+    case 'logs': at(0, -s * 0.18, s * 1.0, s * 0.32, s * 0.32, c); at(0, s * 0.18, s * 1.0, s * 0.32, s * 0.32, darker(c, 0.1)); at(s * 0.5, -s * 0.18, s * 0.02, s * 0.24, s * 0.24, '#c09a68', s * 0.04); return s * 0.32;
+    case 'planks': at(0, 0, s * 1.0, s * 0.1, s * 0.6, c); at(0, 0, s * 1.0, s * 0.02, s * 0.6, darker(c, 0.1), s * 0.1); return s * 0.12;
+    case 'bricks': at(0, 0, s * 0.8, s * 0.34, s * 0.52, c); at(0, 0, s * 0.82, s * 0.03, s * 0.54, '#d8c8b0', s * 0.16); return s * 0.34;
+    case 'tiles': at(0, 0, s * 0.8, s * 0.22, s * 0.5, c); at(0, -s * 0.12, s * 0.8, s * 0.06, s * 0.1, darker(c, 0.12), s * 0.22); at(0, s * 0.12, s * 0.8, s * 0.06, s * 0.1, darker(c, 0.12), s * 0.22); return s * 0.22;
+    case 'blocks': at(0, 0, s * 0.62, s * 0.5, s * 0.62, c); return s * 0.5;
+    case 'beast': beast(u, v, s * 1.5, c, 1); return 0;
+    default: at(0, 0, s * 0.7, s * 0.6, s * 0.7, c); return s * 0.6;
+  }
+}
+function beast(u, v, len, col, dir, alongV) {                          // an ox or a mule: a body on four legs, a head; dir: which way it faces along its length
+  const w = len * 0.42, legH = len * 0.42, bodyH = len * 0.42, hl = len * 0.28;
+  const put = (a0, y0, b0, a1, y1, b1, c) => alongV ? rb(u + b0, y0, v + a0, u + b1, y1, v + a1, c) : rb(u + a0, y0, v + b0, u + a1, y1, v + b1, c);
+  put(-len / 2, legH, -w / 2, len / 2, legH + bodyH, w / 2, col);
+  for (const a of [-len / 2 + 0.04, len / 2 - 0.14]) for (const b of [-w / 2 + 0.02, w / 2 - 0.12]) put(a, 0, b, a + 0.1, legH, b + 0.1, darker(col, 0.2));
+  const hx = dir > 0 ? len / 2 : -len / 2 - hl;
+  put(hx, legH + bodyH * 0.35, -w * 0.32, hx + hl, legH + bodyH * 1.05, w * 0.32, col);
+  put(hx + (dir > 0 ? hl * 0.6 : 0), legH + bodyH * 0.3, -w * 0.26, hx + (dir > 0 ? hl : hl * 0.4), legH + bodyH * 0.6, w * 0.26, darker(col, 0.3));
+  put(hx + hl * 0.3, legH + bodyH * 1.05, -w * 0.45, hx + hl * 0.5, legH + bodyH * 1.2, w * 0.45, '#e6dcc4');   // horns or ears
+}
+function platform(u0, v0, u1, v1) {                                  // planks laid across two timbers (not pallets: studio QA 2026-12-21, finding 3)
+  const R = VOX.props.room, along = u1 - u0 >= v1 - v0;
+  for (const t of [0.12, 0.88]) {
+    if (along) rb(u0, 0, v0 + (v1 - v0) * t - 0.05, u1, 0.06, v0 + (v1 - v0) * t + 0.05, R.wood_dark);
+    else rb(u0 + (u1 - u0) * t - 0.05, 0, v0, u0 + (u1 - u0) * t + 0.05, 0.06, v1, R.wood_dark);
+  }
+  rb(u0, 0.06, v0, u1, 0.1, v1, R.wood, 0.02);
+  return 0.1;
+}
+function lot(g, qty, u0, v0, cols, rows, full, owner) {               // a good's lot: its pieces in rows on a platform, stacked; full: the qty that fills it (a bodega's bay)
+  const R = VOX.props.room, L = goodLook(g), s = 0.42, max = R.lots.max_pieces, n = Math.max(1, Math.min(max, Math.ceil(qty / (full ? full / max : L.per))));
+  if (!full) { cols = Math.min(cols, n); rows = Math.min(rows, Math.ceil(n / cols)); }   // a small lot on a small platform (a bodega's bay keeps its size: its fill is what it shows)
+  const y0 = L.form === 'beast' ? 0 : platform(u0, v0, u0 + cols * s + 0.06, v0 + rows * s + 0.06);
+  let top = y0, k = 0;
+  for (let layer = 0; k < n && layer < 6; layer++) {
+    let h = 0;
+    for (let i = 0; i < rows && k < n; i++) for (let j = 0; j < cols && k < n; j++, k++) h = Math.max(h, piece(g, u0 + 0.03 + (j + 0.5) * s, v0 + 0.03 + (i + 0.5) * s, top, s, hash(g + k)));
+    if (!h) break;                                                    // jars, baskets, heaps: one layer
+    top += h;
+  }
+  if (owner) {                                                       // the owner's awning over the lot on two posts, its front edge hanging (the second rooms concept): the goods show under it
+    const t = Math.max(top + 0.35, 1.2), u1 = u0 + cols * s + 0.06, v1 = v0 + rows * s + 0.06;
+    for (const u of [u0 - 0.04, u1 - 0.02]) rb(u, 0, v1, u + 0.06, t, v1 + 0.06, VOX.props.room.wood_dark);
+    rb(u0 - 0.06, t, v0 - 0.04, u1 + 0.06, t + 0.04, v1 + 0.08, owner, 0.01);
+    rb(u0 - 0.06, t - 0.16, v1 + 0.06, u1 + 0.06, t + 0.04, v1 + 0.1, darker(owner, 0.12));
+  }
+  return n;
+}
+function stool(u, v) {
+  const R = VOX.props.room;
+  rb(u - 0.16, 0.36, v - 0.16, u + 0.16, 0.42, v + 0.16, R.wood);
+  for (const a of [-0.13, 0.09]) for (const b of [-0.13, 0.09]) rb(u + a, 0, v + b, u + a + 0.04, 0.36, v + b + 0.04, R.wood_dark);
+}
+function table(u0, v0, u1, v1, h = 0.72) {
+  const R = VOX.props.room;
+  rb(u0, h - 0.06, v0, u1, h, v1, R.wood, 0.02);
+  for (const [a, b] of [[u0 + 0.04, v0 + 0.04], [u1 - 0.1, v0 + 0.04], [u0 + 0.04, v1 - 0.1], [u1 - 0.1, v1 - 0.1]]) rb(a, 0, b, a + 0.06, h - 0.06, b + 0.06, R.wood_dark);
+  return h;
+}
+function chest(u, v, gold, broke) {                                  // the house's cash: one iron-bound chest, open; full at full_at, a stack of coin beside it for every stack_each over
+  const R = VOX.props.room, C = R.chest, w = 0.7, d = 0.46, h = 0.42, f = broke ? 0 : Math.min(1, Math.max(0, gold) / C.full_at);
+  rb(u - w / 2, 0, v - d / 2, u + w / 2, 0.04, v + d / 2, R.wood_dark);
+  rb(u - w / 2, 0.04, v - d / 2, u - w / 2 + 0.05, h, v + d / 2, R.wood); rb(u + w / 2 - 0.05, 0.04, v - d / 2, u + w / 2, h, v + d / 2, R.wood);
+  rb(u - w / 2, 0.04, v - d / 2, u + w / 2, h, v - d / 2 + 0.05, R.wood); rb(u - w / 2, 0.04, v + d / 2 - 0.05, u + w / 2, h, v + d / 2, R.wood);
+  for (const a of [-w / 2, -0.03, w / 2 - 0.06]) rb(u + a - 0.01, 0.02, v + d / 2 - 0.02, u + a + 0.07, h + 0.01, v + d / 2 + 0.02, R.iron);   // the bands
+  rb(u - 0.05, h * 0.55, v + d / 2 + 0.01, u + 0.05, h * 0.8, v + d / 2 + 0.04, R.iron);   // the lock
+  rb(u - w / 2, h, v - d / 2 - 0.05, u + w / 2, h + 0.4, v - d / 2, R.wood); rb(u - w / 2, h + 0.36, v - d / 2 - 0.06, u + w / 2, h + 0.4, v - d / 2 + 0.01, R.iron);   // the lid, standing open
+  if (f > 0) {
+    const y = 0.04 + (h - 0.06) * f;
+    rb(u - w / 2 + 0.05, 0.04, v - d / 2 + 0.05, u + w / 2 - 0.05, y, v + d / 2 - 0.05, R.silver, 0.02);
+    for (let k = 0; k < 5; k++) { const a = ((hash('c' + k) % 9) - 4) * 0.06, b = ((hash('d' + k) % 5) - 2) * 0.06; rb(u + a - 0.05, y, v + b - 0.05, u + a + 0.05, y + 0.04, v + b + 0.05, darker(R.silver, 0.06)); }
+  }
+  const stacks = broke ? 0 : Math.min(C.stacks_max, Math.floor(Math.max(0, gold - C.full_at) / C.stack_each));
+  for (let k = 0; k < stacks; k++) { const a = u + w / 2 + 0.14 + (k % 2) * 0.16, b = v - 0.12 + ((k / 2) | 0) * 0.18, hh = 0.12 + (hash('s' + k) % 3) * 0.05; rb(a - 0.06, 0, b - 0.06, a + 0.06, hh, b + 0.06, R.silver, 0.02); }
+}
+function places(r) {                                                  // [how many places at the work, how many filled]
+  const P = VOX.props.room.places, n = Math.max(1, Math.min(P.max, Math.ceil((r.room_for || 0) / P.per)));
+  return [n, r.workers > 0 ? Math.max(1, Math.min(n, Math.round(n * r.workers / Math.max(1, r.room_for)))) : 0];
+}
+function hand(kind, name, u, v, face, pose) {                         // a worker: a figure from the people's looks, turned to face (radians), posed
+  const g = makePerson(kind, name, false), U = g.userData;
+  g.position.set(RO + u, 0, RO + v); g.rotation.y = face;
+  if (pose === 'work' || pose === 'sit') { U.shL.rotation.x = -1.1; U.shR.rotation.x = -1.1; }
+  if (pose === 'carry') { U.shL.rotation.x = Math.PI; U.shR.rotation.x = Math.PI; }
+  if (pose === 'sit') { U.hipL.rotation.x = -Math.PI / 2; U.hipR.rotation.x = -Math.PI / 2; g.position.y = 0.42 - 0.4 * VOX.scale.person_height; }
+  roomFigs.push(g);
+  return g;
+}
+function seatsAt(r, list, kind, face, sit) {                         // the places: a stool at each, a hand at the first filled ones
+  const [n, filled] = places(r);
+  list.slice(0, n).forEach(([u, v], k) => {
+    if (k >= filled) stool(u, v);
+    else if (sit) { stool(u, v); hand(kind, r.name + k, u, v, face, 'sit'); }
+    else hand(kind, r.name + k, u, v, face, 'work');
+  });
+}
+function sweepMill(r, L, W, kind) {                                  // the trapiche (upright rollers) or the flour mill (a flat runner on a bed stone; Daniel, 2026-12-21: by analogy), turned by a beast at a sweep walking a circle of trodden earth
+  const R = VOX.props.room, cu = 2.6, cv = 2.6, rad = 2.0;
+  for (let k = 0; k < 40; k++) { const a = k / 40 * Math.PI * 2, u = cu + Math.cos(a) * rad, v = cv + Math.sin(a) * rad; if (u > 0.2 && v > 0.2 && u < L - 0.1 && v < W - 0.1) rb(u - 0.2, 0, v - 0.2, u + 0.2, 0.015, v + 0.2, R.trodden); }
+  let top;
+  if (kind === 'trapiche') {
+    rb(cu - 0.75, 0, cv - 0.35, cu + 0.75, 0.25, cv + 0.35, R.wood_dark);   // the bed
+    for (const a of [-0.45, 0, 0.45]) { rb(cu + a - 0.13, 0.25, cv - 0.13, cu + a + 0.13, 1.25, cv + 0.13, R.roller, 0.03); rb(cu + a - 0.15, 0.3, cv - 0.15, cu + a + 0.15, 0.36, cv + 0.15, R.iron); rb(cu + a - 0.15, 1.1, cv - 0.15, cu + a + 0.15, 1.16, cv + 0.15, R.iron); }   // three upright rollers, iron-banded
+    rb(cu - 0.75, 1.25, cv - 0.3, cu + 0.75, 1.38, cv + 0.3, R.wood_dark); // the cap over the rollers (no gallows: studio QA S1)
+    rb(cu - 0.06, 1.38, cv - 0.06, cu + 0.06, 1.55, cv + 0.06, R.wood);    // the middle roller's head, the sweep on it
+    top = 1.5;
+    rb(cu - 0.1, 0.25, cv - 0.5, cu + 0.1, 0.27, cv - 0.35, '#7fa34a');
+    rb(4.4, 0, 0.3, 6.7, 0.6, 1.1, R.walls.brick, 0.03);                  // the pans over their furnace
+    for (let k = 0; k < 3; k++) { const u = 4.55 + k * 0.72; rb(u, 0.6, 0.4, u + 0.55, 0.72, 0.95, R.clay); rb(u + 0.06, 0.66, 0.46, u + 0.49, 0.73, 0.89, '#5a3a1a'); rb(u + 0.15, 0.08, 1.08, u + 0.4, 0.3, 1.12, R.fire); }
+    if (r.workers > 0) hand('liberto', r.name + 'feed', cu, cv + 0.75, Math.PI, 'work');
+  } else {
+    rb(cu - 0.7, 0, cv - 0.7, cu + 0.7, 0.4, cv + 0.7, R.stone_dark);  // the plinth
+    rb(cu - 0.62, 0.4, cv - 0.5, cu + 0.62, 0.6, cv + 0.5, '#c8c2b6'); rb(cu - 0.5, 0.4, cv - 0.62, cu + 0.5, 0.6, cv + 0.62, '#c8c2b6');   // the bed stone
+    rb(cu - 0.5, 0.6, cv - 0.4, cu + 0.5, 0.8, cv + 0.4, '#d8d2c6'); rb(cu - 0.4, 0.6, cv - 0.5, cu + 0.4, 0.8, cv + 0.5, '#d8d2c6');   // the runner
+    rb(cu - 0.07, 0.8, cv - 0.07, cu + 0.07, 1.4, cv + 0.07, R.wood); rb(cu - 0.2, 0.35, cv + 0.62, cu + 0.2, 0.45, cv + 0.9, R.wood_dark);   // the shaft; the flour's chute
+    top = 1.35;
+    if (r.workers > 0) hand('liberto', r.name + 'feed', cu - 0.9, cv + 0.6, Math.PI / 2, 'work');
+  }
+  rb(cu, top, cv - 0.06, cu + rad, top + 0.12, cv + 0.06, R.wood);    // the sweep
+  rb(cu + rad - 0.05, top - 0.5, cv - 0.05, cu + rad + 0.05, top + 0.12, cv + 0.05, R.wood_dark);   // the yoke's drop to the beast
+  beast(cu + rad, cv, kind === 'trapiche' ? 1.1 : 0.9, kind === 'trapiche' ? '#7a4a2e' : '#5a4636', -1, true);
+}
+const ROOMS = {                                                       // the works' own things, by type:chain (the rest stand at a plain work table)
+  'mill:textiles'(r) {                                                // the telar: looms along the back wall, a stool at each
+    const R = VOX.props.room, m = Math.min(3, places(r)[0]), list = [];
+    for (let k = 0; k < m; k++) {
+      const u = 0.5 + k * 1.7, v = 0.35;
+      for (const [a, b] of [[0, 0], [1.1, 0], [0, 0.95], [1.1, 0.95]]) rb(u + a, 0, v + b, u + a + 0.08, 1.25, v + b + 0.08, R.wood);
+      rb(u, 1.17, v, u + 1.18, 1.25, v + 0.08, R.wood_dark); rb(u, 1.17, v + 0.95, u + 1.18, 1.25, v + 1.03, R.wood_dark);   // the top frame, open
+      rb(u, 1.17, v, u + 0.08, 1.25, v + 1.03, R.wood_dark); rb(u + 1.1, 1.17, v, u + 1.18, 1.25, v + 1.03, R.wood_dark);
+      rb(u + 0.1, 1.0, v + 0.45, u + 1.08, 1.1, v + 0.52, R.wood);     // the beater hanging from it
+      rb(u + 0.05, 0.98, v + 0.08, u + 1.13, 1.02, v + 0.96, '#f1ede2'); // the warp
+      rb(u, 0.7, v + 0.95, u + 1.18, 0.8, v + 1.03, R.wood_dark);      // the breast beam, the cloth on it
+      rb(u + 0.1, 0.8, v + 0.9, u + 1.08, 0.86, v + 1.0, goodLook('cloth').col);
+      rb(u + 0.3, 0.06, v + 0.5, u + 0.9, 0.1, v + 0.6, R.wood_dark); // the treadles
+      list.push([u + 0.6, v + 1.35]);
+    }
+    seatsAt({ ...r, room_for: Math.min(r.room_for, m * R.places.per) }, list, 'artesano', Math.PI, true);
+  },
+  'workshop:textiles'(r) {                                            // the sastrería: a long cutting table, shears, cloth; shelves of folded cloth; no hangers (studio QA S4)
+    const R = VOX.props.room, h = table(0.9, 1.0, 3.5, 1.9);
+    rb(1.1, h, 1.15, 2.6, h + 0.03, 1.75, goodLook('cloth').col); rb(2.8, h, 1.3, 3.1, h + 0.03, 1.36, R.iron); rb(2.8, h, 1.42, 3.1, h + 0.03, 1.48, R.iron);
+    for (let k = 0; k < 3; k++) { const y = 0.5 + k * 0.5; rb(3.9, y, 0.3, 5.7, y + 0.05, 0.75, R.wood); for (let j = 0; j < 4; j++) rb(4.0 + j * 0.42, y + 0.05, 0.35, 4.3 + j * 0.42, y + 0.2, 0.7, j % 2 ? '#7a4a3a' : '#3f5f7f'); }
+    rb(3.85, 0, 0.3, 3.9, 1.6, 0.75, R.wood_dark); rb(5.7, 0, 0.3, 5.75, 1.6, 0.75, R.wood_dark);
+    seatsAt(r, [[1.4, 2.35], [2.4, 2.35], [3.2, 2.35], [1.4, 0.6], [2.4, 0.6]], 'artesano', Math.PI, true);
+  },
+  'workshop:spirits'(r) {                                             // the alambique: a copper pot still on a brick fire, its arm into the cooling tub, a spout at the tub's foot (studio QA S8)
+    const R = VOX.props.room;
+    rb(0.5, 0, 0.5, 1.8, 0.6, 1.8, R.walls.brick, 0.03); rb(0.9, 0.08, 1.78, 1.4, 0.4, 1.82, '#2a1a12'); rb(1.0, 0.1, 1.8, 1.3, 0.3, 1.84, R.fire);
+    rb(0.65, 0.6, 0.65, 1.65, 1.1, 1.65, R.copper, 0.02); rb(0.8, 1.1, 0.8, 1.5, 1.35, 1.5, R.copper); rb(1.0, 1.35, 1.0, 1.3, 1.6, 1.3, darker(R.copper, 0.1));
+    rb(1.3, 1.45, 1.1, 2.63, 1.53, 1.2, R.copper);                     // the arm, down into the tub
+    rb(2.55, 0.9, 1.1, 2.63, 1.53, 1.2, R.copper);
+    rb(2.2, 0, 0.7, 3.0, 0.9, 1.6, R.wood, 0.02); rb(2.18, 0.2, 0.68, 3.02, 0.26, 1.62, R.iron); rb(2.18, 0.62, 0.68, 3.02, 0.68, 1.62, R.iron); rb(2.3, 0.86, 0.8, 2.9, 0.9, 1.5, '#5a7a8a');
+    rb(2.55, 0.15, 1.6, 2.63, 0.23, 1.85, R.copper); piece('rum', 2.59, 2.05, 0, 0.42, 1);   // the spout, a cask under it
+    seatsAt(r, [[1.15, 2.3], [3.4, 1.2], [0.4, 2.4]], 'liberto', Math.PI, false);
+  },
+  'mill:spirits'(r, L, W) { sweepMill(r, L, W, 'trapiche'); },
+  'mill:grain'(r, L, W) { sweepMill(r, L, W, 'stones'); },
+  bodega(r, L, W) {                                                   // bays fenced by timber sills, each owner's goods under its colour, a bay at least left empty (studio QA S2); the clerk's desk; porters
+    const R = VOX.props.room, owners = (ROOM.ownLot ? [{ name: ROOM.name, goods: ROOM.ownLot, own: true }] : []).concat(r.tenants || []);
+    const nb = Math.max(R.bays, owners.length + 1), bw = (L - 0.6) / nb, depth = 2.4, cap = Math.max(1, r.capacity || 1) / nb;
+    for (let k = 0; k <= nb; k++) rb(0.3 + k * bw - 0.05, 0, 0.3, 0.3 + k * bw + 0.05, 0.14, 0.3 + depth, R.wood_dark);
+    rb(0.3, 0, 0.3 + depth - 0.05, 0.3 + nb * bw, 0.14, 0.3 + depth + 0.05, R.wood_dark);
+    owners.forEach((o, k) => {
+      const col = ownerCol(o.name, o.own ? 0 : k + 1);
+      (o.goods || []).slice(0, 2).forEach((g, j) => lot(g.good, g.qty, 0.3 + k * bw + 0.12, 0.45 + j * 1.0, Math.max(1, Math.floor((bw - 0.3) / 0.42)), 2, o.own ? null : cap, col));
+    });
+    const h = table(L - 2.2, W - 1.6, L - 1.2, W - 1.05);
+    rb(L - 2.0, h, W - 1.5, L - 1.6, h + 0.03, W - 1.25, '#efe6d0'); rb(L - 1.5, h, W - 1.45, L - 1.42, h + 0.1, W - 1.37, '#2a211a');   // the ledger, the ink
+    if (r.clerks) hand('vecino', r.name + 'clerk', L - 1.7, W - 0.65, Math.PI, 'work'); else stool(L - 1.7, W - 0.65);
+    const porters = Math.min(3, Math.ceil((r.dock_workers || 0) / 6));
+    for (let k = 0; k < porters; k++) { const u = 1.0 + k * 1.3, v = depth + 1.1; hand('cargador', r.name + 'p' + k, u, v, -Math.PI / 2 + k, 'carry'); piece(k % 2 ? 'grain' : 'raw_cotton', u, v, VOX.scale.person_height * 1.02, 0.42, k); }
+  },
+  farm(r, L, W) {                                                     // the farm's storeroom under thatch, tools on the wall; the crop's field outside its door (Daniel, 2026-12-21: not inside)
+    const R = VOX.props.room, F = R.fields[r.chain] || R.fields.default, ft = R.floor_t;
+    for (let k = 0; k < 4; k++) { const v = 0.7 + k * 0.55; rb(0.25, 0.5, v, 0.3, 1.7, v + 0.05, R.wood); rb(0.25, k % 2 ? 1.55 : 0.4, v - 0.08, 0.32, k % 2 ? 1.75 : 0.55, v + 0.13, R.iron); }
+    const d0 = W * 0.35;
+    rb(L - 0.05, 0, d0 - 0.08, L + 0.05, 1.8, d0, R.wood_dark); rb(L - 0.05, 0, d0 + 1.1, L + 0.05, 1.8, d0 + 1.18, R.wood_dark); rb(L - 0.05, 1.8, d0 - 0.08, L + 0.05, 1.9, d0 + 1.18, R.wood_dark);   // the door out
+    const rows = Math.max(3, Math.min(8, Math.round((r.fields || 8) / 3))), u0 = L + 0.6, y = -ft + 0.04;
+    rb(u0 - 0.2, -ft, -0.2, u0 + rows * 0.5, y, W + 0.2, '#6a4a2e');
+    for (let k = 0; k < rows; k++) for (let v = 0.1; v < W - 0.1; v += 0.4) {
+      const u = u0 + k * 0.5 + 0.1, hh = F.h * (0.8 + (hash(k + ':' + v) % 5) * 0.06);
+      rb(u - 0.04, y, v - 0.04, u + 0.04, y + hh * 0.6, v + 0.04, darker(F.crop, 0.2)); rb(u - 0.13, y + hh * 0.45, v - 0.13, u + 0.13, y + hh, v + 0.13, F.crop, 0.03);
+      if (F.fruit) for (const [a, b] of [[-0.1, 0.06], [0.08, -0.08]]) rb(u + a - 0.04, y + hh * 0.8, v + b - 0.04, u + a + 0.04, y + hh + 0.04, v + b + 0.04, F.fruit);
+    }
+    const [n, filled] = places(r);
+    for (let k = 0; k < filled; k++) hand('campesino', r.name + 'f' + k, u0 + 0.35 + (k % rows) * 0.5, 0.6 + ((k * 1.7) % (W - 1.2)), Math.PI / 2, 'work');
+    for (let k = filled; k < n; k++) { const u = u0 + 0.35 + (k % rows) * 0.5, v = W - 0.4; rb(u - 0.02, -ft, v - 0.02, u + 0.02, 0.9, v + 0.02, R.wood); rb(u - 0.08, -ft, v - 0.02, u + 0.08, -0.05, v + 0.02, R.iron); }   // a hoe left standing for each hand missing
+  },
+  generic(r) {                                                        // a works with no room of its own yet: a plain work table and its places
+    const R = VOX.props.room, h = table(1.0, 0.6, 3.0, 1.4);
+    rb(1.3, h, 0.8, 1.7, h + 0.06, 1.0, R.iron); rb(2.2, h, 0.9, 2.6, h + 0.12, 1.2, goodLook(r.uses || r.makes || '').col);
+    seatsAt(r, [[1.4, 1.85], [2.5, 1.85], [3.4, 1.0], [0.6, 1.0]], 'artesano', Math.PI, false);
+  },
+};
+function buildRoom() {                                               // the room of the building roomB of ROOM, into boxes
+  const R = VOX.props.room, rooms = ROOM.buildings || [], r = Object.assign({ type: 'mill', workers: 0, room_for: 0, made: [] }, rooms[roomB] || {});
+  r.label = r.name; r.name = ROOM.name + '·' + roomB;
+  const K = roomKind(r), [L, W] = roomSize(r), H = R.wall_h, t = R.wall_t, ft = R.floor_t, wall = R.walls[K.wall] || R.walls.plaster, floor = R.floors[K.floor] || R.floors.earth;
+  rb(-t, -ft, -t, L, 0, W, floor, 0.02);
+  if (K.open) {                                                      // open on its sides: posts, a low wall at the back, the roof's beams
+    for (const [u, v] of [[-t, -t], [L - 0.2, -t], [-t, W - 0.2]]) rb(u, 0, v, u + 0.2, H, v + 0.2, R.wood_dark);
+    rb(-t, H - 0.15, -t, L, H, 0, R.wood_dark); rb(-t, H - 0.15, -t, 0, H, W, R.wood_dark); rb(-t, 0, -t, L, H * 0.35, 0, wall, 0.02);
+  } else { rb(-t, 0, -t, L, H, 0, wall, 0.02); rb(-t, 0, 0, 0, H, W, wall, 0.02); }
+  if (K.thatch) {
+    rb(-t - 0.1, H, -t - 0.1, L + 0.2, H + 0.18, 0.5, R.thatch, 0.04); rb(-t - 0.1, H, 0, 0.5, H + 0.18, W + 0.2, R.thatch, 0.04);
+    rb(-t - 0.1, H + 0.18, -t - 0.1, L + 0.2, H + 0.3, 0.2, darker(R.thatch, 0.1)); rb(-t - 0.1, H + 0.18, 0, 0.2, H + 0.3, W + 0.2, darker(R.thatch, 0.1));
+  }
+  (ROOMS[r.type + ':' + r.chain] || ROOMS[r.type] || ROOMS.generic)(r, L, W);
+  if (r.type !== 'bodega') {                                         // the house's goods that belong to this works, in lots by the near edge; this turn's make on its own bench by the door (studio QA, finding 8)
+    const slots = [[0.35, W - 1.0], [1.8, W - 1.0], [0.35, 2.4]];
+    (ROOM.goodsByRoom[roomB] || []).slice(0, slots.length).forEach((g, k) => lot(g.good, g.qty, slots[k][0], slots[k][1], 3, 2));
+    if ((r.made || []).length) {
+      const u0 = L - 1.6, v0 = W - 0.9, h = table(u0, v0, u0 + 1.3, v0 + 0.6, 0.5);
+      r.made.slice(0, 2).forEach((g, j) => { const n = Math.min(3, Math.ceil(g.qty / goodLook(g.good).per)); for (let k = 0; k < n; k++) piece(g.good, u0 + 0.25 + (j * 3 + k) * 0.21, v0 + 0.3, h, 0.3, k); });
+    }
+  }
+  if (roomB === ROOM.chestRoom) chest(r.type === 'bodega' ? L - 0.6 : 3.6, r.type === 'bodega' ? W - 0.6 : W - 0.7, ROOM.gold, ROOM.bankrupt);
+}
+function roomPeople() {                                              // the room's hands, as one instanced mesh, posed once
+  if (roomMesh) { scene.remove(roomMesh); roomMesh.dispose(); }
+  const parts = []; for (const g of roomFigs) { g.updateMatrixWorld(true); parts.push(...g.userData.parts); }
+  if (!roomGeo) { roomGeo = new THREE.BoxGeometry(1, 1, 1); roomGeo.translate(0, -0.5, 0); }
+  roomMesh = new THREE.InstancedMesh(roomGeo, clouded(new THREE.MeshLambertMaterial()), Math.max(1, parts.length));
+  parts.forEach((p, i) => { pMat.copy(p.matrixWorld).scale(p.userData.size); roomMesh.setMatrixAt(i, pMat); pCol.set(p.userData.colour); roomMesh.setColorAt(i, pCol); });
+  roomMesh.count = parts.length; roomMesh.castShadow = true; roomMesh.receiveShadow = true; roomMesh.frustumCulled = false;
+  scene.add(roomMesh);
+}
+function roomTake(d) {                                               // the route's house, each of its goods given to the room of the works that takes it in or makes it
+  const rooms = d.buildings || [], by = rooms.map(() => []), bod = rooms.findIndex(b => b.type === 'bodega');
+  if (!rooms.length) by.push([]);
+  for (const g of d.goods || []) { let k = rooms.findIndex(b => b.uses === g.good || b.makes === g.good); if (k < 0) k = bod >= 0 ? bod : 0; by[k].push(g); }
+  d.goodsByRoom = by;
+  d.ownLot = bod >= 0 && by[bod].length ? by[bod] : null;            // a bodega's house keeps its own goods in its first bay
+  d.chestRoom = bod >= 0 ? bod : 0;
+  return d;
+}
+function roomHud() {
+  const d = ROOM, r = (d.buildings || [])[roomB] || {}, n = (d.buildings || []).length, [pn, pf] = places(r);
+  const goods = l => (l || []).map(g => g.name + ' ' + fmt(g.qty)).join(', ');
+  $('hud').innerHTML = '<b>' + d.name + '</b> · ' + (r.name || 'casa') + (n > 1 ? ' (' + (roomB + 1) + ' de ' + n + ')' : '') + ' · turno ' + d.turn
+    + '<br>caudal ' + fmt(d.gold) + ' pesos' + (d.bankrupt ? ' · <b>en quiebra</b>' : '') + ' · entra ' + fmt(d.income) + ', sale ' + fmt(d.costs)
+    + (r.type === 'bodega' ? '<br>llena ' + fmt(r.used) + ' de ' + fmt(r.capacity) + ' · ' + fmt(r.dock_workers) + ' estibadores, ' + fmt(r.clerks) + ' escribientes'
+      : '<br>' + fmt(r.workers) + ' brazos de ' + fmt(r.room_for) + ' (' + pf + ' de ' + pn + ' puestos)' + ((r.made || []).length ? ' · hizo ' + goods(r.made) : ''))
+    + ((d.stored || []).length ? '<br>en bodegas ajenas: ' + goods(d.stored) : '');
+  $('hud').classList.remove('hide');
+}
+async function roomLoad(first) {
+  const d = roomTake(await getJSON('/api/spectate/house/' + encodeURIComponent(ROOM_Q)));
+  if (!first && ROOM && d.turn === ROOM.turn) return;
+  ROOM = d; roomB = Math.min(roomB, Math.max(0, (d.buildings || []).length - 1));
+  roomBuild(first);
+}
+function roomBuild(first) {
+  const r = (ROOM.buildings || [])[roomB] || {}, [L, W] = roomSize(r);
+  TG = null; PLAN = true; VS = 1; SIM_COLS = COLS = Math.ceil(L + RO * 2 + (r.type === 'farm' ? 5 : 0)); SIM_ROWS = ROWS = Math.ceil(W + RO * 2);
+  MAP = { kind: 'plan', cols: COLS, rows: ROWS, vs: 1, tiles: new Array(COLS * ROWS).fill(T.STREET), placements: [] };
+  roomFigs = [];
+  buildCity(true);
+  const RL = VOX.props.room.light || {};                              // the room's own light: warm, low from the left (the concepts)
+  if (RL.sun_dir) { sunDay = new THREE.Vector3(...RL.sun_dir).normalize(); placeSun(0); }
+  if (RL.sky) { hemi.color.set(RL.sky); hemi.groundColor.set(RL.ground || '#6a5440'); }
+  roomPeople();
+  roomHud();
+  if (first || roomBuild.was !== roomB) look(RO + L / 2 + (r.type === 'farm' ? 1.2 : 0), RO + W / 2, Math.max(L, W) * 2.3 + (r.type === 'farm' ? 3 : 0));
+  roomBuild.was = roomB;
+  document.body.dataset.boxes = String(boxes.length);
+}
+async function bootRoom() {
+  scene.background = new THREE.Color(VOX.props.room.backdrop || '#2a221c');
+  try { await roomLoad(true); }
+  catch (e) { $('hud').classList.remove('hide'); $('hud').textContent = 'No hay casa ' + ROOM_Q + ' (' + e.message + ')'; document.body.dataset.ready = '1'; return; }
+  $('help').textContent = '←/→: otra obra de la casa · arrastrar: girar · rueda: acercar · esc: volver a la ciudad';
+  window.addEventListener('keydown', e => {
+    const n = (ROOM.buildings || []).length;
+    if (e.key === 'ArrowRight' && n > 1) { roomB = (roomB + 1) % n; roomBuild(); }
+    else if (e.key === 'ArrowLeft' && n > 1) { roomB = (roomB + n - 1) % n; roomBuild(); }
+    else if (e.key === 'Escape') { const h = ROOM.home; location.href = '/vista3d' + (h ? '?at=' + h[0] + ',' + h[1] + ',14' : ''); }
+  });
+  setInterval(() => roomLoad(false).catch(() => {}), 4000);           // another page plays the turns: the room follows the log
+  renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+  showHelp();
+  document.body.dataset.ready = '1';
+}
+
 /* ---------------------------------------------------------------- camera */
 const VIEW_DIR = new THREE.Vector3(1, 1.15, 1).normalize();        // the isometric eye: high column, high row
 /* The contact sheet's own small map: every sprite id that is not a person, in the order of kinds.rules so like stands
@@ -4279,9 +4602,11 @@ const SHOTS = {                                                     // fixed vie
 };
 
 window.addEventListener('keydown', e => {
+  if (ROOM_Q) return;                                                // a room has its own keys (bootRoom)
   if (e.key === ' ') { paused = !paused; renderHud(); e.preventDefault(); }
   else if (e.key === 'ArrowRight') step();
   else if (e.key === 'c' || e.key === 'C') setFollow(!follow);
+  else if ((e.key === 'i' || e.key === 'I') && followed && followed.house) location.href = '/vista3d?room=' + encodeURIComponent(followed.name);   // into the followed head's house (plan D)
   else if ((e.key === 'm' || e.key === 'M') && (AMB || MUSIC)) {     // all sound on or off together, as /spectate
     const on = MUSIC ? Music.toggle() : Ambience.toggle();
     if (MUSIC && AMB && (Ambience.state() === 'muted') === on) Ambience.toggle();
@@ -4339,6 +4664,7 @@ async function boot() {
   scene.background = new THREE.Color(L.sky);
   scene.fog = new THREE.Fog(L.fog, 260, 900);
   sun.color.set(L.sun); hemi.color.set(L.sky); hemi.groundColor.set(L.ambient);
+  if (ROOM_Q) { await bootRoom(); return; }                         // the inside of a building: no city, no turns (plan D)
   if (SHEET) {                                                       // the contact sheet: no city, no people, no turns
     TG = null; MAP = sheetMap(SHEET); PLAN = true; SIM_COLS = COLS = MAP.cols; SIM_ROWS = ROWS = MAP.rows; VS = 1;
     buildCity();

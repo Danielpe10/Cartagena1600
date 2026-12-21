@@ -1362,6 +1362,421 @@
       "yard": "#9c7a52",
       "hip_share": 0.5,
       "stove": "#9a6a48"
+    },
+    "room": {
+      "about": "Plan D: the inside of a building (/vista3d?room=<house id or name>[&b=<building>]), from /api/spectate/house/<id> and the approved rooms concepts (concept_rooms, concept_rooms_food, concept_rooms_works). Sizes in picture tiles; a room has its own finer block (fine), as the people do (studio QA 2026-12-21, finding 10). The two far walls stand; the near two are cut away like a doll's house.",
+      "size": [
+        6,
+        4.5
+      ],
+      "wall_h": 2.25,
+      "wall_t": 0.25,
+      "floor_t": 0.25,
+      "fine": 0.125,
+      "walls": {
+        "plaster": "#eadcbf",
+        "stone": "#b8b1a4",
+        "timber": "#8a6a45",
+        "brick": "#b0603c",
+        "soot": "#7d7770"
+      },
+      "floors": {
+        "plank": "#b58b5b",
+        "flag": "#a19c93",
+        "earth": "#b69a6c",
+        "sand": "#d8c290"
+      },
+      "thatch": "#c9a85a",
+      "wood": "#7a5232",
+      "wood_dark": "#56391f",
+      "iron": "#4f5255",
+      "silver": "#ece6d6",
+      "rope": "#a8875a",
+      "sacking": "#bba57c",
+      "clay": "#a9542f",
+      "copper": "#b8673a",
+      "stone_dark": "#8e877c",
+      "fire": "#ff8a3a",
+      "trodden": "#a88a5c",
+      "owners": [
+        "#a8322d",
+        "#2f5d8f",
+        "#4f7a3a",
+        "#c08a2e",
+        "#6d4a8a",
+        "#2f7f7a"
+      ],
+      "own_colour_note": "Each owner's lots in a bodega under a cloth of one colour, by the owner's name (studio QA 2026-12-21, finding 9); the bodega's own house first.",
+      "kinds": {
+        "bodega": {
+          "wall": "stone",
+          "floor": "flag",
+          "size": [
+            6.5,
+            5
+          ]
+        },
+        "farm": {
+          "wall": "plaster",
+          "floor": "earth",
+          "thatch": true
+        },
+        "mill": {
+          "wall": "plaster",
+          "floor": "earth"
+        },
+        "workshop": {
+          "wall": "plaster",
+          "floor": "plank"
+        },
+        "mill:spirits": {
+          "wall": "plaster",
+          "floor": "earth",
+          "size": [
+            7,
+            6
+          ],
+          "open": true
+        },
+        "mill:grain": {
+          "wall": "plaster",
+          "floor": "earth",
+          "size": [
+            7,
+            6
+          ],
+          "open": true
+        },
+        "mill:fish": {
+          "wall": "plaster",
+          "floor": "sand"
+        },
+        "workshop:fish": {
+          "wall": "soot",
+          "floor": "flag"
+        },
+        "mill:stone": {
+          "wall": "plaster",
+          "floor": "earth"
+        },
+        "mill:masonry": {
+          "wall": "plaster",
+          "floor": "earth"
+        },
+        "mill:tile": {
+          "wall": "plaster",
+          "floor": "earth"
+        }
+      },
+      "places": {
+        "per": 10,
+        "max": 6,
+        "note": "One place at the work (a stool, a spot) for every so many of the works' room for hands, up to max; filled as the hands are (studio QA 2026-12-21, finding 8). A farm's hands work out in its field."
+      },
+      "chest": {
+        "full_at": 4000,
+        "stack_each": 2000,
+        "stacks_max": 4,
+        "note": "One iron-bound chest for the house's cash, in its first room: open and empty when the house is broke, full at full_at, a stack of coin beside it for every stack_each over that."
+      },
+      "lots": {
+        "max_pieces": 18,
+        "row": 3,
+        "note": "A lot is one good on a plank platform: a piece for every 'per' units of it, up to max_pieces, three a row and stacked; never one box per unit (studio QA 2026-12-21, block budget)."
+      },
+      "bays": 3,
+      "goods": {
+        "raw_cotton": {
+          "form": "bale",
+          "col": "#f1ede2",
+          "per": 15,
+          "col2": "#a8875a"
+        },
+        "cloth": {
+          "form": "bolt",
+          "col": "#e6dcc4",
+          "per": 8
+        },
+        "clothing": {
+          "form": "folded",
+          "col": "#7a4a3a",
+          "per": 6,
+          "col2": "#3f5f7f"
+        },
+        "sugar_cane": {
+          "form": "bundle",
+          "col": "#7fa34a",
+          "per": 10,
+          "col2": "#a8875a"
+        },
+        "molasses": {
+          "form": "jar",
+          "col": "#a9542f",
+          "per": 8
+        },
+        "rum": {
+          "form": "cask",
+          "col": "#8a5a32",
+          "per": 6
+        },
+        "tobacco_leaf": {
+          "form": "bundle",
+          "col": "#7a6a2e",
+          "per": 10,
+          "col2": "#a8875a"
+        },
+        "cured_tobacco": {
+          "form": "roll",
+          "col": "#6a4a28",
+          "per": 8
+        },
+        "cigars": {
+          "form": "crate",
+          "col": "#8f6a44",
+          "per": 6,
+          "col2": "#6a4a28"
+        },
+        "cacao_beans": {
+          "form": "sack",
+          "col": "#bba57c",
+          "per": 10,
+          "col2": "#5a3a24"
+        },
+        "cacao_paste": {
+          "form": "cake",
+          "col": "#4a2c1c",
+          "per": 8
+        },
+        "chocolate": {
+          "form": "cake",
+          "col": "#5a3622",
+          "per": 6
+        },
+        "grain": {
+          "form": "sack",
+          "col": "#c9b27a",
+          "per": 12,
+          "col2": "#d9b84a"
+        },
+        "flour": {
+          "form": "sack",
+          "col": "#e8e0cc",
+          "per": 12,
+          "col2": "#f4efe2"
+        },
+        "bread": {
+          "form": "loaf",
+          "col": "#c8913e",
+          "per": 8
+        },
+        "livestock": {
+          "form": "beast",
+          "col": "#7a4a2e",
+          "per": 6
+        },
+        "cured_meat": {
+          "form": "slab",
+          "col": "#6e2a22",
+          "per": 8
+        },
+        "sausages": {
+          "form": "crock",
+          "col": "#9a5a3a",
+          "per": 6,
+          "col2": "#8a2e26"
+        },
+        "fresh_fish": {
+          "form": "basket",
+          "col": "#a7782f",
+          "per": 8,
+          "col2": "#b9c4c8"
+        },
+        "salted_fish": {
+          "form": "cask",
+          "col": "#7a5a3a",
+          "per": 8
+        },
+        "smoked_fish": {
+          "form": "basket",
+          "col": "#a7782f",
+          "per": 8,
+          "col2": "#8a5a32"
+        },
+        "raw_indigo": {
+          "form": "bundle",
+          "col": "#3f5a2a",
+          "per": 10,
+          "col2": "#a8875a"
+        },
+        "indigo_cake": {
+          "form": "cake",
+          "col": "#2f3f7a",
+          "per": 6
+        },
+        "indigo_dye": {
+          "form": "jar",
+          "col": "#2a3a7a",
+          "per": 6
+        },
+        "quinine_bark": {
+          "form": "bundle",
+          "col": "#8a4a2e",
+          "per": 10,
+          "col2": "#a8875a"
+        },
+        "dried_quina": {
+          "form": "sack",
+          "col": "#bba57c",
+          "per": 8,
+          "col2": "#8a4a2e"
+        },
+        "quina_extract": {
+          "form": "jar",
+          "col": "#6a3a2a",
+          "per": 4
+        },
+        "gold_dust": {
+          "form": "pouch",
+          "col": "#c9a23a",
+          "per": 2
+        },
+        "gold_bar": {
+          "form": "bar",
+          "col": "#d9b23a",
+          "per": 2
+        },
+        "gold_coin": {
+          "form": "coin",
+          "col": "#e0c050",
+          "per": 2
+        },
+        "iron_ore": {
+          "form": "heap",
+          "col": "#7a4a32",
+          "per": 12
+        },
+        "iron_ingots": {
+          "form": "bar",
+          "col": "#5a5d60",
+          "per": 6
+        },
+        "tools": {
+          "form": "crate",
+          "col": "#8f6a44",
+          "per": 6,
+          "col2": "#4f5255"
+        },
+        "timber_log": {
+          "form": "logs",
+          "col": "#7a5232",
+          "per": 8
+        },
+        "cut_timber": {
+          "form": "planks",
+          "col": "#c09a68",
+          "per": 8
+        },
+        "clay": {
+          "form": "heap",
+          "col": "#c9b89a",
+          "per": 12
+        },
+        "fired_brick": {
+          "form": "bricks",
+          "col": "#b0603c",
+          "per": 20
+        },
+        "piedra": {
+          "form": "blocks",
+          "col": "#b8b1a4",
+          "per": 12
+        },
+        "cal": {
+          "form": "sack",
+          "col": "#f2f0ea",
+          "per": 10,
+          "col2": "#f2f0ea"
+        },
+        "teja": {
+          "form": "tiles",
+          "col": "#b0603c",
+          "per": 20
+        },
+        "fine_linen": {
+          "form": "bolt",
+          "col": "#f3efe4",
+          "per": 6
+        },
+        "wine_cask": {
+          "form": "cask",
+          "col": "#6a3a2a",
+          "per": 6
+        },
+        "paper_bundle": {
+          "form": "crate",
+          "col": "#d9cfb4",
+          "per": 6,
+          "col2": "#a8875a"
+        },
+        "water": {
+          "form": "jar",
+          "col": "#a9542f",
+          "per": 15
+        }
+      },
+      "default_good": {
+        "form": "crate",
+        "col": "#8f6a44",
+        "per": 8
+      },
+      "fields": {
+        "textiles": {
+          "crop": "#4f7a3a",
+          "fruit": "#f4f1e8",
+          "h": 0.55
+        },
+        "spirits": {
+          "crop": "#7fa34a",
+          "h": 0.9
+        },
+        "tobacco": {
+          "crop": "#4f7a2e",
+          "h": 0.5
+        },
+        "cacao": {
+          "crop": "#3f6a2e",
+          "fruit": "#b8642a",
+          "h": 0.8
+        },
+        "grain": {
+          "crop": "#a89a4a",
+          "fruit": "#d9b84a",
+          "h": 0.7
+        },
+        "indigo": {
+          "crop": "#3f5a2a",
+          "h": 0.45
+        },
+        "quina": {
+          "crop": "#2f5a2a",
+          "h": 0.9
+        },
+        "default": {
+          "crop": "#5a7a3a",
+          "h": 0.4
+        }
+      },
+      "light": {
+        "sun_dir": [
+          -0.6,
+          0.95,
+          0.8
+        ],
+        "sky": "#f3e4c6",
+        "ground": "#6a5440",
+        "note": "Warm, low from the left, as the rooms concepts (studio QA 2026-12-21: the light warm and low from the left)."
+      },
+      "roller": "#a8845a"
     }
   },
   "people": {
