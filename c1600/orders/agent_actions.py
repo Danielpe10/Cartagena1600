@@ -2862,6 +2862,8 @@ def _take(sim: Any, debtor: Any, value: float, to: Optional[Any]) -> Tuple[float
         if q <= 0:
             continue
         inv[good] = have - q
+        from c1600.buildings.base import note_out
+        note_out(debtor, good, q)                 # left its store, not by a sale (Building.sell_cap)
         if to is not None:
             to.inventory[good] = float(to.inventory.get(good, 0.0) or 0.0) + q
         goods[good] = goods.get(good, 0.0) + q

@@ -315,8 +315,10 @@ class Building:
         out, while more of its own output is unsold than STAFF_SELL_STOCK_TURNS turns of it.
           * What goes out: what the house sold of the good last turn (sold_last_turn: the town, the wholesale buyers,
             the fleet, the shops) and what left its store otherwise (note_out, kept as the house's _out_last: the royal
-            depot, the wall, its own building works, private deals, a player's contracts, its own works' inputs).
-            Flows, not the change in its stock, which its purchases also move (QA 2026-12-21, F1 and round 2, F1).
+            depot, the wall, its own building works, private deals, a player's contracts, its own works' inputs and
+            the tools they wear out, what is taken from it as a debtor). Not counted: what a bodega seizes and what
+            decays, which nobody asked for (QA round 3). Flows, not the change in its stock, which its purchases also
+            move (QA 2026-12-21, F1 and round 2, F1).
           * Its own unsold output: what it made less what went out, run over the turns, never below nothing and never
             more than the house holds of the good in its store and the bodegas (owner.stored, E68: what a full store
             sends there is not sold). So stock the house bought is not counted (round 2, F5).
@@ -445,6 +447,7 @@ class Building:
                 tools_held,
             )
             self.inventory["tools"] = max(0.0, tools_held - consumed)
+            note_out(self.owner, "tools", consumed)     # used up by its house's works (Building.sell_cap)
             tools_held = max(0.0, tools_held - consumed)
 
         # Linear bonus: 0 tools → no bonus; SATURATION → full bonus.

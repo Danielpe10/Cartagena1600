@@ -105,7 +105,15 @@ def test_off_the_rule_keeps_the_target(monkeypatch):
     assert _turn(ws, fin, made=100, sold=40, left=60) == 30
 
 
-def test_note_out_adds_up_and_the_house_keeps_last_turns(monkeypatch):
+def test_the_unsold_is_carried_from_turn_to_turn(monkeypatch):
+    """QA round 3: a stock left over is still unsold the next turn, though that turn sold all it made."""
+    _e, ws, fin = _workshop(monkeypatch)
+    assert _turn(ws, fin, made=100, sold=40, left=60) == 8              # 60 unsold
+    assert _turn(ws, fin, made=100, sold=100, left=60) == 12            # still 60: 58 out a turn, 58 - 2/8 at 5 a hand
+    assert ws._unsold == pytest.approx(60)
+
+
+def test_note_out_adds_up():
     house = SimpleNamespace()
     note_out(house, "teja", 5)
     note_out(house, "teja", 2.5)
@@ -113,12 +121,115 @@ def test_note_out_adds_up_and_the_house_keeps_last_turns(monkeypatch):
     assert house.out_this_turn == {"teja": 7.5}
 
 
-def test_the_brick_works_deliveries_are_counted(monkeypatch):
-    """QA round 2, F1: on the 1586 start the brick works send most of their brick to the royal depot and the wall."""
-    monkeypatch.setattr(config, "START_1586_THIRDS", True)
+def test_the_house_keeps_last_turns_at_its_turn(monkeypatch):
+    """QA round 3: what left this turn is read at the next hiring (Casa.decide_turn rolls it before the works hire)."""
+    e = SimEngine(seed=1700, verbose=False)
+    house = next(a for a in e.agents if getattr(a, "buildings", None))
+    house.out_this_turn = {"_probe": 5.0}
+    house.decide_turn(e.market, e.town)
+    assert house._out_last.get("_probe") == 5.0 and "_probe" not in house.out_this_turn
+
+
+# -- QA round 3: each path that takes goods with no sale record notes what it took (buildings.base.note_out) --
+
+def _goes_out(house, goods, act):
+    """Run `act` from a clean slate; {good: (what left the house's store, what it noted)}."""
+    house.out_this_turn = {}
+    before = {g: float(house.inventory.get(g, 0.0)) for g in goods}
+    act()
+    return {g: (before[g] - float(house.inventory.get(g, 0.0)), float(house.out_this_turn.get(g, 0.0))) for g in goods}
+
+
+def _all_out(moved):
+    assert moved and all(gone > 0 for gone, _ in moved.values()), moved
+    for g, (gone, noted) in moved.items():
+        assert noted == pytest.approx(gone), (g, gone, noted)
+
+
+def _sole_holder(e, good, keep=()):
+    """A house with works that does not use `good`, the only one holding it."""
+    from c1600.sim.resources import building_inputs
+    for a in e.agents:
+        a.inventory[good] = 0.0
+    house = next(a for a in e.agents if getattr(a, "buildings", None) and a.name not in keep
+                 and not any(good in building_inputs(b) for b in a.buildings))
+    house.inventory[good] = 20.0
+    return house
+
+
+def test_the_royal_depot(monkeypatch):
+    e = SimEngine(seed=1700, verbose=False)
+    e.governor.treasury = 100_000.0
+    good = next(iter(config.TOWN_DEPOT_GOODS))
+    e.town.endowment[good] = 0.0
+    house = _sole_holder(e, good)
+    _all_out(_goes_out(house, [good], lambda: e._royal_depot_buys(e.turn, {"events": []})))
+
+
+def test_the_wall():
+    from c1600.systems import muralla
+    e = SimEngine(seed=1700, verbose=False)
+    e.governor.treasury = 100_000.0
+    m = e.muralla
+    m.crown = m.crown or muralla.Crown(e.governor)
+    m.crown.open_works = [{"needs": {"fired_brick": 1000.0}}]
+    house = _sole_holder(e, "fired_brick")
+    _all_out(_goes_out(house, ["fired_brick"], lambda: m._crown_buys(e, e.turn, [])))
+
+
+def test_its_own_building_works():
+    from c1600.systems import obras
+    e = SimEngine(seed=1700, verbose=False)
+    house = next(a for a in e.agents if getattr(a, "buildings", None))
+    b = house.buildings[0]
+    w = e.obras.open(house, b, "repair", obras.material_of(b), e.turn)
+    for g in w["needs"]:
+        house.inventory[g] = 1000.0
+    _all_out(_goes_out(house, list(w["needs"]), lambda: e.obras.advance(e, e.turn, {"events": []})))
+
+
+def test_a_private_deal():
+    from c1600.orders import agent_actions as aa
+    e = SimEngine(seed=1700, verbose=False)
+    seller = _sole_holder(e, "fired_brick")
+    buyer = next(a for a in e.agents if a is not seller and float(getattr(a, "gold", 0.0) or 0.0) > 1000)
+    price = e.market.get_price("fired_brick")                          # far from it, the deal is refused
+    deal = {"from": seller.name, "to": buyer.name, "terms": {"verb": "SELL", "good": "fired_brick", "qty": 10, "price": price}}
+    _all_out(_goes_out(seller, ["fired_brick"], lambda: aa._execute_terms(e, deal, e.turn, lambda g: g)))
+
+
+def test_a_players_contract():
+    e = SimEngine(seed=1700, verbose=False)
+    e.add_player("Don Diego", "comerciante")
+    e.player.gold = 50_000.0
+    house = _sole_holder(e, "fired_brick")
+    e.player.contracts = [{"agent_id": house.id, "good": "fired_brick", "qty_per_turn": 10.0, "max_price": 1000.0, "active": True}]
+    _all_out(_goes_out(house, ["fired_brick"], lambda: e._execute_contracts(e.turn)))
+
+
+def test_what_a_debtor_gives_up():
+    from c1600.orders import agent_actions as aa
+    e = SimEngine(seed=1700, verbose=False)
+    debtor = _sole_holder(e, "fired_brick")
+    debtor.gold = 0.0
+    debtor.inventory = {"fired_brick": 20.0}
+    _all_out(_goes_out(debtor, ["fired_brick"], lambda: aa._take(e, debtor, 10.0, None)))
+
+
+@pytest.mark.parametrize("kind", ["mills", "workshops"])
+def test_the_inputs_its_works_use(kind):
+    from c1600.sim.resources import RECIPES
     e = SimEngine(seed=1700, scenario="cartagena_1600", verbose=False)
-    out = 0.0
-    for _ in range(30):
-        e.run_turn()
-        out += sum(float((getattr(a, "_out_last", None) or {}).get("fired_brick", 0.0)) for a in e.agents)
-    assert out > 0
+    b = next(x for a in e.agents for x in getattr(a, kind, []) or [])
+    made = b.chain.intermediate if kind == "mills" else b.chain.finished
+    used = b.chain.raw if kind == "mills" else b.chain.intermediate
+    b.workers = 2 * int(RECIPES[made]["workers"])
+    b.inventory[used] = 1000.0
+    _all_out(_goes_out(b.owner, [used], b.produce))
+
+
+def test_the_tools_its_works_wear_out():
+    e = SimEngine(seed=1700, scenario="cartagena_1600", verbose=False)
+    b = next(x for a in e.agents for x in getattr(a, "mills", []) or [])
+    b.inventory["tools"] = 3.0
+    _all_out(_goes_out(b.owner, ["tools"], lambda: b.tools_efficiency(5)))
