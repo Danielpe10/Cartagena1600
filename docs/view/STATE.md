@@ -8,7 +8,7 @@
 
 | Folder | What it owns |
 |---|---|
-| `c1600/server/` | `play_server.py` (the Flask app, the game page `GAME_HTML`, the player's routes), `spectate.py` (the spectator routes, homes and errands), `run_record.py` (a run's record in `logs/runs/`), `replay.py` (a recorded run served with no simulation), `export_html.py` |
+| `c1600/server/` | `play_server.py` (the Flask app, the values the game page is filled with, the player's routes; the page is `static/game.html`), `spectate.py` (the spectator routes, homes and errands), `run_record.py` (a run's record in `logs/runs/`), `replay.py` (a recorded run served with no simulation), `export_html.py` |
 | `c1600/map/` | The 80 by 48 city (`city_map.py`), the real plan map (`real_map.py`, `plan_lots.py`, `maps.py`), the 1586 layer (`ashes_layer.py`, `ashes_view.py`) |
 | `static/` | The isometric page `spectate.html`; the 3D page `vista3d.html` and `vista3d/main.js`; Three.js r187 in `vendor/three/`; sprites and `buildings.json`; sound (`music.js`, `ambience.js`, `sfx/`, `music/`); the seat's `seat.js` |
 | `studio/` | The rules (`README.md`), the city's look (`world.json`), the 3D look (`voxels.json`), the plan maps (`maps/`), the reviewer (`crew/qc.md`), `guides/` |
@@ -30,7 +30,7 @@ Rules that hold:
 - The views only read the simulation. They change nothing except by asking for the next turn (`studio/README.md`, "Hard rules").
 - The simulation does not use the map (`studio/README.md`, log of 2026-12-02). `city_map.py` stays 80 by 48; the picture is widened through `studio/world.json`. `c1600.map` and `c1600.server` are the top layer, "view" (`c1600/__init__.py`).
 - The city's look is data in `studio/world.json`, the art's look in `tools/art/style.json`, the 3D look in `studio/voxels.json`. Scripts write `voxels.json` whole (`docs/view/VISTA_PLAN.md`, rule 7).
-- `GAME_HTML` in `play_server.py` is an f-string: JS braces are doubled. New front-end work goes in `static/`.
+- The game page is `static/game.html` since 2026-12-21, plain HTML and JavaScript with single braces; `play_server.py` fills its `@@NAME@@` markers at import (`c1600/server/CLAUDE.md`). Before, it was an f-string in `play_server.py` with every brace doubled.
 - Large edits to `play_server.py` have truncated it before. Make small edits and check that the file still parses.
 - The gates of `tools/art/art.py`: nothing is generated from an unapproved parent (`emit` refuses); a sheet is recorded, packed and checked (object count, nothing cut off, a flat magenta frame), then approved by Daniel; `publish` copies only approved sheets (`studio/README.md`, "Gates").
 - Looks are approved only by Daniel, from a live look. Review agents report and never fix (`docs/view/VISTA_PLAN.md`, rules 8 to 10).

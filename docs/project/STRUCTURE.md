@@ -94,7 +94,7 @@ tools/  tests/  static/  studio/  docs/  crew/  .claude/
 ## Phase 2 — after the MVP
 
 - Step 2 of `FOUNDATION_PLAN.md` (the system registry) fills `c1600/systems/` one system at a time; saves become JSON.
-- `play_server.py`'s page leaves the f-string for `static/`; the player API becomes its own module under `server/`.
+- `play_server.py`'s page leaves the f-string for `static/` (done 2026-12-21: `static/game.html`); the player API becomes its own module under `server/`.
 - The long documents split as `docs/README.md` proposes (for example `AGENTS_AND_WORLD.md`'s dated log).
 
 ## Known after the move (QA, 2026-12-05)

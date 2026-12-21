@@ -1618,79 +1618,28 @@
       "engine._use_counters",
       "ledger.begin_turn",
       "engine.money_stock",
-      "people.ensure",
-      "engine._age_the_people",
-      "people.resolve_probanzas",
-      "engine._draw_characters",
-      "gremios.sweep",
-      "petitions.sweep",
-      "messages.sweep",
-      "intel.reveal",
-      "town.depot_cap",
-      "market.get_price",
-      "town.depot_receive",
-      "governor.health_check",
-      "governor.receive_situado",
-      "town.crown_pay",
-      "governor.act",
-      "engine._fleet_people",
-      "town.regenerate",
-      "town.apply_labour_modifier",
-      "world.reset_deliveries",
-      "world.nudge_external_prices",
-      "world.snapshot",
-      "market.post_sell_order",
-      "engine._process_bodega_deposits",
-      "engine._deliver_pending_imports",
-      "player.tick",
-      "engine._execute_contracts",
-      "engine._execute_routes",
-      "market.clear",
-      "town.fleet_spent",
-      "engine._market_offices",
-      "gremios.settle",
-      "market.crown_purchases",
-      "fleet_manager.clear_attack_logs",
-      "fleet_manager.sync_all",
-      "market.post_import_sell_order",
-      "engine._pirate_attacks",
-      "engine._merchant_import_step",
-      "engine._bodega_restock_step",
-      "engine._assign_charter_cargo",
+      "engine._open_the_turn",
+      "engine._royal_depot_buys",
+      "engine._governor_acts",
+      "engine._world_events",
+      "engine._town_regenerates",
+      "engine._houses_decide",
+      "engine._bodega_paper_needed",
+      "engine._market_clears",
+      "engine._after_the_market",
+      "engine._merchants_sail",
+      "engine._import_orders",
       "town.update_happiness",
-      "governor.fund_treasury",
-      "town.pay_crown_sales",
-      "engine._owner_draws",
-      "town.allocate_strata_income",
-      "ledger.take_pending",
-      "engine._gold_recirculation_step",
-      "engine._credit_step",
-      "engine._was_bankrupt",
-      "engine._respawn_dead_chains",
-      "town.record_tax_turn",
-      "engine._city_growth_check",
-      "engine._tick_player_ships",
-      "player.building_income",
-      "player.post_market_tick",
-      "market.price_snapshot",
-      "town.snapshot",
-      "governor.snapshot",
-      "obras.snapshot",
-      "fleet_manager.snapshot",
-      "gremios.snapshot",
-      "petitions.snapshot",
-      "messages.snapshot",
-      "people.snapshot",
-      "politics.snapshot",
-      "cabildo.absorb",
-      "cabildo.snapshot",
-      "residencia.absorb",
-      "residencia.snapshot",
-      "intel.snapshot",
-      "relations.absorb",
-      "relations.snapshot",
-      "engine._count_laurels",
-      "ledger.snapshot",
+      "engine._slums_and_sickness",
+      "engine._fund_the_treasury",
+      "engine._pay_workers",
+      "engine._strata_income",
+      "engine._storage_and_bodega_fees",
+      "engine._reinvest_and_lend",
+      "engine._recoveries_and_failures",
+      "engine._end_of_turn",
+      "engine._player_settles",
+      "engine._snapshots",
       "engine._print_turn"
     ]
   },
@@ -1768,45 +1717,45 @@
         ]
       },
       "depot": {
-        "set_in": "engine.run_turn",
+        "set_in": "engine._royal_depot_buys",
         "from": []
       },
       "world": {
-        "set_in": "engine.run_turn",
+        "set_in": "engine._houses_decide",
         "from": [
           "world"
         ]
       },
       "tariff_revenue": {
-        "set_in": "engine.run_turn",
+        "set_in": "engine._snapshots",
         "from": [
           "market"
         ]
       },
       "exports_by_good": {
-        "set_in": "engine.run_turn",
+        "set_in": "engine._snapshots",
         "from": []
       },
       "city": {
-        "set_in": "engine.run_turn",
+        "set_in": "engine._snapshots",
         "from": [
           "agents"
         ]
       },
       "works": {
-        "set_in": "engine.run_turn",
+        "set_in": "engine._snapshots",
         "from": [
           "obras"
         ]
       },
       "fleets": {
-        "set_in": "engine.run_turn",
+        "set_in": "engine._snapshots",
         "from": [
           "fleet_manager"
         ]
       },
       "pending_imports": {
-        "set_in": "engine.run_turn",
+        "set_in": "engine._snapshots",
         "from": [
           "_pending_imports",
           "agents",
@@ -1814,78 +1763,78 @@
         ]
       },
       "bodega_import_queue": {
-        "set_in": "engine.run_turn",
+        "set_in": "engine._snapshots",
         "from": [
           "bodega_import_queue"
         ]
       },
       "gremios": {
-        "set_in": "engine.run_turn",
+        "set_in": "engine._snapshots",
         "from": [
           "gremios"
         ]
       },
       "petitions": {
-        "set_in": "engine.run_turn",
+        "set_in": "engine._snapshots",
         "from": [
           "petitions"
         ]
       },
       "messages": {
-        "set_in": "engine.run_turn",
+        "set_in": "engine._snapshots",
         "from": [
           "messages"
         ]
       },
       "people": {
-        "set_in": "engine.run_turn",
+        "set_in": "engine._snapshots",
         "from": [
           "people"
         ]
       },
       "politics": {
-        "set_in": "engine.run_turn",
+        "set_in": "engine._snapshots",
         "from": [
           "politics",
           "petitions"
         ]
       },
       "cabildo": {
-        "set_in": "engine.run_turn",
+        "set_in": "engine._snapshots",
         "from": [
           "cabildo"
         ]
       },
       "residencia": {
-        "set_in": "engine.run_turn",
+        "set_in": "engine._snapshots",
         "from": [
           "residencia"
         ]
       },
       "intel": {
-        "set_in": "engine.run_turn",
+        "set_in": "engine._snapshots",
         "from": [
           "intel"
         ]
       },
       "relations": {
-        "set_in": "engine.run_turn",
+        "set_in": "engine._snapshots",
         "from": [
           "relations"
         ]
       },
       "laurels": {
-        "set_in": "engine.run_turn",
+        "set_in": "engine._snapshots",
         "from": []
       },
       "chronicle": {
-        "set_in": "engine.run_turn",
+        "set_in": "engine._snapshots",
         "from": [
           "log"
         ]
       },
       "flows": {
-        "set_in": "engine.run_turn",
+        "set_in": "engine._snapshots",
         "from": [
           "ledger"
         ]

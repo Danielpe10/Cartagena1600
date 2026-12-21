@@ -75,7 +75,7 @@ Switches are in `c1600/sim/config.py` unless named; each default below was read 
 
 | System | Switch, numbers | Where |
 |---|---|---|
-| The slum sickness: only above 20% of the town in slums; its chance each turn falls with the Governor's sanitation (15% at none, 0.1% at the most); 3 to 8 turns, 15% of the labour pool away. No one dies of it | no switch; `DISEASE_RISK_*`, `DISEASE_DURATION_*`, `DISEASE_WORKER_PENALTY` | engine step 10a-bis; `town.py` |
+| The slum sickness: only above 20% of the town in slums; its chance each turn falls with the Governor's sanitation (15% at none, 0.1% at the most); 3 to 8 turns, 15% of the labour pool away. No one dies of it | no switch; `DISEASE_RISK_*`, `DISEASE_DURATION_*`, `DISEASE_WORKER_PENALTY` | `engine._slums_and_sickness` (step 10a-bis); `town.py` |
 | Yellow fever: a world event (weight 0.05), and a fleet's landing may bring it (0.15, more with crowding); half the labour pool for 3 turns | no switch; `FLEET_FEVER_CHANCE` | `c1600/sim/events.py` |
 | The Governor's sanitation: lowers the sickness's chance, up to 20% more labour, slower slum decay. His lever alone | no switch; `GOV_SANITATION_*`, `SLUM_DECAY_*` | `governor.py` |
 | The families' deaths: a yearly roll by age, three times as likely while an event with "Fever" in its name is active | no switch; `MORTALITY_BY_AGE`, `MORTALITY_FEVER_MULT` | `people.py`; `engine._age_the_people` |
@@ -123,7 +123,7 @@ No one document orders all of these. Items 1 and 2 come from the newest journal 
 3. **Needs, N5 and N6** (N3 and N4 built 2026-12-21, the switch off): needs in the log and briefing, then retire the old tables and tune (`docs/core/NEEDS_DESIGN.md` §5).
 4. **Left from the 2026-12-10 list:** grain, staples by sea, investment of idle profit. The tasa and the obligado on that list are built (`docs/archive/HANDOFF_2026-12-10_economy.md` §5).
 5. **The licence pieces not built** (`docs/project/DECISIONS.md` E38).
-6. **After the MVP, not scheduled:** cut `run_turn` into named phases, one at a time, with the golden run unchanged after each (`docs/project/PARTITION_PLAN.md`, phase 5).
+6. **Cut `run_turn` into named phases**, a few at a time, each a pure move proved by `tools/turn_fingerprint.py` (ruling C20). Started 2026-12-21 (`docs/project/PARTITION_PLAN.md`, phase 5).
 
 ## Read for a task
 
@@ -152,6 +152,7 @@ No one document orders all of these. Items 1 and 2 come from the newest journal 
 | `python tools/golden.py` | Compare a fresh run with `tests/golden/rule_city.json`; `--update "why"` when the change is meant |
 | `python tools/econ_scorecard.py --label <name> --write` | Score a change: six seeds, 200 turns, 1586 start, `cartagena_1600`, written to `scriptoutputs/eval_econ_<name>.md` (kept in git). `--set NAME=False` gives the baseline with a switch off |
 | `python tools/econ_ledger.py [turns] [seed] [NAME=value]` | Trace every write to gold by call site; a site whose net is not zero makes or destroys money |
+| `python tools/turn_fingerprint.py --write before` / `--compare before` | Prove a change to the engine is a pure move: every turn log and saved world of nine worlds hashed before and after (ruling C20) |
 | `python tools/failure_probe.py --pin-rain` | Put each failure's money down to the function that moved it; `--pin-rain` gives two runs the same rains |
 | `tools/water_probe.py`, `tools/censo_probe.py`, `tools/staples_probe.py` | Probes of one system each, named in the journal's entries |
 | `c16-qa` | Review a core branch before its pull request is marked ready; hand it the claims to break. Who else to call: `docs/project/CREW.md` |

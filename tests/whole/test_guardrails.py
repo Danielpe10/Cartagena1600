@@ -54,14 +54,14 @@ def test_holy_office_no_longer_fines_price_fixing():                       # F1
 
 
 def test_retired_enslaved_gauge():                                           # F3
-    for page in ("c1600/server/export_html.py", "c1600/server/play_server.py"):
+    for page in ("c1600/server/export_html.py", "c1600/server/play_server.py", "static/game.html"):
         src = open(os.path.join(ROOT, page), encoding="utf-8").read()
         assert "Palenque" not in src and "_esc_" not in src and "escCalma" not in src, page
         assert "Fuerza Cautiva" not in src and "BENKOS" not in src, page
 
 
 def test_no_gauge_or_rule_is_made_of_people_off_the_payroll():               # E10
-    for page in ("c1600/server/export_html.py", "c1600/server/play_server.py"):
+    for page in ("c1600/server/export_html.py", "c1600/server/play_server.py", "static/game.html"):
         src = open(os.path.join(ROOT, page), encoding="utf-8").read()
         assert "trabCalma" not in src and "_trab_calma" not in src, page
         assert "Desempleo" not in src and "sin trabajo" not in src, page
@@ -78,11 +78,13 @@ def test_governors_are_fictional():                                          # F
 
 def test_run_turn_is_no_longer_than_before_the_contracts_slice():           # K10; QA 2026-12-04, finding 9
     """New work goes into its module (obras, muralla, town), not into engine.run_turn: it may not
-    grow past its length at 48a3ef4, 1,016 lines counted by the parser."""
+    grow past its length at 48a3ef4, 1,016 lines counted by the parser. Phase 5 of PARTITION_PLAN.md cuts it into
+    named methods, and the bound follows each cut down (2026-12-21: 844, then 91). A new step is one call here and a
+    method below it; raise the bound by its line in the same pull request."""
     import ast
     src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "c1600/sim/engine.py"), encoding="utf-8").read()
     fn = next(n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name == "run_turn")
-    assert fn.end_lineno - fn.lineno + 1 <= 1016
+    assert fn.end_lineno - fn.lineno + 1 <= 91
 
 
 def test_code_names_the_branch_of_a_document_it_cites_from_another_branch():   # definitions note 10, 2026-12-04

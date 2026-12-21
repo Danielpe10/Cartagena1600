@@ -49,7 +49,7 @@ These are the right instruments. Steps 0-6 put them to work.
 | 6 | **No backlog** | The repository has no issues. `studio/README.md` is 783 lines and changed in 60 commits; `AGENT_SYSTEM_DESIGN.md` has a header that still says "nothing built" | A session must read hundreds of lines to learn what to do next, and two sessions can pick the same thing |
 | 7 | **Cost per decision** | `docs/agents/TOKEN_ECONOMY.md`: 94% of paid decisions were HOLD; T2-T7 are open | The cast cannot grow past three |
 
-Two smaller things, for the same reason as gap 1: `export_html.build_html` is one function of 2,418 lines and `c1600/server/play_server.py` is 5,734 lines with the page as an f-string. They are stable today. Leave them until something has to change there.
+Two smaller things, for the same reason as gap 1: `export_html.build_html` is one function of 2,418 lines and `c1600/server/play_server.py` is 5,734 lines with the page as an f-string. They are stable today. Leave them until something has to change there. *2026-12-21: the page moved to `static/game.html` (`PARTITION_PLAN.md`, phase 5); `play_server.py` is about 870 lines.*
 
 ---
 
