@@ -108,24 +108,38 @@ def price_index(need: str, market: Any, allowed: Optional[set] = None,
 def usual_spend(town: Any, cls: str) -> float:
     """What a class's residents spend on their needs in a usual turn: NEEDS_AMOUNT at their headcount,
     at base prices (no prices, no events, no fleet)."""
-    size = {"poor": config.STRATA_POOR_SHARE, "middle": config.STRATA_MIDDLE_SHARE,
-            "high": config.STRATA_HIGH_SHARE}[cls] * config.DEMAND_SCALE_POP
-    k = town.population * town.strata_fracs.get(cls, 0.0) / max(1e-9, size)
-    return sum(config.NEEDS_AMOUNT.get(cls, {}).values()) * k
+    return sum(config.NEEDS_AMOUNT.get(cls, {}).values()) * residents_ratio(town, cls)
+
+
+def reserve(town: Any, cls: str) -> float:
+    """What a class keeps before it asks for more: NEEDS_WEALTH_COVER turns of its usual spending, or
+    the money promotion to the class above reads (Town.promotion_reserve), whichever is more. So a
+    class saves to rise as it does today, and spends what it holds beyond (QA, N4: spending it all
+    stopped the middle rising to the high)."""
+    keep = usual_spend(town, cls) * float(config.NEEDS_WEALTH_COVER)
+    rise = getattr(town, "promotion_reserve", None)
+    return max(keep, rise(cls) if rise else 0.0)
 
 
 def wealth(town: Any, cls: str) -> float:
     """N4: how much more a class with money asks of its needs that are not basic. Its residents' money
-    (the fleet's stake left out) over NEEDS_WEALTH_COVER turns of its usual spending, to the power
-    NEEDS_WEALTH_POWER, between 1 and NEEDS_WEALTH_MAX."""
+    (the fleet's stake left out) over its reserve, to the power NEEDS_WEALTH_POWER, between 1 and
+    NEEDS_WEALTH_MAX."""
     gold = getattr(town, "strata_gold", None)
     if not gold:
         return 1.0
     own = gold.get(cls, 0.0) - (getattr(town, "fleet_stake", None) or {}).get(cls, 0.0)
-    usual = usual_spend(town, cls) * float(config.NEEDS_WEALTH_COVER)
-    if own <= usual or usual <= 0:
+    keep = reserve(town, cls)
+    if own <= keep or keep <= 0:
         return 1.0
-    return min(float(config.NEEDS_WEALTH_MAX), (own / usual) ** float(config.NEEDS_WEALTH_POWER))
+    return min(float(config.NEEDS_WEALTH_MAX), (own / keep) ** float(config.NEEDS_WEALTH_POWER))
+
+
+def residents_ratio(town: Any, cls: str) -> float:
+    """The class's residents against its usual size (headcount_ratio without the fleet's people)."""
+    size = {"poor": config.STRATA_POOR_SHARE, "middle": config.STRATA_MIDDLE_SHARE,
+            "high": config.STRATA_HIGH_SHARE}[cls] * config.DEMAND_SCALE_POP
+    return town.population * town.strata_fracs.get(cls, 0.0) / max(1e-9, size)
 
 
 def asked(town: Any, market: Any = None, demand_mult: float = 1.0,
@@ -133,7 +147,8 @@ def asked(town: Any, market: Any = None, demand_mult: float = 1.0,
     """{class: {need: value at base prices}} the needs ask this turn: the class's amount, by
     its headcount, by the turn's events (demand_mult, as today's demand: Holy Week, the fleet),
     by the need's elasticity against its price index (the prices of the mix the class buys),
-    and, for a need that is not basic, by the class's money (wealth, N4).
+    and, for a need that is not basic, by the residents' money (wealth, N4; the fleet's people
+    spend their own stake and ask what they ask).
     A need with no good in the era asks nothing. Basic food keeps a floor (NEEDS_FLOOR; today's
     staples keep 0.15 to 0.30 of their base). mixes, if given, is filled with each need's mix."""
     allowed = getattr(town, "allowed_goods", None)
@@ -141,12 +156,12 @@ def asked(town: Any, market: Any = None, demand_mult: float = 1.0,
     basic = set(config.NEEDS_BASIC)
     for c in CLASSES:
         k = headcount_ratio(town, c) * demand_mult
-        rich = wealth(town, c)
+        k_rich = k + residents_ratio(town, c) * demand_mult * (wealth(town, c) - 1.0)
         for n in needs_of(c):
             shares = mix(c, n, market, allowed, avail)
             if not shares:
                 continue
-            base = config.NEEDS_AMOUNT[c][n] * k * (1.0 if n in basic else rich)
+            base = config.NEEDS_AMOUNT[c][n] * (k if n in basic else k_rich)
             idx = price_index(n, market, allowed, shares)
             v = base * (max(1e-9, idx) ** float(config.NEEDS[n]["elasticity"]))
             out[c][n] = round(max(base * float(config.NEEDS_FLOOR.get(n, 0.0)), v), 2)

@@ -473,7 +473,7 @@ class Town:
             if pop_from < 1:
                 continue
             own = max(0.0, self.strata_gold[from_s] - stake.get(from_s, 0.0))
-            mark = max(1.0, caps[from_s]) / max(1.0, usual[from_s] * config.DEMAND_SCALE_POP)
+            mark = self._promote_mark(from_s)
             pool_fullness = (own / pop_from) / mark
             if pool_fullness >= config.STRATA_PROMOTE_FULLNESS:
                 self._strata_at_cap_turns[from_s] += 1
@@ -517,6 +517,22 @@ class Town:
         # Store last promotion events for engine logging
         self._last_promotions: List[str] = promotions
         return round(overflow_total, 2)
+
+    @staticmethod
+    def _promote_mark(cls: str) -> float:
+        """The money per head of a class's savings cap at the town's usual size (promotion reads it)."""
+        cap = {"poor": config.STRATA_SAVINGS_CAP_POOR, "middle": config.STRATA_SAVINGS_CAP_MIDDLE,
+               "high": config.STRATA_SAVINGS_CAP_HIGH}[cls]
+        usual = {"poor": config.STRATA_POOR_SHARE, "middle": config.STRATA_MIDDLE_SHARE,
+                 "high": config.STRATA_HIGH_SHARE}[cls]
+        return max(1.0, cap) / max(1.0, usual * config.DEMAND_SCALE_POP)
+
+    def promotion_reserve(self, cls: str) -> float:
+        """The money a class's residents must hold for some of them to rise to the class above
+        (STRATA_PROMOTE_FULLNESS of the cap's money per head, for each of them); 0 for the high."""
+        if cls == "high":
+            return 0.0
+        return float(config.STRATA_PROMOTE_FULLNESS) * self._promote_mark(cls) * self.population * self.strata_fracs.get(cls, 0.0)
 
     def deduct_consumer_spend(self, total_spent: float) -> None:
         """

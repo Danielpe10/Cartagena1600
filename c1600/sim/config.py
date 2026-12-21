@@ -669,10 +669,11 @@ NEEDS_BASIC: tuple = ("water", "basic_food", "simple_clothing")
 NEEDS_GROWTH_MET: float = 0.65     # the bar contentment has today (GROWTH_HAPPINESS_THRESHOLD)
 NEEDS_LEAVE_MET:  float = 0.40
 # Step N4 (NEEDS_DESIGN.md §4 step 1; Daniel, 2026-12-10, answer 2: "a class with money asks for more").
-# A class whose residents hold more than NEEDS_WEALTH_COVER turns of their usual spending (NEEDS_AMOUNT at
-# their headcount, at base prices) asks more of each need that is not basic: by (cover / NEEDS_WEALTH_COVER)
-# ** NEEDS_WEALTH_POWER, at most NEEDS_WEALTH_MAX. Upward only: a class short of money asks what it asks
-# today, and its purse decides what it gets. First figures.
+# A class keeps a reserve: NEEDS_WEALTH_COVER turns of its residents' usual spending (NEEDS_AMOUNT at their
+# headcount, at base prices), or the money promotion to the class above reads, whichever is more
+# (needs.reserve). Holding more, its residents ask more of each need that is not basic: by (money /
+# reserve) ** NEEDS_WEALTH_POWER, at most NEEDS_WEALTH_MAX. Upward only: a class short of money asks what
+# it asks today, and its purse decides what it gets. The fleet's people ask what they ask. First figures.
 NEEDS_WEALTH_COVER: float = 4.0
 NEEDS_WEALTH_POWER: float = 0.5
 NEEDS_WEALTH_MAX:   float = 2.0

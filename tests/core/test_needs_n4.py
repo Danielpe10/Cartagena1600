@@ -15,9 +15,9 @@ def _engine(monkeypatch, seed=1700):
     return SimEngine(seed=seed, verbose=False, scenario="cartagena_1600")
 
 
-def _cover(t, c, turns):
-    """Give class c's residents `turns` of its usual spending (the fleet's stake kept apart)."""
-    t.strata_gold[c] = turns * needs.usual_spend(t, c) + t.fleet_stake.get(c, 0.0)
+def _cover(t, c, times):
+    """Give class c's residents `times` its reserve (the fleet's stake kept apart)."""
+    t.strata_gold[c] = times * needs.reserve(t, c) + t.fleet_stake.get(c, 0.0)
 
 
 def test_the_usual_spending_is_the_residents_needs_at_base(monkeypatch):
@@ -29,13 +29,36 @@ def test_the_usual_spending_is_the_residents_needs_at_base(monkeypatch):
     assert needs.usual_spend(t, "middle") == pytest.approx(want)
 
 
+def test_the_reserve_is_turns_of_spending_or_what_promotion_reads(monkeypatch):
+    t = _engine(monkeypatch).town
+    keep = needs.usual_spend(t, "middle") * config.NEEDS_WEALTH_COVER
+    rise = t.promotion_reserve("middle")
+    assert rise > 0 and t.promotion_reserve("high") == 0.0
+    assert needs.reserve(t, "middle") == pytest.approx(max(keep, rise))
+    assert needs.reserve(t, "high") == pytest.approx(needs.usual_spend(t, "high") * config.NEEDS_WEALTH_COVER)
+    monkeypatch.setattr(config, "STRATA_PROMOTE_FULLNESS", 1e6)       # promotion asks more than four turns
+    assert needs.reserve(t, "middle") == pytest.approx(t.promotion_reserve("middle")) and t.promotion_reserve("middle") > keep
+    monkeypatch.setattr(config, "STRATA_PROMOTE_FULLNESS", 1e-6)      # and less
+    assert needs.reserve(t, "middle") == pytest.approx(keep)
+
+
+def test_a_class_holding_what_promotion_reads_still_rises(monkeypatch):
+    """A class does not spend the money that makes some of it rise (QA, N4: spending it stopped promotion)."""
+    e = _engine(monkeypatch)
+    t = e.town
+    monkeypatch.setattr(config, "STRATA_PROMOTE_FULLNESS", 1e3)       # promotion's reserve is the larger
+    t.strata_gold["middle"] = t.promotion_reserve("middle") * 1.0001 + t.fleet_stake.get("middle", 0.0)
+    assert needs.wealth(t, "middle") == pytest.approx(1.0, abs=1e-3)
+    own = t.strata_gold["middle"] - t.fleet_stake.get("middle", 0.0)
+    assert own / (t.population * t.strata_fracs["middle"]) / t._promote_mark("middle") >= config.STRATA_PROMOTE_FULLNESS
+
+
 def test_a_class_with_money_asks_for_more_up_to_a_ceiling(monkeypatch):
     t = _engine(monkeypatch).town
-    cover = float(config.NEEDS_WEALTH_COVER)
-    for turns, want in ((0.0, 1.0), (cover, 1.0), (cover * 2.25, 2.25 ** config.NEEDS_WEALTH_POWER),
-                        (cover * 1e4, config.NEEDS_WEALTH_MAX)):
-        _cover(t, "middle", turns)
-        assert needs.wealth(t, "middle") == pytest.approx(want, rel=1e-6), turns
+    for times, want in ((0.0, 1.0), (1.0, 1.0), (2.25, 2.25 ** config.NEEDS_WEALTH_POWER),
+                        (1e4, config.NEEDS_WEALTH_MAX)):
+        _cover(t, "middle", times)
+        assert needs.wealth(t, "middle") == pytest.approx(want, rel=1e-6), times
     t.strata_gold["middle"] = -50.0                                   # in debt: asks what it asks today
     assert needs.wealth(t, "middle") == 1.0
 
@@ -54,7 +77,7 @@ def test_money_raises_the_needs_that_are_not_basic_and_no_other(monkeypatch):
     for c in needs.CLASSES:
         _cover(t, c, 0.0)
     before = needs.asked(t, e.market)
-    _cover(t, "middle", config.NEEDS_WEALTH_COVER * 1e4)
+    _cover(t, "middle", 1e4)
     after = needs.asked(t, e.market)
     k = config.NEEDS_WEALTH_MAX
     assert set(after["middle"]) == set(before["middle"])
@@ -69,12 +92,27 @@ def test_money_raises_the_needs_that_are_not_basic_and_no_other(monkeypatch):
     assert after["poor"] == before["poor"] and after["high"] == before["high"]
 
 
+def test_the_fleets_people_ask_what_they_ask_whatever_the_residents_hold(monkeypatch):
+    e = _engine(monkeypatch)
+    t = e.town
+    res = needs.residents_ratio(t, "middle")
+    t.consumers = lambda cls: (t.population * t.strata_fracs[cls]) * 2.0   # as many visitors as residents
+    _cover(t, "middle", 0.0)
+    before = needs.asked(t, e.market)["middle"]
+    _cover(t, "middle", 1e4)
+    after = needs.asked(t, e.market)["middle"]
+    k = config.NEEDS_WEALTH_MAX
+    n = "fine_clothing"
+    assert res > 0 and n not in config.NEEDS_BASIC
+    assert after[n] == pytest.approx(before[n] * (1.0 + k) / 2.0, rel=1e-3, abs=0.02)   # only the residents' half
+
+
 def test_a_class_with_money_spends_more_and_the_money_balances(monkeypatch):
     spent = {}
     for ceiling in (1.0, config.NEEDS_WEALTH_MAX):
         monkeypatch.setattr(config, "NEEDS_WEALTH_MAX", ceiling)
         e = _engine(monkeypatch, seed=42)
-        _cover(e.town, "middle", config.NEEDS_WEALTH_COVER * 1e4)
+        _cover(e.town, "middle", 1e4)
         m0 = e.money_stock()
         e.run_turn()
         assert abs(e.money_stock() - m0 - e.ledger.net_outside) < 1e-6
