@@ -3,6 +3,7 @@
 Read `docs/view/STATE.md` first: what is built, open and next in the views. This file holds the rules and contracts of the server. Moved here from the root `CLAUDE.md` on 2026-12-21.
 
 ## Gotchas
+- The run's report (`export_html.build_html`) is one self-contained file, written to disk, not served. Its page is `static/report.html` since 2026-12-21, plain HTML and JavaScript with single braces; `_fill_report` puts in each `@@name@@` the value `build_html` gives it in its `values` table, in one pass. A new value gets a marker there and a line in that table. `tools/turn_fingerprint.py` hashes the report each of its worlds writes, so a move here can be proved too.
 - The game page is `static/game.html`, `game.css` and `game.js` since 2026-12-21, no longer an f-string: its JavaScript has single braces, and all three are served as they are (`/` sends `game.html`). What the page needs from config comes from `/api/game/page-values`: `_PAGE_VALUES` in `play_server.py`, built once at import. A new value gets a key there and a line at the top of `game.js`, which reads the route before the game starts.
 - Large edits to `play_server.py` have truncated the file before: make small targeted replacements and check the file still parses.
 - The server needs `--player "Name"` for player mode; the player is added in the `__main__` block of `play_server.py` (`_sim.add_player`).
@@ -16,7 +17,7 @@ Read `docs/view/STATE.md` first: what is built, open and next in the views. This
 | `spectate.py` | `/spectate`, `/vista3d`, `/api/spectate/{map,state,step,thoughts,voxels,stages,sprite,house/<id>}`; assigns homes and per-turn errands |
 | `run_record.py` | The run's record in `logs/runs/` |
 | `replay.py` | A recorded run in the spectator view, with no simulation |
-| `export_html.py` | The run's `report.html` |
+| `export_html.py` | The run's `report.html`: `build_html` computes the values, the page is `static/report.html` |
 
 ## Contracts
 - `/api/player/inventory` → `{"items": [...], "total_value": N, "standing_sells": [...]}`; the front end reads `d.items`.
