@@ -236,7 +236,7 @@ as long as building heights are read from them (question 5).
 
 1. **Parent approved.** Nothing is generated from an unapproved concept picture; approvals are dated in
    `studio/voxels.json`.
-2. **The look data can be built** (`python tools/voxel/voxel.py check`; run by `tests/test_voxel_kit.py`).
+2. **The look data can be built** (`python tools/voxel/voxel.py check`; run by `tests/view/test_voxel_kit.py`).
 3. **Pictures.** The fixed views render with no page errors on the real map and the standard map
    (`tools/qa/shots3d.py`), before and after.
 4. **Frame time** is read apart, on the graphics chip (`tools/qa/fps3d.mjs`), with the change on and off, more
@@ -286,7 +286,7 @@ ships and trees still), `season=dry|rainy`, `rain=0..1`, `day=0..1` (0.95 is nig
 house whole on the 1586 layer), `at=column,row,distance` (the eye on any spot), `pull=market,wharf,content`
 (the crowd's figures forced), `notables=0`, `boats=0`, `ship=1|2` (a ship comes in now; in a fixed shot, at her berth).
 
-Checks: `python tools/voxel/voxel.py check`; `python -m pytest tests/test_voxel_kit.py tests/test_structure.py
+Checks: `python tools/voxel/voxel.py check`; `python -m pytest tests/view/test_voxel_kit.py tests/whole/test_structure.py
 -q`; `python tools/qa/shots3d.py <base> <out_dir> [views]`; `node tools/qa/fps3d.mjs <base> <set> <out_dir>`.
 
 Traps, from the handoff of 2026-12-17 and since:

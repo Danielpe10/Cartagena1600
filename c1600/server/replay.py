@@ -25,8 +25,9 @@ file that still reads. Four kinds of line:
     {"kind": "thoughts", "thoughts": [...]}       the thoughts that arrived since the last line (the brain
                                                   answers on its own thread, so a turn's thoughts come late)
 
-This module imports no part of the simulation, and neither does c1600/server/spectate.py, whose routes it
-serves through: a test checks that a replay never loads c1600.sim.engine.
+A replay never loads the engine or the simulation's systems, houses and buildings (a test checks it in a
+fresh process). It does load what c1600/server/spectate.py imports, whose routes it serves through: the
+config, the order gates and the brain's module, none of which builds a world.
 """
 
 from __future__ import annotations
