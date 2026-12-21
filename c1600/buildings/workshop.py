@@ -155,11 +155,11 @@ class Workshop(Building):
             # still earns room to grow, exactly as it does under the rules.
             # (Before Dec 2026 an ordered house was stuck at its starting capacity.)
             _out = self.chain.finished
-            if any(v > 0 for v in self.sold_last_turn.values()) and self.inventory.get(_out, 0) <= 2:
+            if any(v > 0 for v in self.sold_last_turn.values()) and self.inventory.get(_out, 0) <= self.sold_out_line():
                 self._sold_out_streak += 1
                 if self._sold_out_streak >= config.CAPACITY_EXPAND_STREAK:
                     self._capacity_top = min(self._capacity_top + config.CAPACITY_EXPAND_STEP,
-                                             config.MAX_ABSOLUTE_WORKERS)
+                                             self.hands_ceiling(_out))
                     self._sold_out_streak = 0
             else:
                 self._sold_out_streak = 0
@@ -179,7 +179,7 @@ class Workshop(Building):
 
         fin      = self.chain.finished
         any_sold = any(v > 0 for v in self.sold_last_turn.values())
-        any_fin  = self.inventory.get(fin, 0) > 2
+        any_fin  = self.inventory.get(fin, 0) > self.sold_out_line()
 
         if any_sold and not any_fin:
             self._sold_out_streak += 1
@@ -195,7 +195,7 @@ class Workshop(Building):
         if self._sold_out_streak >= config.CAPACITY_EXPAND_STREAK:
             self._capacity_top = min(
                 self._capacity_top + config.CAPACITY_EXPAND_STEP,
-                config.MAX_ABSOLUTE_WORKERS,
+                self.hands_ceiling(fin),
             )
             self._sold_out_streak = 0
 

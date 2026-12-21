@@ -122,7 +122,8 @@ def workers(sim: Any, player: Any, idx: int, value: Any) -> Verdict:
         return _record(sim, player, text, False, "standing", "edificio {} no encontrado".format(idx))
     blds = getattr(pb.agent, "buildings", []) or []
     room = max([int(getattr(b, "_capacity_top", 0) or 0) for b in blds] or [0])
-    top = int(config.MAX_ABSOLUTE_WORKERS)
+    top = max([int(b.hands_ceiling(building_good(b))) for b in blds if hasattr(b, "hands_ceiling")]
+              or [int(config.MAX_ABSOLUTE_WORKERS)])   # a staple works may hold more (config.MAX_WORKERS_BY_GOOD)
     target = min(int(n), top)
     note = " (recortado de {} al máximo de un edificio, {})".format(int(n), top) if target < int(n) else ""
     if target > room:
