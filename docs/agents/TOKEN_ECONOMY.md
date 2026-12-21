@@ -108,7 +108,7 @@ Cost per decision assumes the measured call (4,600 in, 260 out) with 40% of the 
 
 ## 6. Decisions for Daniel
 
-1. ~~The cheap tier?~~ **Decided 2026-12-02: grok-4-1-fast** (non-reasoning), with other tiers compared (table above).
+1. ~~The cheap tier?~~ **Decided 2026-12-02: grok-4-1-fast** (non-reasoning), with other tiers compared (table above). *It is not on the xAI account (found 2026-12-14, §8), so no cheap tier is in use; no other has been ruled (noted 2026-12-21).*
    1b. **Open:** the fallback provider when xAI's limit is hit: Haiku 5.5 or Gemini Flash-Lite (both already wired), DeepSeek Flash, or local. Proposed: whichever wins the bake-off (§8). Run 2026-12-14: Haiku 5.5 with thinking leads on worth at a seventh of grok-4.20's cost, though three seeds cannot yet tell it from grok-4.20 or Sonnet with thinking.
 2. ~~How many protagonists?~~ **Decided 2026-12-02: three** on the strong model at once.
 3. **A spend ceiling** per 100-turn run (today `CEREBRO_BUDGET_USD`, default 2 USD per brain).

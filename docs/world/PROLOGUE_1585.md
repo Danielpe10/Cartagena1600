@@ -1,6 +1,6 @@
 # Prologue, 1585: the city before the fire, the raid, and the way into Act I
 
-**Status:** design, 2026-12-08; nothing built · **Owner:** Daniel · **Branch:** `prologue-1585`
+**Status:** design, 2026-12-08; steps P1 and P3 built since, off by default (`c1600/systems/rescate.py`, `c1600/systems/prologo.py`, `c1600/sim/prologue.py`; `SimEngine(prologue=True)`); no host opens with a prologue yet (ruling N1; P4, P5) · **Owner:** Daniel · **Branch:** `prologue-1585` (merged, deleted 2026-12-18)
 **Reads with:** `GAME_CONCEPT.md` (the frame, the acts, the seat), `LORE_1586.md` (§3 the raid, §8 the timeline: the history this builds on), `REBUILDING_SYSTEM.md` and `c1600/systems/obras.py` (the burned city), `ART_ACT1_ASHES.md` (the ruins in the view), `POLITICS_DESIGN.md` (debts, favour, the Cabildo), `INTEL_AND_LIES.md` (rumours), `UNITS_AND_TIME.md` (the two clocks).
 
 **Why this document.** `GAME_CONCEPT.md` §2 opens the game in 1586, after the raid, with every house poor and in debt. A new player lands in a ruined city they never saw standing, with debts they did not run up, and learns six institutions at once. This document puts a **prologue** in front of Act I: a few months of late 1585 in which a house learns the city while rumours of an English fleet grow, then the raid as one dramatic scene, then the title card and Act I as already designed.

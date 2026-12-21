@@ -36,8 +36,9 @@ const SHOW_FPS = Q.get('fps') === '1' || !!SHOT;
 // The contact sheet (plan, stage 2.2): sheet=N, or shot=sheetN for tools/voxel/voxel.py, stands one of every kind in
 // rows on a bare floor instead of the city, each under its sprite id. No turns are played and nothing is asked of the game.
 const SHEET = parseInt(Q.get('sheet') || (/^sheet\d+$/.test(SHOT || '') ? SHOT.slice(5) : '0'), 10) || 0;
-const BARE = !PANEL || !!SHEET;                                     // the picture alone: ?panel=0 (for OBS) and the contact sheet. Otherwise the screen: bar, voices, deals, ticker (docs/view/VISTA_PLAN.md, A1)
+const BARE = !!SHEET;                                               // the picture alone: the contact sheet. Otherwise the screen: bar, voices, deals, ticker (docs/view/VISTA_PLAN.md, A1)
 if (BARE) document.body.classList.add('bare');
+else if (!PANEL) document.body.classList.add('nopanel');            // ?panel=0 hides the side panel only, as on /spectate (Daniel, 2026-12-21, question 15)
 if (SHEET) document.getElementById('hud').classList.remove('hide');   // the sheet's own line says which page it is
 if (BARE) document.getElementById('help').classList.add('hide');   // the picture alone: no help line over it (it lay on every page of the contact sheet)
 // Measuring only (tools/qa/fps3d.mjs, plan section 13); never set on a stream. perf=1 fills window.__perf;
@@ -1862,9 +1863,9 @@ function updatePeople() {
   peopleMesh.instanceMatrix.needsUpdate = true;
 }
 
-function makePerson(kind, name) {
+function makePerson(kind, name, head) {
   const P = VOX.people, cols = P[kind] || P.default, skin = P.skin[hash(name) % P.skin.length];
-  if (!Array.isArray(cols)) return makeSeller(cols);                // a figure with a look of her own (voxels.json, people.<sprite>)
+  if (!Array.isArray(cols)) return cols.dress ? makeSeller(cols) : makeFigure(cols, name, head);   // a look of its own (voxels.json, people.<kind>): María's, or one from the approved line-up
   const h = VOX.scale.person_height, g = new THREE.Group(), parts = partsOut = [];
   const legH = 0.40 * h, bodyH = 0.36 * h, headH = 0.20 * h;
   // pivots: a limb hangs from its joint, so a swing turns it about the hip or the shoulder
@@ -1878,6 +1879,116 @@ function makePerson(kind, name) {
   g.add(part(0.2 * h, headH, 0.19 * h, skin, top + headH));
   if (cols[2]) { g.add(part(0.34 * h, 0.03 * h, 0.32 * h, cols[2], top + headH + 0.03 * h)); g.add(part(0.2 * h, 0.08 * h, 0.19 * h, cols[2], top + headH + 0.11 * h)); }
   g.userData = { hipL, hipR, shL, shR, parts, top: top + headH + 0.12 * h };
+  return g;
+}
+
+/* The people from the approved line-up (plan B1; studio/voxels.json, concept_people, approved 2026-12-18 with studio
+   QA's notes): each kind's outline and its two or three main colours, the rest left plain. A look is data
+   (people.<kind> as an object, its keys in people.about): what is worn on the body, the arms and the legs, a coat or
+   a cloak, an apron, a ruff, a chain, a hat of one of a few shapes, and what is carried. Skin is drawn from
+   people.skin by the name's hash for every kind (QA's note 4), within 'skin_range' where the look gives one. */
+/* A named head's accent (Daniel, 2026-12-21: heads of one kind told apart): one colour from people.accent.palette and
+   one place, a broad hat band or a sash at the waist, both picked by the name's hash, so the 23 merchant houses are 23
+   men, not one. Only heads (the cast's houses, the notables), never the crowd; a look with accent: false has none. */
+function accentOf(L, name) {
+  const A = (VOX.people || {}).accent;
+  if (!A || L.accent === false || !(A.palette || []).length) return null;
+  let k = hash(name + '·accent'); k = Math.imul(k ^ (k >>> 16), 0x45d9f3b) >>> 0; k = (k ^ (k >>> 16)) >>> 0;   // mixed: the raw hash's low bits followed the name too closely (studio QA 2026-12-21: green on 19 of 66)
+  const places = A.where || ['band', 'sash', 'both'], H = L.hat || {};
+  const hatBand = ['wide', 'plumed', 'capotain', 'straw', 'slouch'].includes(H.type), covered = !!(L.cloak || L.coat);
+  let at = places[(k >>> 11) % places.length];
+  if (!hatBand) at = 'sash'; else if (covered) at = 'band';          // no brim to band: a sash; a coat or cloak over the waist: the band
+  const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), far = (a, b) => !b || Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i])) >= (A.min_distance ?? 60);
+  const under = [...(at !== 'band' ? [L.bare_chest ? null : L.body, L.belt] : []), ...(at !== 'sash' ? [H.col, H.band] : [])];   // never a colour too near what it sits on, or the kind's own band (both places when it is worn as both)
+  let col = A.palette[k % A.palette.length];
+  for (let n = 0; n < A.palette.length && !under.every(u => far(col, u)); n++) col = A.palette[(k + n + 1) % A.palette.length];
+  return { col, band: at !== 'sash', sash: at !== 'band', deep: L.apron ? (A.sash_depth_apron ?? 0.22) : 0.19 };
+}
+function makeFigure(L, name, head) {
+  const P = VOX.people, h = VOX.scale.person_height * (L.scale || 1), g = new THREE.Group(), parts = partsOut = [];
+  const at = (o, x, z) => { o.position.x = x * h; o.position.z = z * h; return o; };
+  const sr = L.skin_range || [0, P.skin.length - 1], skin = P.skin[sr[0] + hash(name) % (sr[1] - sr[0] + 1)];
+  const hairs = L.hair_range ? P.hair.slice(L.hair_range[0], L.hair_range[1] + 1) : P.hair, hair = L.hair || hairs[hash(name + 'h') % hairs.length];
+  const legH = 0.40 * h, bodyH = 0.36 * h, headH = 0.20 * h, top = legH + bodyH, crown = top + headH;
+  const bare = !!L.bare_chest, body = bare ? skin : L.body, sleeves = bare ? skin : (L.sleeves || L.cloak && L.cloak.col || L.coat && L.coat.col || body);
+  const knee = L.long_legs ? legH : legH * 0.5, shoeH = 0.05 * h, feet = L.feet === 'bare' ? skin : (L.shoes || '#2a211a');
+  const hipL = new THREE.Group(), hipR = new THREE.Group(), shL = new THREE.Group(), shR = new THREE.Group();
+  hipL.position.set(-0.075 * h, legH, 0); hipR.position.set(0.075 * h, legH, 0);
+  for (const hp of [hipL, hipR]) {
+    hp.add(part(0.12 * h, knee, 0.13 * h, L.legs || L.skirt || L.body, 0));   // breeches (or drawers) to the knee, or hose all the way; under a skirt, the skirt's colour
+    if (knee < legH - shoeH) hp.add(part(0.105 * h, legH - knee - shoeH, 0.115 * h, L.shins === 'bare' ? skin : (L.hose || L.legs), -knee));
+    hp.add(at(part(0.115 * h, shoeH, 0.15 * h, feet, -(legH - shoeH)), 0, 0.012));
+  }
+  shL.position.set(-0.2 * h, top - 0.02 * h, 0); shR.position.set(0.2 * h, top - 0.02 * h, 0);
+  for (const sh of [shL, shR]) sh.add(part(0.1 * h, 0.28 * h, 0.11 * h, sleeves, 0), part(0.085 * h, 0.06 * h, 0.095 * h, skin, -0.28 * h));
+  g.add(hipL, hipR, shL, shR, part(0.3 * h, bodyH, 0.17 * h, body, top));
+  if (L.vest) g.add(at(part(0.31 * h, bodyH * 0.8, 0.12 * h, L.vest, top - 0.02 * h), 0, 0.03));
+  if (L.belt) g.add(part(0.31 * h, 0.035 * h, 0.18 * h, L.belt, legH + 0.07 * h));
+  if (L.skirt) g.add(part(0.32 * h, legH - 0.04 * h, 0.22 * h, L.skirt, legH + 0.03 * h));   // to the ankle: a woman's skirt, a friar's habit
+  if (L.drawers) g.add(part(0.31 * h, 0.08 * h, 0.18 * h, L.drawers, legH + 0.04 * h));   // a cloth round the hips over bare legs
+  if (L.apron) { const a = L.apron, ln = a.long ? bodyH * 0.55 + legH * 0.75 : bodyH * 0.55 + legH * 0.45; g.add(at(part(0.25 * h, ln, 0.02 * h, a.col, top - 0.06 * h), 0, 0.095)); }
+  for (const o of [L.coat, L.cloak]) {                               // a long coat open in front, or a cloak from the shoulders that hides the arms' tops
+    if (!o) continue;
+    const cl = o === L.cloak, ln = bodyH + legH * (o.to === 'shin' ? 0.78 : 0.5), wd = cl ? 0.36 : 0.34, fl = cl ? 0.12 : 0.085;
+    g.add(at(part(wd * h, ln, 0.03 * h, o.col, top + 0.015 * h), 0, -0.1),
+      at(part(0.03 * h, ln, 0.2 * h, o.col, top + 0.015 * h), -wd / 2 + 0.015, 0), at(part(0.03 * h, ln, 0.2 * h, o.col, top + 0.015 * h), wd / 2 - 0.015, 0),
+      at(part(fl * h, ln, 0.025 * h, o.col, top + 0.015 * h), -wd / 2 + fl / 2, 0.1), at(part(fl * h, ln, 0.025 * h, o.col, top + 0.015 * h), wd / 2 - fl / 2, 0.1));
+    if (cl) g.add(part(wd * h, 0.06 * h, 0.22 * h, o.col, top + 0.03 * h), at(part(0.06 * h, 0.04 * h, 0.02 * h, o.clasp || '#c9a23a', top - 0.01 * h), 0, 0.115));
+  }
+  if (L.ruff) g.add(part(0.26 * h, 0.045 * h, 0.24 * h, L.ruff, top + 0.035 * h));
+  if (L.chain) g.add(at(part(0.2 * h, 0.03 * h, 0.012 * h, L.chain, top - 0.02 * h), 0, 0.09), at(part(0.06 * h, 0.06 * h, 0.012 * h, L.chain, top - 0.05 * h), 0, 0.092));
+  g.add(part(0.2 * h, headH, 0.19 * h, skin, crown));                 // the head; the face left plain, as every box person's
+  const H = L.hat || {}, c = H.col, acc = head ? accentOf(L, name) : null;
+  const band = (w, d, y) => { const bc = acc && acc.band ? acc.col : H.band; if (bc) g.add(part(w * h, (acc && acc.band ? 0.045 : 0.025) * h, d * h, bc, y0 + y * h)); };
+  if (acc && acc.sash) g.add(part(0.32 * h, 0.065 * h, acc.deep * h, acc.col, legH + 0.11 * h));   // over an apron it stands proud of it
+  const backHair = (dn) => g.add(at(part(0.21 * h, dn * h, 0.05 * h, hair, crown - 0.005 * h), 0, -0.075));
+  if (L.tonsure) { backHair(0.12); g.add(at(part(0.03 * h, 0.08 * h, 0.17 * h, hair, crown - 0.04 * h), -0.095, -0.01), at(part(0.03 * h, 0.08 * h, 0.17 * h, hair, crown - 0.04 * h), 0.095, -0.01)); }
+  else if (!H.type) { backHair(0.13); g.add(part(0.21 * h, 0.035 * h, 0.2 * h, hair, crown + 0.03 * h)); }
+  else if (H.type !== 'scarf' && H.type !== 'morion') backHair(0.08);
+  if (L.hood) g.add(at(part(0.22 * h, 0.1 * h, 0.08 * h, L.hood, top + 0.06 * h), 0, -0.11));
+  const y0 = crown;
+  if (H.type === 'wide' || H.type === 'plumed') {
+    const b = H.type === 'wide' ? 0.42 : 0.36;
+    g.add(part(b * h, 0.03 * h, (b - 0.02) * h, c, y0 + 0.03 * h), part(0.22 * h, 0.09 * h, 0.21 * h, c, y0 + 0.12 * h));
+    band(0.225, 0.215, 0.07);
+    if (H.plume) g.add(at(part(0.05 * h, 0.13 * h, 0.09 * h, H.plume, y0 + 0.2 * h), 0.1, -0.03));
+  } else if (H.type === 'capotain') {                                // the tall hat that tapers
+    g.add(part(0.34 * h, 0.03 * h, 0.32 * h, c, y0 + 0.03 * h), part(0.22 * h, 0.11 * h, 0.21 * h, c, y0 + 0.14 * h), part(0.18 * h, 0.09 * h, 0.17 * h, c, y0 + 0.23 * h));
+    band(0.225, 0.215, 0.07);
+  } else if (H.type === 'straw') {                                   // rounded, wide, with a crown
+    g.add(part(0.42 * h, 0.025 * h, 0.4 * h, c, y0 + 0.025 * h), part(0.32 * h, 0.02 * h, 0.3 * h, c, y0 + 0.045 * h), part(0.2 * h, 0.07 * h, 0.19 * h, c, y0 + 0.11 * h), part(0.13 * h, 0.03 * h, 0.12 * h, c, y0 + 0.14 * h));
+    band(0.205, 0.195, 0.075);
+  } else if (H.type === 'slouch') {                                  // a soft wide brim that drops in front
+    g.add(part(0.42 * h, 0.03 * h, 0.36 * h, c, y0 + 0.04 * h), at(part(0.4 * h, 0.03 * h, 0.08 * h, c, y0 + 0.015 * h), 0, 0.2), part(0.22 * h, 0.09 * h, 0.21 * h, c, y0 + 0.12 * h));
+    band(0.225, 0.215, 0.07);
+  } else if (H.type === 'cap') {
+    g.add(part(0.23 * h, 0.06 * h, 0.22 * h, c, y0 + 0.05 * h), at(part(0.2 * h, 0.02 * h, 0.06 * h, c, y0 + 0.005 * h), 0, 0.12));
+  } else if (H.type === 'morion') {                                  // the steel helmet: a brim curving up, a dome, a comb
+    g.add(part(0.3 * h, 0.03 * h, 0.36 * h, c, y0 + 0.02 * h), at(part(0.3 * h, 0.04 * h, 0.05 * h, c, y0 + 0.05 * h), 0, 0.17), at(part(0.3 * h, 0.04 * h, 0.05 * h, c, y0 + 0.05 * h), 0, -0.17),
+      part(0.22 * h, 0.09 * h, 0.22 * h, c, y0 + 0.11 * h), part(0.04 * h, 0.07 * h, 0.24 * h, c, y0 + 0.18 * h));
+  } else if (H.type === 'scarf') {                                   // a headscarf over the hair, down the back
+    g.add(part(0.23 * h, 0.05 * h, 0.22 * h, c, y0 + 0.04 * h), at(part(0.23 * h, 0.22 * h, 0.05 * h, c, y0), 0, -0.09),
+      at(part(0.025 * h, 0.15 * h, 0.17 * h, c, y0), -0.11, -0.01), at(part(0.025 * h, 0.15 * h, 0.17 * h, c, y0), 0.11, -0.01));
+  }
+  const U = { hipL, hipR, shL, shR, parts, top: y0 + 0.2 * h, stride: L.skirt || L.cloak || (L.coat && L.coat.to === 'shin') ? 0.5 : 1 };
+  const K = L.carry, kc = (L.carry_col || {});
+  if (K === 'pike') {                                                // held upright in the right hand (-x), taller than he is
+    shL.add(at(part(0.03 * h, 2.02 * h, 0.03 * h, kc.shaft || '#7a5a3a', 1.28 * h), 0, 0.06), at(part(0.045 * h, 0.16 * h, 0.02 * h, kc.head || '#b9bec4', 1.44 * h), 0, 0.06), at(part(0.13 * h, 0.03 * h, 0.02 * h, kc.head || '#b9bec4', 1.33 * h), 0, 0.06));
+    U.holdL = 0;
+  } else if (K === 'jar') {                                          // a clay jar carried at the left hip by its neck, as in the line-up (studio QA 2026-12-21: on the shoulder, with the arm up, it read as a raised fist)
+    shR.add(at(part(0.08 * h, 0.04 * h, 0.08 * h, kc.jar || '#b0683a', -0.2 * h), 0.05, 0.02), at(part(0.16 * h, 0.2 * h, 0.16 * h, kc.jar || '#b0683a', -0.24 * h), 0.05, 0.02));
+    U.holdR = -0.25;
+  } else if (K === 'bundle') {                                       // a bale on the head, steadied with the left hand
+    g.add(part(0.3 * h, 0.14 * h, 0.24 * h, kc.bundle || '#e3d6b0', y0 + 0.15 * h), part(0.31 * h, 0.02 * h, 0.04 * h, kc.cord || '#7a5a3a', y0 + 0.16 * h), part(0.04 * h, 0.15 * h, 0.25 * h, kc.cord || '#7a5a3a', y0 + 0.155 * h));
+    shR.position.x = 0.21 * h; U.holdR = Math.PI; U.top = y0 + 0.2 * h;
+  } else if (K === 'basket') {                                       // on the left arm, at the hip
+    shR.add(at(part(0.15 * h, 0.1 * h, 0.13 * h, kc.basket || '#a8824e', -0.2 * h), 0.04, 0.06));
+    U.holdR = 0;
+  } else if (K === 'tray') {                                         // a tray of wares held out in front with both hands (studio QA 2026-12-21: wider and lower, so it is not read as a pouch)
+    g.add(at(part(0.42 * h, 0.025 * h, 0.18 * h, kc.tray || '#a8824e', legH + 0.16 * h), 0, 0.21), at(part(0.1 * h, 0.04 * h, 0.07 * h, kc.wares || '#d8c47a', legH + 0.2 * h), -0.09, 0.21), at(part(0.09 * h, 0.035 * h, 0.07 * h, kc.wares2 || '#a8503a', legH + 0.195 * h), 0.1, 0.2), at(part(0.07 * h, 0.03 * h, 0.06 * h, kc.wares3 || '#6b8a3a', legH + 0.19 * h), 0.01, 0.23));
+    U.holdL = -0.9; U.holdR = -0.9;
+  }
+  g.userData = U;
   return g;
 }
 
@@ -1944,7 +2055,7 @@ function updateBlobs() {
   blobs.count = i; blobs.instanceMatrix.needsUpdate = true;
 }
 function makeActor(name, kind, at, house) {
-  const g = makePerson(kind, name);
+  const g = makePerson(kind, name, house);
   const a = { name, kind, g, x: at[0] + 0.5, z: at[1] + 0.5, path: [], plan: [], wait: 0, salt: hash(name), house,
               speed: house ? 2.2 : 1.1, moving: 0, tag: null, bubble: null, bubbleUntil: 0 };
   g.position.set(a.x, 0, a.z);
@@ -1957,7 +2068,7 @@ function makeActor(name, kind, at, house) {
 }
 function spawnCrowd() {
   for (let i = 0; i < CROWD && walkList.length; i++) {
-    const kinds = ['vecino', 'campesino', 'artesano', 'vecino', 'mercader'];
+    const kinds = (VOX.people || {}).crowd || ['vecino', 'campesino', 'artesano', 'vecino', 'mercader'];   // who walks the streets (people.crowd)
     const idx = walkList[(rand() * walkList.length) | 0];
     const a = makeActor('·' + i, kinds[i % kinds.length], [idx % COLS, (idx / COLS) | 0], false);
     a.nest = [idx % COLS, (idx / COLS) | 0];                         // her door: where she goes in at night or when the town is gloomy, and comes out again
@@ -2268,7 +2379,7 @@ const SIGHT_OFF = Q.get('sight') === '0';                           // ?sight=0:
 if (Q.get('probe') === '1') window.__boxesIn = (x0, z0, x1, z1) => boxes.filter(b => b[0] < x1 && b[3] > x0 && b[2] < z1 && b[5] > z0).map(b => b.slice(0, 6).map(v => +v.toFixed(3)));   // for QA: the city's boxes over one patch of ground
 if (Q.get('probe') === '1') window.__mesh = () => ({ ground: groundMesh, city: cityMesh, mover: moverMesh, people: peopleMesh, scene, renderer, camera, sun });   // for QA: the meshes, to time what each costs
 if (Q.get('probe') === '1') window.__follow = () => { const v = camera.position.clone().sub(controls.target); return { elev: +(90 - Math.acos(v.y / v.length()) * 180 / Math.PI).toFixed(1), dist: +v.length().toFixed(1), who: followed && followed.name, swing: !!swing, glide: !!glide, raised, sight: Object.assign({}, sightLog) }; };   // for QA: how high the follow camera looks from, in degrees over the street
-if (Q.get('probe') === '1') window.__people = { actors, look, controls };   // for QA: the people, and the eye put on any spot, for a picture of one figure
+if (Q.get('probe') === '1') window.__people = { actors, look, controls, make: makeActor };   // for QA: the people, the eye put on any spot, and a figure of any kind made, for a picture of one figure or a line-up
 if (Q.get('probe') === '1') window.__redraw = async () => { const t = performance.now(); await loadMap(); return Object.assign({ all: Math.round(performance.now() - t) }, window.__rebuild); };   // for QA: one redraw of the map, timed
 if (Q.get('probe') === '1') window.__light = () => ({ day: +DAYP.toFixed(3), turn: state && state.turn, season: seasonNow, rain: +RAIN.toFixed(3), wet: +WET.toFixed(3), sunset: +SUNSET.toFixed(3), step: sunStep, night: +NIGHT.toFixed(3), sky: '#' + scene.background.getHexString(), sun: '#' + sun.color.getHexString(), power: +sun.intensity.toFixed(3) });   // for QA: the light this moment
 if (Q.get('probe') === '1') window.__seen = () => {                  // for QA: is the followed one hidden, by three's own ray test on the drawn meshes (not the grid above)
@@ -3392,7 +3503,7 @@ function moveActor(a, dt, now, t) {
    if its place is off the picture; rooster and donkey at the foot), the harbour and the market ringed, and a corner
    saying how near the view is to each and on which side it is heard. Numbers in voxels.json, weather.boats.salute. */
 const SALUTE = { asked: 0, fired: 0, guns: 0, seen: 0, withdrawn: 0 }, soundsNow = [], soundLog = [];
-const SOUND_NAME = { gull: 'gulls', cry: 'street cry', creak: 'rigging creak', rooster: 'rooster', donkey: 'donkey', salute: 'gun salute' };
+const SOUND_NAME = { gull: 'gaviotas', cry: 'pregón', creak: 'jarcia que cruje', rooster: 'gallo', donkey: 'burro', salute: 'salva' };   // in Spanish, as the help line that offers it (Daniel, 2026-12-21, question 14)
 let SOUNDMAP = Q.get('sounds') === '1', smCv = null;
 window.__sound = { salute: SALUTE, log: soundLog };
 if (AMB) Ambience.onSound = (kind, inS, len, place) => {
@@ -3455,12 +3566,12 @@ function drawSoundMap(t) {
   const W = SW, H = SH, g = smCv.getContext('2d');
   g.clearRect(0, 0, W, H);
   const scr = q => { v3.set(q[0], 0, q[1]).project(camera); return v3.z > 1 ? [(1 - v3.x) / 2 * W, H + 60] : [(v3.x + 1) / 2 * W, (1 - v3.y) / 2 * H]; };   // behind the eye: below the picture
-  const pn = placeNear(), sideWord = v => v < -0.25 ? 'left' : v > 0.25 ? 'right' : 'middle';
+  const pn = placeNear(), sideWord = v => v < -0.25 ? 'a la izquierda' : v > 0.25 ? 'a la derecha' : 'al centro';
   g.save();
   g.font = 'bold 16px monospace'; g.textAlign = 'left'; g.textBaseline = 'middle';
-  const shipLine = pn.salutePan !== null && BOATS_ON ? ['ship    ' + pn.salute.toFixed(2) + '  heard ' + sideWord(pn.salutePan)] : [];
-  const lines = ['SOUND MAP (n hides)'].concat(!AMB ? ['no sound on this page (amb=0)'] : !FX ? ['no places (fx=0): heard as before'].concat(shipLine)
-    : ['harbour ' + pn.harbour.toFixed(2) + '  heard ' + sideWord(pn.harbourPan), 'market  ' + pn.market.toFixed(2) + '  heard ' + sideWord(pn.marketPan)].concat(shipLine));
+  const shipLine = pn.salutePan !== null && BOATS_ON ? ['nave    ' + pn.salute.toFixed(2) + '  ' + sideWord(pn.salutePan)] : [];
+  const lines = ['MAPA DEL SONIDO (n lo oculta)'].concat(!AMB ? ['sin sonido en esta página (amb=0)'] : !FX ? ['sin lugares (fx=0): se oye como antes'].concat(shipLine)
+    : ['puerto  ' + pn.harbour.toFixed(2) + '  ' + sideWord(pn.harbourPan), 'mercado ' + pn.market.toFixed(2) + '  ' + sideWord(pn.marketPan)].concat(shipLine));
   const foot0 = H - 44, panelTop = foot0 - 24 - lines.length * 22, panelR = 12 + 360;   // above the help line
   g.fillStyle = 'rgba(12,10,16,0.72)'; g.fillRect(12, panelTop, 360, lines.length * 22 + 12);
   lines.forEach((l, i) => { g.fillStyle = i ? '#f3ead2' : '#e8b04a'; g.fillText(l, 22, foot0 - 12 - (lines.length - i) * 22 + 4); });
@@ -3471,7 +3582,7 @@ function drawSoundMap(t) {
     if (x < -20 || x > W + 20 || y < -20 || y > H + 20) continue;
     g.strokeStyle = k === 'ship' ? 'rgba(255,154,106,0.7)' : 'rgba(232,176,74,0.55)'; g.lineWidth = 2; g.setLineDash([6, 6]);
     g.beginPath(); g.arc(x, y, 26, 0, 2 * Math.PI); g.stroke(); g.setLineDash([]);
-    g.fillStyle = k === 'ship' ? 'rgba(255,154,106,0.9)' : 'rgba(232,176,74,0.8)'; g.textAlign = 'center'; g.fillText(k, x, y + 40);
+    g.fillStyle = k === 'ship' ? 'rgba(255,154,106,0.9)' : 'rgba(232,176,74,0.8)'; g.textAlign = 'center'; g.fillText({ harbour: 'puerto', market: 'mercado', ship: 'nave' }[k] || k, x, y + 40);
   }
   let foot = 0; const stack = {};
   for (let i = soundsNow.length - 1; i >= 0; i--) {

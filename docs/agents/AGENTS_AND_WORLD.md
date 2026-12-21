@@ -1,5 +1,7 @@
 # Cartagena 1600 — Agents and World: where we stand, and the two lines ahead
 
+*Since 2026-12-21 the places to start are the state pages, `docs/agents/STATE.md` and `docs/core/STATE.md`; this page is kept as the history of the work up to 2026-12-08, and where it and a state page differ, the state page follows the code. Some lines below were corrected on 2026-12-21 and say so.*
+
 *Written 2026-12-02, at the end of the first stretch of agent work (sessions 9-21 of Workstream A); status brought up to date the same evening (A1-A3, B1-B3 and B8 built; B10 built and wired).
 This is the entry point; `docs/README.md` is the map of every document. The detailed records stay where they are:*
 - `docs/agents/AGENT_SYSTEM_DESIGN.md` — design decisions and every live run, section by section (1-29)
@@ -100,7 +102,7 @@ Only two stages need a model: deciding, and reflecting. Everything around them i
 
 ## 3. The economy as built
 
-- **Scenario `cartagena_1600`**: 38 houses, goods and buildings tagged by era (1600 / 1650 / 1780).
+- **Scenario `cartagena_1600`**: 38 houses (2026-12-02; the code builds 48 agents on 2026-12-21), goods and buildings tagged by era (1600 / 1650 / 1780).
 - **An open economy with named outside accounts**: `EXTERIOR` (imports, exports), `CORONA` (the situado, gold bought by the Crown), `CAMPO` (subsistence, reserve stock). Every peso that enters or leaves the city has a name.
 - **The situado** (600 a turn) enters the Governor's treasury; he pays the garrison, fortification labourers and officials from it. Unpaid soldiers do not guard.
 - **Demand answers to price**: each offer is judged by its own price; goods people can do without are elastic (clothing -1.1, fine linen -1.5), staples are not (grain -0.1, bread -0.25).
@@ -158,9 +160,9 @@ Only two stages need a model: deciding, and reflecting. Everything around them i
 | Over-hiring recurs: in 14 of 16 house-runs the repeated move was HIRE, into buildings with no input | Showing it (options table, buildings table) did not stop it. A gate now refuses the hire (session 28); not yet run live |
 | Lessons are checked only by a blunt test (worth three turns on); the Governor's are not checked | A wrong lesson can still steer an agent |
 | Memory now saves (`memory.json` beside the world save) and loads (`--memory FILE`, `Cerebro.load_memory`: only beside the same world at the same turn, refused otherwise, so with a new world it loads nothing until a resume flag exists); the session's module-level state (`_overrides`, `PERSISTENT_HOUSES`) still does not, and no flag resumes the world itself | One simulation per process still blocks a multiplayer world |
-| Agents keep a record of each other (A1) but it holds only offers, deals, guilds, petitions and kin. They cannot yet spy, sell information or lie (B10); no run shows whether they use the record to refuse a known cheat | Trust, grudges and scandal need more than deals |
+| Agents keep a record of each other (A1) but it holds only offers, deals, guilds, petitions and kin. They cannot yet spy, sell information or lie (B10; built the same evening, 2026-12-02); no run shows whether they use the record to refuse a known cheat | Trust, grudges and scandal need more than deals |
 | Only clothing has a real contest (three makers); rule-driven houses never propose a marriage | The rest of the city is quiet |
-| Households are one purse | Rich and poor cannot pull the market in different directions |
+| Households are one purse (no longer: each class buys from its own purse since 2026-12-09, E39, `CLASS_PURSES`; corrected 2026-12-21) | Rich and poor cannot pull the market in different directions |
 | The stream view still uses the old text orders | The spectacle lags the system |
 
 ---
@@ -206,11 +208,11 @@ The two lines meet in one place: an agent's memory of others. That is what makes
 4. **A5 Noise and cost** — so that what follows can be measured. *Partly built (session 23: token budget, cost tracking); the rest is open.*
 5. **A2 Options table** and **A3 Lesson verification**. *Built (sessions 24, 25).*
 6. **B1 People** and **B2 Family relationships**. *Built (session 26).*
-7. **B5 Residencia**, then **B4 Cabildo**, then **B6 Favour and contraband**. *Not built.*
+7. **B5 Residencia**, then **B4 Cabildo**, then **B6 Favour and contraband**. *Not built when written; built 2026-12-02 as politics P1-P5 (`docs/core/POLITICS_DESIGN.md`; corrected 2026-12-21).*
 8. **A4 Role profiles**, **A6 Persistence**, **A7 Verb registry** as the cast grows. *Not built.* (A6, added 2026-12-03: the world saves and loads since 2026-12-03, `c1600/sim/worldstate.py`; the brain's memory saves and loads since 2026-12-06: `HouseMemory.from_dict`, `Cerebro.save_memory/load_memory`, `memory.json` in the run folder, `play_server.py --memory FILE` (refused unless turn, seed and scenario match the world: QA 2026-12-07). Replay without the model is still not built.)
 9. **B10 Intel and lies** — added 2026-12-02 (evening): the cheapest high-impact step after the letters, since it needs only what exists (letters, ledger, chronicle) and costs no tokens. *Built and wired (2026-12-02); decisions for Daniel in §6 of the intel doc.*
 
-Git: the work through session 26 is committed (last at the time of writing: `e24a656`). `c1600/systems/intel.py`, `tests/core/test_intel.py` and `docs/core/INTEL_AND_LIES.md` are new and not yet committed.
+Git: the work through session 26 is committed (last at the time of writing: `e24a656`). `c1600/systems/intel.py`, `tests/core/test_intel.py` and `docs/core/INTEL_AND_LIES.md` are new and not yet committed (committed since).
 
 ---
 

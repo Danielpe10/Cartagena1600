@@ -23,9 +23,11 @@ What is new for Cartagena:
   - PROVIDER-AGNOSTIC, STDLIB ONLY: Gemini (as in El Cid), xAI Grok,
     Anthropic, or "offline" (rule-written lines, no key, no cost).
   - MOOD: a one-word feeling per speaker that the spectate view can draw.
-  - ACTION: one order per speaker (HOLD / PRICE / DUMP / HIRE / FIRE).  The
-    host applies it through agent_actions.py, i.e. the same hooks the human
-    player uses.  Set CEREBRO_ACTIONS=0 for commentary only.
+  - ACTION: with no cast, one text order per speaker, in a grammar built from
+    agent_actions.VERBS (51 verbs on 2026-12-21); a cast house answers JSON
+    with up to 3 typed orders.  The host applies them through agent_actions.py,
+    i.e. the same gates and hooks the human player uses.  Set CEREBRO_ACTIONS=0
+    for commentary only.
 
 Environment (or a .env file in the project root):
   CEREBRO_PROVIDER   gemini | xai | anthropic | local | offline   (default: first key found; local only when asked)
@@ -2675,7 +2677,7 @@ def _main() -> None:
     ap = argparse.ArgumentParser(description="Run the simulation headless and print what the city thinks.")
     ap.add_argument("--turns", type=int, default=5)
     ap.add_argument("--seed", type=int, default=1700)
-    ap.add_argument("--provider", default=None, help="gemini | xai | anthropic | offline")
+    ap.add_argument("--provider", default=None, help="gemini | xai | anthropic | local | offline")
     ap.add_argument("--show-prompt", action="store_true")
     args = ap.parse_args()
 
