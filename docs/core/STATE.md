@@ -122,7 +122,7 @@ No one document orders all of these. Items 1 and 2 come from the newest journal 
 1. **Demand for building materials:** built 2026-12-21 (E72-E74: dwellings wear, shops, a longer wall with repairs). Left: the questions above.
 2. **The plantations:** built 2026-12-21 (E68-E70: hiring sees the stock in the bodegas, a bodega keeps what it seizes, the fleet's return cargo). Left: the questions above.
 3. **Needs, N6:** done 2026-12-21 (the switch on, E77; the old tables and the switch retired, E78). Left: the questions above (the poor's food and the growth bar; the works whose buyers come in bursts).
-4. **Left from the 2026-12-10 list:** grain, staples by sea, investment of idle profit. The tasa and the obligado on that list are built (`docs/archive/HANDOFF_2026-12-10_economy.md` §5). Started 2026-12-21: the staple works grow (E79). Grain probed and left as it is (Daniel: more grain fills the town but does not feed the poor more). Left: staples by sea, started 2026-12-21; idle money (rule founding still off).
+4. **Left from the 2026-12-10 list:** grain, staples by sea, investment of idle profit. The tasa and the obligado on that list are built (`docs/archive/HANDOFF_2026-12-10_economy.md` §5). Started 2026-12-21: the staple works grow (E79). Grain probed and left as it is (Daniel: more grain fills the town but does not feed the poor more). Staples by sea became E80: wheat only by trade, maize and casabe for the poor (`docs/core/STAPLES_DESIGN.md`, steps S1-S4; S1, maize, next). Left after it: idle money (rule founding still off).
 5. **The licence pieces not built** (`docs/project/DECISIONS.md` E38).
 6. **Cut `run_turn` into named phases**, a few at a time, each a pure move proved by `tools/turn_fingerprint.py` (ruling C20). Started 2026-12-21 (`docs/project/PARTITION_PLAN.md`, phase 5).
 
@@ -130,6 +130,7 @@ No one document orders all of these. Items 1 and 2 come from the newest journal 
 
 | If you work on | Read |
 |---|---|
+| Wheat by trade, maize and casabe for the poor (E80) | `docs/core/STAPLES_DESIGN.md` |
 | Any change to the economy | `docs/core/ECONOMY_JOURNAL.md` (how to write an entry, the scoreboard, the last three entries) |
 | Why houses fail | `docs/archive/STUDY_HOUSE_FAILURES_2026-12-18.md`, then the journal's 2026-12-21 entry |
 | A money flow or a number in the economy | `docs/archive/ECON_REVIEW_FINDINGS_2026-12-01.md` |
