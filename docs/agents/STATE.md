@@ -14,7 +14,7 @@ Any trading house, and the Governor, can be handed to a language model. This are
 | The record of one play: calls, decisions, journal, orders, messages, memory | `c1600/brain/run_log.py` (`RunLog`) |
 | The verbs, gates, preview, options table, answer schema (read, not owned) | `c1600/orders/agent_actions.py` |
 | Trial, score sheet, frozen cases, bake-off | `tools/agent_trial.py`, `tools/agent_eval.py`, `tools/agent_cases.py` (cases in `tests/agent_cases/`), `tools/bake_off.py` |
-| Tests | `tests/agents/` (12 files) |
+| Tests | `tests/agents/` (22 files) |
 
 **How a brain meets a simulation.** `agent_actions.wire(brain, sim, GOOD_ES)` is the brain's only way in. It sets text orders, typed orders, the preview, letters, and the per-house help, options table and schema. The tools call it; the server calls it through `spectate._wire`. The brain never touches the world: it returns orders and the gates apply them.
 
@@ -28,7 +28,7 @@ Any trading house, and the Governor, can be handed to a language model. This are
 - The brain is standard library only; providers are plain HTTP. The briefing is in English, speech in Spanish (A5, A6).
 - Every decision call's prompt and raw answer go to `logs/cerebro_journal.txt` (set aside at 40 MB, three kept). Repair and reflection calls do not go there; a play recorded by `agent_eval.py` (with `C16_RECORD_DIR` set, as the bake-off does) keeps every call in its `journal.jsonl.gz`. Every order and its gate result go to `logs/decisions.jsonl`.
 - No key means the `offline` provider: rule-written Spanish lines, no cost. A run that reaches its spend ceiling goes on with the offline writer (ruling A1).
-- The briefing has a token bound, `BRIEFING_TOKEN_BUDGET` (10,000 in the code today), and the schema `SCHEMA_TOKEN_BUDGET` (1,550). A new line must take its room from another or the bound must be raised by Daniel.
+- The briefing has a token bound, `BRIEFING_TOKEN_BUDGET` (10,000 in the code today), and the schema `SCHEMA_TOKEN_BUDGET` (1,550). A new line must take its room from another or the bound must be raised by Daniel. The worst case (`tests/agents/test_briefing_bound.py`) is 9,887 tokens, and 9,979 with the needs on (`NEEDS_DEMAND`, off on `main`), which add a `Usual need met:` line for up to `BRIEFING_MAX_NEED_LINES` (2) goods a cast house makes (N5, 2026-12-21): 21 tokens are left, so the next line needs the budget reviewed (trimmed, or lines given a priority), not raised again. Nothing caps a house's buildings, and each adds about 95 tokens: one more than the worst case takes it to 9,982 with the needs off and 10,074 with them on, over the budget, and a second to 10,087 off (QA 2026-12-21, F1 and R2-1), so the bound is not yet a bound in that.
 
 ## Providers and settings
 

@@ -983,7 +983,15 @@ class Town:
 
         # N3: with the needs buying, a class's contentment is its needs met (needs.met, needs.contentment);
         # the goods' baskets below are still reckoned for the log (strata_demand, strata_filled).
-        met_ = _needs.met(self) if config.NEEDS_DEMAND and self.class_bought else None
+        goods_met: dict = {}
+        met_ = _needs.met(self, goods_met) if config.NEEDS_DEMAND and self.class_bought else None
+        if met_ is not None:                       # N5: the goods that met each need, for the turn log
+            # Each good's part of the class's usual amount (needs_met's measure, before its cap at 1), the three
+            # that met the most, largest first: with three goods or fewer they add up to the need met.
+            self.needs_goods = {c: {n: {g: round(v / met_[c][n][1], 3)
+                                        for g, v in sorted(row.items(), key=lambda kv: -kv[1])[:3]}
+                                    for n, row in by_n.items() if met_[c][n][1] > 0}
+                                for c, by_n in goods_met.items()}
         for stratum, b in baskets.items():
             resident_share = (getattr(self, "market_resident_share", None) or {}).get(stratum, self.residents_share(stratum))
             fill_rates:    List[float]        = []
@@ -1506,5 +1514,8 @@ class Town:
             # N3: each class's share met of each need; the basic needs and basic food met, rolling
             **({"needs_met": {c: dict(v) for c, v in (getattr(self, "needs_met", None) or {}).items()},
                 "basic_met": getattr(self, "basic_met", None), "food_met": getattr(self, "food_met", None)}
+               if config.NEEDS_DEMAND else {}),
+            # N5: the goods that met each need this turn, units (each need's three largest)
+            **({"needs_goods": {c: {n: dict(g) for n, g in v.items()} for c, v in (getattr(self, "needs_goods", None) or {}).items()}}
                if config.NEEDS_DEMAND else {}),
         }
