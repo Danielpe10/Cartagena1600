@@ -1985,311 +1985,17 @@ class SimEngine:
         # ── 6-9. Agent decisions ───────────────────────────────────────
         solvent_agents = [a for a in self.agents if not a.bankrupt]
 
-        # ── World: external city price drift ──────────────────────────────
-        # Reset last-turn delivery ledger first so saturation pressure is
-        # computed from THIS turn's shipments arriving (not accumulated).
-        self.world.reset_deliveries()
-        self.world.nudge_external_prices()
-        turn_log["world"] = self.world.snapshot()
-        # F1.2 — reset per-turn export counters on all Merchants.
-        for _m in self.agents:
-            if isinstance(_m, Merchant):
-                _m.exports_this_turn = {}
+        self._houses_decide(t, turn_log, solvent_agents)   # 6-9c: the world's prices, the houses' decisions, the bodegas, imports delivered
 
-        # ── Phase A+B: Casa turn dispatch ──────────────────────────────
-        # Build peer lists (all buildings by type across solvent Casas).
-        # Each building's decide_pricing skips itself via "p is not self".
-        # Integrated Casas run all stages internally within decide_turn();
-        # their farm output flows into their own shared inventory before
-        # the mill consumes it — no open-market step needed internally.
-        solvent_casas = [a for a in solvent_agents if isinstance(a, Casa)]
-        all_farms     = [f  for a in solvent_casas for f  in a.farms]
-        all_mills     = [m  for a in solvent_casas for m  in a.mills]
-        all_workshops = [ws for a in solvent_casas for ws in a.workshops]
-        peers_by_type = {
-            "farm":     all_farms,
-            "mill":     all_mills,
-            "workshop": all_workshops,
-        }
+        self._bodega_paper_needed()               # 9d
 
-        _bodega_mod.note_stored(self.bodegas, solvent_agents)        # what each house holds in the bodegas (E68)
-        for agent in solvent_agents:
-            if isinstance(agent, Casa):
-                actions = agent.decide_turn(self.market, self.town, peers_by_type)
-                turn_log["agent_actions"][agent.name] = actions
-            elif isinstance(agent, Merchant):
-                # Merchant pre-trade decisions (buying + pricing before market clear)
-                actions: List[str] = []
-                if hasattr(agent, "decide_hiring"):
-                    actions.append(agent.decide_hiring(self.town))
-                if hasattr(agent, "produce"):
-                    actions.append(agent.produce())
-                if hasattr(agent, "decide_pricing"):
-                    actions.append(agent.decide_pricing(self.market, solvent_agents))
-                if hasattr(agent, "post_sell_orders"):
-                    actions.append(agent.post_sell_orders(self.market))
-                turn_log["agent_actions"][agent.name] = [a for a in actions if a]
+        trades = self._market_clears(t, turn_log, mods)    # 10, with the player's tick, contracts and routes
 
-        # ── 9a. Bodega Casa sell-from-stock ───────────────────────────
-        # Bodega Casas hold pre-stocked (and import-received) goods in their
-        # own inventory.  They have no production buildings, so decide_turn()
-        # doesn't call post_sell_orders for them.  Post sell orders here at
-        # import_sell_price so their stock flows to consumers each turn.
-        for agent in solvent_casas:
-            if not agent.bodegas_owned:
-                continue
-            _bodega_mod.sell_seized(agent, self.market)              # a defaulting tenant's goods (E69)
-            tariff_none = 0.0
-            seized = getattr(agent, "seized_stock", None) or {}
-            for good, qty in list(agent.inventory.items()):
-                qty -= seized.get(good, 0.0)          # the seized goods are offered by sell_seized (E69); its own stock here
-                if qty < 0.1:
-                    continue
-                fob = config.FOB_PRICES.get(good)
-                if fob is None:
-                    continue  # only sell import goods from stock
-                ask = fob * config.IMPORT_MARKUP_FACTOR  # no tariff on re-sell from stock
-                self.market.post_sell_order(agent.id, good, qty, ask)
+        self._after_the_market(t, turn_log, trades)        # the fleet's stake, the market's offices, water, return cargo, guilds, the Crown's gold
 
-        # ── 9b. Bodega excess deposits ────────────────────────────────
-        # After production agents have harvested / processed this turn,
-        # push surplus perishable inventory into bodegas.
-        # Deposit threshold: BODEGA_DEPOSIT_EXCESS_TURNS × weekly yield.
-        # This reduces open-air decay pressure and defers storage overhead.
-        if self.bodegas:
-            self._process_bodega_deposits(solvent_agents)
+        self._merchants_sail(turn_log, solvent_agents)     # C, C3: cargo embarked, returns delivered, pirates
 
-        # ── Sync market prices to Merchants before clearing ───────────
-        # Merchants need current prices to evaluate arbitrage spreads in
-        # desired_purchase(). Sync once here so all merchants see live prices.
-        for agent in solvent_agents:
-            if isinstance(agent, Merchant) and hasattr(agent, "sync_prices"):
-                agent.sync_prices(self.market)
-
-        # ── 9c. Deliver matured merchant imports ───────────────────────
-        # Post any pending import sell orders whose arrive_turn ≤ t so they
-        # are available during this turn's consumer-demand fill inside
-        # market.clear().  Credit importing Casas their net revenue.
-        import_delivery_msgs = self._deliver_pending_imports(t)
-        for msg in import_delivery_msgs:
-            turn_log["events"].append({"name": "IMPORT", "description": msg})
-
-        # ── 9d. Pre-compute bodega paper_needed for desired_purchase() ───────
-        # Must run before market.clear() so Bodega.desired_purchase("paper_bundle")
-        # returns the correct value when the market aggregates agent demands.
-        def _bodega_headcounts(used: float):
-            n_d = int(min(config.BODEGA_DOCK_WORKERS_MAX,
-                          max(config.BODEGA_DOCK_WORKERS_BASE,
-                              config.BODEGA_DOCK_WORKERS_BASE
-                              + used * config.BODEGA_DOCK_WORKERS_PER_UNIT)))
-            n_c = int(min(config.BODEGA_CLERK_MAX,
-                          max(config.BODEGA_CLERK_BASE,
-                              config.BODEGA_CLERK_BASE
-                              + n_d * config.BODEGA_CLERK_PER_DOCK_RATIO)))
-            return n_d, n_c
-
-        for bod in self.bodegas:
-            if not bod.bankrupt and not bod.razed:
-                _, n_c = _bodega_headcounts(bod.capacity_used)
-                bod.paper_needed = round(n_c * config.BODEGA_PAPER_PER_CLERK, 2)
-            else:
-                bod.paper_needed = 0.0
-
-        # ── 10. Market clears ──────────────────────────────────────────
-        # NOTE: Phase C (Merchants embark cargo) runs AFTER market.clear()
-        # because Stage 2.5 inside market.clear() purchases goods for merchants.
-        # Shuffle agent order each turn so no agent always gets first pick
-        # of raw materials — prevents systematic disadvantage for last agents
-        shuffled_agents = list(self.agents)
-        self.rng.shuffle(shuffled_agents)   # engine RNG: same seed, same run
-        # Sync governor's current alcabala rate to market before clearing.
-        # This ensures player slider changes (directives.tax_rate_override) take
-        # effect immediately in the same turn they are applied.
-        _set_alcabala_rate(self.governor.tax_rate)
-        # F1.1 — sync per-product player overrides to market lookup table.
-        _set_alcabala_rates(self.directives.alcabala_rates)
-
-        # ── Phase B.1: Player tick (runs before market.clear) ───────────
-        # Register player in market's buyer_registry so Stage 1.5 bilateral
-        # matching can settle gold/inventory to the player object.
-        if self.player is not None:
-            self.player.tick(self.market, t)
-            self.market._player_registry = {self.player.id: self.player}
-            # Phase B.2: snapshot building agent gold before their turn so
-            # net_this_turn() gives accurate profit delta after market clears.
-            for _pb in self.player.buildings:
-                _pb.snapshot_turn_start()
-            # ── Supply contracts: NPC agents reserve goods for player ────
-            self._execute_contracts(t)
-            # ── Logistics routes: auto-transfer goods between locations ──
-            self._execute_routes(t)
-        else:
-            self.market._player_registry = {}
-
-        trades = self.market.clear(
-            town        = self.town,
-            agents      = shuffled_agents,
-            turn        = t,
-            demand_mult = mods["demand_mult"],
-        )
-        turn_log["trades"] = [
-            {
-                "resource": tr.resource,
-                "qty":      round(tr.quantity, 1),
-                "price":    round(tr.price, 2),
-                "buyer":    tr.buyer,
-                "seller":   tr.seller,
-                "tax":      round(tr.tax_paid, 2),
-            }
-            for tr in trades
-        ]
-
-        self.town.fleet_spent()                                  # the fleet's people pay from their stake (E42)
-        self._market_offices(trades, t, turn_log)                # the obligado's duty; the Fiel Ejecutor inspects
-        _agua.record(self, t, turn_log)                          # the cisterns and the water-carriers (agua.py)
-        _retornos.load(self, t, turn_log)                        # the fleet's return cargo (E70)
-        self.gremios.settle(trades + list(getattr(self.market, "fleet_trades", None) or []), self.agents, self.governor, t)
-
-        # ── The Crown buys gold (market.crown_purchases) ────────────────
-        for tr in self.market.crown_purchases(self.agents, t, self.goods_allowed):
-            turn_log["trades"].append({
-                "resource": tr.resource, "qty": round(tr.quantity, 1), "price": round(tr.price, 2),
-                "buyer": tr.buyer, "seller": tr.seller, "tax": 0.0,
-            })
-
-        # ── Phase C: Merchants embark purchased cargo ──────────────────
-        # Runs AFTER market.clear() so Stage 2.5 has already bought goods.
-        # F3.1: FleetManager is synced BEFORE decide_trade so new shipments
-        # get Fleet objects; F3.2 attack_logs are cleared before new pirate rolls.
-        self.fleet_manager.clear_attack_logs()
-        self.fleet_manager.sync_all(self.agents)
-
-        # Escolta Real strength = floor(escolta_spend / COST_PER_FLEET)
-        _escolta_strength = int(
-            getattr(self.governor, "escolta_real_spend", 0.0)
-            / max(0.01, config.ESCOLTA_REAL_COST_PER_FLEET)
-        )
-
-        _agents_by_id_c = {a.id: a for a in self.agents}
-        for agent in solvent_agents:
-            if not isinstance(agent, Merchant):
-                continue
-            actions: List[str] = []
-            trade_msg = agent.decide_trade(
-                self.market, self.world,
-                governor=self.governor,
-                fleet_manager=self.fleet_manager,
-                escolta_strength=_escolta_strength,
-            )
-            if trade_msg:
-                actions.append(trade_msg)
-
-            # C2: deliver arrived return-charter cargo
-            # _tick_cargo (inside decide_trade) puts arrived returns in agent.arrived_returns.
-            if agent.arrived_returns:
-                delivered_keys: List[tuple] = []
-                for ret_ship in agent.arrived_returns:
-                    if ret_ship.quantity <= 0:
-                        continue
-                    # Find matching queue entry for sell_price / tariff
-                    sell_p  = ret_ship.buy_price * config.IMPORT_MARKUP_FACTOR
-                    tariff_ = 0.0
-                    for qe in self.bodega_import_queue:
-                        if (qe["assigned"]
-                                and qe["good"] == ret_ship.resource
-                                and qe["bodega_owner_id"] == ret_ship.consignee_id
-                                and qe.get("merchant_id") == agent.id):
-                            sell_p  = qe["sell_price"]
-                            tariff_ = qe["tariff_rate"]
-                            delivered_keys.append((qe["good"], qe["bodega_owner_id"]))
-                            break
-
-                    # Post to market as import sell order
-                    self.market.post_import_sell_order(
-                        ret_ship.consignee_id,
-                        ret_ship.resource,
-                        ret_ship.quantity,
-                        sell_p,
-                        tariff_,
-                    )
-
-                    # The consignee is paid as the cargo sells (market.py).
-                    net_rev = ret_ship.quantity * sell_p / max(1.0, 1.0 + tariff_)
-
-                    turn_log["events"].append({
-                        "name": "IMPORT",
-                        "description": (
-                            f"Retorno flete: {agent.name} entregó "
-                            f"{ret_ship.quantity:.1f}×{ret_ship.resource} "
-                            f"para {ret_ship.consignee_name} "
-                            f"(valor {net_rev:.1f} PoE, a la venta)."
-                        ),
-                    })
-
-                # Remove delivered entries from charter queue
-                self.bodega_import_queue = [
-                    qe for qe in self.bodega_import_queue
-                    if (qe["good"], qe["bodega_owner_id"]) not in delivered_keys
-                    or not qe["assigned"]
-                    or qe.get("merchant_id") != agent.id
-                ]
-                agent.arrived_returns.clear()
-
-            # Merge into existing action log (may already have hiring notes)
-            existing = turn_log["agent_actions"].get(agent.name, [])
-            turn_log["agent_actions"][agent.name] = existing + [a for a in actions if a]
-
-        # ── Phase C3: Fleet sync + pirate attack event processing ──────
-        # Re-sync after decide_trade so delivered shipments are pruned and
-        # fleet positions reflect the latest turns_remaining values.
-        self.fleet_manager.sync_all(self.agents)
-
-        self._pirate_attacks(turn_log)                           # events, ships lost (E66), ransoms
-
-        # ── Phase D: Import ordering ────────────────────────────────────
-        # D1: Demand-driven imports — trade Casas order when local price
-        #     exceeds import cost by > MERCHANT_IMPORT_MIN_SPREAD.
-        import_order_msgs = self._merchant_import_step(t)
-        for msg in import_order_msgs:
-            turn_log["events"].append({"name": "IMPORT", "description": msg})
-
-        # D2: Threshold-based Bodega restocking → charter queue.
-        restock_msgs = self._bodega_restock_step(t)
-        for msg in restock_msgs:
-            turn_log["events"].append({"name": "IMPORT", "description": msg})
-
-        # D3: Assign charter cargo — match queue entries to outbound merchants.
-        charter_msgs = self._assign_charter_cargo(t)
-        for msg in charter_msgs:
-            turn_log["events"].append({"name": "IMPORT", "description": msg})
-
-        # D4: Fallback — stale unassigned entries older than BODEGA_CHARTER_FALLBACK_TURNS
-        #     convert to abstract pending imports so goods still arrive eventually.
-        fallback_cut   = t - config.BODEGA_CHARTER_FALLBACK_TURNS
-        still_queued: List[dict] = []
-        for qe in self.bodega_import_queue:
-            if not qe["assigned"] and qe["queued_turn"] <= fallback_cut:
-                arrive = t + config.IMPORT_TRAVEL_TURNS
-                self._pending_imports.append({
-                    "good":         qe["good"],
-                    "qty":          qe["qty"],
-                    "sell_price":   qe["sell_price"],
-                    "tariff_rate":  qe["tariff_rate"],
-                    "arrive_turn":  arrive,
-                    "importer_id":  qe["bodega_owner_id"],
-                    "upfront_cost": qe["upfront_paid"],
-                })
-                turn_log["events"].append({
-                    "name": "IMPORT",
-                    "description": (
-                        f"Flete expirado: {qe['good']} ({qe['qty']:.0f}) de "
-                        f"{qe['bodega_owner_name']} → importación abstracta "
-                        f"(llega vuelta {arrive})."
-                    ),
-                })
-            else:
-                still_queued.append(qe)
-        self.bodega_import_queue = still_queued
+        self._import_orders(t, turn_log)                  # D1-D4
 
         # ── 10. Works (obras.step): materials into the works, a turn of work
         # where they keep pace, wear by material, then the wall (muralla.py).
@@ -2300,489 +2006,30 @@ class SimEngine:
         # and town._last_demand (set during consumer_demand() this turn).
         self.town.update_happiness(self.market.unmet_demand)
 
-        # ── 10a-bis. F2.2+F2.3 — Slum effects, disease, sanitation decay ──────
-        _slum = self.town.slum_index
+        self._slums_and_sickness(turn_log)       # 10a-bis
 
-        # A. Slum happiness penalty on poor stratum (−5% per threshold exceeded)
-        _slum_debuff = 0.0
-        for _thresh in (
-            config.SLUM_THRESHOLD_LOW,
-            config.SLUM_THRESHOLD_MED,
-            config.SLUM_THRESHOLD_HIGH,
-            config.SLUM_THRESHOLD_CRISIS,
-        ):
-            if _slum >= _thresh:
-                _slum_debuff += config.SLUM_SATISFACTION_PENALTY
+        self._fund_the_treasury(turn_log)        # 10b
 
-        if _slum_debuff > 0:
-            self.town.strata_happiness["poor"] = max(
-                0.0,
-                self.town.strata_happiness.get("poor", 1.0) - _slum_debuff,
-            )
-            turn_log["events"].append({
-                "name": "SLUM",
-                "description": (
-                    f"Tugurios: índice {_slum:.0%} → "
-                    f"contento de los pobres −{_slum_debuff:.0%}."
-                ),
-            })
+        self._pay_workers(turn_log, solvent_agents)       # 11
 
-        if _slum >= config.SLUM_THRESHOLD_CRISIS:
-            turn_log["events"].append({
-                "name": "CRISIS",
-                "description": (
-                    f"¡Crisis de vivienda! Tugurios >{config.SLUM_THRESHOLD_CRISIS:.0%}: "
-                    f"Trabajadores exigen acción inmediata del Gobernador."
-                ),
-            })
-
-        # B. Disease outbreak check / countdown
-        _san_spend = self.governor.sanitation_spend
-        if _san_spend <= 0:
-            _disease_risk = config.DISEASE_RISK_ZERO
-        elif _san_spend < 10:
-            _disease_risk = config.DISEASE_RISK_LOW
-        elif _san_spend <= 25:
-            _disease_risk = config.DISEASE_RISK_MED
-        else:
-            _disease_risk = config.DISEASE_RISK_GOOD
-
-        if self.town.disease_outbreak_turns > 0:
-            # Active outbreak: tick down
-            self.town.disease_outbreak_turns -= 1
-            if self.town.disease_outbreak_turns == 0:
-                self.town.disease_penalty = 0.0
-                turn_log["events"].append({
-                    "name": "DISEASE",
-                    "description": (
-                        "La epidemia remite. "
-                        "La fuerza laboral se recupera gradualmente."
-                    ),
-                })
-        else:
-            # No active outbreak: roll for new one when slums are dense
-            if _slum > config.SLUM_THRESHOLD_MED and self.rng.random() < _disease_risk:
-                _dur = self.rng.randint(
-                    config.DISEASE_DURATION_MIN,
-                    config.DISEASE_DURATION_MAX,
-                )
-                self.town.disease_outbreak_turns = _dur
-                self.town.disease_penalty = config.DISEASE_WORKER_PENALTY
-                turn_log["events"].append({
-                    "name": "DISEASE",
-                    "description": (
-                        f"¡Brote de enfermedad en los tugurios! "
-                        f"Hacinamiento {_slum:.0%}, saneamiento {_san_spend:.0f} PoE. "
-                        f"Trabajadores −{config.DISEASE_WORKER_PENALTY:.0%} "
-                        f"por {_dur} vueltas."
-                    ),
-                })
-
-        # C. Sanitation-driven slum decay:
-        #    Positive rate → housing degrades (capacity drops relative to pop).
-        #    Negative rate → active improvement (capacity rises).
-        if _san_spend <= 0:
-            _decay_rate = config.SLUM_DECAY_ZERO
-        elif _san_spend < 10:
-            _decay_rate = config.SLUM_DECAY_LOW
-        elif _san_spend <= 25:
-            _decay_rate = config.SLUM_DECAY_STABLE
-        else:
-            _decay_rate = config.SLUM_DECAY_GOOD
-
-        _decay_delta = int(_decay_rate * self.town.population)
-        # Guard: capacity gain (negative delta) only applies when there is
-        # real overcrowding (pop ≥ cap). Good sanitation improves existing
-        # slums — it cannot conjure capacity in a town that already has
-        # surplus housing. Capacity loss (positive delta) always applies.
-        if _decay_delta < 0 and self.town.population < self.town.housing_capacity:
-            _decay_delta = 0   # no phantom growth when housing is already surplus
-        if _decay_delta != 0:
-            # Negative delta (improvement) adds capacity; positive (decay) removes it
-            _min_cap = max(1, int(self.town.population * 0.30))
-            _max_cap = int(self.town.population * 4.0)
-            self.town.housing_capacity = max(
-                _min_cap,
-                min(
-                    _max_cap,
-                    self.town.housing_capacity - _decay_delta,
-                ),
-            )
-
-        # ── 10b. Fund Governor treasury: alcabala + almojarifazgo ──────
-        # Alcabala (sales tax) accumulated during market.clear().
-        tax_history = self.town.tax_history
-        tax_prev_cumulative = tax_history[-1] if tax_history else 0.0
-        tax_this_turn = self.town.tax_collected - tax_prev_cumulative
-        if tax_this_turn > 0:
-            treasury_log = self.governor.fund_treasury(tax_this_turn)
-            turn_log["events"].append({"name": "CROWN", "description": treasury_log})
-
-        # Almojarifazgo (import tariff customs) collected in market.tariff_revenue.
-        tariff_total = sum(self.market.tariff_revenue.values())
-        self.governor.customs_revenue_this_turn = tariff_total
-        if tariff_total > 0:
-            self.governor.treasury += tariff_total
-            goods_list = ", ".join(
-                f"{g}:{v:.1f}" for g, v in self.market.tariff_revenue.items()
-            )
-            turn_log["events"].append({
-                "name": "CROWN",
-                "description": (
-                    f"Almojarifazgo: +{tariff_total:.1f} PoE arancel "
-                    f"({goods_list}) → tesoro {self.governor.treasury:.1f} PoE."
-                ),
-            })
-        else:
-            self.governor.customs_revenue_this_turn = 0.0
-
-        self.town.pay_crown_sales(self.governor, turn_log)   # reserve stock the treasury paid for: its money
-
-        # ── 11. Pay workers ────────────────────────────────────────────
-        for agent in solvent_agents:
-            pw_msg = agent.pay_workers()
-            if pw_msg:
-                existing = turn_log["agent_actions"].get(agent.name, [])
-                turn_log["agent_actions"][agent.name] = existing + [pw_msg]
-
-        # ── 11a. Strata income allocation (Option B circular flow) ────
-        # Wages just paid → poor strata pool.
-        # Military spend → middle strata pool.
-        # Agent profits  → high strata pool.
-        # These funds are available for NEXT turn's consumer purchases.
-        _wages_paid = sum(
-            getattr(a, "workers", 0) * config.WORKER_UPKEEP
-            for a in solvent_agents
-        )
-
-        # ── Bodega labour wages (Phase 6 — explicit estibadores + escribanos) ──
-        # Estibadores (dockworkers, poor strata): base + per-unit-stored, capped.
-        # Escribanos  (clerks, middle strata):    base + scaled by dock headcount.
-        # Paper consumption: each clerk consumes BODEGA_PAPER_PER_CLERK bundles/turn.
-        _bodega_dock_wages  = 0.0
-        _bodega_clerk_wages = 0.0
-        for bod in self.bodegas:
-            if bod.bankrupt:
-                continue
-            if bod.razed:                  # in ruins (obras.py): no hands, no clerks, no wages, no paper
-                bod.dock_workers = bod.clerk_count = 0
-                bod.labour_cost = bod.paper_needed = 0.0
-                continue
-            used = bod.capacity_used
-
-            # ── Compute headcounts (reuse pre-compute helper) ────────────
-            n_dock, n_clerk = _bodega_headcounts(used)
-
-            # Store on building for UI snapshot
-            bod.dock_workers = n_dock
-            bod.clerk_count  = n_clerk
-
-            if bod.owner is None:
-                bod.labour_cost = 0.0
-                continue
-
-            # ── Estibadores wages (poor strata income) ──────────────────
-            dock_wage  = n_dock * config.WORKER_UPKEEP
-            if bod.owner.gold >= dock_wage:
-                bod.owner.gold           -= dock_wage
-                bod.owner.cost_this_turn += dock_wage
-                _bodega_dock_wages       += dock_wage
-                ledger.household(config.PAY_STRATUM["dock_wages"], dock_wage, "wages")
-            elif bod.owner.gold > 0:
-                partial = bod.owner.gold
-                bod.owner.cost_this_turn += partial
-                bod.owner.gold            = 0.0
-                _bodega_dock_wages       += partial
-                ledger.household(config.PAY_STRATUM["dock_wages"], partial, "wages")
-                dock_wage = partial
-
-            # ── Escribanos wages (middle strata income) ──────────────────
-            clerk_wage = n_clerk * config.WORKER_UPKEEP * config.BODEGA_CLERK_WAGE_MULT
-            if bod.owner.gold >= clerk_wage:
-                bod.owner.gold           -= clerk_wage
-                bod.owner.cost_this_turn += clerk_wage
-                _bodega_clerk_wages      += clerk_wage
-                ledger.household(config.PAY_STRATUM["clerk_wages"], clerk_wage, "wages")
-            elif bod.owner.gold > 0:
-                partial = bod.owner.gold
-                bod.owner.cost_this_turn += partial
-                bod.owner.gold            = 0.0
-                _bodega_clerk_wages      += partial
-                ledger.household(config.PAY_STRATUM["clerk_wages"], partial, "wages")
-                clerk_wage = partial
-
-            bod.labour_cost = round(dock_wage + clerk_wage, 2)
-
-            # ── Paper bundle consumption by escribanos ───────────────────
-            paper_needed      = n_clerk * config.BODEGA_PAPER_PER_CLERK
-            bod.paper_needed  = round(paper_needed, 2)   # refresh in case it changed
-            paper_have        = bod.owner.inventory.get("paper_bundle", 0.0)
-            paper_used        = min(paper_needed, paper_have)
-            if paper_used > 0:
-                bod.owner.inventory["paper_bundle"] = max(0.0, paper_have - paper_used)
-                # Log as synthetic trade so Libro de Mercado Cons.Fáb. sees it
-                paper_price = round(self.market.get_price("paper_bundle") or 0.0, 2)
-                turn_log["trades"].append({
-                    "resource": "paper_bundle",
-                    "qty":      round(paper_used, 2),
-                    "price":    paper_price,
-                    "buyer":    bod.owner.name,
-                    "seller":   "STOCK",
-                    "tax":      0.0,
-                })
-
-        _wages_paid += _bodega_dock_wages + _bodega_clerk_wages
-        _agent_profits = sum(
-            max(0.0,
-                getattr(a, "revenue_this_turn", 0.0)
-                - getattr(a, "cost_this_turn",  0.0))
-            for a in solvent_agents
-        )
-        _military_spend = (
-            getattr(self.governor, "guards_spend",  0.0)
-            + getattr(self.governor, "patrols_spend", 0.0)
-        )
-        # The ransom of 1586 (rescate.py): a debt is paid from the turn's gain before a dividend.
-        if getattr(self, "rescate", None) is not None:
-            _rescate.collect(self, t, _gold_at_start, turn_log)
-        self._owner_draws(solvent_agents, _gold_at_start)      # owner households draw from each house's gain
-        _employed = (
-            sum(getattr(a, "workers", 0) for a in solvent_agents)
-            + sum(getattr(b, "dock_workers", 0) + getattr(b, "clerk_count", 0)
-                  for b in self.bodegas if not b.bankrupt)
-        )
-        _strata_overflow = self.town.allocate_strata_income(
-            employed = float(_employed),
-            paid     = self.ledger.take_pending(),
-        )
-        # ── Stratum overflow → governor treasury (Reform: saldo reinvestment) ─
-        # Excess savings above each stratum's cap are recirculated as productive
-        # capital via the governor treasury rather than being discarded.
-        # The governor can then deploy this as production subsidies or loans.
-        if _strata_overflow > 0.01:
-            self.governor.treasury += _strata_overflow
-            turn_log["events"].append({
-                "name": "STRATA_REINVEST",
-                "description": (
-                    f"Excedente de ahorro estamental: {_strata_overflow:.1f} PoE "
-                    f"→ tesoro (saldo={self.governor.treasury:.0f} PoE)."
-                ),
-            })
-
-        # ── Stratum promotion events ───────────────────────────────────
-        for promo_msg in getattr(self.town, "_last_promotions", []):
-            turn_log["events"].append({
-                "name": "PROMOTION",
-                "description": promo_msg,
-            })
+        self._strata_income(t, turn_log, solvent_agents, _gold_at_start)   # 11a
 
         _tiendas.step(self, t, turn_log)      # with the season's income in hand, the well-off build and mend shops (E73)
 
-        # ── 11b. Storage overhead for aged open-air inventory ──────────
-        # All solvent agents (Casa and Merchant) pay warehouse rent on goods
-        # held past the free tier.  Bodega tenant fees are handled separately
-        # in step 11c via Bodega.collect_fees().
-        for agent in solvent_agents:
-            sc_msg = agent.pay_storage_costs()
-            if sc_msg:
-                existing = turn_log["agent_actions"].get(agent.name, [])
-                turn_log["agent_actions"][agent.name] = existing + [sc_msg]
+        self._storage_and_bodega_fees(turn_log, solvent_agents)   # 11b, 11c
 
-        # ── 11c. Bodega fee collection + upgrade ───────────────────────
-        # Bodega Buildings charge tenants and auto-expand when near capacity.
-        # Log entries are keyed by owner Casa name (bodega is a building, not an agent).
-        _agents_by_id = {a.id: a for a in self.agents}
-        for bodega in self.bodegas:
-            _owner_key = bodega.owner.name if bodega.owner else "Bodega"
-            fee_msg = bodega.collect_fees(_agents_by_id)
-            if fee_msg:
-                turn_log["agent_actions"].setdefault(_owner_key, []).append(fee_msg)
-            upg_msg = bodega.decide_upgrade()
-            if upg_msg:
-                turn_log["agent_actions"].setdefault(_owner_key, []).append(upg_msg)
+        self._reinvest_and_lend(t, turn_log)     # 11d, 11e
 
-        # ── 11d. Gold recirculation — Bodega/Merchant invest surplus ──────
-        # Prevents infinite gold accumulation: excess gold flows to governor's
-        # housing_build_fund (civic reinvestment) or crew expansion.
-        for msg in self._gold_recirculation_step(t):
-            turn_log["events"].append({"name": "INVEST", "description": msg})
+        self._recoveries_and_failures(t, turn_log)   # 11f, 12, 12a
 
-        # ── 11e. Credit system — inter-agent loans ──────────────────────
-        # Struggling Casas can borrow from wealthy Bodega/Merchant agents.
-        for msg in self._credit_step(t, turn_log):          # the convent's censos first (censos.py), then the loans
-            turn_log["events"].append({"name": "CREDIT", "description": msg})
-
-        # ── 11f. Bankruptcy recovery check (Reform B1) ──────────────────
-        # After loans are processed, bankrupt agents whose gold has climbed
-        # above BANKRUPTCY_RECOVERY_THRESHOLD may re-activate at reduced
-        # capacity.  Runs BEFORE the bankruptcy check so the check below
-        # won't re-flag them if they just recovered.
-        for agent in self.agents:
-            if getattr(agent, "bankrupt", False):
-                if agent.try_recover(t):
-                    turn_log["events"].append({
-                        "name":        "RECOVERY",
-                        "description": (
-                            f"{agent.name} ha resurgido con {agent.workers} "
-                            f"trabajadores (oro: {agent.gold:.0f} PoE)."
-                        ),
-                    })
-
-        # ── 12. Bankruptcy check ───────────────────────────────────────
-        for agent in self.agents:
-            if agent.check_bankruptcy() and not self._was_bankrupt(agent, t):
-                turn_log["events"].append({
-                    "name":        "BANKRUPTCY",
-                    "description": f"{agent.name} has collapsed.",
-                })
-
-        # ── 12a. Chain re-spawn (4.2 Item 3) ───────────────────────────
-        # Fire AFTER the bankruptcy check so newly-bankrupted agents are
-        # already flagged when we count solvent finishers per chain.
-        self._respawn_dead_chains(t, turn_log)
-
-        # ── 13. End-of-turn accounting ─────────────────────────────────
-        for agent in self.agents:
-            agent.end_turn_accounting(t)
-        self.town.record_tax_turn()
-
-        # ── 13a. Idle-gold reinvestment pressure ────────────────────────
-        # Agents hoarding > IDLE_GOLD_MULTIPLIER × reserve pay a "forced
-        # reinvestment" levy back to the treasury each turn.  This prevents
-        # permanent gold pooling by wealthy Industriales while mimicking
-        # real colonial reinvestment pressure (taxes on idle wealth, social
-        # obligations, Church tithe, etc.).
-        _IDLE_MULT   = config.IDLE_GOLD_LEVY_RESERVE_MULT
-        _IDLE_RATE   = config.IDLE_GOLD_LEVY_RATE
-        for agent in self.agents:
-            if agent.bankrupt:
-                continue
-            reserve = getattr(getattr(agent, "profile", None), "reserve_gold", 200.0)
-            idle_threshold = reserve * _IDLE_MULT
-            if agent.gold > idle_threshold:
-                idle_excess = agent.gold - idle_threshold
-                levy        = round(idle_excess * _IDLE_RATE, 2)
-                agent.gold -= levy
-                agent.cost_this_turn += levy   # counted as a cost for accounting
-                self.governor.treasury += levy
-
-        # ── 13b. City growth check ─────────────────────────────────────
-        growth_msg = "" if self.slow_clock_held else self._city_growth_check()
-        if growth_msg:
-            turn_log["events"].append({"name": "GROWTH", "description": growth_msg})
-
-        # ── 13c. City tier transition ──────────────────────────────────
-        new_tier = self.town.city_tier
-        if new_tier != self._last_city_tier:
-            tier_names = ("Aldea", "Villa", "Ciudad", "Ciudad Mayor", "Metrópoli")
-            old_name   = tier_names[self._last_city_tier]
-            new_name   = tier_names[new_tier]
-            turn_log["events"].append({
-                "name": "TIER_UP",
-                "description": (
-                    f"¡La ciudad asciende! {old_name} → {new_name} "
-                    f"(Tier {self._last_city_tier}→{new_tier}, "
-                    f"población {self.town.population:,})."
-                ),
-            })
-            self._last_city_tier = new_tier
+        self._end_of_turn(t, turn_log)           # 13-13c
 
         # ── 14. Tick event durations ───────────────────────────────────
         self.active_events = tick_durations(self.active_events)
 
-        # ── Phase B.2 (ship): Resolve returning player ships ─────────────
-        self._tick_player_ships(t, turn_log)
+        self._player_settles(t, turn_log)        # B.2: the player's ships and buildings
 
-        # ── Phase B.2: Collect building net revenue → player.gold ────────
-        # Runs here (after pay_workers step 11 + idle-gold levy step 13a)
-        # so that net_this_turn() includes market sales revenue MINUS all
-        # operating costs deducted this turn.
-        if self.player is not None:
-            for _pb in self.player.buildings:
-                _income = self.player.building_income(_pb)
-                if abs(_income) > 0.01:
-                    turn_log["events"].append({
-                        "name": "BUILDING_INCOME",
-                        "description": (
-                            f"{_pb.label} earned {_income:+.2f}g "
-                            f"(player gold now {self.player.gold:.2f})"
-                        ),
-                    })
-            # Record P&L AFTER building income so delta includes production net
-            self.player.post_market_tick()
-
-        # ── 15. Snapshots ──────────────────────────────────────────────
-        turn_log["market"]         = self.market.price_snapshot()
-        # Per-good tariff (almojarifazgo) collected this turn
-        turn_log["tariff_revenue"] = dict(self.market.tariff_revenue)
-        # F1.2 — per-good export volumes aggregated from all Merchant deliveries
-        _exports: Dict[str, float] = {}
-        for _m in self.agents:
-            if isinstance(_m, Merchant):
-                for _g, _qty in _m.exports_this_turn.items():
-                    _exports[_g] = _exports.get(_g, 0.0) + _qty
-        turn_log["exports_by_good"] = _exports
-        turn_log["town"]           = self.town.snapshot()
-        turn_log["governor"]       = self.governor.snapshot()
-        _bodega_mod.note_stored(self.bodegas, [a for a in self.agents if not a.bankrupt])   # as the turn ends: deposits, the fleet, seizures (E68; QA F1)
-        turn_log["agents"]         = [a.snapshot() for a in self.agents]
-        # Works (obras.py; docs/core/REBUILDING_SYSTEM.md (branch art-ashes) §7): additive keys
-        turn_log["city"]           = {"rebuilt_share": _obras.rebuilt_share(self.agents)}
-        turn_log["works"]          = self.obras.snapshot()
-        # F3.1 — fleet positions for Caribbean map overlay
-        turn_log["fleets"]         = self.fleet_manager.snapshot()
-        # F9: expose pending import queue for UI display
-        turn_log["pending_imports"] = [
-            {
-                "good":         imp["good"],
-                "qty":          imp["qty"],
-                "arrive_turn":  imp["arrive_turn"],
-                "importer_id":  imp.get("importer_id"),
-                "importer_name": next(
-                    (a.name for a in self.agents if a.id == imp.get("importer_id")), "?"
-                ),
-                "spread":       round(
-                    (self.market.last_price.get(imp["good"], imp["sell_price"])
-                     - imp["sell_price"]) / imp["sell_price"] * 100, 1
-                ) if imp["sell_price"] > 0 else 0,
-            }
-            for imp in self._pending_imports
-        ]
-
-        # Phase 5: expose bodega charter queue for UI display
-        turn_log["bodega_import_queue"] = [
-            {
-                "good":             qe["good"],
-                "qty":              qe["qty"],
-                "ports":            qe["ports"],
-                "assigned":         qe["assigned"],
-                "merchant_name":    qe.get("merchant_name", ""),
-                "bodega_owner_name": qe["bodega_owner_name"],
-                "queued_turn":      qe["queued_turn"],
-                "upfront_paid":     round(qe["upfront_paid"], 1),
-            }
-            for qe in self.bodega_import_queue
-        ]
-
-        # Named flows this turn; `unexplained` is money that moved without a name.
-        turn_log["gremios"] = self.gremios.snapshot()
-        turn_log["petitions"] = self.petitions.snapshot()
-        turn_log["messages"] = self.messages.snapshot()
-        turn_log["people"] = self.people.snapshot()
-        turn_log["politics"] = self.politics.snapshot(t, self.petitions.open)
-        self.cabildo.absorb(turn_log)
-        turn_log["cabildo"] = self.cabildo.snapshot(t)
-        self.residencia.absorb(turn_log)
-        turn_log["residencia"] = self.residencia.snapshot(t)
-        turn_log["intel"] = self.intel.snapshot()
-        self.relations.absorb(turn_log)
-        turn_log["relations"] = self.relations.snapshot()
-        turn_log["laurels"] = self._count_laurels(turn_log, t)
-        turn_log["chronicle"] = _chronicle.entries(turn_log, self.log[-1] if self.log else None)
-        turn_log["flows"] = self.ledger.snapshot()
-        turn_log["flows"]["money_stock"] = round(self.money_stock(), 2)
-        turn_log["flows"]["unexplained"] = round(
-            self.money_stock() - _money_before - self.ledger.net_outside, 2)
+        self._snapshots(t, turn_log, _money_before)   # 15
 
         self.log.append(turn_log)
 
@@ -2794,6 +2041,20 @@ class SimEngine:
 
 
     # ── The turn's steps, in the order run_turn calls them (docs/project/PARTITION_PLAN.md, phase 5) ──
+
+    @staticmethod
+    def _bodega_headcounts(used: float):
+        """A bodega's dockworkers and clerks for the stock it holds (steps 9d and 11a)."""
+        n_d = int(min(config.BODEGA_DOCK_WORKERS_MAX,
+                      max(config.BODEGA_DOCK_WORKERS_BASE,
+                          config.BODEGA_DOCK_WORKERS_BASE
+                          + used * config.BODEGA_DOCK_WORKERS_PER_UNIT)))
+        n_c = int(min(config.BODEGA_CLERK_MAX,
+                      max(config.BODEGA_CLERK_BASE,
+                          config.BODEGA_CLERK_BASE
+                          + n_d * config.BODEGA_CLERK_PER_DOCK_RATIO)))
+        return n_d, n_c
+
 
     def _open_the_turn(self, t: int) -> None:
         """Before the turn log: the people's year, the sweeps (guilds, petitions, letters, news), the rule-driven houses' answers, the Cabildo's sitting, debts and the Governor's docket, the rule builders."""
@@ -2967,6 +2228,817 @@ class SimEngine:
             for _bodega in self.bodegas:
                 _bodega.apply_decay()
         _agua.turn(self, t)                                      # 5c. the season and the year's rain reach the cisterns (agua.py)
+
+
+    def _houses_decide(self, t: int, turn_log: dict, solvent_agents: list) -> None:
+        """Steps 6 to 9c: the other cities' prices drift, each house decides (Casas whole, merchants before the market), bodega houses sell from stock and take deposits, merchants see the prices, matured imports are delivered."""
+        # ── World: external city price drift ──────────────────────────────
+        # Reset last-turn delivery ledger first so saturation pressure is
+        # computed from THIS turn's shipments arriving (not accumulated).
+        self.world.reset_deliveries()
+        self.world.nudge_external_prices()
+        turn_log["world"] = self.world.snapshot()
+        # F1.2 — reset per-turn export counters on all Merchants.
+        for _m in self.agents:
+            if isinstance(_m, Merchant):
+                _m.exports_this_turn = {}
+
+        # ── Phase A+B: Casa turn dispatch ──────────────────────────────
+        # Build peer lists (all buildings by type across solvent Casas).
+        # Each building's decide_pricing skips itself via "p is not self".
+        # Integrated Casas run all stages internally within decide_turn();
+        # their farm output flows into their own shared inventory before
+        # the mill consumes it — no open-market step needed internally.
+        solvent_casas = [a for a in solvent_agents if isinstance(a, Casa)]
+        all_farms     = [f  for a in solvent_casas for f  in a.farms]
+        all_mills     = [m  for a in solvent_casas for m  in a.mills]
+        all_workshops = [ws for a in solvent_casas for ws in a.workshops]
+        peers_by_type = {
+            "farm":     all_farms,
+            "mill":     all_mills,
+            "workshop": all_workshops,
+        }
+
+        _bodega_mod.note_stored(self.bodegas, solvent_agents)        # what each house holds in the bodegas (E68)
+        for agent in solvent_agents:
+            if isinstance(agent, Casa):
+                actions = agent.decide_turn(self.market, self.town, peers_by_type)
+                turn_log["agent_actions"][agent.name] = actions
+            elif isinstance(agent, Merchant):
+                # Merchant pre-trade decisions (buying + pricing before market clear)
+                actions: List[str] = []
+                if hasattr(agent, "decide_hiring"):
+                    actions.append(agent.decide_hiring(self.town))
+                if hasattr(agent, "produce"):
+                    actions.append(agent.produce())
+                if hasattr(agent, "decide_pricing"):
+                    actions.append(agent.decide_pricing(self.market, solvent_agents))
+                if hasattr(agent, "post_sell_orders"):
+                    actions.append(agent.post_sell_orders(self.market))
+                turn_log["agent_actions"][agent.name] = [a for a in actions if a]
+
+        # ── 9a. Bodega Casa sell-from-stock ───────────────────────────
+        # Bodega Casas hold pre-stocked (and import-received) goods in their
+        # own inventory.  They have no production buildings, so decide_turn()
+        # doesn't call post_sell_orders for them.  Post sell orders here at
+        # import_sell_price so their stock flows to consumers each turn.
+        for agent in solvent_casas:
+            if not agent.bodegas_owned:
+                continue
+            _bodega_mod.sell_seized(agent, self.market)              # a defaulting tenant's goods (E69)
+            tariff_none = 0.0
+            seized = getattr(agent, "seized_stock", None) or {}
+            for good, qty in list(agent.inventory.items()):
+                qty -= seized.get(good, 0.0)          # the seized goods are offered by sell_seized (E69); its own stock here
+                if qty < 0.1:
+                    continue
+                fob = config.FOB_PRICES.get(good)
+                if fob is None:
+                    continue  # only sell import goods from stock
+                ask = fob * config.IMPORT_MARKUP_FACTOR  # no tariff on re-sell from stock
+                self.market.post_sell_order(agent.id, good, qty, ask)
+
+        # ── 9b. Bodega excess deposits ────────────────────────────────
+        # After production agents have harvested / processed this turn,
+        # push surplus perishable inventory into bodegas.
+        # Deposit threshold: BODEGA_DEPOSIT_EXCESS_TURNS × weekly yield.
+        # This reduces open-air decay pressure and defers storage overhead.
+        if self.bodegas:
+            self._process_bodega_deposits(solvent_agents)
+
+        # ── Sync market prices to Merchants before clearing ───────────
+        # Merchants need current prices to evaluate arbitrage spreads in
+        # desired_purchase(). Sync once here so all merchants see live prices.
+        for agent in solvent_agents:
+            if isinstance(agent, Merchant) and hasattr(agent, "sync_prices"):
+                agent.sync_prices(self.market)
+
+        # ── 9c. Deliver matured merchant imports ───────────────────────
+        # Post any pending import sell orders whose arrive_turn ≤ t so they
+        # are available during this turn's consumer-demand fill inside
+        # market.clear().  Credit importing Casas their net revenue.
+        import_delivery_msgs = self._deliver_pending_imports(t)
+        for msg in import_delivery_msgs:
+            turn_log["events"].append({"name": "IMPORT", "description": msg})
+
+    def _bodega_paper_needed(self) -> None:
+        """Step 9d: each bodega's paper for its clerks, set before the market so the bodegas' demand counts it."""
+        # ── 9d. Pre-compute bodega paper_needed for desired_purchase() ───────
+        # Must run before market.clear() so Bodega.desired_purchase("paper_bundle")
+        # returns the correct value when the market aggregates agent demands.
+        for bod in self.bodegas:
+            if not bod.bankrupt and not bod.razed:
+                _, n_c = self._bodega_headcounts(bod.capacity_used)
+                bod.paper_needed = round(n_c * config.BODEGA_PAPER_PER_CLERK, 2)
+            else:
+                bod.paper_needed = 0.0
+
+    def _market_clears(self, t: int, turn_log: dict, mods: dict) -> list:
+        """Step 10: the agents in a shuffled order, the alcabala rates, the player's tick, contracts and routes; the market clears. Returns its trades."""
+        # ── 10. Market clears ──────────────────────────────────────────
+        # NOTE: Phase C (Merchants embark cargo) runs AFTER market.clear()
+        # because Stage 2.5 inside market.clear() purchases goods for merchants.
+        # Shuffle agent order each turn so no agent always gets first pick
+        # of raw materials — prevents systematic disadvantage for last agents
+        shuffled_agents = list(self.agents)
+        self.rng.shuffle(shuffled_agents)   # engine RNG: same seed, same run
+        # Sync governor's current alcabala rate to market before clearing.
+        # This ensures player slider changes (directives.tax_rate_override) take
+        # effect immediately in the same turn they are applied.
+        _set_alcabala_rate(self.governor.tax_rate)
+        # F1.1 — sync per-product player overrides to market lookup table.
+        _set_alcabala_rates(self.directives.alcabala_rates)
+
+        # ── Phase B.1: Player tick (runs before market.clear) ───────────
+        # Register player in market's buyer_registry so Stage 1.5 bilateral
+        # matching can settle gold/inventory to the player object.
+        if self.player is not None:
+            self.player.tick(self.market, t)
+            self.market._player_registry = {self.player.id: self.player}
+            # Phase B.2: snapshot building agent gold before their turn so
+            # net_this_turn() gives accurate profit delta after market clears.
+            for _pb in self.player.buildings:
+                _pb.snapshot_turn_start()
+            # ── Supply contracts: NPC agents reserve goods for player ────
+            self._execute_contracts(t)
+            # ── Logistics routes: auto-transfer goods between locations ──
+            self._execute_routes(t)
+        else:
+            self.market._player_registry = {}
+
+        trades = self.market.clear(
+            town        = self.town,
+            agents      = shuffled_agents,
+            turn        = t,
+            demand_mult = mods["demand_mult"],
+        )
+        turn_log["trades"] = [
+            {
+                "resource": tr.resource,
+                "qty":      round(tr.quantity, 1),
+                "price":    round(tr.price, 2),
+                "buyer":    tr.buyer,
+                "seller":   tr.seller,
+                "tax":      round(tr.tax_paid, 2),
+            }
+            for tr in trades
+        ]
+        return trades
+
+    def _after_the_market(self, t: int, turn_log: dict, trades: list) -> None:
+        """After the market: the fleet's people pay, the obligado and the Fiel Ejecutor, the cisterns, the fleet's return cargo, the guilds settle, the Crown buys gold."""
+        self.town.fleet_spent()                                  # the fleet's people pay from their stake (E42)
+        self._market_offices(trades, t, turn_log)                # the obligado's duty; the Fiel Ejecutor inspects
+        _agua.record(self, t, turn_log)                          # the cisterns and the water-carriers (agua.py)
+        _retornos.load(self, t, turn_log)                        # the fleet's return cargo (E70)
+        self.gremios.settle(trades + list(getattr(self.market, "fleet_trades", None) or []), self.agents, self.governor, t)
+
+        # ── The Crown buys gold (market.crown_purchases) ────────────────
+        for tr in self.market.crown_purchases(self.agents, t, self.goods_allowed):
+            turn_log["trades"].append({
+                "resource": tr.resource, "qty": round(tr.quantity, 1), "price": round(tr.price, 2),
+                "buyer": tr.buyer, "seller": tr.seller, "tax": 0.0,
+            })
+
+    def _merchants_sail(self, turn_log: dict, solvent_agents: list) -> None:
+        """Phases C and C3: merchants embark what they bought, deliver return charters, the fleets are synced and the pirates strike."""
+        # ── Phase C: Merchants embark purchased cargo ──────────────────
+        # Runs AFTER market.clear() so Stage 2.5 has already bought goods.
+        # F3.1: FleetManager is synced BEFORE decide_trade so new shipments
+        # get Fleet objects; F3.2 attack_logs are cleared before new pirate rolls.
+        self.fleet_manager.clear_attack_logs()
+        self.fleet_manager.sync_all(self.agents)
+
+        # Escolta Real strength = floor(escolta_spend / COST_PER_FLEET)
+        _escolta_strength = int(
+            getattr(self.governor, "escolta_real_spend", 0.0)
+            / max(0.01, config.ESCOLTA_REAL_COST_PER_FLEET)
+        )
+
+        _agents_by_id_c = {a.id: a for a in self.agents}
+        for agent in solvent_agents:
+            if not isinstance(agent, Merchant):
+                continue
+            actions: List[str] = []
+            trade_msg = agent.decide_trade(
+                self.market, self.world,
+                governor=self.governor,
+                fleet_manager=self.fleet_manager,
+                escolta_strength=_escolta_strength,
+            )
+            if trade_msg:
+                actions.append(trade_msg)
+
+            # C2: deliver arrived return-charter cargo
+            # _tick_cargo (inside decide_trade) puts arrived returns in agent.arrived_returns.
+            if agent.arrived_returns:
+                delivered_keys: List[tuple] = []
+                for ret_ship in agent.arrived_returns:
+                    if ret_ship.quantity <= 0:
+                        continue
+                    # Find matching queue entry for sell_price / tariff
+                    sell_p  = ret_ship.buy_price * config.IMPORT_MARKUP_FACTOR
+                    tariff_ = 0.0
+                    for qe in self.bodega_import_queue:
+                        if (qe["assigned"]
+                                and qe["good"] == ret_ship.resource
+                                and qe["bodega_owner_id"] == ret_ship.consignee_id
+                                and qe.get("merchant_id") == agent.id):
+                            sell_p  = qe["sell_price"]
+                            tariff_ = qe["tariff_rate"]
+                            delivered_keys.append((qe["good"], qe["bodega_owner_id"]))
+                            break
+
+                    # Post to market as import sell order
+                    self.market.post_import_sell_order(
+                        ret_ship.consignee_id,
+                        ret_ship.resource,
+                        ret_ship.quantity,
+                        sell_p,
+                        tariff_,
+                    )
+
+                    # The consignee is paid as the cargo sells (market.py).
+                    net_rev = ret_ship.quantity * sell_p / max(1.0, 1.0 + tariff_)
+
+                    turn_log["events"].append({
+                        "name": "IMPORT",
+                        "description": (
+                            f"Retorno flete: {agent.name} entregó "
+                            f"{ret_ship.quantity:.1f}×{ret_ship.resource} "
+                            f"para {ret_ship.consignee_name} "
+                            f"(valor {net_rev:.1f} PoE, a la venta)."
+                        ),
+                    })
+
+                # Remove delivered entries from charter queue
+                self.bodega_import_queue = [
+                    qe for qe in self.bodega_import_queue
+                    if (qe["good"], qe["bodega_owner_id"]) not in delivered_keys
+                    or not qe["assigned"]
+                    or qe.get("merchant_id") != agent.id
+                ]
+                agent.arrived_returns.clear()
+
+            # Merge into existing action log (may already have hiring notes)
+            existing = turn_log["agent_actions"].get(agent.name, [])
+            turn_log["agent_actions"][agent.name] = existing + [a for a in actions if a]
+
+        # ── Phase C3: Fleet sync + pirate attack event processing ──────
+        # Re-sync after decide_trade so delivered shipments are pruned and
+        # fleet positions reflect the latest turns_remaining values.
+        self.fleet_manager.sync_all(self.agents)
+
+        self._pirate_attacks(turn_log)                           # events, ships lost (E66), ransoms
+
+    def _import_orders(self, t: int, turn_log: dict) -> None:
+        """Phase D: imports ordered on demand, bodegas restock, charter cargo assigned, stale charters become plain imports."""
+        # ── Phase D: Import ordering ────────────────────────────────────
+        # D1: Demand-driven imports — trade Casas order when local price
+        #     exceeds import cost by > MERCHANT_IMPORT_MIN_SPREAD.
+        import_order_msgs = self._merchant_import_step(t)
+        for msg in import_order_msgs:
+            turn_log["events"].append({"name": "IMPORT", "description": msg})
+
+        # D2: Threshold-based Bodega restocking → charter queue.
+        restock_msgs = self._bodega_restock_step(t)
+        for msg in restock_msgs:
+            turn_log["events"].append({"name": "IMPORT", "description": msg})
+
+        # D3: Assign charter cargo — match queue entries to outbound merchants.
+        charter_msgs = self._assign_charter_cargo(t)
+        for msg in charter_msgs:
+            turn_log["events"].append({"name": "IMPORT", "description": msg})
+
+        # D4: Fallback — stale unassigned entries older than BODEGA_CHARTER_FALLBACK_TURNS
+        #     convert to abstract pending imports so goods still arrive eventually.
+        fallback_cut   = t - config.BODEGA_CHARTER_FALLBACK_TURNS
+        still_queued: List[dict] = []
+        for qe in self.bodega_import_queue:
+            if not qe["assigned"] and qe["queued_turn"] <= fallback_cut:
+                arrive = t + config.IMPORT_TRAVEL_TURNS
+                self._pending_imports.append({
+                    "good":         qe["good"],
+                    "qty":          qe["qty"],
+                    "sell_price":   qe["sell_price"],
+                    "tariff_rate":  qe["tariff_rate"],
+                    "arrive_turn":  arrive,
+                    "importer_id":  qe["bodega_owner_id"],
+                    "upfront_cost": qe["upfront_paid"],
+                })
+                turn_log["events"].append({
+                    "name": "IMPORT",
+                    "description": (
+                        f"Flete expirado: {qe['good']} ({qe['qty']:.0f}) de "
+                        f"{qe['bodega_owner_name']} → importación abstracta "
+                        f"(llega vuelta {arrive})."
+                    ),
+                })
+            else:
+                still_queued.append(qe)
+        self.bodega_import_queue = still_queued
+
+
+    def _slums_and_sickness(self, turn_log: dict) -> None:
+        """Step 10a-bis: the slums' toll on the poor's contentment, the housing crisis, the slum sickness (its countdown, or a new outbreak drawn on the engine's dice), and slum decay set by the Governor's sanitation."""
+        # ── 10a-bis. F2.2+F2.3 — Slum effects, disease, sanitation decay ──────
+        _slum = self.town.slum_index
+
+        # A. Slum happiness penalty on poor stratum (−5% per threshold exceeded)
+        _slum_debuff = 0.0
+        for _thresh in (
+            config.SLUM_THRESHOLD_LOW,
+            config.SLUM_THRESHOLD_MED,
+            config.SLUM_THRESHOLD_HIGH,
+            config.SLUM_THRESHOLD_CRISIS,
+        ):
+            if _slum >= _thresh:
+                _slum_debuff += config.SLUM_SATISFACTION_PENALTY
+
+        if _slum_debuff > 0:
+            self.town.strata_happiness["poor"] = max(
+                0.0,
+                self.town.strata_happiness.get("poor", 1.0) - _slum_debuff,
+            )
+            turn_log["events"].append({
+                "name": "SLUM",
+                "description": (
+                    f"Tugurios: índice {_slum:.0%} → "
+                    f"contento de los pobres −{_slum_debuff:.0%}."
+                ),
+            })
+
+        if _slum >= config.SLUM_THRESHOLD_CRISIS:
+            turn_log["events"].append({
+                "name": "CRISIS",
+                "description": (
+                    f"¡Crisis de vivienda! Tugurios >{config.SLUM_THRESHOLD_CRISIS:.0%}: "
+                    f"Trabajadores exigen acción inmediata del Gobernador."
+                ),
+            })
+
+        # B. Disease outbreak check / countdown
+        _san_spend = self.governor.sanitation_spend
+        if _san_spend <= 0:
+            _disease_risk = config.DISEASE_RISK_ZERO
+        elif _san_spend < 10:
+            _disease_risk = config.DISEASE_RISK_LOW
+        elif _san_spend <= 25:
+            _disease_risk = config.DISEASE_RISK_MED
+        else:
+            _disease_risk = config.DISEASE_RISK_GOOD
+
+        if self.town.disease_outbreak_turns > 0:
+            # Active outbreak: tick down
+            self.town.disease_outbreak_turns -= 1
+            if self.town.disease_outbreak_turns == 0:
+                self.town.disease_penalty = 0.0
+                turn_log["events"].append({
+                    "name": "DISEASE",
+                    "description": (
+                        "La epidemia remite. "
+                        "La fuerza laboral se recupera gradualmente."
+                    ),
+                })
+        else:
+            # No active outbreak: roll for new one when slums are dense
+            if _slum > config.SLUM_THRESHOLD_MED and self.rng.random() < _disease_risk:
+                _dur = self.rng.randint(
+                    config.DISEASE_DURATION_MIN,
+                    config.DISEASE_DURATION_MAX,
+                )
+                self.town.disease_outbreak_turns = _dur
+                self.town.disease_penalty = config.DISEASE_WORKER_PENALTY
+                turn_log["events"].append({
+                    "name": "DISEASE",
+                    "description": (
+                        f"¡Brote de enfermedad en los tugurios! "
+                        f"Hacinamiento {_slum:.0%}, saneamiento {_san_spend:.0f} PoE. "
+                        f"Trabajadores −{config.DISEASE_WORKER_PENALTY:.0%} "
+                        f"por {_dur} vueltas."
+                    ),
+                })
+
+        # C. Sanitation-driven slum decay:
+        #    Positive rate → housing degrades (capacity drops relative to pop).
+        #    Negative rate → active improvement (capacity rises).
+        if _san_spend <= 0:
+            _decay_rate = config.SLUM_DECAY_ZERO
+        elif _san_spend < 10:
+            _decay_rate = config.SLUM_DECAY_LOW
+        elif _san_spend <= 25:
+            _decay_rate = config.SLUM_DECAY_STABLE
+        else:
+            _decay_rate = config.SLUM_DECAY_GOOD
+
+        _decay_delta = int(_decay_rate * self.town.population)
+        # Guard: capacity gain (negative delta) only applies when there is
+        # real overcrowding (pop ≥ cap). Good sanitation improves existing
+        # slums — it cannot conjure capacity in a town that already has
+        # surplus housing. Capacity loss (positive delta) always applies.
+        if _decay_delta < 0 and self.town.population < self.town.housing_capacity:
+            _decay_delta = 0   # no phantom growth when housing is already surplus
+        if _decay_delta != 0:
+            # Negative delta (improvement) adds capacity; positive (decay) removes it
+            _min_cap = max(1, int(self.town.population * 0.30))
+            _max_cap = int(self.town.population * 4.0)
+            self.town.housing_capacity = max(
+                _min_cap,
+                min(
+                    _max_cap,
+                    self.town.housing_capacity - _decay_delta,
+                ),
+            )
+
+    def _fund_the_treasury(self, turn_log: dict) -> None:
+        """Step 10b: the alcabala and the almojarifazgo into the Governor's treasury; the reserve's sales paid to it."""
+        # ── 10b. Fund Governor treasury: alcabala + almojarifazgo ──────
+        # Alcabala (sales tax) accumulated during market.clear().
+        tax_history = self.town.tax_history
+        tax_prev_cumulative = tax_history[-1] if tax_history else 0.0
+        tax_this_turn = self.town.tax_collected - tax_prev_cumulative
+        if tax_this_turn > 0:
+            treasury_log = self.governor.fund_treasury(tax_this_turn)
+            turn_log["events"].append({"name": "CROWN", "description": treasury_log})
+
+        # Almojarifazgo (import tariff customs) collected in market.tariff_revenue.
+        tariff_total = sum(self.market.tariff_revenue.values())
+        self.governor.customs_revenue_this_turn = tariff_total
+        if tariff_total > 0:
+            self.governor.treasury += tariff_total
+            goods_list = ", ".join(
+                f"{g}:{v:.1f}" for g, v in self.market.tariff_revenue.items()
+            )
+            turn_log["events"].append({
+                "name": "CROWN",
+                "description": (
+                    f"Almojarifazgo: +{tariff_total:.1f} PoE arancel "
+                    f"({goods_list}) → tesoro {self.governor.treasury:.1f} PoE."
+                ),
+            })
+        else:
+            self.governor.customs_revenue_this_turn = 0.0
+
+        self.town.pay_crown_sales(self.governor, turn_log)   # reserve stock the treasury paid for: its money
+
+    def _pay_workers(self, turn_log: dict, solvent_agents: list) -> None:
+        """Step 11: every solvent house pays its workers."""
+        # ── 11. Pay workers ────────────────────────────────────────────
+        for agent in solvent_agents:
+            pw_msg = agent.pay_workers()
+            if pw_msg:
+                existing = turn_log["agent_actions"].get(agent.name, [])
+                turn_log["agent_actions"][agent.name] = existing + [pw_msg]
+
+    def _strata_income(self, t: int, turn_log: dict, solvent_agents: list, _gold_at_start: dict) -> None:
+        """Step 11a: the bodegas' dockworkers and clerks are paid and use paper, the ransom is collected, owners draw, the strata receive the turn's income, overflow goes to the treasury, promotions."""
+        # ── 11a. Strata income allocation (Option B circular flow) ────
+        # Wages just paid → poor strata pool.
+        # Military spend → middle strata pool.
+        # Agent profits  → high strata pool.
+        # These funds are available for NEXT turn's consumer purchases.
+        _wages_paid = sum(
+            getattr(a, "workers", 0) * config.WORKER_UPKEEP
+            for a in solvent_agents
+        )
+
+        # ── Bodega labour wages (Phase 6 — explicit estibadores + escribanos) ──
+        # Estibadores (dockworkers, poor strata): base + per-unit-stored, capped.
+        # Escribanos  (clerks, middle strata):    base + scaled by dock headcount.
+        # Paper consumption: each clerk consumes BODEGA_PAPER_PER_CLERK bundles/turn.
+        _bodega_dock_wages  = 0.0
+        _bodega_clerk_wages = 0.0
+        for bod in self.bodegas:
+            if bod.bankrupt:
+                continue
+            if bod.razed:                  # in ruins (obras.py): no hands, no clerks, no wages, no paper
+                bod.dock_workers = bod.clerk_count = 0
+                bod.labour_cost = bod.paper_needed = 0.0
+                continue
+            used = bod.capacity_used
+
+            # ── Compute headcounts (reuse pre-compute helper) ────────────
+            n_dock, n_clerk = self._bodega_headcounts(used)
+
+            # Store on building for UI snapshot
+            bod.dock_workers = n_dock
+            bod.clerk_count  = n_clerk
+
+            if bod.owner is None:
+                bod.labour_cost = 0.0
+                continue
+
+            # ── Estibadores wages (poor strata income) ──────────────────
+            dock_wage  = n_dock * config.WORKER_UPKEEP
+            if bod.owner.gold >= dock_wage:
+                bod.owner.gold           -= dock_wage
+                bod.owner.cost_this_turn += dock_wage
+                _bodega_dock_wages       += dock_wage
+                ledger.household(config.PAY_STRATUM["dock_wages"], dock_wage, "wages")
+            elif bod.owner.gold > 0:
+                partial = bod.owner.gold
+                bod.owner.cost_this_turn += partial
+                bod.owner.gold            = 0.0
+                _bodega_dock_wages       += partial
+                ledger.household(config.PAY_STRATUM["dock_wages"], partial, "wages")
+                dock_wage = partial
+
+            # ── Escribanos wages (middle strata income) ──────────────────
+            clerk_wage = n_clerk * config.WORKER_UPKEEP * config.BODEGA_CLERK_WAGE_MULT
+            if bod.owner.gold >= clerk_wage:
+                bod.owner.gold           -= clerk_wage
+                bod.owner.cost_this_turn += clerk_wage
+                _bodega_clerk_wages      += clerk_wage
+                ledger.household(config.PAY_STRATUM["clerk_wages"], clerk_wage, "wages")
+            elif bod.owner.gold > 0:
+                partial = bod.owner.gold
+                bod.owner.cost_this_turn += partial
+                bod.owner.gold            = 0.0
+                _bodega_clerk_wages      += partial
+                ledger.household(config.PAY_STRATUM["clerk_wages"], partial, "wages")
+                clerk_wage = partial
+
+            bod.labour_cost = round(dock_wage + clerk_wage, 2)
+
+            # ── Paper bundle consumption by escribanos ───────────────────
+            paper_needed      = n_clerk * config.BODEGA_PAPER_PER_CLERK
+            bod.paper_needed  = round(paper_needed, 2)   # refresh in case it changed
+            paper_have        = bod.owner.inventory.get("paper_bundle", 0.0)
+            paper_used        = min(paper_needed, paper_have)
+            if paper_used > 0:
+                bod.owner.inventory["paper_bundle"] = max(0.0, paper_have - paper_used)
+                # Log as synthetic trade so Libro de Mercado Cons.Fáb. sees it
+                paper_price = round(self.market.get_price("paper_bundle") or 0.0, 2)
+                turn_log["trades"].append({
+                    "resource": "paper_bundle",
+                    "qty":      round(paper_used, 2),
+                    "price":    paper_price,
+                    "buyer":    bod.owner.name,
+                    "seller":   "STOCK",
+                    "tax":      0.0,
+                })
+
+        _wages_paid += _bodega_dock_wages + _bodega_clerk_wages
+        _agent_profits = sum(
+            max(0.0,
+                getattr(a, "revenue_this_turn", 0.0)
+                - getattr(a, "cost_this_turn",  0.0))
+            for a in solvent_agents
+        )
+        _military_spend = (
+            getattr(self.governor, "guards_spend",  0.0)
+            + getattr(self.governor, "patrols_spend", 0.0)
+        )
+        # The ransom of 1586 (rescate.py): a debt is paid from the turn's gain before a dividend.
+        if getattr(self, "rescate", None) is not None:
+            _rescate.collect(self, t, _gold_at_start, turn_log)
+        self._owner_draws(solvent_agents, _gold_at_start)      # owner households draw from each house's gain
+        _employed = (
+            sum(getattr(a, "workers", 0) for a in solvent_agents)
+            + sum(getattr(b, "dock_workers", 0) + getattr(b, "clerk_count", 0)
+                  for b in self.bodegas if not b.bankrupt)
+        )
+        _strata_overflow = self.town.allocate_strata_income(
+            employed = float(_employed),
+            paid     = self.ledger.take_pending(),
+        )
+        # ── Stratum overflow → governor treasury (Reform: saldo reinvestment) ─
+        # Excess savings above each stratum's cap are recirculated as productive
+        # capital via the governor treasury rather than being discarded.
+        # The governor can then deploy this as production subsidies or loans.
+        if _strata_overflow > 0.01:
+            self.governor.treasury += _strata_overflow
+            turn_log["events"].append({
+                "name": "STRATA_REINVEST",
+                "description": (
+                    f"Excedente de ahorro estamental: {_strata_overflow:.1f} PoE "
+                    f"→ tesoro (saldo={self.governor.treasury:.0f} PoE)."
+                ),
+            })
+
+        # ── Stratum promotion events ───────────────────────────────────
+        for promo_msg in getattr(self.town, "_last_promotions", []):
+            turn_log["events"].append({
+                "name": "PROMOTION",
+                "description": promo_msg,
+            })
+
+    def _storage_and_bodega_fees(self, turn_log: dict, solvent_agents: list) -> None:
+        """Steps 11b and 11c: storage rent on goods held in the open; the bodegas collect their fees and may expand."""
+        # ── 11b. Storage overhead for aged open-air inventory ──────────
+        # All solvent agents (Casa and Merchant) pay warehouse rent on goods
+        # held past the free tier.  Bodega tenant fees are handled separately
+        # in step 11c via Bodega.collect_fees().
+        for agent in solvent_agents:
+            sc_msg = agent.pay_storage_costs()
+            if sc_msg:
+                existing = turn_log["agent_actions"].get(agent.name, [])
+                turn_log["agent_actions"][agent.name] = existing + [sc_msg]
+
+        # ── 11c. Bodega fee collection + upgrade ───────────────────────
+        # Bodega Buildings charge tenants and auto-expand when near capacity.
+        # Log entries are keyed by owner Casa name (bodega is a building, not an agent).
+        _agents_by_id = {a.id: a for a in self.agents}
+        for bodega in self.bodegas:
+            _owner_key = bodega.owner.name if bodega.owner else "Bodega"
+            fee_msg = bodega.collect_fees(_agents_by_id)
+            if fee_msg:
+                turn_log["agent_actions"].setdefault(_owner_key, []).append(fee_msg)
+            upg_msg = bodega.decide_upgrade()
+            if upg_msg:
+                turn_log["agent_actions"].setdefault(_owner_key, []).append(upg_msg)
+
+    def _reinvest_and_lend(self, t: int, turn_log: dict) -> None:
+        """Steps 11d and 11e: surplus gold reinvested; the convent's censos, then the loans between houses."""
+        # ── 11d. Gold recirculation — Bodega/Merchant invest surplus ──────
+        # Prevents infinite gold accumulation: excess gold flows to governor's
+        # housing_build_fund (civic reinvestment) or crew expansion.
+        for msg in self._gold_recirculation_step(t):
+            turn_log["events"].append({"name": "INVEST", "description": msg})
+
+        # ── 11e. Credit system — inter-agent loans ──────────────────────
+        # Struggling Casas can borrow from wealthy Bodega/Merchant agents.
+        for msg in self._credit_step(t, turn_log):          # the convent's censos first (censos.py), then the loans
+            turn_log["events"].append({"name": "CREDIT", "description": msg})
+
+    def _recoveries_and_failures(self, t: int, turn_log: dict) -> None:
+        """Steps 11f to 12a: bankrupt houses that can recover do, the bankruptcy check, dead chains re-spawn."""
+        # ── 11f. Bankruptcy recovery check (Reform B1) ──────────────────
+        # After loans are processed, bankrupt agents whose gold has climbed
+        # above BANKRUPTCY_RECOVERY_THRESHOLD may re-activate at reduced
+        # capacity.  Runs BEFORE the bankruptcy check so the check below
+        # won't re-flag them if they just recovered.
+        for agent in self.agents:
+            if getattr(agent, "bankrupt", False):
+                if agent.try_recover(t):
+                    turn_log["events"].append({
+                        "name":        "RECOVERY",
+                        "description": (
+                            f"{agent.name} ha resurgido con {agent.workers} "
+                            f"trabajadores (oro: {agent.gold:.0f} PoE)."
+                        ),
+                    })
+
+        # ── 12. Bankruptcy check ───────────────────────────────────────
+        for agent in self.agents:
+            if agent.check_bankruptcy() and not self._was_bankrupt(agent, t):
+                turn_log["events"].append({
+                    "name":        "BANKRUPTCY",
+                    "description": f"{agent.name} has collapsed.",
+                })
+
+        # ── 12a. Chain re-spawn (4.2 Item 3) ───────────────────────────
+        # Fire AFTER the bankruptcy check so newly-bankrupted agents are
+        # already flagged when we count solvent finishers per chain.
+        self._respawn_dead_chains(t, turn_log)
+
+    def _end_of_turn(self, t: int, turn_log: dict) -> None:
+        """Steps 13 to 13c: each house's accounts, the turn's tax recorded, the idle-gold levy, the city's growth and its tier."""
+        # ── 13. End-of-turn accounting ─────────────────────────────────
+        for agent in self.agents:
+            agent.end_turn_accounting(t)
+        self.town.record_tax_turn()
+
+        # ── 13a. Idle-gold reinvestment pressure ────────────────────────
+        # Agents hoarding > IDLE_GOLD_MULTIPLIER × reserve pay a "forced
+        # reinvestment" levy back to the treasury each turn.  This prevents
+        # permanent gold pooling by wealthy Industriales while mimicking
+        # real colonial reinvestment pressure (taxes on idle wealth, social
+        # obligations, Church tithe, etc.).
+        _IDLE_MULT   = config.IDLE_GOLD_LEVY_RESERVE_MULT
+        _IDLE_RATE   = config.IDLE_GOLD_LEVY_RATE
+        for agent in self.agents:
+            if agent.bankrupt:
+                continue
+            reserve = getattr(getattr(agent, "profile", None), "reserve_gold", 200.0)
+            idle_threshold = reserve * _IDLE_MULT
+            if agent.gold > idle_threshold:
+                idle_excess = agent.gold - idle_threshold
+                levy        = round(idle_excess * _IDLE_RATE, 2)
+                agent.gold -= levy
+                agent.cost_this_turn += levy   # counted as a cost for accounting
+                self.governor.treasury += levy
+
+        # ── 13b. City growth check ─────────────────────────────────────
+        growth_msg = "" if self.slow_clock_held else self._city_growth_check()
+        if growth_msg:
+            turn_log["events"].append({"name": "GROWTH", "description": growth_msg})
+
+        # ── 13c. City tier transition ──────────────────────────────────
+        new_tier = self.town.city_tier
+        if new_tier != self._last_city_tier:
+            tier_names = ("Aldea", "Villa", "Ciudad", "Ciudad Mayor", "Metrópoli")
+            old_name   = tier_names[self._last_city_tier]
+            new_name   = tier_names[new_tier]
+            turn_log["events"].append({
+                "name": "TIER_UP",
+                "description": (
+                    f"¡La ciudad asciende! {old_name} → {new_name} "
+                    f"(Tier {self._last_city_tier}→{new_tier}, "
+                    f"población {self.town.population:,})."
+                ),
+            })
+            self._last_city_tier = new_tier
+
+    def _player_settles(self, t: int, turn_log: dict) -> None:
+        """Phase B.2: the player's returning ships, and each building's net into the player's gold."""
+        # ── Phase B.2 (ship): Resolve returning player ships ─────────────
+        self._tick_player_ships(t, turn_log)
+
+        # ── Phase B.2: Collect building net revenue → player.gold ────────
+        # Runs here (after pay_workers step 11 + idle-gold levy step 13a)
+        # so that net_this_turn() includes market sales revenue MINUS all
+        # operating costs deducted this turn.
+        if self.player is not None:
+            for _pb in self.player.buildings:
+                _income = self.player.building_income(_pb)
+                if abs(_income) > 0.01:
+                    turn_log["events"].append({
+                        "name": "BUILDING_INCOME",
+                        "description": (
+                            f"{_pb.label} earned {_income:+.2f}g "
+                            f"(player gold now {self.player.gold:.2f})"
+                        ),
+                    })
+            # Record P&L AFTER building income so delta includes production net
+            self.player.post_market_tick()
+
+    def _snapshots(self, t: int, turn_log: dict, _money_before: float) -> None:
+        """Step 15: what the turn log carries out of the turn: prices, the town, the Governor, every house, works, fleets, imports, the systems' snapshots, the laurels, the chronicle, the named flows and the money left unexplained."""
+        # ── 15. Snapshots ──────────────────────────────────────────────
+        turn_log["market"]         = self.market.price_snapshot()
+        # Per-good tariff (almojarifazgo) collected this turn
+        turn_log["tariff_revenue"] = dict(self.market.tariff_revenue)
+        # F1.2 — per-good export volumes aggregated from all Merchant deliveries
+        _exports: Dict[str, float] = {}
+        for _m in self.agents:
+            if isinstance(_m, Merchant):
+                for _g, _qty in _m.exports_this_turn.items():
+                    _exports[_g] = _exports.get(_g, 0.0) + _qty
+        turn_log["exports_by_good"] = _exports
+        turn_log["town"]           = self.town.snapshot()
+        turn_log["governor"]       = self.governor.snapshot()
+        _bodega_mod.note_stored(self.bodegas, [a for a in self.agents if not a.bankrupt])   # as the turn ends: deposits, the fleet, seizures (E68; QA F1)
+        turn_log["agents"]         = [a.snapshot() for a in self.agents]
+        # Works (obras.py; docs/core/REBUILDING_SYSTEM.md (branch art-ashes) §7): additive keys
+        turn_log["city"]           = {"rebuilt_share": _obras.rebuilt_share(self.agents)}
+        turn_log["works"]          = self.obras.snapshot()
+        # F3.1 — fleet positions for Caribbean map overlay
+        turn_log["fleets"]         = self.fleet_manager.snapshot()
+        # F9: expose pending import queue for UI display
+        turn_log["pending_imports"] = [
+            {
+                "good":         imp["good"],
+                "qty":          imp["qty"],
+                "arrive_turn":  imp["arrive_turn"],
+                "importer_id":  imp.get("importer_id"),
+                "importer_name": next(
+                    (a.name for a in self.agents if a.id == imp.get("importer_id")), "?"
+                ),
+                "spread":       round(
+                    (self.market.last_price.get(imp["good"], imp["sell_price"])
+                     - imp["sell_price"]) / imp["sell_price"] * 100, 1
+                ) if imp["sell_price"] > 0 else 0,
+            }
+            for imp in self._pending_imports
+        ]
+
+        # Phase 5: expose bodega charter queue for UI display
+        turn_log["bodega_import_queue"] = [
+            {
+                "good":             qe["good"],
+                "qty":              qe["qty"],
+                "ports":            qe["ports"],
+                "assigned":         qe["assigned"],
+                "merchant_name":    qe.get("merchant_name", ""),
+                "bodega_owner_name": qe["bodega_owner_name"],
+                "queued_turn":      qe["queued_turn"],
+                "upfront_paid":     round(qe["upfront_paid"], 1),
+            }
+            for qe in self.bodega_import_queue
+        ]
+
+        # Named flows this turn; `unexplained` is money that moved without a name.
+        turn_log["gremios"] = self.gremios.snapshot()
+        turn_log["petitions"] = self.petitions.snapshot()
+        turn_log["messages"] = self.messages.snapshot()
+        turn_log["people"] = self.people.snapshot()
+        turn_log["politics"] = self.politics.snapshot(t, self.petitions.open)
+        self.cabildo.absorb(turn_log)
+        turn_log["cabildo"] = self.cabildo.snapshot(t)
+        self.residencia.absorb(turn_log)
+        turn_log["residencia"] = self.residencia.snapshot(t)
+        turn_log["intel"] = self.intel.snapshot()
+        self.relations.absorb(turn_log)
+        turn_log["relations"] = self.relations.snapshot()
+        turn_log["laurels"] = self._count_laurels(turn_log, t)
+        turn_log["chronicle"] = _chronicle.entries(turn_log, self.log[-1] if self.log else None)
+        turn_log["flows"] = self.ledger.snapshot()
+        turn_log["flows"]["money_stock"] = round(self.money_stock(), 2)
+        turn_log["flows"]["unexplained"] = round(
+            self.money_stock() - _money_before - self.ledger.net_outside, 2)
+
+
 
     def _process_bodega_deposits(self, solvent_agents: list) -> None:
         """

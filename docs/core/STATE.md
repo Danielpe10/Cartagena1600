@@ -75,7 +75,7 @@ Switches are in `c1600/sim/config.py` unless named; each default below was read 
 
 | System | Switch, numbers | Where |
 |---|---|---|
-| The slum sickness: only above 20% of the town in slums; its chance each turn falls with the Governor's sanitation (15% at none, 0.1% at the most); 3 to 8 turns, 15% of the labour pool away. No one dies of it | no switch; `DISEASE_RISK_*`, `DISEASE_DURATION_*`, `DISEASE_WORKER_PENALTY` | engine step 10a-bis; `town.py` |
+| The slum sickness: only above 20% of the town in slums; its chance each turn falls with the Governor's sanitation (15% at none, 0.1% at the most); 3 to 8 turns, 15% of the labour pool away. No one dies of it | no switch; `DISEASE_RISK_*`, `DISEASE_DURATION_*`, `DISEASE_WORKER_PENALTY` | `engine._slums_and_sickness` (step 10a-bis); `town.py` |
 | Yellow fever: a world event (weight 0.05), and a fleet's landing may bring it (0.15, more with crowding); half the labour pool for 3 turns | no switch; `FLEET_FEVER_CHANCE` | `c1600/sim/events.py` |
 | The Governor's sanitation: lowers the sickness's chance, up to 20% more labour, slower slum decay. His lever alone | no switch; `GOV_SANITATION_*`, `SLUM_DECAY_*` | `governor.py` |
 | The families' deaths: a yearly roll by age, three times as likely while an event with "Fever" in its name is active | no switch; `MORTALITY_BY_AGE`, `MORTALITY_FEVER_MULT` | `people.py`; `engine._age_the_people` |

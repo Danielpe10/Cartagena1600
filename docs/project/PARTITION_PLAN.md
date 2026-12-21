@@ -162,7 +162,9 @@ docs/
 
 *Started 2026-12-21 (Daniel: "start the run_turn split, waive review for pure moves"; ruling C20).* Each step is a pure move, proved by `tools/turn_fingerprint.py`: nine worlds (three seeds on the 1600 start, two on 1586, the default scenario, every off switch on, a player with a building, a contract and a ship, the prologue), every turn log and every saved world hashed before and after. Checked that it catches a change: one more draw on the engine's dice and a rounding in the turn log both show from the turn they happen. The golden run is not enough alone: it keeps headline figures of one world. `tests/whole/test_guardrails.py` holds `run_turn` at its new length after each step.
 
-- **First pull request:** the opening (the people's year, the sweeps, the rule houses, the Cabildo), 0b the royal depot, 1 the Governor, 2 the world's events, 4 to 5c the town: `run_turn` from 997 lines to 844.
+- **First pull request (#137):** the opening (the people's year, the sweeps, the rule houses, the Cabildo), 0b the royal depot, 1 the Governor, 2 the world's events, 4 to 5c the town: `run_turn` from 997 lines to 844.
+- **Second pull request:** every other step, 16 methods from `_houses_decide` to `_snapshots`; the bodegas' headcount, a function inside `run_turn` used by two steps, became a static method. `run_turn` is 91 lines: one call a step, in turn order, the step numbers kept. Every method keeps its lines as they were, so a step reads as before.
+- **What is left of the `run_turn` item:** nothing required. The steps are methods of `SimEngine` in `engine.py` (still about 3,600 lines); moving groups of them into modules of their own is possible later, with the same proof.
 
 - **`run_turn`** (1,015 lines, 82 branches). Extract one named phase at a time into a method, in turn order. The golden run must be byte-identical after each. This is the "system registry" step of `FOUNDATION_PLAN.md`.
 - **`GAME_HTML`** (`play_server.py`, 5,787 lines). The page moves to `static/` as plain HTML and JavaScript reading the JSON routes that exist. `export_html.build_html` (2,374 lines) follows the same way.
