@@ -57,7 +57,7 @@ Next: Bruno - the 6-turn tables from `logs/_sal.py` show salted fish "sold" 80 t
 Next: Tomas - a mill that has sold out once raises its cap by 7 hands and keeps them while it sells at all (`CAPACITY_CONTRACT_STREAK`), so with lumpy demand it ends at 40 hands making twice what it sells; looks like a defect in the rule, hidden when demand is steady.
 
 ## State I left
-Scripts `logs/_walter_*.py` in `C:\Users\DanielChaves\Projects\c16-needs-n6\logs` (git-ignored; delete when done). No files of others touched. Runs wrote nothing else (decisions file sent to nowhere by `clean_room`).
+Scripts `logs/_walter_*.py` in the worktree's `logs/` (git-ignored; delete when done). No files of others touched. Runs wrote nothing else (decisions file sent to nowhere by `clean_room`).
 
 ## About my brief
 Nothing wrong. The guide's scratch folder is `_crew_scratch/<name>/`; the caller named `logs/`, which I used.
