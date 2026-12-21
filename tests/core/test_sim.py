@@ -121,10 +121,14 @@ def test_blended_scenario_keeps_every_house():
     assert len(SimEngine(seed=1700, verbose=False).agents) == 66
 
 
-def test_1600_households_buy_molasses_and_cured_tobacco():
+def test_1600_households_buy_molasses_and_cured_tobacco(monkeypatch):
     e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
     e.run_turn()
     assert e.town._last_demand.get("molasses", 0) > 0 and e.town._last_demand.get("cured_tobacco", 0) > 0
+    blended = SimEngine(seed=1700, verbose=False)
+    blended.run_turn()
+    assert blended.town._last_demand.get("molasses", 0) > 0          # with the needs, molasses meets drink in every era (N6)
+    monkeypatch.setattr(config, "NEEDS_DEMAND", False)                # the old tables: only as 1600's stand-in for rum
     blended = SimEngine(seed=1700, verbose=False)
     blended.run_turn()
     assert "molasses" not in blended.town._last_demand

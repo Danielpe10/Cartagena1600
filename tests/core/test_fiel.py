@@ -15,12 +15,17 @@ from c1600.sim.engine import SimEngine       # noqa: E402
 from c1600.sim.resources import BASE_PRICES  # noqa: E402
 from c1600.systems import fiel               # noqa: E402
 
+_WOULD_CHEAT = fiel.would_cheat
 MEAT = "cured_meat"                          # in 1600 one house makes it: the butcher, who sells it past the cheaper offers
 
 
 @pytest.fixture()
-def city():
-    """Seed 1700 at turn 6: the Cabildo has its regidores. A tasa on meat at 0.6 of its usual price, under every ask."""
+def city(monkeypatch):
+    """Seed 1700 at turn 6: the Cabildo has its regidores. A tasa on meat at 0.6 of its usual price, under every ask.
+    No rule house cheats unless a test says so (fiel.would_cheat): with the needs on (N6) the plaza goes short of meat
+    by turn 6 and the butcher's head would overcharge on his own, which these tests set themselves. Nor does anyone hold
+    the meat contract (abasto.py), whose price is a cap of its own: the test of the obligado sets it."""
+    monkeypatch.setattr(fiel, "would_cheat", lambda sim, h: False)
     with golden.clean_room():
         e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
         for _ in range(6):
@@ -28,6 +33,7 @@ def city():
         assert len(fiel.regidores(e)) == 6
         e.cabildo.tasas[MEAT] = round(BASE_PRICES[MEAT] * 0.6, 2)
         e.cabildo._tasa_until[MEAT] = e.turn + 100
+        e.abasto.contracts.pop(MEAT, None)
         yield e
 
 
@@ -381,7 +387,8 @@ def test_a_rule_house_bribes_on_the_newest_acta_and_sizes_it_on_that_fine(city, 
     assert old["bribe"] is None and new["bribe"]["amount"] == float(int(409.6 * float(config.FIEL_RULE_BRIBE_SHARE)))
 
 
-def test_the_traits_that_cheat_and_take(city):
+def test_the_traits_that_cheat_and_take(city, monkeypatch):
+    monkeypatch.setattr(fiel, "would_cheat", _WOULD_CHEAT)    # the real rule, not the fixture's
     e = city
     chars = e.people.characters
     name = next(iter(chars))
@@ -393,13 +400,17 @@ def test_the_traits_that_cheat_and_take(city):
 
 
 # ---------------------------------------------------------------------------- the whole
-def test_a_run_with_the_office_keeps_every_peso(city):
+def test_a_run_with_the_office_keeps_every_peso(city, monkeypatch):
+    monkeypatch.setattr(fiel, "would_cheat", _WOULD_CHEAT)    # the rule houses cheat as they would (QA 2026-12-21, F3)
     e = city
+    over = 0
     for _ in range(16):
         m0 = e.money_stock()
         tl = e.run_turn()
         assert abs(e.money_stock() - m0 - e.ledger.net_outside) < 1e-6 and tl["flows"]["unexplained"] == 0.0
         assert "fiel" in tl
+        over += bool(tl["fiel"].get("over_cap"))
+    assert over > 0, "no house overcharged, so the run checks no overcharge"
 
 
 def test_text_and_json_orders_read_the_same():

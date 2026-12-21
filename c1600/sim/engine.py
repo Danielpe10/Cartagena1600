@@ -85,6 +85,7 @@ from c1600.buildings.mill import Mill
 from c1600.buildings.workshop import Workshop
 from c1600.buildings.bodega import Bodega
 from c1600.buildings import bodega as _bodega_mod
+from c1600.buildings.base import note_out as _note_out
 from c1600.systems import retornos as _retornos
 from c1600.systems import tiendas as _tiendas
 from c1600.buildings.aljibe import make_farm
@@ -1845,6 +1846,7 @@ class SimEngine:
 
             # Execute the transfer
             agent.inventory[good]            = agent.inventory.get(good, 0.0) - fulfilled
+            _note_out(agent, good, fulfilled)                     # left its store, not by a sale (sell_cap)
             self.player.inventory[good]      = self.player.inventory.get(good, 0.0) + fulfilled
             self.player.gold                -= total_cost
             agent.gold                      += total_cost
@@ -2120,6 +2122,7 @@ class SimEngine:
                 if buy_qty < 0.5:
                     continue
                 agent.inventory[good]           = qty - buy_qty
+                _note_out(agent, good, buy_qty)                   # left its store, not by a sale (sell_cap)
                 agent.gold                      += cost
                 agent.revenue_this_turn         = getattr(agent, "revenue_this_turn", 0) + cost
                 self.governor.treasury          -= cost

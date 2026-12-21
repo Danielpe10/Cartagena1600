@@ -218,15 +218,18 @@ def _convent_card(log: list):
     return card, script
 
 
-_REPORT_PAGE = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "static", "report.html")
+_STATIC = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "static")
 
 
 def _fill_report(values: dict) -> str:
     """static/report.html with each @@name@@ replaced by format(values[name], ""), in one pass, so that a value that
-    holds text from the run (a house's name, an event) is never read as a marker."""
-    with open(_REPORT_PAGE, encoding="utf-8") as f:
-        page = f.read()
-    return re.sub(r"@@(\w+)@@", lambda m: format(values[m.group(1)], ""), page)
+    holds text from the run (a house's name, an event) is never read as a marker. The report's styles and script,
+    static/report.css and report.js, go in at @@report_css@@ and @@report_js@@: the report stays one file."""
+    def read(name):
+        with open(os.path.join(_STATIC, name), encoding="utf-8") as f:
+            return f.read()
+    values = dict(values, report_css=read("report.css"), report_js=read("report.js"))
+    return re.sub(r"@@(\w+)@@", lambda m: format(values[m.group(1)], ""), read("report.html"))
 
 
 def build_html(log: list, agents: list, market, town, governor) -> str:

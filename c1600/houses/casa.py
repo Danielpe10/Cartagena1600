@@ -270,7 +270,9 @@ class Casa(Agent):
         # Start each turn with clean per-building production trackers (they are
         # kept through end_turn_accounting so the turn snapshot can show them).
         for b in self.buildings:
+            b._made_last = b.production_this_turn          # what it made last turn, for its hiring (Building.sell_cap)
             b.production_this_turn = {}
+        self._out_last, self.out_this_turn = getattr(self, "out_this_turn", None) or {}, {}   # what left its store, not sold (note_out)
         # A razed building has no hands and makes nothing (obras.py); it may still
         # price and offer what the house holds of its good.
         razed = {id(b) for b in self.buildings if obras.condition_of(b) == "razed"}
