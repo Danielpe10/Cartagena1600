@@ -1,0 +1,168 @@
+[
+ {
+  "seed": 1700,
+  "unexplained_max": 0.0,
+  "failed_100": 0,
+  "failed_end": 0,
+  "failed_names": [],
+  "pinned": [],
+  "contentment": 0.686,
+  "class_contentment": {
+   "poor": 0.7,
+   "middle": 0.572,
+   "high": 0.696
+  },
+  "spent_over_asked": 0.379,
+  "basket": {
+   "grain": 0.5,
+   "flour": 0.77,
+   "bread": 0.45,
+   "fresh_fish": 0.81,
+   "salted_fish": 0.94
+  },
+  "money": 416864,
+  "houses_share": 0.826,
+  "hands_over_room": 0.366,
+  "pop": 25000,
+  "houses": 43
+ },
+ {
+  "seed": 42,
+  "unexplained_max": 0.0,
+  "failed_100": 0,
+  "failed_end": 0,
+  "failed_names": [],
+  "pinned": [],
+  "contentment": 0.703,
+  "class_contentment": {
+   "poor": 0.732,
+   "middle": 0.564,
+   "high": 0.707
+  },
+  "spent_over_asked": 0.35,
+  "basket": {
+   "grain": 0.7,
+   "flour": 0.73,
+   "bread": 0.42,
+   "fresh_fish": 0.8,
+   "salted_fish": 0.89
+  },
+  "money": 395726,
+  "houses_share": 0.842,
+  "hands_over_room": 0.382,
+  "pop": 25000,
+  "houses": 43
+ },
+ {
+  "seed": 7,
+  "unexplained_max": 0.0,
+  "failed_100": 0,
+  "failed_end": 0,
+  "failed_names": [],
+  "pinned": [],
+  "contentment": 0.684,
+  "class_contentment": {
+   "poor": 0.703,
+   "middle": 0.578,
+   "high": 0.692
+  },
+  "spent_over_asked": 0.353,
+  "basket": {
+   "grain": 0.7,
+   "flour": 0.69,
+   "bread": 0.37,
+   "fresh_fish": 0.78,
+   "salted_fish": 0.93
+  },
+  "money": 419441,
+  "houses_share": 0.868,
+  "hands_over_room": 0.323,
+  "pop": 25000,
+  "houses": 43
+ },
+ {
+  "seed": 11,
+  "unexplained_max": 0.0,
+  "failed_100": 0,
+  "failed_end": 0,
+  "failed_names": [],
+  "pinned": [],
+  "contentment": 0.695,
+  "class_contentment": {
+   "poor": 0.73,
+   "middle": 0.571,
+   "high": 0.686
+  },
+  "spent_over_asked": 0.346,
+  "basket": {
+   "grain": 0.7,
+   "flour": 0.76,
+   "bread": 0.44,
+   "fresh_fish": 0.8,
+   "salted_fish": 0.9
+  },
+  "money": 382486,
+  "houses_share": 0.865,
+  "hands_over_room": 0.409,
+  "pop": 24595,
+  "houses": 43
+ },
+ {
+  "seed": 99,
+  "unexplained_max": 0.0,
+  "failed_100": 1,
+  "failed_end": 1,
+  "failed_names": [
+   "El Contrabandista"
+  ],
+  "pinned": [],
+  "contentment": 0.666,
+  "class_contentment": {
+   "poor": 0.688,
+   "middle": 0.553,
+   "high": 0.673
+  },
+  "spent_over_asked": 0.337,
+  "basket": {
+   "grain": 0.56,
+   "flour": 0.76,
+   "bread": 0.43,
+   "fresh_fish": 0.77,
+   "salted_fish": 0.91
+  },
+  "money": 369076,
+  "houses_share": 0.855,
+  "hands_over_room": 0.313,
+  "pop": 24989,
+  "houses": 43
+ },
+ {
+  "seed": 123,
+  "unexplained_max": 0.0,
+  "failed_100": 0,
+  "failed_end": 1,
+  "failed_names": [
+   "El Armador Criollo"
+  ],
+  "pinned": [],
+  "contentment": 0.682,
+  "class_contentment": {
+   "poor": 0.703,
+   "middle": 0.571,
+   "high": 0.687
+  },
+  "spent_over_asked": 0.367,
+  "basket": {
+   "grain": 0.7,
+   "flour": 0.58,
+   "bread": 0.58,
+   "fresh_fish": 0.76,
+   "salted_fish": 0.86
+  },
+  "money": 371202,
+  "houses_share": 0.835,
+  "hands_over_room": 0.336,
+  "pop": 21486,
+  "houses": 43
+ }
+]

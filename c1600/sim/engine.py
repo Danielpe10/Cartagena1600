@@ -86,6 +86,7 @@ from c1600.buildings.workshop import Workshop
 from c1600.buildings.bodega import Bodega
 from c1600.buildings import bodega as _bodega_mod
 from c1600.systems import retornos as _retornos
+from c1600.systems import tiendas as _tiendas
 from c1600.buildings.aljibe import make_farm
 from c1600.systems.world import World, CITY_PROFILES, TRADE_ROUTES
 from c1600.sim.resources import TEXTILES_CHAIN, SPIRITS_CHAIN  # kept for backwards-compat
@@ -389,6 +390,7 @@ class SimEngine:
         self.obras      = _obras.WorksBook()              # the book of works: every building takes materials and time
         self.muralla    = _muralla.Muralla()              # the wall by auction: stretches let by remate (muralla.py)
         self.town       = Town(population=sc["population"])
+        self.tiendas    = _tiendas.Tiendas(self.town.population)   # the town's shops, built by the well-off (tiendas.py, E73)
         self.town.housing_capacity = sc["housing_capacity"]
         self.governor   = Governor()
         self.governor.treasury = sc["treasury_seed"]
@@ -2725,6 +2727,8 @@ class SimEngine:
                 "name": "PROMOTION",
                 "description": promo_msg,
             })
+
+        _tiendas.step(self, t, turn_log)      # with the season's income in hand, the well-off build and mend shops (E73)
 
         # ── 11b. Storage overhead for aged open-air inventory ──────────
         # All solvent agents (Casa and Merchant) pay warehouse rent on goods
