@@ -1126,3 +1126,50 @@ The N2-and-N3 column is after QA's fixes, on the commit `eval_econ_needs-n3.md` 
 - The wealth cover, power and ceiling are first figures. A class short of money does not ask for less (Daniel's answer 2 named only the upward side). The high class's usual needs at turn 200 are about 13,500 a turn at base against 905 to 969 spent a turn on the mean from turn 50: calibration, for N6.
 - Saladero El Ancla (point 5).
 - Water short does not make people leave; only basic food does (answer 4 names basic food).
+
+### 2026-12-21 — Water scarcer in the dry season (E76, branch `water-dry`)
+
+**Question.** Daniel, 2026-12-21: "water should be way scarcer on dry season". With the needs on, the poor got 0.99 of their water in every season (seed 1700, turns 20 to 200): the two cisterns catch about 525 units a year against some 320 the town drinks and 60 the fleet takes, a cistern fills to its size in one rainy season, and the carriers could bring half the town's water at twice the price whatever the season. He chose, of four levers, the carriers short in the dry season and the cisterns losing water, aimed at the poor getting about 70% of their water in the dry season of a usual year.
+
+**Change.** This one is live (`WATER_ON` is on): the golden run moves.
+- **The carriers in the dry season** (`WATER_DRY_SEASONS`, seasons 1 and 2) bring `AGUADOR_DRY_SHARE` (0.25) of the usual demand at `AGUADOR_DRY_PRICE_MULT` (3.0) times water's usual price; in the rains, as before, half at twice.
+- **A cistern loses `ALJIBE_DRY_LOSS` (0.42) of what it holds each dry turn**, before the market: evaporation, leaks, its owners' own households. The record (`turn_log["agua"]["lost"]`) carries it.
+- **What follows the carriers:** the price ceiling `PRICE_CEIL_WATER` from 2.2 to 3.3 (a cap under the carriers' price keeps them away, as before), and the water contract's dry-season price (`ABASTO_ROWS["water"]["dry"]`) from 2 to 3 times its rains price. With 2, the plaza's water was so dear that no cistern house would bind itself to the Cabildo's postura and the contract was never awarded (`test_a_run_awards_water_and_keeps_every_peso`).
+
+**Why 0.42.** The owners enlarge their cisterns while water is dear (`ALJIBE_GROWS`), to `LAND_MAX_FIELDS`: capacity rises from 80 to 440 over a run whatever the loss, so a small loss buys nothing. With the needs on, the poor's water in the dry season's first turn (three seeds, 1700, 42 and 7; turns 20 to 200):
+
+| `ALJIBE_DRY_LOSS` | Usual year | Dry year (rain under 0.8) |
+|---|---|---|
+| 0.15 | 0.99 | — |
+| 0.25 | 0.97–0.98 | 0.91–0.92 |
+| 0.35 | 0.93 | 0.83–0.86 |
+| 0.40 | 0.77–0.85 | 0.56–0.64 |
+| **0.42** | **0.71–0.77** | **0.51–0.61** |
+| 0.45 | 0.62–0.66 | 0.46–0.49 |
+
+The shortage falls on season 1 (January to March), Cartagena's driest months. Season 2 is not short: it has the first rains (`ALJIBE_FILL_BY_SEASON`, a tenth of the year's catch), which with cisterns of 440 is more than the town drinks.
+
+**Evidence.** `cartagena_1600`, 1586 start, six seeds × 200 turns, rule-only.
+
+1. *The game as it runs* (the needs off): `python tools/econ_scorecard.py --label water-dry --write`, against `main` (`eval_econ_building.md`; the golden run had not moved since).
+
+| | `main` | Dry water |
+|---|---|---|
+| Unexplained money, worst turn | 0 | 0 |
+| Houses failed at the end, a seed | 0.33 | 0.17 |
+| Contentment from turn 50 | 0.686 | 0.682 |
+| Poor / middle / high | 0.709 / 0.568 / 0.690 | 0.706 / 0.559 / 0.688 |
+| Households' spending ÷ what they asked | 0.355 | 0.362 |
+| Population at the end, mean | 24,345 | 23,913 |
+
+The town gets 0.72 to 0.73 of the water it asks in season 1 (0.26 to 0.34 in the worst dry year; seeds 1700 and 123), at about 2.1 pesos, against 0.82 to 1.34 in the rains; every other season 0.99 or more.
+
+2. *With the needs on* (`--set NEEDS_DEMAND=True`), against N4 on `main`: contentment 0.618 against 0.655 (the poor 0.602, the high 0.485); basic needs met over the people 0.730 against 0.781; population still at the cap, 25,000, on every seed: one hard season a year moves the rolling average, not under the 0.65 bar. Houses failed 0.33 a seed (Saladero El Ancla on two seeds).
+3. *Tests.* `tests/core/test_agua.py`: in each season the carriers bring and ask as the season says, and a tasa under the dry price keeps them away; the price cap lets the dry season's carriers sell; a cistern loses its share each dry turn and none in the rains; the record carries what the dry season took. Each of four broken variants fails one. `tests/core/test_abasto.py`: two tests' figures moved with the contract's dry price (an ask above both seasons' caps; a plaza price whose rains price is over the floor).
+
+**Decision.** Daniel's (E76). The golden run is updated with the reason.
+
+**Open.**
+- The loss is large because the owners keep enlarging their cisterns; a smaller loss with a lower ceiling on cistern size would also do it (not chosen: "fewer cisterns" was a lever Daniel left out).
+- Season 2 is not short (the first rains). If Daniel wants the end of the dry season short too, the rains' shares by season (`ALJIBE_FILL_BY_SEASON`) are the lever.
+- With the needs on, the growth bar still does not bind (N4's open question).
