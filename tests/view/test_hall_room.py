@@ -95,3 +95,17 @@ def test_the_page_draws_both_halls_from_their_data():
     js = (ROOT / "static" / "vista3d" / "main.js").read_text(encoding="utf-8")
     for key in ("'hall:cabildo'", "'hall:gobernador'", "/api/spectate/hall/"):
         assert key in js
+
+
+def test_a_sample_works_is_made_up_and_says_so(world):
+    """/api/spectate/sample/<kind>/<chain> (the four works no house in the 1586 run holds): a room of the same shape
+    as a house's, marked as a sample, its goods the chain's own; an unknown works is 404."""
+    _, _, c = world
+    d = c.get("/api/spectate/sample/workshop/tobacco").get_json()
+    assert d["sample"] is True and d["name"] == "Muestra" and len(d["buildings"]) == 1
+    b = d["buildings"][0]
+    assert (b["type"], b["chain"], b["uses"], b["makes"]) == ("workshop", "tobacco", "cured_tobacco", "cigars")
+    assert {g["good"] for g in d["goods"]} == {"cured_tobacco", "cigars"}
+    assert 0 < b["workers"] < b["room_for"]                                            # a place left empty, to show one
+    assert c.get("/api/spectate/sample/workshop/unobtainium").status_code == 404
+    assert c.get("/api/spectate/sample/palace/tobacco").status_code == 404
