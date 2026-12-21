@@ -417,6 +417,8 @@ class Muralla:
                     continue
                 cost = qty * p
                 agent.inventory[g] = have - qty
+                from c1600.buildings.base import note_out
+                note_out(agent, g, qty)                     # left its store, not by a sale (Building.sell_cap)
                 agent.gold += cost
                 agent.revenue_this_turn = getattr(agent, "revenue_this_turn", 0.0) + cost
                 sim.governor.treasury -= cost

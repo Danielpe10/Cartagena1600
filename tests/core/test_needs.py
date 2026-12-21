@@ -29,7 +29,7 @@ def test_the_table_names_real_goods_and_every_class_has_amounts_for_real_needs()
         assert config.NEEDS_AMOUNT[c] and set(config.NEEDS_AMOUNT[c]) <= set(config.NEEDS), c
     assert needs.needs_of("poor")[:2] == ["water", "basic_food"]      # water, then basic food, is bought first (agua.py)
     assert set(config.NEEDS_FLOOR) <= set(config.NEEDS)
-    assert config.NEEDS_DEMAND is False                   # off until it buys (N2)
+    assert config.NEEDS_DEMAND is True                    # the game's demand since N6 (2026-12-21)
 
 
 def test_the_amounts_are_what_each_class_asks_today_at_base_prices_within_five_per_cent():

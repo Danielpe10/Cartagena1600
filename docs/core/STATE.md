@@ -64,6 +64,7 @@ Switches are in `c1600/sim/config.py` unless named; each default below was read 
 | The Crown buys unsold gold dust (E65) | `CROWN_BUYS["gold_dust"]` (0.8) | same study, §7 |
 | No ship, no trade (E66) | no switch; `MERCHANT_SHIP_REPLACE_COST` (300) | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-21 |
 | Idle hands go at once (E67) | `IDLE_HANDS_GO_AT_ONCE` (True) | same study, §6 |
+| A processor or finisher makes what it sells: hands held to what leaves its store while stock (bodegas too) piles up (N6, 2026-12-21) | `STAFF_MAKE_WHAT_SELLS` (True) | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-21 (N6) |
 | The estates and the bodegas: hiring counts the stock in store (E68), a bodega keeps what it seizes (E69), an owner's goods in its own bodega pay no storage | `FARM_COUNTS_STORED_STOCK`, `BODEGA_KEEPS_SEIZED`, `BODEGA_OWNER_STORAGE_EXEMPT` (True) | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-21 (the estates) |
 | The fleet's return cargo (E70) | `RETORNO_ON` (True) | same entry |
 | Shops built to rent (E73) | `TIENDAS_ON` (True) | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-21 (building demand) |
@@ -84,7 +85,7 @@ Switches are in `c1600/sim/config.py` unless named; each default below was read 
 
 | System | Switch (default) | Described in |
 |---|---|---|
-| Needs satisfied by goods, steps N1 and N2 (E40) | `NEEDS_DEMAND` (False) | `docs/core/NEEDS_DESIGN.md` |
+| Needs satisfied by goods, steps N1 to N5; on since N6 (E40, 2026-12-21) | `NEEDS_DEMAND` (True) | `docs/core/NEEDS_DESIGN.md` |
 | Rule houses found businesses | `RULE_FOUND_ON` (False) | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-10 |
 | Skill of the hands (open question O1) | `SKILLS_ENABLED` (False) | `docs/project/DECISIONS.md` O1 |
 | Substitutes bought after the luxuries | `SUBST_AFTER_ALL` (False) | `docs/archive/ECONOMY_REVIEW_2026-12-09.md` §5 |
@@ -104,7 +105,7 @@ Switches are in `c1600/sim/config.py` unless named; each default below was read 
 | **Two targets fail on every build, with no owner:** households' spending against what they ask (0.352 on 2026-12-21, target 0.6); hands at work against room (0.462, target 0.6) | `docs/core/ECONOMY_JOURNAL.md`, scoreboard and 2026-12-21 |
 | **The middle class's money sits unspent** under class purses; the goods it wants are short | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-09; `docs/core/NEEDS_DESIGN.md` N4 |
 | **Housing capacity.** The root `CLAUDE.md` called it a stub until 2026-12-21 (`docs/archive/BALANCE_DIAGNOSIS_2026-12.md`). In the code the Governor's housing tiers wait for timber, brick, stone, lime and tile in the royal depot, and are then built at once, not as a work (E27). Not measured | `docs/archive/BALANCE_DIAGNOSIS_2026-12.md`; `c1600/systems/governor.py`; `docs/project/DECISIONS.md` E21, E27 |
-| **Needs stay off** after N3 (contentment and growth now read needs; N2's buying still fails a house and early food is short) | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-10 (N2) |
+| **The needs are on** since N6 (E77). The old tables still give the goods no need of a class covers and the fill order, and the old substitution chain stays for the switch off; retiring them is next. The poor get 0.59 of their basic food; the growth bar does not bind (the city reaches 25,000 on four seeds of six) | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-21 (N6) |
 | **Rule founding stays off:** entry into staples fails houses; waiting for Daniel | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-10 (licences) |
 | **Licences, not built:** a model Governor's own say, revocation to the Crown, the player's licence | `docs/project/DECISIONS.md` E38 |
 | **Water:** the builder's defaults (one cistern a house; a player's cistern keeps the 25% draw) | `docs/project/DECISIONS.md` E49 |
@@ -120,7 +121,7 @@ No one document orders all of these. Items 1 and 2 come from the newest journal 
 
 1. **Demand for building materials:** built 2026-12-21 (E72-E74: dwellings wear, shops, a longer wall with repairs). Left: the questions above.
 2. **The plantations:** built 2026-12-21 (E68-E70: hiring sees the stock in the bodegas, a bodega keeps what it seizes, the fleet's return cargo). Left: the questions above.
-3. **Needs, N6** (N3, N4 and N5 built 2026-12-21, the switch off): retire the old tables and tune, then the switch on (`docs/core/NEEDS_DESIGN.md` §5).
+3. **Needs, N6, the rest** (the switch on 2026-12-21, E77): retire `SUBSTITUTES`, `STRATA_DIRECT_DEMAND`, `ERA_STANDIN_DEMAND` and the per-good elasticities, moving the goods no need covers into the needs or a small table of their own (`docs/core/NEEDS_DESIGN.md` §5).
 4. **Left from the 2026-12-10 list:** grain, staples by sea, investment of idle profit. The tasa and the obligado on that list are built (`docs/archive/HANDOFF_2026-12-10_economy.md` §5).
 5. **The licence pieces not built** (`docs/project/DECISIONS.md` E38).
 6. **Cut `run_turn` into named phases**, a few at a time, each a pure move proved by `tools/turn_fingerprint.py` (ruling C20). Started 2026-12-21 (`docs/project/PARTITION_PLAN.md`, phase 5).

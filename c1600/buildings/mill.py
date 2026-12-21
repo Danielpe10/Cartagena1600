@@ -40,7 +40,7 @@ from typing import TYPE_CHECKING, List
 from c1600.sim import config
 from c1600.systems import obras as _obras
 from c1600.sim.resources import BASE_PRICES, RECIPES, CommodityChain, TEXTILES_CHAIN
-from c1600.buildings.base import Building
+from c1600.buildings.base import Building, note_out
 
 if TYPE_CHECKING:
     from c1600.systems.market import Market
@@ -333,6 +333,7 @@ class Mill(Building):
 
         inter_made = int(batches * recipe["output_qty"] * total_eff)
         self.inventory[raw]   = max(0.0, rc_have - batches * rc_per)
+        note_out(self.owner, raw, min(rc_have, batches * rc_per))      # its inputs, used: what its house's works took (sell_cap)
         self.inventory[inter] = self.inventory.get(inter, 0.0) + inter_made
 
         if inter_made > 0:

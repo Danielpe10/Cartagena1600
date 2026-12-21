@@ -1200,3 +1200,54 @@ The town gets 0.62 to 0.73 of the water it asks in season 1 over the six seeds (
 **Open.**
 - QA F1, before N5: nothing caps a house's buildings, and each adds about 95 tokens to its briefing; one more than the worst case takes it to 9,982 with the needs off and 10,074 with them on, over the budget; a second to 10,087 off (QA R2-1, `docs/archive/reviews/2026-12/2026-12-21_c16-qa_needs-n5-r2.md`). The briefing has 21 tokens left at its worst with the needs on. For Daniel: the budget's review (a cap on the buildings shown, trimming, or a priority among lines), not another raise.
 - N6: retire `SUBSTITUTES`, `STRATA_DIRECT_DEMAND`, `ERA_STANDIN_DEMAND` and the per-good elasticities, tune, then decide the switch.
+
+### 2026-12-21 — Needs, step N6: the needs on; the works make what they sell (E77, branch `needs-n6`)
+
+**Question.** `NEEDS_DESIGN.md` §5, N6: tune with the scorecard, retire the old tables, the needs on. Daniel: the works make what they sell; the middle and high keep asking for luxuries nobody sells; the switch on if the scorecard holds (no more houses failed than with the needs off, contentment 0.55 or more); the old tables' retirement in a branch of its own.
+
+**Found.**
+- With the needs on (`main`, six seeds), households' spending against what they asked fell from 0.362 to 0.280. The gap is supply. Paper, molasses and cured tobacco are asked for and nobody sells them, either way. With the needs on, the wealthy ask about three times the chocolate and nearly twice the wine and fine linen (N4), and almost none of it is for sale (seed 1700, turns 50–120).
+- Saladero El Ancla failed on four seeds of seven with the needs on and on none with them off (`docs/archive/reviews/2026-12/2026-12-21_c16-tracer_saladero-needs-on.md`). The old substitution chain sent households to salted fish every turn when fresh fish was dear: 58 a turn with the needs off against 23 with them on, on seed 7. The needs' spill fires only when bread, flour or grain sell out, so its sales swung from 13 to 134. Its mill kept 40 hands making 120 a turn regardless.
+- The rule that should have held it, the glut guard (`STAFF_GLUT_TURNS`), waits for four turns of output unsold. What a full store holds past 120 goes to a bodega (`bodega.deposit`), so the store never held four turns and the guard never fired. With the needs on and no new rule (`cartagena_1600`, 1586 start, turns 60–140), the saladero's stock, in its store and the bodega, reached 1,044 to 2,188 on seeds 1700, 42 and 7.
+
+**Change.**
+- `STAFF_MAKE_WHAT_SELLS` (`Building.sell_cap`, in `staffing_cap`, for mills and workshops):
+  - What goes out is a flow: what the house sold of the good last turn (`sold_last_turn`), and what left its store otherwise, which `buildings.base.note_out` writes on the house and the house keeps a turn as `_out_last`: the royal depot, the wall's Crown buys, its own building works, private deals, a player's supply contracts, and its own works' inputs. A house's works of one good share by what each made.
+  - Its own unsold output is what it made less what went out, run over the turns, never below nothing and never more than the house holds in its store and the bodegas (`owner.stored`). Stock the house bought is not its own output.
+  - A running mean of what goes out (`STAFF_SELL_EMA` 0.3).
+  - While more is unsold than `STAFF_SELL_STOCK_TURNS` (1) turns of that mean, the hands' target is what makes the mean less the surplus over `STAFF_SELL_CLEAR_TURNS` (8) turns, at what each hand made last turn. The hands go at the usual pace.
+  - Tried and dropped: letting the hands go at once swung the mill between 40 and 3 hands. Making a margin of 25% over the mean never ran a stock down; on seed 1700 the bodega stock still grew. Reckoning what went out from the change in the stock (QA round 1, F1, RED): what the house bought read as its works' unsold output, and Compañía de Algodón's mill was held to about 12 hands against 28–32. Reckoning it from the sales alone, with own use estimated from the recipes (round 2, F1, RED, and F2): the depot, the wall and a house's own works take most of the brick, tile, timber and lime with no sale record, and the recipe estimate ignored productivity, counting own use 2.4 to 3.9 times too high.
+- `NEEDS_DEMAND` on. The old tables still give the goods no need of a class covers and the order goods are filled in. The substitution chain runs only with the switch off; its tests pin it off.
+
+**Evidence.** `python tools/econ_scorecard.py --label n6-… [--set NEEDS_DEMAND=True] --write`, `cartagena_1600`, 1586 start, six seeds × 200 turns. Off and on are the needs; "+ rule" is `STAFF_MAKE_WHAT_SELLS`.
+
+| | Off (`main`, `n6-off`) | Off + rule (`n6-rule-off`) | On (`main`, `n6-on`) | **On + rule, now (`n6-rule-on`)** |
+|---|---|---|---|---|
+| Unexplained money, worst turn | 0 | 0 | 0 | 0 |
+| Houses failed at turn 100, a seed | 0.00 | 0.00 | 0.33 | 0.00 |
+| Houses failed at the end, a seed | 0.17 | 0.17 | 0.33 | 0.00 |
+| Contentment from turn 50 | 0.682 | 0.687 | 0.618 | 0.625 |
+| Poor / middle / high | 0.706 / 0.559 / 0.688 | 0.710 / 0.564 / 0.692 | 0.602 / 0.816 / 0.485 | 0.605 / 0.771 / 0.504 |
+| Basic food met, poor / middle / high | | | 0.553 / 0.742 / 0.597 | 0.590 / 0.718 / 0.609 |
+| Households' spending ÷ what they asked | 0.362 | 0.362 | 0.280 | 0.311 |
+| Hands at work ÷ room for them | 0.387 | 0.325 | 0.434 | 0.331 |
+| Population at the end, mean | 23,913 | 22,738 | 25,000 | 24,530 |
+
+The "+ rule" columns are commit 07df174 (the rule as QA round 2 left it). The bar of the ruling: 0.00 failed with the needs on against 0.17 with them off (either column), and contentment 0.625.
+- The one house that fails with the rule and the needs off (La Compañía Sevillana) is a trader without works, which the rule does not touch.
+- With the needs on and the round-1 rule, the saladero's stock (store and bodega, turns 60–140) peaked at 228 to 675 on seeds 1700, 42 and 7, against 1,044 to 2,188 without the rule; without it, it fails on seed 7. With the rule its mean from turn 30 to 200 is 20.6 and 26.8 hands on seeds 1700 and 42 (26.5 and 32.8 without), and it fails on no seed of the six (`n6-rule-on`).
+- *Works whose buyers come in bursts.* The depot and the wall take 15 to 20 bricks in a turn, then nothing for a few. Between bursts Horno de Ladrillo holds 20 to 35 and the rule cuts it toward a crew: its mean from turn 30 to 200 is 7.2 and 8.8 hands on seeds 1700 and 42 (11.8 and 13.1 without the rule), and the Aserradero del Río's 5.0 and 5.6 (8.4 and 11.0). The depot buys what a house holds, so making less means less bought. A threshold of 2 or 3 turns of stock does not change it (6 to 8.4 hands).
+- *The default roster, 1600 start, 150 turns* (QA F5; needs on, `n6-default-norule` against `n6-default-rule`): houses failed at the end, a seed, 5.00 → 2.83; contentment 0.693 → 0.657; hands at work against room 0.262 → 0.213; population 24,572 → 23,628 (at 9a3aac3, with the tools worn and the debtors' goods counted; 2.50 and 23,904 before). The rule cuts the failures there and costs people: fewer hands, and the city grows less.
+- Hands at work against room falls with the rule, either way: the works no longer make what nobody buys. The target (0.6) was already failing.
+- Tests: `tests/core/test_make_what_sells.py` (the hands held to what sells; free again when it sells out; the bodega's stock is held, not sold; two works of one good share the store; nothing with the rule off; the unsold carried from turn to turn; the house's roll-over at its turn; and one test for each path that notes what leaves a store, which a mutant silencing it fails).
+- Moved by the switch: the fiel's fixture now starts with no rule house cheating and no meat contract. With the needs the plaza is short of meat by turn 6, so the butcher's head would overcharge and he held the meat contract. The debts test moves to seed 123, where two borrowers still fail. The molasses test says both demands. The golden run is updated with the reason and matches in the Linux container.
+
+**Review.** `docs/archive/reviews/2026-12/2026-12-21_c16-qa_needs-n6.md`, RED: what went out was reckoned from the stock's change, so purchases read as unsold output (F1, fixed: flows); a test the older glut guard passed, and no test of the mean or the floor (F2, fixed); the fiel's money run had no overcharge (F3, fixed: the real rule there); journal figures (F4, fixed); the default roster not measured (F5: measured above); an override's stale stock (F6: gone with the flows). Round 2 (`…-r2.md`, RED): sales alone missed the depot, the wall, a house's own works, private deals and contracts (F1, fixed: `note_out`); own use from the recipes counted 2.4 to 3.9 times too high (F2, fixed: what the works took); the kept-inputs deduction untested (F3: gone, the tests call `sell_cap` itself); "0.33 with the needs off" named the wrong column (F4, fixed); bought stock still counted as unsold (F5, fixed: the work's own unsold output). Round 3 (`…-r3.md`, AMBER): three of the paths that note what leaves were pinned by nothing, and two tests did less than their names (fixed: a test for each path, the roll-over and the carried unsold); the tools a house's works wear out and a debtor's goods were not counted (fixed; what a bodega seizes and what decays are left out, not being demand); the journal's hand ranges named no window (fixed: means over turns 30 to 200). Round 3 also put the approach to Daniel, against two stock-based alternatives it scored.
+
+**Decision.** Daniel's (E77). After round 3 he kept this rule over the stock-based alternatives (2026-12-21, "Keep the branch's rule").
+
+**Open.**
+- The rest of N6: retire `SUBSTITUTES`, `STRATA_DIRECT_DEMAND`, `ERA_STANDIN_DEMAND` and the per-good elasticities, after moving the goods no need covers.
+- The growth bar still does not bind (the city reaches 25,000 on four seeds of six). The poor get 0.59 of their basic food. Supply is the lever: grain, staples by sea.
+- Luxuries nobody sells stay asked for (Daniel), so spending against what was asked stays far from its 0.6 target.
+- For Daniel (QA F5): on the default roster the rule cuts the failures from 5.0 to 2.8 a seed but the city ends about 940 smaller; the brick and timber works, whose buyers (the depot, the wall) come in bursts, keep about half their hands. Keep it, add a floor (a batch or two of stock before it holds), leave the Crown's buyers' goods out of the rule, or measure more first?

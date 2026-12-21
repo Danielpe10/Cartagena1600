@@ -2314,6 +2314,8 @@ def _execute_terms(sim: Any, offer: dict, turn: int, label) -> Tuple[bool, str]:
     from c1600.systems import agua as _agua
     tax = round(cost * float(getattr(sim.governor, "tax_rate", 0.0)), 2) if _agua.taxed(good) else 0.0   # the alcabala on a private sale; none on water (E50)
     seller.inventory[good] = have - qty
+    from c1600.buildings.base import note_out
+    note_out(seller, good, qty)                   # left its store, not by a market sale (Building.sell_cap)
     buyer.inventory[good] = float(buyer.inventory.get(good, 0.0) or 0.0) + qty
     buyer.gold -= cost
     seller.gold += cost - tax
@@ -2860,6 +2862,8 @@ def _take(sim: Any, debtor: Any, value: float, to: Optional[Any]) -> Tuple[float
         if q <= 0:
             continue
         inv[good] = have - q
+        from c1600.buildings.base import note_out
+        note_out(debtor, good, q)                 # left its store, not by a sale (Building.sell_cap)
         if to is not None:
             to.inventory[good] = float(to.inventory.get(good, 0.0) or 0.0) + q
         goods[good] = goods.get(good, 0.0) + q
