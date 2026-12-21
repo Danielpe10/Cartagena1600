@@ -230,7 +230,13 @@ class Town:
         return self.population * self.strata_fracs.get(cls, 0.0) + self.fleet_buying(cls)
 
     def residents_share(self, cls: str) -> float:
-        """The residents' share of what class `cls` buys (1.0 with no visitor buying)."""
+        """The residents' share of what class `cls` buys (1.0 with no visitor buying): by headcount, or,
+        with the needs on, by the value each asked this turn (needs.demand; N4: residents with money ask
+        more than the visitors, QA r2)."""
+        if config.NEEDS_DEMAND:
+            by_value = (getattr(self, "needs_resident_share", None) or {}).get(cls)
+            if by_value is not None:
+                return by_value
         n = self.consumers(cls)
         return self.population * self.strata_fracs.get(cls, 0.0) / n if n > 0 else 1.0
 
@@ -270,7 +276,7 @@ class Town:
         return brought
 
     def fleet_spent(self) -> None:
-        """After the market: the visitors' share of each class's spending (by headcount) comes out of
+        """After the market: the visitors' share of each class's spending (residents_share) comes out of
         their stake. The class's purse is one purse; this only keeps count of what they still hold."""
         self._fleet_books()
         # The residents' share as the market saw it, before a stake spent this turn stops its visitors
@@ -281,7 +287,7 @@ class Town:
             n = self.fleet_buying(c)
             if n <= 0:
                 continue
-            share = n / max(1e-9, self.consumers(c))
+            share = 1.0 - self.market_resident_share[c] if config.NEEDS_DEMAND else n / max(1e-9, self.consumers(c))
             self.fleet_stake[c] = max(0.0, self.fleet_stake[c] - spent.get(c, 0.0) * share)
 
     def fleet_sail(self) -> float:
@@ -429,11 +435,6 @@ class Town:
             "high":   round(high_income,   2),
         }
 
-        caps = {
-            "poor":   config.STRATA_SAVINGS_CAP_POOR,
-            "middle": config.STRATA_SAVINGS_CAP_MIDDLE,
-            "high":   config.STRATA_SAVINGS_CAP_HIGH,
-        }
         overflow_total: float = 0.0
         for stratum, income in (
             ("poor",   poor_income),
@@ -465,7 +466,6 @@ class Town:
         # (the cap over the class's share of DEMAND_SCALE_POP). A pool read whole made a shrinking class
         # look ever richer, and promoted it again (ECONOMY_JOURNAL.md, 2026-12-16).
         promotions: List[str] = []
-        usual = {"poor": config.STRATA_POOR_SHARE, "middle": config.STRATA_MIDDLE_SHARE, "high": config.STRATA_HIGH_SHARE}
         stake = getattr(self, "fleet_stake", None) or {}
         for from_s, to_s in (("poor", "middle"), ("middle", "high")):
             frac_from = self.strata_fracs[from_s]
@@ -473,7 +473,7 @@ class Town:
             if pop_from < 1:
                 continue
             own = max(0.0, self.strata_gold[from_s] - stake.get(from_s, 0.0))
-            mark = max(1.0, caps[from_s]) / max(1.0, usual[from_s] * config.DEMAND_SCALE_POP)
+            mark = self._promote_mark(from_s)
             pool_fullness = (own / pop_from) / mark
             if pool_fullness >= config.STRATA_PROMOTE_FULLNESS:
                 self._strata_at_cap_turns[from_s] += 1
@@ -517,6 +517,22 @@ class Town:
         # Store last promotion events for engine logging
         self._last_promotions: List[str] = promotions
         return round(overflow_total, 2)
+
+    @staticmethod
+    def _promote_mark(cls: str) -> float:
+        """The money per head of a class's savings cap at the town's usual size (promotion reads it)."""
+        cap = {"poor": config.STRATA_SAVINGS_CAP_POOR, "middle": config.STRATA_SAVINGS_CAP_MIDDLE,
+               "high": config.STRATA_SAVINGS_CAP_HIGH}[cls]
+        usual = {"poor": config.STRATA_POOR_SHARE, "middle": config.STRATA_MIDDLE_SHARE,
+                 "high": config.STRATA_HIGH_SHARE}[cls]
+        return max(1.0, cap) / max(1.0, usual * config.DEMAND_SCALE_POP)
+
+    def promotion_reserve(self, cls: str) -> float:
+        """The money a class's residents must hold for some of them to rise to the class above
+        (STRATA_PROMOTE_FULLNESS of the cap's money per head, for each of them); 0 for the high."""
+        if cls == "high":
+            return 0.0
+        return float(config.STRATA_PROMOTE_FULLNESS) * self._promote_mark(cls) * self.population * self.strata_fracs.get(cls, 0.0)
 
     def deduct_consumer_spend(self, total_spent: float) -> None:
         """
