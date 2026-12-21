@@ -1213,6 +1213,61 @@ def spectate_thoughts():
     return jsonify({"thoughts": _thoughts_es(brain().thoughts_since(since)), "brain": brain().status()})
 
 
+_BUILDING_ES = {"farm": "finca", "mill": "molino", "workshop": "taller", "bodega": "bodega"}
+
+
+def _goods_list(goods: Any) -> List[dict]:
+    """{good: qty} as a list the page can lay out, the most first, each named in Spanish; nothing under half a unit."""
+    out = [{"good": g, "name": cerebro.GOOD_ES.get(g, str(g).replace("_", " ")), "qty": round(float(q or 0), 1)}
+           for g, q in (goods or {}).items() if float(q or 0) >= 0.5]
+    out.sort(key=lambda d: (-d["qty"], d["good"]))
+    return out
+
+
+def _house_room(a: dict, turn: int) -> dict:
+    """One house as the inside of a building shows it (plan D): its cash (a chest), the goods in its own store and in
+    others' bodegas (crates and sacks), and each building it holds with what it made this turn. Read from the turn
+    log's agent and nothing else, so the room shows what the log says (tests/view/test_house_room.py)."""
+    name = a.get("name")
+    rooms = []
+    for b in a.get("buildings") or []:
+        kind = str(b.get("building_type") or "")
+        room = {"type": kind, "name": _BUILDING_ES.get(kind, kind), "chain": b.get("chain"),
+                "workers": int(b.get("workers") or 0), "condition": b.get("condition"), "material": b.get("material"),
+                "made": _goods_list(b.get("production_this_turn"))}
+        if kind == "bodega":
+            room["capacity"] = round(float(b.get("capacity") or 0), 1)
+            room["used"] = round(float(b.get("capacity_used") or 0), 1)
+            room["tenants"] = [{"name": t, "goods": _goods_list(g)} for t, g in sorted((b.get("tenant_detail") or {}).items())]
+        rooms.append(room)
+    return {
+        "turn": turn, "id": a.get("id"), "name": name, "archetype": str(a.get("archetype") or ""),
+        "kind": cerebro.SPRITE_KIND.get(str(a.get("archetype") or ""), "mercader"),
+        "home": list(_homes[name]) if name in _homes else None,
+        "gold": round(float(a.get("gold") or 0)), "bankrupt": bool(a.get("bankrupt")),
+        "workers": int(a.get("workers") or 0),
+        "goods": _goods_list(a.get("inventory")), "stored": _goods_list(a.get("stored")),
+        "buildings": rooms,
+    }
+
+
+@bp.route("/api/spectate/house/<hid>")
+def spectate_house(hid: str):
+    """The inside of one house, by its id or its name (read-only; plan D). A recorded run keeps no houses' goods,
+    so it has no rooms to show."""
+    if replay is not None:
+        return jsonify({"error": "Una partida grabada no guarda el interior de las casas"}), 404
+    sim = _get_sim()
+    if sim is None or not sim.log:
+        return jsonify({"error": "La partida no ha empezado"}), 503
+    with _step_lock:
+        tl = sim.log[-1]
+        a = next((x for x in tl.get("agents") or [] if str(x.get("id")) == hid or x.get("name") == hid), None)
+        if a is None:
+            return jsonify({"error": "No hay casa {}".format(hid)}), 404
+        return jsonify(_house_room(a, int(tl.get("turn", 0) or 0)))
+
+
 def flush_view() -> None:
     """Write the thoughts that arrived since the last recorded turn (the brain answers on its own thread)."""
     _recording(lambda: view_record.thoughts(_thoughts_es(brain().thoughts_since(view_record.thought_id))))
