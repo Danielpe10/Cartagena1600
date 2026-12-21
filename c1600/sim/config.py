@@ -969,6 +969,13 @@ GOV_PRIORITY_HOUSING:   float = 1.3   # baseline housing priority — rivals pat
 # is occupied.  Eliminates the overbuilding spiral that consumes treasury while
 # the city starves — governor must see genuine scarcity before constructing.
 GOV_HOUSING_BUILD_THRESHOLD: float = 0.95   # was 0.80
+# The town's dwellings wear (ruling E72, 2026-12-21): each turn the housing stock wants
+# HOUSING_WEAR_RATE of its build materials in repairs (roofs, walls, timber; a full rebuild
+# in about 25 years), drawn from the royal depot like new building. The stock is counted by
+# tier from what the Governor built, the rest as Casas Comunes. What the depot cannot supply
+# is housing lost to ruin, which the building loop then replaces. Before, nothing wore, and
+# once the town stopped growing nothing wanted timber, brick or tile.
+HOUSING_WEAR_RATE: float = 0.01
 
 # ── Phase 1: Material requirements per housing construction event ───────────
 # Governor must buy these from the market before each HousingTier build.
@@ -1255,8 +1262,15 @@ WEAR_ODDS_PER_TURN: dict = {"thatch": 0.02, "timber": 0.0125, "stone": 0.004}
 # treasury holds what it owes on the line + the ceiling + MURALLA_TREASURY_FLOOR,
 # with up to MURALLA_MAX_UNDER_WORKS stretches under works at once.
 MURALLA_ENABLED:            bool  = True
-MURALLA_STRETCHES:          int   = 24
-MURALLA_STRETCH_MATERIALS:  dict  = {"piedra": 30, "cal": 15}      # 60 + 120 PoE at base prices
+# Since ruling E74 (2026-12-21) the line is Antonelli's whole works (the bastions, Getsemaní's wall):
+# 48 stretches, which take some brick (vaults, garitas) and timber (scaffolding) with the stone and lime.
+# It was 24 of stone and lime, done by about turn 150, after which nothing wanted lime or stone.
+MURALLA_STRETCHES:          int   = 48
+MURALLA_STRETCH_MATERIALS:  dict  = {"piedra": 30, "cal": 15, "fired_brick": 6, "cut_timber": 3}
+# A standing stretch wants repair (salt, storms) every MURALLA_REPAIR_EVERY turns, a work of the
+# Crown por administración of MURALLA_REPAIR_SHARE of a stretch's bill (E74). First guesses.
+MURALLA_REPAIR_EVERY:       int   = 40      # ten years
+MURALLA_REPAIR_SHARE:       float = 0.25
 MURALLA_STRETCH_LABOUR:     float = 150.0                          # paid to PAY_STRATUM["construction"]
 MURALLA_STRETCH_TURNS:      int   = 4
 MURALLA_CEILING_MARGIN:     float = 1.3     # ceiling = (materials at market + labour) x this
@@ -2248,3 +2262,17 @@ RAIN_SQUALL_LENGTH:              tuple = (0.10, 0.30)
 RAIN_SECOND_SQUALL_ODDS:         float = 0.3
 # The run's record (run_record.py) saves the whole world every this many turns (0: only at the end).
 RECORD_SAVE_EVERY:               int   = 10
+
+# ── Shops (tiendas.py; ruling E73, 2026-12-21) ─────────────────────────────────
+# The well-off build shops to rent as the town grows, one for TIENDAS_PEOPLE_PER_SHOP people,
+# paid from the high stratum's purse: the materials bought from what the market left unsold,
+# at the sellers' asks, and the builders' labour. Shops wear like dwellings. Money moves inside
+# the city. The town starts with its share of shops standing. First guesses.
+TIENDAS_ON:               bool  = True
+TIENDAS_PEOPLE_PER_SHOP:  int   = 200
+TIENDAS_BILL:             dict  = {"cut_timber": 1.0, "fired_brick": 2.0, "teja": 2.0, "cal": 1.0}
+TIENDAS_LABOUR:           float = 15.0     # paid to PAY_STRATUM["construction"]
+TIENDAS_NEW_PER_TURN:     int   = 1
+TIENDAS_WEAR_RATE:        float = 0.01     # a shop's bill a turn in repairs: rebuilt in about 25 years
+TIENDAS_PURSE_SHARE:      float = 0.10     # most of the high purse spent on shops in one turn
+TIENDAS_RUIN_BACKLOG:     float = 4.0      # repair bills owed past which a shop falls to ruin

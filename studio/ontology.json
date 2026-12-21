@@ -1712,6 +1712,7 @@
           "c1600/systems/prologo.py",
           "c1600/systems/rescate.py",
           "c1600/systems/retornos.py",
+          "c1600/systems/tiendas.py",
           "c1600/systems/town.py"
         ]
       },
@@ -1734,7 +1735,8 @@
         "from": [],
         "also_set_in": [
           "c1600/systems/agua.py",
-          "c1600/systems/retornos.py"
+          "c1600/systems/retornos.py",
+          "c1600/systems/tiendas.py"
         ]
       },
       "market": {
@@ -1910,6 +1912,10 @@
       },
       "sevilla": {
         "set_in": "c1600/systems/rescate.py _collect_sevilla()",
+        "from": []
+      },
+      "tiendas": {
+        "set_in": "c1600/systems/tiendas.py step()",
         "from": []
       }
     }
@@ -2109,13 +2115,13 @@
       "run -> foundations": 7,
       "run -> orders": 2,
       "run -> view": 1,
-      "run -> world": 40,
+      "run -> world": 41,
       "view -> brain": 2,
       "view -> foundations": 12,
       "view -> orders": 3,
       "view -> run": 2,
       "view -> world": 5,
-      "world -> foundations": 73,
+      "world -> foundations": 75,
       "world -> orders": 2
     },
     "packages": {
@@ -2490,6 +2496,11 @@
           "file": "c1600/systems/retornos.py",
           "layer": "world",
           "about": "c1600/systems/retornos.py  —  The fleet's return cargo (retornos)"
+        },
+        "c1600.systems.tiendas": {
+          "file": "c1600/systems/tiendas.py",
+          "layer": "world",
+          "about": "c1600/systems/tiendas.py  —  Shops (tiendas)"
         },
         "c1600.systems.town": {
           "file": "c1600/systems/town.py",

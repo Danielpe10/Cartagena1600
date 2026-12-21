@@ -292,7 +292,7 @@ def test_bid_gates_for_an_agent(monkeypatch):
     r = _bid(e, a.name, c * 0.9)
     assert r["applied"] and r["text"] == "BID muralla {:g}".format(c * 0.9) and a.name in m.auction["bids"]
     assert _bid(e, a.name, c * 0.95)["gate"] == "rate"
-    assert _bid(e, a.name, c * 0.85)["applied"] and m.auction["bids"][a.name]["price"] == pytest.approx(c * 0.85)
+    assert _bid(e, a.name, c * 0.85)["applied"] and m.auction["bids"][a.name]["price"] == pytest.approx(c * 0.85, abs=0.005)   # kept to the cent
     # rate: a house with a stretch in its charge may not bid for another
     m.stretches[5].update({"state": "remate", "builder": a.name})
     assert _bid(e, a.name, c * 0.8)["gate"] == "rate"

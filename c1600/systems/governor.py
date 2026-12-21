@@ -854,6 +854,8 @@ class Governor:
                 f"({len(self.built_structures)} estructura(s))."
             )
 
+        self._housing_wear(town, actions)                    # repairs from the depot; ruin when it is short (E72)
+
         # ── Housing: accumulate build fund (capped) ───────────────────
         # When the fund is already full AND pop_ratio is well below the
         # build threshold, further accumulation is pointless.  Redirect
@@ -1025,6 +1027,43 @@ class Governor:
     # ------------------------------------------------------------------
     # Effective piracy risk helper (for world.py / merchant queries)
     # ------------------------------------------------------------------
+
+    def _housing_wear(self, town, actions: List[str]) -> None:
+        """The dwellings' repairs (E72): HOUSING_WEAR_RATE of the stock's build materials a turn,
+        from the royal depot. The share the depot cannot supply is housing lost to ruin."""
+        rate = float(getattr(config, "HOUSING_WEAR_RATE", 0.0))
+        cap = float(getattr(town, "housing_capacity", 0) or 0)
+        if rate <= 0 or cap <= 0:
+            return
+        from c1600.buildings.housing import HOUSING_TIERS
+        tiers = {h.name: h for h in HOUSING_TIERS}
+        by_tier: Dict[str, float] = {}
+        for s in self.built_structures:
+            by_tier[s["tier"]] = by_tier.get(s["tier"], 0.0) + float(s["capacity"])
+        built = sum(by_tier.values())
+        base = HOUSING_TIERS[0].name
+        by_tier[base] = by_tier.get(base, 0.0) + max(0.0, cap - built)    # the town's own houses, as Casas Comunes
+        need: Dict[str, float] = {}
+        for name, c in by_tier.items():
+            tier = tiers.get(name)
+            if tier is None or c <= 0:
+                continue
+            for g, q in tier.materials.items():
+                if q > 0:
+                    need[g] = need.get(g, 0.0) + float(q) * c / tier.capacity_units * rate
+        short = 0.0
+        for g, q in need.items():
+            got = min(q, max(0.0, float(town.endowment.get(g, 0.0))))
+            if got > 0:
+                town.draw_for_crown(g, got)
+            short = max(short, 1.0 - got / q)
+        self.housing_repairs = {g: round(q, 2) for g, q in need.items()}
+        self._ruin_owed = float(getattr(self, "_ruin_owed", 0.0)) + cap * rate * short
+        lost = int(self._ruin_owed)
+        if lost >= 1:
+            self._ruin_owed -= lost
+            town.housing_capacity = max(0, int(town.housing_capacity) - lost)
+            actions.append(f"Viviendas sin reparar por falta de materiales: se pierden {lost} plazas.")
 
     def effective_piracy_risk(self, base_risk: float) -> float:
         """

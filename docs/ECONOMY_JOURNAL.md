@@ -984,3 +984,27 @@ The fixes have not had a re-check.
 - **By turn 300** (`eval_failures_estates_300.md`): 3.7 failures a seed, 21 of 22 tile, brick, lime and timber houses. Their demand is the next piece of work: the tracer's measure is in `reviews/2026-12-21_c16-tracer_building-demand.md`.
 - **Open, for Daniel:** the price a bodega asks for seized goods (0.9 of the market's) is the builder's reading.
 
+### 2026-12-21 — Steady demand for building materials (E72-E74; branch `building-demand`)
+
+- **Why.** The tracer's measure (`reviews/2026-12-21_c16-tracer_building-demand.md`): after about turn 170 the city wanted almost no timber, brick, tile or lime. The town stopped growing at its cap, the wall's 24 stretches were done, nothing wore out and no new business opened. By turn 300, 21 of 22 failures were the houses that make them.
+- **What changed.**
+  - **E72, the dwellings wear.** Each turn the housing stock wants 1% of its build materials in repairs, from the royal depot (`Governor._housing_wear`). What the depot cannot supply is housing lost to ruin, which the Governor's building replaces.
+  - **E73, the shops** (`systems/tiendas.py`). The well-off build one shop for about 200 people and mend them at 1% a turn. They pay from the high stratum's purse, just after the season's income reaches it. The materials come from the market's leftovers at the sellers' asks; the builders' pay goes to the construction stratum. Money stays inside the city.
+  - **E74, the wall.** 48 stretches instead of 24, each with brick and timber besides stone and lime. Every standing stretch gets a Crown repair, por administración, every 40 turns (a quarter of a stretch's bill).
+- **Scorecard** (`eval_econ_building.md`, against `eval_econ_estates.md`):
+
+  | Measure | Before | After |
+  |---|---|---|
+  | Houses failed at turn 100 / at the end | 0.00 / 0.17 | 0.17 / 0.17 |
+  | Contentment, turn 50 on | 0.693 | 0.684 |
+  | Spending ÷ asked | 0.352 | 0.364 |
+  | Hands ÷ room | 0.392 | 0.375 |
+  | Houses' share of the money | 0.892 | 0.846 |
+  | Unexplained money | 0.0 | 0.0 |
+
+- **By turn 300** (`eval_failures_building_300.md`, the same rains): 0.33 failures a seed, against 3.7. No tile, brick, lime or timber house fails; the two failures are La Compañía Sevillana (a merchant, seed 1700) and Saladero El Ancla (fish, seed 99). By turn 200 none fail (`eval_failures_building.md`).
+- **Seeds 1700 and 42 over 300 turns:** the shops grow with the town to about 125. The wall's 48 stretches are done by about turn 250. The treasury holds at about 2,000 to 2,700.
+- **Still weak: the tile works.** Tejar de Turbaco loses 800 to 1,500 over 300 turns and ends near 20 pesos. Tile at about 2.5 to 3 a unit does not pay its crew; that is a price, not a demand.
+- **The houses' share of the money falls** because more of it now passes to the builders' households and the treasury's works.
+- **Open, for Daniel:** the rates (1% wear; one shop for 200 people; the shop's bill and its labour of 15; the wall's repair every 40 turns at a quarter of the bill) are the builder's first guesses.
+
