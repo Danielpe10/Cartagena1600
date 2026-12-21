@@ -294,7 +294,7 @@ function grained(mat) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float grain; varying vec3 vGrainP; varying vec3 vGrainN; varying float vGrainK;')
       .replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 gw = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\ngw = instanceMatrix * gw;\n#endif\ngw = modelMatrix * gw; vGrainP = gw.xyz; vGrainN = objectNormal; vGrainK = grain; }');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uGrain; uniform float uGrainB; varying vec3 vGrainP; varying vec3 vGrainN; varying float vGrainK;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\nif (vGrainK > 0.004) { vec3 q = (vGrainP - normalize(vGrainN) * 0.002) / uGrainB + 0.0005; float row = floor(q.y); vec2 h = floor((q.xz + mod(row, 2.0)) * 0.5); vec3 p3 = fract(vec3(h.x, row, h.y) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); float gn = fract((p3.x + p3.y) * p3.z); diffuseColor.rgb *= 1.0 + (gn - 0.5) * 2.0 * uGrain * vGrainK; }');
+      .replace('#include <color_fragment>', '#include <color_fragment>\nif (vGrainK > 0.004) { vec3 q = (vGrainP - normalize(vGrainN) * 0.002) / uGrainB + 0.0005; float row = floor(q.y); vec3 gm = normalize(vGrainN); vec2 gq = q.xz; if (abs(gm.y) < 0.5 && max(abs(gm.x), abs(gm.z)) < 0.999) gq = vec2(dot(q.xz, vec2(-gm.z, gm.x)), 0.5); vec2 h = floor((gq + mod(row, 2.0)) * 0.5); vec3 p3 = fract(vec3(h.x, row, h.y) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); float gn = fract((p3.x + p3.y) * p3.z); diffuseColor.rgb *= 1.0 + (gn - 0.5) * 2.0 * uGrain * vGrainK; }');
   };
   return mat;
 }
@@ -802,12 +802,12 @@ function buildVats(p) {                                             // open tubs
     box(x + B * 0.5, h, z + B * 0.5, x + s - B * 0.5, h + 0.02, z + s - B * 0.5, P.liquid[hash(z + ':' + x) % P.liquid.length]);
   }
 }
-function buildShed(p, H, rule) {                                    // a roof on posts: the drying shed; the market hall on white pillars; with 'hip', the quay shed under four slopes of tile. 'goods' sets wares under it
+function buildShed(p, H, rule) {                                    // a roof on posts: the drying shed; the market hall on white pillars; with 'hip', a shed under four slopes of tile; with 'gable', two (the quay's warehouses, as the harbour concept's). 'goods' sets wares under it
   const P = VOX.props.shed, e = 0.1, post = rule.post || P.post;
-  if (rule.hip) {
+  if (rule.hip || rule.gable) {
     const L = lay(p, e), Hp = Math.max(3 * B, snapB(H * 0.45)), n = Math.max(2, Math.round(L.L / (4 * B))), t = B * 0.6;
     for (let k = 0; k <= n; k++) for (const v of [0, L.W - t]) { const u = (L.L - t) * k / n; L.put(u, v, u + t, v + t, 0, Hp, post); }
-    roofOn(L, 0, 0, L.L, L.W, Hp, { hip: true });
+    roofOn(L, 0, 0, L.L, L.W, Hp, { hip: !rule.gable });
   } else roofed(p.c + e, p.r + e, p.c + p.w - e, p.r + p.d - e, H, rule.roof || 'tile', post, 0, false, { open: true });
   if (rule.goods) {                                                 // along the two sides that are seen, where the roof does not hide them
     const C = VOX.props.crates, K = VOX.props.barrels, x1 = p.c + p.w - 3.5 * B, z1 = p.r + p.d - 2.5 * B;
@@ -1054,7 +1054,7 @@ function battered(x0, z0, x1, z1, H, P) {                           // a fort's 
 function garitaAt(cx, cz, y, P) {                                   // the sentry box: a corbel, a little room with a slit, a domed cap
   box(cx - B * 0.75, y - B, cz - B * 0.75, cx + B * 0.75, y, cz + B * 0.75, P.cordon);
   box(cx - B, y, cz - B, cx + B, y + 3 * B, cz + B, P.garita);
-  box(cx - B * 0.25, y + B, cz + B, cx + B * 0.25, y + 2.25 * B, cz + B + 0.02, P.dark); box(cx + B, y + B, cz - B * 0.25, cx + B + 0.02, y + 2.25 * B, cz + B * 0.25, P.dark);
+  box(cx - B * 0.25, y + B, cz + B, cx + B * 0.25, y + 2.25 * B, cz + B + 0.02, P.dark); box(cx + B, y + B, cz - B * 0.25, cx + B + 0.02, y + 2.25 * B, cz + B * 0.25, P.dark); box(cx - B * 0.25, y + B, cz - B - 0.02, cx + B * 0.25, y + 2.25 * B, cz - B, P.dark); box(cx - B - 0.02, y + B, cz - B * 0.25, cx - B, y + 2.25 * B, cz + B * 0.25, P.dark);   // a slit each side: a bastion may point any way
   box(cx - B * 1.25, y + 3 * B, cz - B * 1.25, cx + B * 1.25, y + 3.5 * B, cz + B * 1.25, P.cordon);
   box(cx - B * 0.75, y + 3.5 * B, cz - B * 0.75, cx + B * 0.75, y + 4.25 * B, cz + B * 0.75, P.cap); box(cx - B * 0.25, y + 4.25 * B, cz - B * 0.25, cx + B * 0.25, y + 5 * B, cz + B * 0.25, P.cap, -0.04);
 }
@@ -1188,7 +1188,7 @@ function bastionOnLine(p) {
       const ml = Math.hypot(R.mit[i][0], R.mit[i][1]) || 1, m = [R.mit[i][0] / ml, R.mit[i][1] / ml];
       const g = W.gorge || 1.6, f = S.half + (W.flank == null ? 0.9 : W.flank), G1 = at(V, a1, g), G2 = at(V, a2, g);
       const base = [at(G1, n1, -S.half), at(G1, n1, f), at(V, m, W.salient || 3.5), at(G2, n2, f), at(G2, n2, -S.half)];
-      return { ring: pi, vertex: i, g, m, base, S, lean: [0, 1, 1, 0, 0] };   // sides: flank, face, face, flank, gorge
+      return { ring: pi, vertex: i, g, m, base, S, lean: [0, 1, 1, 0, 0], fl: [[G1, n1, a1], [G2, n2, a2]] };   // sides: flank, face, face, flank, gorge
     }
   }
   return null;
@@ -1222,24 +1222,24 @@ function wallLineGeometry() {
     let top = null;
     for (let k = 0; k < nc; k++) {
       top = offsetPoly(bl.base, bl.lean.map(l => l * k * s));
-      prism(top, k ? k * B : y0, (k + 1) * B, k === nc - 1 ? P.floor : P.stone, k % 2 ? -0.03 : 0, null, k === nc - 1 ? 0 : gStone);
+      prism(top, k ? k * B : y0, (k + 1) * B, k === nc - 1 ? P.floor : P.stone, k % 2 ? -0.03 : 0, null, 0);   // tops plain: on a step a block of grain broke up into slivers
     }
-    const inner = offsetPoly(top, [B, B, B, B, 0]), y1 = nc * B, y2 = (nc + 1) * B, n = top.length;
-    for (let i = 0; i < 4; i++) {                                  // the parapet: a block thick and high, mitred at its corners, ended square at the gorge
-      const a = top[i], b = top[(i + 1) % n], c = inner[(i + 1) % n], d = inner[i];
-      put([[a[0], y2, a[1]], [b[0], y2, b[1]], [c[0], y2, c[1]], [d[0], y2, d[1]]], [0, 1, 0], P.stone, 0.02, gStone);
-      const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, cw = bl.base.reduce((acc, q, j) => { const r = bl.base[(j + 1) % n]; return acc + q[0] * r[1] - r[0] * q[1]; }, 0) < 0 ? -1 : 1, no = [(b[1] - a[1]) / L * cw, 0, -(b[0] - a[0]) / L * cw];
-      quad([a[0], y1, a[1]], [b[0], y1, b[1]], [b[0], y2, b[1]], [a[0], y2, a[1]], no, P.stone, 0.02, gStone);
-      quad([d[0], y1, d[1]], [c[0], y1, c[1]], [c[0], y2, c[1]], [d[0], y2, d[1]], [-no[0], 0, -no[2]], P.stone, 0.02, gStone);
-      for (const [e, f] of [[a, d], [b, c]]) if ((i === 0 && e === a) || (i === 3 && e === b)) {
-        const gx = top[4][0] - top[0][0], gz = top[4][1] - top[0][1], gl = Math.hypot(gx, gz) || 1;   // the end at the gorge
-        quad([e[0], y1, e[1]], [f[0], y1, f[1]], [f[0], y2, f[1]], [e[0], y2, e[1]], i === 0 ? [-gx / gl, 0, -gz / gl] : [gx / gl, 0, gz / gl], P.stone, 0.02, gStone);
-      }
-    }
+    const inner = offsetPoly(top, [B, B, B, B, 0]), y1 = nc * B, y2 = (nc + 1) * B, pin = cols[1][0], [[G1, n1, a1], [G2, n2, a2]] = bl.fl;
+    const foot = (G, nn, aa) => { const q = [G[0] + nn[0] * pin, G[1] + nn[1] * pin]; return [q, [q[0] - aa[0] * B, q[1] - aa[1] * B]]; };
+    const [f1, f1i] = foot(G1, n1, a1), [f2, f2i] = foot(G2, n2, a2), Y = (q, y) => [q[0], y, q[1]];
+    // the parapet: on the faces, and on each flank from the curtain's own parapet outward, so the walk runs on onto the bastion (studio QA, 2026-12-21)
+    [[f1, top[1], inner[1], f1i, n1], [top[1], top[2], inner[2], inner[1]], [top[2], top[3], inner[3], inner[2]], [top[3], f2, f2i, inner[3], n2]].forEach(([a, b, c, d, nEnd], i) => {
+      let no = [b[1] - a[1], -(b[0] - a[0])]; const nl = Math.hypot(no[0], no[1]) || 1; no = [no[0] / nl, no[1] / nl];
+      if (no[0] * (d[0] - a[0]) + no[1] * (d[1] - a[1]) > 0) no = [-no[0], -no[1]];
+      put([Y(a, y2), Y(b, y2), Y(c, y2), Y(d, y2)], [0, 1, 0], P.stone, 0.02, 0);
+      quad(Y(a, y1), Y(b, y1), Y(b, y2), Y(a, y2), [no[0], 0, no[1]], P.stone, 0.02, gStone);
+      quad(Y(d, y1), Y(c, y1), Y(c, y2), Y(d, y2), [-no[0], 0, -no[1]], P.stone, 0.02, gStone);
+      if (nEnd) { const [e, f] = i ? [b, c] : [a, d]; quad(Y(e, y1), Y(f, y1), Y(f, y2), Y(e, y2), [-nEnd[0], 0, -nEnd[1]], P.stone, 0.02, gStone); }   // its end, toward the walk
+    });
   }
   polys.forEach((poly, pi) => {
     const runs = runsAll && runsAll[pi], R = rings[pi], n = R.n; if ((runs && !runs.length) || n < 2) return;
-    const { pt, norm, cum, mit } = R, total = cum[n] || 1;
+    const { pt, norm, cum, mit } = R, total = cum[n] || 1, gh = S.W.gate_half || 1.5;
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n, a = pt[i], b = pt[j], len = cum[i + 1] - cum[i], dx = (b[0] - a[0]) / len, dz = (b[1] - a[1]) / len;
       let spans = [[0, 1]];                                         // the side's stretches left standing: cut out each keep's footprint, then all but the built runs
@@ -1248,6 +1248,10 @@ function wallLineGeometry() {
       const bi = onLine.get(pi + ':' + i), bj = onLine.get(pi + ':' + j);
       if (bi) { cut(0, bi.g / len); flush.push(bi.g / len); }
       if (bj) { cut(1 - bj.g / len, 1); flush.push(1 - bj.g / len); }
+      for (const gt of MAP.gates || []) {                            // a gate: the way through, as the 2D view leaves it (a gatehouse's footprint only touches the line)
+        const gx = gt[0] + 0.5 - a[0], gz = gt[1] + 0.5 - a[1], along = gx * dx + gz * dz;
+        if (Math.abs(gx * dz - gz * dx) < 2.5 && along > -gh && along < len + gh) cut((along - gh) / len, (along + gh) / len);
+      }
       for (const k of keep) {                                       // where the line runs inside the footprint (the centre line, against the rectangle)
         let lo = 0, hi = 1;
         for (const [o, d, mn, mx] of [[a[0], b[0] - a[0], k.c, k.c + k.w], [a[1], b[1] - a[1], k.r, k.r + k.d]]) {
@@ -1257,12 +1261,13 @@ function wallLineGeometry() {
         if (hi > lo) cut(lo, hi);
       }
       if (runs) spans = spans.flatMap(([u0, u1]) => runs.map(([r0, r1]) => [Math.max(u0, (r0 * total - cum[i]) / len), Math.min(u1, (r1 * total - cum[i]) / len)]).filter(([x, y]) => y - x > 1e-4));
-      const at = (u, t, y) => { const ox = a[0] + (b[0] - a[0]) * u + (mit[i][0] + (mit[j][0] - mit[i][0]) * u) * t, oz = a[1] + (b[1] - a[1]) * u + (mit[i][1] + (mit[j][1] - mit[i][1]) * u) * t; return [ox, y, oz]; };
+      const ki = mit[i][0] * dx + mit[i][1] * dz, kj = mit[j][0] * dx + mit[j][1] * dz;   // the mitres' lean along the side: only at the corners; a cut partway along stands square to it
+      const at = (u, t, y) => { const k = (u < 1e-6 ? ki : u > 1 - 1e-6 ? kj : 0) * t; return [a[0] + (b[0] - a[0]) * u + norm[i][0] * t + dx * k, y, a[1] + (b[1] - a[1]) * u + norm[i][1] * t + dz * k]; };
       const nO = [norm[i][0], 0, norm[i][1]], nI = [-norm[i][0], 0, -norm[i][1]], up = [0, 1, 0];
       for (const [u0, u1] of spans) {
         cols.forEach(([t0, t1, h, cap, tone], ci) => {
           const hin = ci ? cols[ci - 1][2] : y0, hout = ci < cols.length - 1 ? cols[ci + 1][2] : y0, st = P.stone;
-          quad(at(u0, t0, h), at(u0, t1, h), at(u1, t1, h), at(u1, t0, h), up, cap, tone, cap === st ? gStone : 0);   // its top: the walk, a parapet's cap, a step
+          quad(at(u0, t0, h), at(u0, t1, h), at(u1, t1, h), at(u1, t0, h), up, cap, tone, 0);   // its top: the walk, a parapet's cap, a step (plain: a narrow top's grain broke into slivers)
           if (h > hout) quad(at(u0, t1, hout), at(u0, t1, h), at(u1, t1, h), at(u1, t1, hout), nO, st, tone, gStone);   // the face it shows outward
           if (h > hin) quad(at(u1, t0, hin), at(u1, t0, h), at(u0, t0, h), at(u0, t0, hin), nI, st, tone, gStone);      // and inward
           for (const [u, sg] of [[u0, -1], [u1, 1]]) if (u > 1e-4 && u < 1 - 1e-4 && !flush.some(x => Math.abs(x - u) < 1e-6))   // an end the wall was cut at: the section shows

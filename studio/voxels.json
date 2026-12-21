@@ -239,7 +239,7 @@
           "tinglado"
         ],
         "shape": "shed",
-        "hip": true,
+        "gable": true,
         "goods": true
       },
       {
