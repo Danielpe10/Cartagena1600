@@ -47,7 +47,7 @@ SUITES = {
     "view": "tests/view",
     "whole": "tests --ignore=tests/core --ignore=tests/agents --ignore=tests/view",
     "docs": "tests/whole/test_guardrails.py tests/whole/test_areas.py tests/whole/test_records.py "
-            "tests/whole/test_doc_links.py tests/whole/test_review_rounds.py",
+            "tests/whole/test_doc_links.py tests/whole/test_review_rounds.py tests/whole/test_state_pages.py",
 }
 EVERYTHING = ["core", "agents", "view", "whole"]
 

@@ -7,7 +7,7 @@ Pixel-art colonial economy sim set in Cartagena de Indias, c. 1600. Turn-based, 
 **Current focus (Dec 2026):** agents that play and can be watched — a stream-ready spectator view plus an LLM "brain" that gives each house a plan and a voice.
 
 ## Three areas: start with yours
-The repository is one game in three areas (ruling C16, `docs/project/PARTITION_PLAN.md`). Read your area's state page before anything else. The code folders hold their own `CLAUDE.md` with the rules that hold there (`c1600/sim`, `c1600/houses`, `c1600/brain`, `c1600/server`, `static`).
+The repository is one game in three areas (ruling C16, `docs/project/PARTITION_PLAN.md`). Read your area's state page before anything else, and the `CLAUDE.md` of the code folder you will work in: open them yourself, because a folder's `CLAUDE.md` is loaded only once a file in that folder is opened with the Read tool, and a search or a shell command does not count (the phase 3 trial, 2026-12-21). The code folders that have one: `c1600/sim` (the rules of the core), `c1600/systems` (one line for each system), `c1600/houses`, `c1600/brain`, `c1600/server`, `static`.
 
 | Area | Code | Tests | Start with |
 |---|---|---|---|
@@ -20,6 +20,7 @@ The repository is one game in three areas (ruling C16, `docs/project/PARTITION_P
 ## Rules that hold everywhere
 - **The repository is public:** no home path, Windows user name, e-mail address or key in anything committed. `logs/`, `__pycache__/`, `.env` are git-ignored.
 - **Work reaches `main` by pull request from a branch** (since 2026-12-03). Commit after each working change.
+- **The main folder stays on `main`.** Work on a branch in a worktree beside it (`git worktree add ../c16-<topic> -b <branch> origin/main`), never by switching the main folder's branch: two sessions then never share a checkout (Daniel, 2026-12-21).
 - **One package, in layers.** The game is `c1600/`: `sim/`, `systems/`, `houses/`, `buildings/`, `orders/`, `brain/`, `map/`, `server/`. Imports are absolute (`from c1600.sim import config`) with the repository root on `sys.path`. A module imports its own layer or a lower one (`c1600.LAYERS`: foundations, world, orders, run, brain, view); `studio/ontology.json` → `code_layout` maps every module, and the ontology check fails otherwise. The root is closed to new modules. `c1600/brain`, `houses` and `buildings` have a `README.md` saying what they own; the others do not yet. Where a new file goes: `docs/project/STRUCTURE.md` (it also translates old file names that older documents use).
 - **A new test or document goes in its area's folder**; a page with a date in its name goes in `docs/archive/`. A cited `docs/...md` path that leads to no file fails `tests/whole/test_doc_links.py`.
 - **In the simulation:** config is the source of every number, the engine only orchestrates, every payment goes to someone named, every order passes `c1600/orders` (`c1600/sim/CLAUDE.md`). A change to the economy gets an entry with a scorecard in `docs/core/ECONOMY_JOURNAL.md`.
