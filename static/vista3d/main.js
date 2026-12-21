@@ -4369,6 +4369,8 @@ function sweepMill(r, L, W, kind) {                                  // the trap
     rb(cu - 0.05, 0.8, cv - 0.05, cu + 0.05, 0.92, cv + 0.05, R.wood);    // the middle roller's head, the sweep on it
     top = 0.9;
     rb(cu - 0.1, 0.18, cv - 0.45, cu + 0.1, 0.2, cv - 0.3, '#7fa34a');
+    rb(4.2, 0, -0.1, 6.9, 0.95, 0.25, R.walls.brick, 0.03); rb(4.2, 0.95, -0.12, 6.9, 1.0, 0.27, darker(R.walls.brick, 0.15));   // the brick wall the furnace stands against, in the yard
+    for (const [u, v] of [[3.95, 0.5], [3.95, 0.95], [6.95, 1.4]]) piece('molasses', u, v, 0, 0.36, 2);   // jars by it
     rb(4.4, 0, 0.3, 6.7, 0.36, 1.1, R.walls.brick, 0.03);                 // the pans over their furnace
     for (let k = 0; k < 3; k++) { const u = 4.55 + k * 0.72; rb(u, 0.36, 0.4, u + 0.55, 0.46, 0.95, R.clay); rb(u + 0.06, 0.41, 0.46, u + 0.49, 0.47, 0.89, '#5a3a1a'); rb(u + 0.15, 0.06, 1.08, u + 0.4, 0.22, 1.12, R.fire); }
     if (r.workers > 0) hand('liberto', r.name + 'feed', cu, cv + 0.75, Math.PI, 'work');
@@ -4484,9 +4486,23 @@ function buildRoom() {                                               // the room
   r.label = r.name; r.name = ROOM.name + '·' + roomB;
   const K = roomKind(r), [L, W] = roomSize(r), H = R.wall_h, t = R.wall_t, ft = R.floor_t, wall = R.walls[K.wall] || R.walls.plaster, floor = R.floors[K.floor] || R.floors.earth;
   rb(-t, -ft, -t, L, 0, W, floor, 0.02);
-  if (K.open) {                                                      // open on its sides: posts, a low wall at the back, the roof's beams
-    for (const [u, v] of [[-t, -t], [L - 0.2, -t], [-t, W - 0.2]]) rb(u, 0, v, u + 0.2, H, v + 0.2, R.wood_dark);
-    rb(-t, H - 0.15, -t, L, H, 0, R.wood_dark); rb(-t, H - 0.15, -t, 0, H, W, R.wood_dark); rb(-t, 0, -t, L, H * 0.35, 0, wall, 0.02);
+  const S = R.settings, set = K.setting || 'room';
+  if (set === 'yard') {                                              // open to the sky: a low rail fence along the far edges, grass by it
+    const Y = S.yard, fh = Y.fence_h;
+    for (let u = 0; u <= L; u += Y.post_every) rb(u - 0.04, 0, -0.12, u + 0.04, fh, -0.04, R.wood_dark);
+    for (let v = Y.post_every; v <= W; v += Y.post_every) rb(-0.12, 0, v - 0.04, -0.04, fh, v + 0.04, R.wood_dark);
+    for (const y of [fh * 0.45, fh - 0.06]) { rb(-0.1, y, -0.1, L, y + 0.05, -0.06, R.wood); rb(-0.1, y, -0.1, -0.06, y + 0.05, W, R.wood); }
+    for (let k = 0; k < 14; k++) { const along = k % 2, a = 0.3 + (hash('t' + k) % 100) / 100 * ((along ? W : L) - 0.6), u = along ? 0.06 : a, v = along ? a : 0.06; rb(u - 0.06, 0, v - 0.06, u + 0.06, 0.08 + (k % 3) * 0.03, v + 0.06, Y.tuft, 0.04); }
+  } else if (set === 'shed') {                                       // roofed, open-sided, cut away: posts on the far edges, eaves, a strip of roof, rafter stubs; slats if asked
+    const Sh = S.shed, pw = Sh.post, e = Sh.eave;
+    for (let u = -t; u < L - 0.1; u += Sh.post_every) rb(u, 0, -t, u + pw, H, -t + pw, R.wood_dark);
+    for (let v = Sh.post_every - t; v < W - 0.1; v += Sh.post_every) rb(-t, 0, v, -t + pw, H, v + pw, R.wood_dark);
+    rb(L - pw, 0, -t, L, H, -t + pw, R.wood_dark); rb(-t, 0, W - pw, -t + pw, H, W, R.wood_dark);
+    rb(-t, H - 0.12, -t, L, H, -t + pw, R.wood_dark); rb(-t, H - 0.12, -t, -t + pw, H, W, R.wood_dark);   // the eaves' beams
+    for (let u = Sh.rafter_every; u < L - 0.2; u += Sh.rafter_every) rb(u, H, -t, u + 0.07, H + 0.08, Sh.rafter_len, R.wood);   // the rafters, cut
+    for (let v = Sh.rafter_every; v < W - 0.2; v += Sh.rafter_every) rb(-t, H, v, Sh.rafter_len, H + 0.08, v + 0.07, R.wood);
+    rb(-t - 0.1, H + 0.08, -t - 0.1, L + 0.1, H + 0.2, e, Sh.roof, 0.04); rb(-t - 0.1, H + 0.08, e, e, H + 0.2, W + 0.1, Sh.roof, 0.04);   // the roof, a strip over the far edges
+    if (K.slats) { for (let u = 0; u < L; u += Sh.slat + Sh.gap) rb(u, 0.1, -t, u + Sh.slat, H - 0.12, -t + 0.06, wall, 0.03); for (let v = 0; v < W; v += Sh.slat + Sh.gap) rb(-t, 0.1, v, -t + 0.06, H - 0.12, v + Sh.slat, wall, 0.03); }
   } else { rb(-t, 0, -t, L, H, 0, wall, 0.02); rb(-t, 0, 0, 0, H, W, wall, 0.02); }
   if (K.thatch) {
     rb(-t - 0.1, H, -t - 0.1, L + 0.2, H + 0.18, 0.5, R.thatch, 0.04); rb(-t - 0.1, H, 0, 0.5, H + 0.18, W + 0.2, R.thatch, 0.04);

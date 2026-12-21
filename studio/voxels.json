@@ -1384,7 +1384,8 @@
         "plank": "#b58b5b",
         "flag": "#a19c93",
         "earth": "#b69a6c",
-        "sand": "#d8c290"
+        "sand": "#d8c290",
+        "yard": "#a89468"
       },
       "thatch": "#c9a85a",
       "wood": "#7a5232",
@@ -1430,13 +1431,12 @@
           "floor": "plank"
         },
         "mill:spirits": {
-          "wall": "plaster",
-          "floor": "earth",
+          "setting": "yard",
+          "floor": "yard",
           "size": [
             7,
             6
-          ],
-          "open": true
+          ]
         },
         "mill:grain": {
           "wall": "plaster",
@@ -1444,27 +1444,52 @@
           "size": [
             7,
             6
-          ],
-          "open": true
+          ]
         },
         "mill:fish": {
           "wall": "plaster",
-          "floor": "sand"
+          "floor": "sand",
+          "setting": "yard"
         },
         "workshop:fish": {
           "wall": "soot",
           "floor": "flag"
         },
         "mill:stone": {
-          "wall": "plaster",
-          "floor": "earth"
+          "setting": "yard",
+          "floor": "yard",
+          "wall": "plaster"
         },
         "mill:masonry": {
-          "wall": "plaster",
-          "floor": "earth"
+          "setting": "yard",
+          "floor": "yard",
+          "wall": "plaster"
         },
         "mill:tile": {
-          "wall": "plaster",
+          "setting": "yard",
+          "floor": "yard",
+          "wall": "plaster"
+        },
+        "mill:tobacco": {
+          "setting": "shed",
+          "slats": true,
+          "floor": "earth",
+          "wall": "timber"
+        },
+        "mill:quina": {
+          "setting": "yard",
+          "floor": "yard"
+        },
+        "mill:indigo": {
+          "setting": "yard",
+          "floor": "yard"
+        },
+        "mill:meat": {
+          "setting": "yard",
+          "floor": "yard"
+        },
+        "mill:timber": {
+          "setting": "shed",
           "floor": "earth"
         }
       },
@@ -1785,6 +1810,27 @@
         "bench": 0.3,
         "door": 1.15,
         "note": "Furniture to the person 0.9 tile tall (studio QA 2026-12-21 rooms, finding 1): a table 0.42, a seat 0.24, the made-bench 0.3, a door 1.15."
+      },
+      "settings": {
+        "room": "Walled: the two far walls stand, the near two cut away.",
+        "yard": {
+          "fence_h": 0.5,
+          "post_every": 0.75,
+          "tuft": "#7f8a4a",
+          "note": "Open to the sky on bare earth, a low rail fence along the two far edges, tufts of grass by it (Daniel, 2026-12-21: the trapiche and the drying and kiln works are outdoor things; the approved concept's trapiche stands in a yard)."
+        },
+        "shed": {
+          "post_every": 1.6,
+          "rafter_every": 0.6,
+          "slat": 0.08,
+          "gap": 0.1,
+          "note": "Roofed, open-sided, cut away like the walled rooms: posts along the two far edges only, the eaves' beams, a strip of roof over them and the rafters' stubs running in (the floor shows); slats on the far sides where a kind asks (the tobacco barn, concept_rooms_food).",
+          "post": 0.14,
+          "rafter_len": 1.3,
+          "eave": 0.7,
+          "roof": "#a8884e"
+        },
+        "note": "A works' setting by kinds.<type:chain>.setting: room (default), yard or shed."
       }
     }
   },
