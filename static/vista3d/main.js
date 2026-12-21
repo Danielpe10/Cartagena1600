@@ -4223,7 +4223,8 @@ async function pollThoughts() {
    A doll's-house cutaway: the two far walls stand, the near two are cut away. Goods stand as lots on plank platforms, a
    piece for every so many units; the house's cash is one iron-bound chest; the works' places for hands are filled as its
    hands are, the rest left empty; what was made this turn stands on its own bench by the door. No city, no turns. */
-const ROOM_Q = Q.get('room');
+const HALL_Q = Q.get('hall');                                        // ?hall=cabildo|gobernador: the Cabildo's chamber or the Governor's hall, drawn as a room
+const ROOM_Q = Q.get('room') || (HALL_Q ? 'sala:' + HALL_Q : null);
 let ROOM = null, roomB = Math.max(0, parseInt(Q.get('b') || '0', 10) || 0), roomFigs = [], roomMesh = null, roomGeo = null;
 const RO = 1.5;                                                       // the room's far corner on its board
 function rb(u0, y0, v0, u1, y1, v1, col, jit = 0) { box(RO + Math.min(u0, u1), Math.min(y0, y1), RO + Math.min(v0, v1), RO + Math.max(u0, u1), Math.max(y0, y1), RO + Math.max(v0, v1), col, jit); }
@@ -4340,8 +4341,8 @@ function places(r) {                                                  // [how ma
   const P = VOX.props.room.places, n = Math.max(1, Math.min(P.max, Math.ceil((r.room_for || 0) / P.per)));
   return [n, r.workers > 0 ? Math.max(1, Math.min(n, Math.round(n * r.workers / Math.max(1, r.room_for)))) : 0];
 }
-function hand(kind, name, u, v, face, pose) {                         // a worker: a figure from the people's looks, turned to face (radians), posed
-  const g = makePerson(kind, name, false), U = g.userData;
+function hand(kind, name, u, v, face, pose, head) {                   // a worker: a figure from the people's looks, turned to face (radians), posed; head: a named house's own accent
+  const g = makePerson(kind, name, !!head), U = g.userData;
   g.position.set(RO + u, 0, RO + v); g.rotation.y = face;
   if (pose === 'work' || pose === 'sit') { U.shL.rotation.x = -1.1; U.shR.rotation.x = -1.1; }
   if (pose === 'carry') { U.shL.rotation.x = Math.PI; U.shR.rotation.x = Math.PI; }
@@ -4439,7 +4440,81 @@ function foundry(r, L, W, bar) {                                     // the fund
   for (let k = 0; k < 3; k++) piece(r.makes || bar, 2.45 + (k % 2) * 0.22, 1.2 + ((k / 2) | 0) * 0.22, 0.38, 0.28, k);
   crew(r, [[3.5, 1.45, Math.PI, 'work'], [2.4, 1.95, Math.PI, 'work']], 'liberto');
 }
+/* The Cabildo's chamber and the Governor's hall (?hall=cabildo|gobernador; concept_halls, approved with fixes 2026-12-21):
+   the same cutaway room, its things counted from /api/spectate/hall/<which> (props.room.halls). */
+function chair(u, v, face, o = {}) {                                 // a high-backed chair, its back behind the sitter who faces `face`; o.y0 lifts it (a dais), o.big makes the governor's
+  const R = VOX.props.room, H = R.halls, y0 = o.y0 || 0, y = y0 + R.scale.seat, s = o.big ? 0.18 : 0.14, top = y0 + (o.big ? 1.15 : 0.85);
+  const fu = Math.round(Math.sin(face)), fv = Math.round(Math.cos(face)), bu = u - fu * s, bv = v - fv * s;
+  rb(u - s, y - 0.05, v - s, u + s, y, v + s, R.wood); rb(u - s + 0.02, y, v - s + 0.02, u + s - 0.02, y + 0.03, v + s - 0.02, H.cushion);
+  for (const a of [-s + 0.01, s - 0.05]) for (const b of [-s + 0.01, s - 0.05]) rb(u + a, y0, v + b, u + a + 0.04, y - 0.05, v + b + 0.04, R.wood_dark);
+  const across = (a0, ya, a1, yb, b0, b1, c) => fu ? rb(bu + b0 * fu, ya, v + a0, bu + b1 * fu, yb, v + a1, c) : rb(u + a0, ya, bv + b0 * fv, u + a1, yb, bv + b1 * fv, c);   // a board across the back: a along it, b toward the sitter
+  across(-s, y, s, top, -0.03, 0.03, R.wood_dark);
+  across(-s + 0.04, y + 0.1, s - 0.04, top - 0.08, 0.03, 0.04, H.cushion);   // the back's leather
+  for (const a of [-s, s - 0.05]) across(a, top, a + 0.05, top + 0.07, -0.03, 0.03, R.wood);   // the finials
+  if (o.big) for (const a of [-s, s - 0.04]) { const c0 = a, c1 = a + 0.04; fu ? rb(u - s, y + 0.18, v + c0, u + s, y + 0.22, v + c1, R.wood) : rb(u + c0, y + 0.18, v - s, u + c1, y + 0.22, v + s, R.wood); }   // its arms
+}
+function clothTable(u0, v0, u1, v1, y0, col) {                        // a table under a cloth that hangs a hand down its sides
+  const R = VOX.props.room, h = y0 + R.scale.table;
+  for (const [a, b] of [[u0 + 0.05, v0 + 0.05], [u1 - 0.11, v0 + 0.05], [u0 + 0.05, v1 - 0.11], [u1 - 0.11, v1 - 0.11]]) rb(a, y0, b, a + 0.06, h - 0.06, b + 0.06, R.wood_dark);
+  rb(u0, h - 0.06, v0, u1, h, v1, R.wood);
+  if (col) { rb(u0 - 0.04, h, v0 - 0.04, u1 + 0.04, h + 0.01, v1 + 0.04, col); rb(u0 - 0.04, h - 0.22, v1, u1 + 0.04, h, v1 + 0.04, col, 0.02); rb(u1, h - 0.22, v0 - 0.04, u1 + 0.04, h, v1 + 0.04, col, 0.02); rb(u0 - 0.04, h - 0.22, v0 - 0.04, u1 + 0.04, h, v0, col, 0.02); rb(u0 - 0.04, h - 0.22, v0 - 0.04, u0, h, v1 + 0.04, col, 0.02); }
+  return h + (col ? 0.01 : 0);
+}
+function bench(u0, v0, u1, v1) { const R = VOX.props.room, y = R.scale.seat; rb(u0, y - 0.05, v0, u1, y, v1, R.wood, 0.02); const along = u1 - u0 > v1 - v0; for (const t of [0.04, along ? (u1 - u0) - 0.1 : (v1 - v0) - 0.1]) along ? rb(u0 + t, 0, v0 + 0.03, u0 + t + 0.06, y - 0.05, v1 - 0.03, R.wood_dark) : rb(u0 + 0.03, 0, v0 + t, u1 - 0.03, y - 0.05, v0 + t + 0.06, R.wood_dark); }
+function papers(u, v, y, n, salt) { const H = VOX.props.room.halls; for (let k = 0; k < n; k++) { const a = u + (k % 3) * 0.22 + ((hash(salt + k) % 3) - 1) * 0.02, b = v + ((k / 3) | 0) * 0.24; rb(a, y, b, a + 0.16, y + 0.008 + k * 0.001, b + 0.2, H.paper); rb(a + 0.03, y + 0.009 + k * 0.001, b + 0.04, a + 0.13, y + 0.012 + k * 0.001, b + 0.05, H.ink); } }
+function book(u, v, y) { const H = VOX.props.room.halls; rb(u, y, v, u + 0.17, y + 0.03, v + 0.24, H.paper); rb(u + 0.19, y, v, u + 0.36, y + 0.03, v + 0.24, H.paper); rb(u + 0.165, y, v - 0.01, u + 0.195, y + 0.035, v + 0.25, '#5a3a22'); rb(u + 0.03, y + 0.031, v + 0.04, u + 0.14, y + 0.034, v + 0.2, '#b8ae98'); rb(u + 0.22, y + 0.031, v + 0.04, u + 0.33, y + 0.034, v + 0.2, '#b8ae98'); }
+function arca(u, v, locks) {                                         // the town's chest, closed, with a lock for each key-holder
+  const R = VOX.props.room, H = R.halls;
+  rb(u - 0.34, 0, v - 0.2, u + 0.34, 0.36, v + 0.2, R.wood, 0.02); rb(u - 0.36, 0.36, v - 0.22, u + 0.36, 0.46, v + 0.22, R.wood_dark);
+  for (const a of [-0.3, -0.11, 0.06, 0.26]) rb(u + a, 0, v - 0.21, u + a + 0.05, 0.47, v + 0.23, R.iron);   // the bands, clear of the locks (studio QA halls, 7)
+  for (let k = 0; k < locks; k++) { const a = -0.17 + k * 0.17; rb(u + a - 0.04, 0.16, v + 0.2, u + a + 0.04, 0.28, v + 0.235, H.brass); rb(u + a - 0.01, 0.18, v + 0.235, u + a + 0.01, 0.23, v + 0.24, R.iron); }
+}
+function seated(kind, name, u, v, face, dy) { const g = hand(kind, name, u, v, face, 'sit', true); g.position.y += dy || 0; return g; }
+function halberd(g) {                                                // the pike made a halberd: an axe blade and a back spike under its point (the concept's guards)
+  const h = VOX.scale.person_height, H = VOX.props.room.halls, U = g.userData;
+  const b = part(0.02 * h, 0.14 * h, 0.13 * h, H.halberd, 1.4 * h); b.position.z = 0.13 * h; U.shL.add(b);
+  const s = part(0.02 * h, 0.03 * h, 0.08 * h, H.halberd, 1.33 * h); s.position.z = 0.005 * h; U.shL.add(s);
+}
 const ROOMS = {                                                       // the works' own things, by type:chain (the rest stand at a plain work table)
+  'hall:cabildo'(r, L, W) {                                           // the sala capitular: the long table under its cloth, the alcaldes at its ends, the regidores along it, the clerk, the town's chest, the bench, the board of tasas
+    const R = VOX.props.room, H = R.halls, d = ROOM.hall, K = d.kinds || {};
+    rb(2.96, 1.15, 0, 3.04, 1.85, 0.05, R.wood_dark); rb(2.76, 1.53, 0, 3.24, 1.61, 0.05, R.wood_dark);   // the cross on the wall
+    const h = clothTable(1.7, 1.5, 4.3, 2.3, 0, H.cloth);
+    rb(2.97, h, 1.87, 3.03, h + 0.03, 1.93, H.brass); rb(2.985, h + 0.03, 1.885, 3.015, h + 0.15, 1.915, H.candle); rb(2.99, h + 0.15, 1.89, 3.01, h + 0.18, 1.91, R.fire);   // the candle
+    papers(2.0, 1.65, h, Math.min(H.papers_most, d.motions || 0), 'mo');   // a paper for each motion
+    if ((d.last_result || []).length) { disc(3.9, 1.9, 0.1, h, h + 0.2, H.jar); disc(3.9, 1.9, 0.06, h + 0.2, h + 0.25, darker(H.jar, 0.15)); for (const [a, b] of [[-0.03, 0], [0.02, 0.03], [0.01, -0.03]]) rb(3.9 + a - 0.015, h + 0.25, 1.9 + b - 0.015, 3.9 + a + 0.015, h + 0.27, 1.9 + b + 0.015, '#3a2a1e'); }   // the jar the votes were cast in, beans at its mouth
+    const al = (d.seats || []).filter(s => s.office === 'alcalde'), rg = (d.seats || []).filter(s => s.office !== 'alcalde');
+    const alPlaces = [[1.4, 1.9, Math.PI / 2], [4.6, 1.9, -Math.PI / 2]].slice(0, H.chairs.alcalde);
+    const rgPlaces = [[2.2, 1.2, 0], [3.0, 1.2, 0], [3.8, 1.2, 0], [2.2, 2.6, Math.PI], [3.0, 2.6, Math.PI], [3.8, 2.6, Math.PI]].slice(0, H.chairs.regidor);
+    for (const [list, who] of [[alPlaces, al], [rgPlaces, rg]]) list.forEach(([u, v, f], k) => { chair(u, v, f); if (who[k]) seated(K[who[k].house] || 'mercader', who[k].house, u, v, f); });
+    const ch = table(0.6, 2.7, 1.3, 3.3); book(0.75, 2.88, ch); rb(1.15, ch, 2.78, 1.23, ch + 0.07, 2.86, H.ink); rb(1.18, ch + 0.07, 2.81, 1.195, ch + 0.22, 2.825, H.candle);   // the clerk's desk: the book, the inkwell and quill
+    chair(0.32, 3.0, Math.PI / 2); seated(H.clerk, 'escribano del cabildo', 0.32, 3.0, Math.PI / 2);   // his back to the wall, his front to the room (studio QA halls, 5)
+    arca(5.3, 0.45, 3);                                                // the chest of three keys
+    bench(0.12, 0.3, 0.45, 2.1); (d.candidates || []).slice(0, H.bench_most).forEach((c, k) => seated(K[c] || 'mercader', c, 0.36, 0.55 + k * 0.45, Math.PI / 2));   // the candidates wait on the bench
+    rb(0, 1.25, 0.45, 0.03, 1.7, 1.95, R.wood_dark); rb(0, 1.28, 0.48, 0.045, 1.67, 1.92, R.wood);   // the board of tasas in its frame, a notice for each
+    (d.tasas || []).slice(0, H.tasas_most).forEach((t, k) => { const v = 0.55 + k * 0.27; rb(0.045, 1.33, v, 0.06, 1.62, v + 0.2, H.paper); rb(0.06, 1.36, v + 0.08, 0.07, 1.42, v + 0.12, H.wax); });
+  },
+  'hall:gobernador'(r, L, W) {                                        // the sala de audiencias: the dais, the chair under its canopy, the table with papers and seal, the Cross of Burgundy, the guards, the strongbox, the petitioners
+    const R = VOX.props.room, H = R.halls, C = VOX.props.civic, d = ROOM.hall, dy = 0.18;
+    rb(0.15, 0, 0.15, 3.0, dy, 2.15, R.wood, 0.02); rb(0.15, 0, 2.15, 3.0, dy / 2, 2.4, R.wood_dark); rb(3.0, 0, 0.15, 3.25, dy / 2, 2.4, R.wood_dark);   // the dais and its step
+    rb(0.75, dy, 0, 1.85, 1.95, 0.04, H.canopy_back, 0.02);           // the canopy: its back cloth in crimson, off the whitewash (studio QA halls, 1)
+    rb(0.7, 1.93, 0, 1.9, 1.97, 0.97, H.canopy); rb(0.7, 1.76, 0.93, 1.9, 1.97, 0.97, H.canopy, 0.02); rb(1.86, 1.76, 0, 1.9, 1.97, 0.95, H.canopy, 0.02);   // the tester, thin, its valances
+    rb(0.69, 1.72, 0.93, 1.91, 1.77, 0.98, H.brass); rb(1.87, 1.72, 0, 1.91, 1.77, 0.96, H.brass);   // the gold fringe
+    for (const u of [0.7, 1.79]) { rb(u, dy, 0.8, u + 0.11, 1.76, 0.95, H.canopy_dark, 0.03); rb(u - 0.01, 0.9, 0.79, u + 0.12, 0.96, 0.96, H.brass); }   // the drapes, falling to the dais at its front corners, tied back
+    chair(1.3, 0.6, 0, { y0: dy, big: true });
+    if (d.governor) seated('gobernador', d.governor, 1.3, 0.6, 0, dy);
+    const h = clothTable(0.75, 1.02, 1.85, 1.5, dy, null);
+    papers(0.8, 1.06, h, Math.min(H.papers_most, d.petitions || 0), 'pe'); book(1.4, 1.18, h);   // a paper for each petition; the book of tariffs
+    rb(1.78, h, 1.08, 1.84, h + 0.03, 1.14, H.wax); rb(1.79, h + 0.03, 1.09, 1.83, h + 0.11, 1.13, H.brass);   // the seal
+    rb(3.42, 0, 0.22, 3.5, 2.1, 0.3, R.wood_dark); rb(3.41, 2.1, 0.21, 3.51, 2.16, 0.31, H.brass);   // the banner's pole
+    rb(3.5, 1.97, 0.24, 4.36, 2.01, 0.28, R.wood_dark); rb(3.52, 1.17, 0.25, 4.3, 1.97, 0.27, C.flag);   // the Cross of Burgundy, ragged, on white
+    for (let i = 0; i < 8; i++) { const a = 3.56 + i * 0.087, s = 0.095; rb(a, 1.9 - i * 0.09 - s, 0.27, a + s, 1.9 - i * 0.09, 0.285, C.flag_cross); rb(a, 1.24 + i * 0.09, 0.27, a + s, 1.24 + i * 0.09 + s, 0.285, C.flag_cross); if (i % 3 === 1) { rb(a + 0.02, 1.9 - i * 0.09 + 0.0, 0.27, a + 0.06, 1.9 - i * 0.09 + 0.04, 0.285, C.flag_cross); rb(a + 0.02, 1.24 + i * 0.09 - 0.04, 0.27, a + 0.06, 1.24 + i * 0.09, 0.285, C.flag_cross); } }
+    const guards = ((d.budget || []).find(b => b.line === 'guardias') || {}).spend > 0 ? 2 : 1;
+    halberd(hand('soldado', 'guardia del palacio 1', 3.8, 0.85, 0));
+    if (guards > 1) halberd(hand('soldado', 'guardia del palacio 2', 0.45, 2.75, Math.PI / 2));
+    chest(4.9, 0.5, d.treasury, d.treasury <= 0);                      // the royal treasury, in the strongbox
+    bench(0.55, 3.05, 2.85, 3.35); for (let k = 0; k < Math.min(H.bench_most, d.petitions || 0); k++) seated(H.petitioners[k % H.petitioners.length], 'peticionario ' + k, 0.85 + k * 0.55, 3.2, Math.PI);   // before the dais, in the governor's sight (studio QA halls, 2)
+  },
   'mill:textiles'(r) {                                                // the telar: looms along the back wall, a stool at each
     const R = VOX.props.room, m = Math.min(3, places(r)[0]), list = [];
     for (let k = 0; k < m; k++) {
@@ -4677,6 +4752,7 @@ function buildRoom() {                                               // the room
   const K = roomKind(r), [L, W] = roomSize(r), H = R.wall_h, t = R.wall_t, ft = R.floor_t, wall = roomCold ? R.walls.soot : R.walls[K.wall] || R.walls.plaster, floor = R.floors[K.floor] || R.floors.earth;
   const warm = { fire: R.fire, melt: R.trade.gold_melt }; if (roomCold) { R.fire = R.trade.char; R.trade.gold_melt = R.trade.cold; }   // a razed works: its fires out (restored below)
   rb(-t, -ft, -t, L, 0, W, floor, 0.02);
+  if (K.tiles) for (let i = 0; i * K.tiles < L; i++) for (let j = (i % 2); j * K.tiles < W; j += 2) rb(i * K.tiles, 0, j * K.tiles, Math.min(L, (i + 1) * K.tiles), 0.004, Math.min(W, (j + 1) * K.tiles), R.floors.tile_light, 0.02);   // a tiled floor, light and dark (the halls; studio QA halls, 11)
   const S = R.settings, set = K.setting || 'room';
   if (set === 'yard') {                                              // open to the sky: a low rail fence along the far edges, grass by it
     const Y = S.yard, fh = Y.fence_h;
@@ -4730,17 +4806,45 @@ function roomTake(d) {                                               // the rout
   return d;
 }
 function roomHud() {
+  if (HALL_Q) { hallHud(); return; }
   const d = ROOM, r = (d.buildings || [])[roomB] || {}, n = (d.buildings || []).length, [pn, pf] = places(r);
   const goods = l => (l || []).map(g => g.name + ' ' + fmt(g.qty)).join(', ');
   $('hud').innerHTML = '<b>' + d.name + '</b> · ' + (r.name || 'casa') + ({ razed: ' (arrasada)', damaged: ' (dañada)' }[r.condition] || '') + (n > 1 ? ' (' + (roomB + 1) + ' de ' + n + ')' : '') + ' · turno ' + d.turn
     + '<br>caudal ' + fmt(d.gold) + ' pesos' + (d.bankrupt ? ' · <b>en quiebra</b>' : '') + ' · entra ' + fmt(d.income) + ', sale ' + fmt(d.costs)
     + (r.type === 'bodega' ? '<br>llena ' + fmt(r.used) + ' de ' + fmt(r.capacity) + ' · ' + fmt(r.dock_workers) + ' estibadores, ' + fmt(r.clerks) + ' escribientes'
       : '<br>' + fmt(r.workers) + ' brazos de ' + fmt(r.room_for) + ' (' + pf + ' de ' + pn + (pn === 1 ? ' puesto)' : ' puestos)') + ((r.made || []).length ? ' · hizo ' + goods(r.made) : ''))
-    + ((d.stored || []).length ? '<br>en bodegas ajenas: ' + goods(d.stored) : '');
+    + ((d.stored || []).length ? '<br>en bodegas ajenas: ' + goods(d.stored) : '') + backLink();
   $('hud').classList.remove('hide');
 }
+function hallTake(d) {                                               // a hall as a house of one room, with no goods and no cash of a house's own
+  return { name: d.name, turn: d.turn, home: d.home, hall: d, goodsByRoom: [[]], chestRoom: -1,
+    buildings: [{ type: 'hall', chain: d.hall, name: d.hall === 'cabildo' ? 'sala capitular' : 'sala de audiencias', workers: 0, room_for: 0 }] };
+}
+function roomBack() { const h = ROOM && ROOM.home; return '/vista3d' + (h ? '?at=' + h[0] + ',' + h[1] + ',14' : ''); }   // the building in the city, where Esc and the panel's link lead
+function backLink() { return BARE ? '' : '<br><a class="back" href="' + roomBack() + '">← volver a la ciudad (esc)</a>'; }   // clickable: Esc needs the page to have the keyboard
+function hallHud() {
+  const d = ROOM.hall, pct = n => (Math.round((n || 0) * 10) / 10).toLocaleString('es-CO') + '%', list = l => l.join(', ');
+  const rates = l => list((l || []).map(t => t.name + ' ' + pct(t.rate)));
+  let s = '<b>' + d.name + '</b> · ' + ROOM.buildings[0].name + ' · turno ' + d.turn;
+  if (d.hall === 'cabildo') {
+    const al = (d.seats || []).filter(x => x.office === 'alcalde').map(x => x.house), rg = (d.seats || []).filter(x => x.office !== 'alcalde').map(x => x.house);
+    s += al.length || rg.length ? '<br>alcaldes: ' + (list(al) || '—') + '<br>regidores: ' + (list(rg) || '—') : '<br>sin cabildo elegido todavía';
+    s += '<br>elección en el turno ' + (d.next_election ?? '—') + ((d.candidates || []).length ? ' · candidatos: ' + list(d.candidates) : '');
+    if ((d.last_result || []).length) s += '<br>última votación: ' + list(d.last_result.slice(0, 4).map(x => x.house + ' ' + x.votes + (x.votes === 1 ? ' voto' : ' votos'))) + (d.last_result.length > 4 ? '…' : '');
+    s += '<br>' + (d.motions ? fmt(d.motions) + (d.motions === 1 ? ' moción' : ' mociones') : 'ninguna moción') + ' · ' + ((d.tasas || []).length ? 'tasas: ' + list(d.tasas.map(t => t.name + ' a ' + t.cap.toLocaleString('es-CO') + ' pesos' + (t.until != null ? ' hasta el turno ' + t.until : ''))) : 'sin tasas');
+  } else {
+    const bad = (d.standing || []).filter(x => !x.ok).map(x => x.what);
+    s += '<br>' + (d.governor || 'sin gobernador') + (d.term != null ? ' · mandato ' + d.term + ', quedan ' + d.turns_left + ' turnos' : '')
+      + '<br>tesoro ' + fmt(d.treasury) + ' pesos · impuesto ' + pct(d.tax_rate) + ' · situado ' + fmt(d.situado) + ' pesos · guarnición ' + fmt(d.garrison) + ' pesos'
+      + '<br>gasto: ' + list((d.budget || []).map(b => b.line + ' ' + fmt(b.spend) + ' pesos, rinde ' + b.effect + '%'))
+      + ((d.import_tariffs || []).length ? '<br>aranceles de entrada: ' + rates(d.import_tariffs) : '') + ((d.export_tariffs || []).length ? '<br>de salida: ' + rates(d.export_tariffs) : '')
+      + '<br>' + (d.petitions ? fmt(d.petitions) + (d.petitions === 1 ? ' petición abierta' : ' peticiones abiertas') : 'ninguna petición abierta') + ((d.built || []).length ? ' · ha construido: ' + list(d.built) : '')
+      + '<br>residencia' + (d.audit_turn != null ? ' (turno ' + d.audit_turn + ')' : '') + ': ' + (bad.length ? 'en falta en ' + list(bad) : 'en regla');
+  }
+  $('hud').innerHTML = s + backLink(); $('hud').classList.remove('hide');
+}
 async function roomLoad(first) {
-  const d = roomTake(await getJSON('/api/spectate/house/' + encodeURIComponent(ROOM_Q)));
+  const d = HALL_Q ? hallTake(await getJSON('/api/spectate/hall/' + encodeURIComponent(HALL_Q))) : roomTake(await getJSON('/api/spectate/house/' + encodeURIComponent(ROOM_Q)));
   if (!first && ROOM && d.turn === ROOM.turn) return;
   ROOM = d; roomB = Math.min(roomB, Math.max(0, (d.buildings || []).length - 1));
   roomBuild(first);
@@ -4763,13 +4867,13 @@ function roomBuild(first) {
 async function bootRoom() {
   scene.background = new THREE.Color(VOX.props.room.backdrop || '#2a221c');
   try { await roomLoad(true); }
-  catch (e) { $('hud').classList.remove('hide'); $('hud').textContent = 'No hay casa ' + ROOM_Q + ' (' + e.message + ')'; document.body.dataset.ready = '1'; return; }
-  $('help').textContent = '←/→: otra obra de la casa · arrastrar: girar · rueda: acercar · esc: volver a la ciudad';
+  catch (e) { $('hud').classList.remove('hide'); $('hud').textContent = (HALL_Q ? 'No hay sala ' + HALL_Q : 'No hay casa ' + ROOM_Q) + ' (' + e.message + ')'; document.body.dataset.ready = '1'; return; }
+  $('help').textContent = (HALL_Q ? '' : '←/→: otra obra de la casa · ') + 'arrastrar: girar · rueda: acercar · esc: volver a la ciudad';
   window.addEventListener('keydown', e => {
     const n = (ROOM.buildings || []).length;
     if (e.key === 'ArrowRight' && n > 1) { roomB = (roomB + 1) % n; roomBuild(); }
     else if (e.key === 'ArrowLeft' && n > 1) { roomB = (roomB + n - 1) % n; roomBuild(); }
-    else if (e.key === 'Escape') { const h = ROOM.home; location.href = '/vista3d' + (h ? '?at=' + h[0] + ',' + h[1] + ',14' : ''); }
+    else if (e.key === 'Escape') location.href = roomBack();
   });
   setInterval(() => roomLoad(false).catch(() => {}), 4000);           // another page plays the turns: the room follows the log
   renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });

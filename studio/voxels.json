@@ -1385,7 +1385,9 @@
         "flag": "#a19c93",
         "earth": "#b69a6c",
         "sand": "#d8c290",
-        "yard": "#a89468"
+        "yard": "#a89468",
+        "tile": "#c4a07a",
+        "tile_light": "#d2b08a"
       },
       "thatch": "#c9a85a",
       "wood": "#7a5232",
@@ -1504,6 +1506,15 @@
         "mill:iron": {
           "wall": "plaster",
           "floor": "earth"
+        },
+        "hall": {
+          "wall": "plaster",
+          "floor": "tile",
+          "size": [
+            6,
+            3.8
+          ],
+          "tiles": 0.5
         }
       },
       "places": {
@@ -1881,6 +1892,35 @@
       },
       "razed": {
         "note": "A razed works (the route's condition 'razed', common at the 1586 start after Drake's fire): its fires cold, no smoke, its walls sooted, the HUD says 'arrasada' (studio QA trade rooms, finding 5)."
+      },
+      "halls": {
+        "about": "The Cabildo's chamber and the Governor's audience hall (plan D; /vista3d?hall=cabildo|gobernador), after concept_halls (approved with fixes, Daniel, 2026-12-21). Drawn from /api/spectate/hall/<which>: a chair for each seat, filled by the house that holds it, in its own kind; the candidates on the waiting bench; a paper on the table for each motion; a notice on the board for each price cap (tasa); in the Governor's hall a paper for each open petition and a petitioner on the bench for each, up to bench_most, the royal treasury in the strongbox (props.room.chest's scale), two guards when the guard budget is spent, one when not. Fixed after studio QA (docs/archive/reviews/2026-12/2026-12-21_studio-qa_vista3d-halls.md): the canopy's back cloth crimson (canopy_back), drapes at its front corners; the petitioners' bench before the dais; the floor tiled (kinds.hall.tiles, floors.tile_light).",
+        "chairs": {
+          "alcalde": 2,
+          "regidor": 6
+        },
+        "bench_most": 4,
+        "papers_most": 6,
+        "petitioners": [
+          "vecino",
+          "campesino",
+          "mujer_ocre",
+          "artesano"
+        ],
+        "clerk": "vecino",
+        "cloth": "#2c2b30",
+        "cushion": "#8a2a24",
+        "canopy": "#e6dac0",
+        "canopy_dark": "#cbbb98",
+        "paper": "#efe6cf",
+        "ink": "#1c1a22",
+        "wax": "#a3241e",
+        "brass": "#c9a23a",
+        "candle": "#f4efe2",
+        "halberd": "#b9bec4",
+        "canopy_back": "#7a1f22",
+        "tasas_most": 5,
+        "jar": "#8a4f32"
       }
     }
   },
@@ -3092,7 +3132,7 @@
     "url": "https://edit.comfyonline.app/result/87b95adb-93cc-43a9-94eb-00cf23042180.jpg",
     "recorded": "2026-12-21",
     "approved": "2026-12-21",
-    "approved_for": "A target (Daniel, 2026-12-21: \"approve both, build flour mill by analogy\", with studio QA's notes): the secadero (timber barn, leaves hanging in rows from green to brown, a worker tying; the cured leaf in roped bundles or rolls, not square bales); the molino de cacao (kneeling worker at a metate with roller, a brazier, baskets of beans, round cakes of paste); the confitería (a copper pan on a brick stove, jars of sugar, a work table, chocolate in round cakes or rough tablets in wooden moulds, no labels); the panadería (domed oven, kneading trough, baker with peel, loaves on shelves, flour sacks, an empty stool); the tasajería (a hanging rack of thin dried strips, a salt table, barrels); grain and flour sacks told apart in the flour mill. **Not** the flour mill's machine. That room has no target until a picture or Daniel's word gives flat stones turned by a mule at a sweep. The flour mill on Daniel's word: by analogy, a flat bed stone and a flat runner stone turned by a mule at a sweep walking a circle, as the approved trapiche's sweep (concept_rooms)."
+    "approved_for": "A target (Daniel, 2026-12-21: \"approve both, build flour mill by analogy\", with studio QA's notes): the secadero (timber barn, leaves hanging in rows from green to brown, a worker tying; the cured leaf in roped bundles or rolls, not square bales); the molino de cacao (kneeling worker at a metate with roller, a brazier, baskets of beans, round cakes of paste); the confitería (a copper pan on a brick stove, jars of sugar, a work table, chocolate in round cakes or rough tablets in wooden moulds, no labels); the panadería (domed oven, kneading trough, baker with peel, loaves on shelves, flour sacks, an empty stool); the tasajería (a hanging rack of thin dried strips, a salt table, barrels); grain and flour sacks told apart in the flour mill. **Not** the flour mill's machine. That room has no target until a picture or Daniel's word gives flat stones turned by a mule at a sweep. The flour mill on Daniel's word: by analogy, a flat bed stone and a flat runner stone turned by a mule at a sweep walking a circle, as the approved trapiche's sweep (concept_rooms). The money chest stays in every room, as the first rooms concept has it, though this picture asked for none (Daniel, 2026-12-21: \"keep the chest\")."
   },
   "concept_rooms_works": {
     "about": "Plan D: more rooms (Daniel, 2026-12-21: \"we need more\"), for the works standing at the 1586 start that the approved rooms picture (concept_rooms) does not draw. Same form and wording as concept_rooms. Meat, fish and the building trades, and the gold smelter.",
@@ -3122,6 +3162,36 @@
     "url": "https://edit.comfyonline.app/result/8c5c44c6-f920-4b89-8c89-b4ec264175f2.jpg",
     "recorded": "2026-12-21",
     "approved": "2026-12-21",
-    "approved_for": "A target (Daniel, 2026-12-21: \"approve both\", with studio QA's notes): the chacinería (hanging sausages and plain hams, chopping block with cleavers, a brick hearth with chimney, lard crocks, slabs of cured meat, an empty stool); the saladero (sand by the water, brine troughs, split fish on a rack, barrels and baskets); the ahumadero (fish on rods over a brick fire pit, blocky smoke, soot-grey room, baskets); the aserradero (a log over a pit with stacks of planks and logs, the saw cutting down through the log); the ladrillar and tejar (a lean-to yard, moulds, rows of raw solid bricks and curved tiles in clay colour, stacks of fired red ones, a kiln open at the top); the calera (a squat open lime kiln, coral rock and lime heaps) and the fundición (a clay furnace, bellows, crucible, small rough bars), apart from each other by a low wall. **Not** the brand marks, the perforated bricks, the domed kiln, the saw's line or the fireplace kiln."
+    "approved_for": "A target (Daniel, 2026-12-21: \"approve both\", with studio QA's notes): the chacinería (hanging sausages and plain hams, chopping block with cleavers, a brick hearth with chimney, lard crocks, slabs of cured meat, an empty stool); the saladero (sand by the water, brine troughs, split fish on a rack, barrels and baskets); the ahumadero (fish on rods over a brick fire pit, blocky smoke, soot-grey room, baskets); the aserradero (a log over a pit with stacks of planks and logs, the saw cutting down through the log); the ladrillar and tejar (a lean-to yard, moulds, rows of raw solid bricks and curved tiles in clay colour, stacks of fired red ones, a kiln open at the top); the calera (a squat open lime kiln, coral rock and lime heaps) and the fundición (a clay furnace, bellows, crucible, small rough bars), apart from each other by a low wall. **Not** the brand marks, the perforated bricks, the domed kiln, the saw's line or the fireplace kiln. The money chest stays in every room, as the first rooms concept has it, though this picture asked for none (Daniel, 2026-12-21: \"keep the chest\")."
+  },
+  "concept_halls": {
+    "about": "Plan D: the Cabildo's chamber and the Governor's hall (their figures from /api/spectate/hall/<cabildo|gobernador>), and the four works the approved rooms pictures do not draw (tabaquería, herrería, botica, tintorería). Same form and wording as concept_rooms_works.",
+    "model": "nano-banana-pro",
+    "resolution": "2K",
+    "aspect_ratio": "4:3",
+    "credits": 150,
+    "reference": {
+      "file": "art_raw/concept/city_concept_approved.jpg",
+      "url": "https://edit.comfyonline.app/result/daf7fda0-1763-4a46-b737-d6c8e2b1bdf1.jpg"
+    },
+    "style_urls": [],
+    "lines": [
+      "Image 1 is the approved look of our city, built entirely of cube blocks like a voxel diorama.",
+      "In exactly that style, colours and warm afternoon light from the left, show six rooms in Cartagena de Indias in the year 1600, laid out three across and two down on a plain dark background, each room a cutaway with its roof and two front walls taken off like a doll's house, seen from slightly above, every shape a cube or a stack of cubes, the furniture chunky and simple.",
+      "Top left, the town council's chamber: a long table under a dark cloth, high-backed wooden chairs along it for the two magistrates and the aldermen, the clerk at a small desk with a ledger and an inkwell, a plain wooden cross on the whitewashed wall, a heavy chest with three locks for the town's funds, a bench for townsmen waiting.",
+      "Top middle, the governor's audience hall: a raised wooden dais with one carved chair under a cloth canopy, a table with papers and a seal, a red and white banner with a crossed ragged red cross on a pole, two guards with halberds and morion helmets, an iron-bound strongbox for the royal treasury, a bench of petitioners.",
+      "Top right, a tobacco roller's workshop: workers at a long table rolling cured brown leaf into thick twists and rolls, bundles of leaf on the table, finished rolls tied with cord and packed in wooden crates.",
+      "Bottom left, a blacksmith's forge: a brick hearth with a hood and a glowing fire, a leather bellows, an anvil on a stump, a quenching tub, tongs and hammers on the wall, hoes and machetes finished on a rack.",
+      "Bottom middle, an apothecary's: shelves of blue and white jars, a stone mortar and pestle, a small brass balance on the counter, bundles of bark and herbs hanging to dry, a brazier with a small copper pot.",
+      "Bottom right, a dyer's: three wooden vats of deep indigo blue liquid, a fire under a copper of dye, lengths of cloth hanging from poles to dry in shades of blue, a worker lifting cloth from a vat with a pole.",
+      "In every working room some goods waiting to be worked and some finished goods on plank platforms or shelves, and one empty stool or empty place at the work for a missing hand.",
+      "Small box figures in plain cotton clothes of the period, for scale. No pallets, no coat hangers, no modern objects, nothing growing indoors.",
+      "No text or lettering anywhere."
+    ],
+    "task": "ba22364b-6f85-448d-a617-09083616a9fc",
+    "url": "https://edit.comfyonline.app/result/4487781a-f522-4e83-8645-a78c5441ec47.jpg",
+    "recorded": "2026-12-21",
+    "approved": "2026-12-21",
+    "approved_for": "Approved with fixes (Daniel, 2026-12-21: \"approve with fixes, build the halls in blocks\"). A target for the Cabildo's chamber (the long table under a dark cloth, high-backed chairs, the clerk's desk with ledger and inkwell, a plain cross on the whitewash, the town chest with three locks, a bench of townsmen waiting), the Governor's hall (a dais with a carved chair under a cloth canopy, a table with papers and a seal, the Cross of Burgundy on a pole, two guards with morion and halberd, an iron-bound strongbox, a bench of petitioners), the apothecary and the dyer as drawn. The fixes, in blocks: the tobacco rolls dark brown twists, not sticks like firewood, with loose greenish-brown leaf on the table; the forge's one leather bellows on a frame beside the hearth, not two loose on the floor, a bigger anvil with a smith at it, and a rack of finished hoes and machetes; the money chest in every working room (\"keep the chest\"). Not the faces (the block people are faceless). Not for show on a stream as a picture."
   }
 }

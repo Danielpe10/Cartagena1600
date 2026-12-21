@@ -13,7 +13,7 @@ Read `docs/view/STATE.md` first: what is built, open and next in the views. This
 | File | Role |
 |------|------|
 | `play_server.py` | Flask app, the game page's values from config (`/api/game/page-values`), player REST API (the page itself: `static/game.html`) |
-| `spectate.py` | `/spectate`, `/vista3d`, `/api/spectate/{map,state,step,thoughts,voxels,stages,sprite,house/<id>}`; assigns homes and per-turn errands |
+| `spectate.py` | `/spectate`, `/vista3d`, `/api/spectate/{map,state,step,thoughts,voxels,stages,sprite,house/<id>,hall/<cabildo|gobernador>}`; assigns homes and per-turn errands |
 | `run_record.py` | The run's record in `logs/runs/` |
 | `replay.py` | A recorded run in the spectator view, with no simulation |
 
