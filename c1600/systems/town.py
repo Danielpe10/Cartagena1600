@@ -25,6 +25,7 @@ from typing import Any, Dict, List, Optional, TYPE_CHECKING
 from c1600.sim import config
 from c1600.sim import ledger
 from c1600.sim.resources import RESOURCES, BASE_PRICES, RETAIL_GOODS
+from c1600.systems import needs as _needs
 
 if TYPE_CHECKING:
     from c1600.houses.base import Agent
@@ -964,6 +965,9 @@ class Town:
                 baskets[s][g] = round(q * scale, 2)
                 all_baskets[g] = all_baskets.get(g, 0.0) + baskets[s][g]
 
+        # N3: with the needs buying, a class's contentment is its needs met (needs.met, needs.contentment);
+        # the goods' baskets below are still reckoned for the log (strata_demand, strata_filled).
+        met_ = _needs.met(self) if config.NEEDS_DEMAND and self.class_bought else None
         for stratum, b in baskets.items():
             resident_share = (getattr(self, "market_resident_share", None) or {}).get(stratum, self.residents_share(stratum))
             fill_rates:    List[float]        = []
@@ -993,6 +997,9 @@ class Town:
             self.strata_filled[stratum] = s_filled
 
             raw_score = sum(fill_rates) / len(fill_rates) if fill_rates else 1.0
+            if met_ is not None:
+                by_need = _needs.contentment(met_.get(stratum, {}))
+                raw_score = raw_score if by_need is None else by_need
             prev      = self.strata_happiness[stratum]
             self.strata_happiness[stratum] = round(prev * (1.0 - w) + raw_score * w, 4)
 
@@ -1004,6 +1011,19 @@ class Town:
             4,
         )
         self.happiness_history.append(self.happiness)
+        if met_ is not None:
+            self._needs_met_turn(met_, w)
+
+    def _needs_met_turn(self, met_: Dict[str, Dict[str, tuple]], w: float) -> None:
+        """N3: each class's share met of each need this turn (needs_met), and the rolling shares of the
+        basic needs and of basic food met over the town's people, which growth and leaving read."""
+        self.needs_met = {c: {n: round(min(1.0, m / u), 3) for n, (m, u) in row.items() if u > 0} for c, row in met_.items()}
+        for attr, needs in (("basic_met", tuple(config.NEEDS_BASIC)), ("food_met", ("basic_food",))):
+            raw = _needs.basic_met(met_, self.strata_fracs, needs)
+            if raw is None:
+                continue
+            prev = getattr(self, attr, None)
+            setattr(self, attr, round(raw if prev is None else prev * (1.0 - w) + raw * w, 4))
 
     # ------------------------------------------------------------------
     # Substitution on price (config.SUBSTITUTES; the counter's half is in Market)
@@ -1367,7 +1387,6 @@ class Town:
         self.class_bought = {}
         self.class_substituted = {}
         if config.NEEDS_DEMAND:                      # E40: the classes ask for needs; no substitution chain
-            from c1600.systems import needs as _needs
             _water = demand.get("water") if getattr(config, "WATER_ON", False) else None
             demand, self._class_frac, self.needs_asked = _needs.demand(self, market, demand_mult, demand)
             if _water is not None:       # water keeps its own rule: the headcount and its floor, not the turn's events (F4)
@@ -1464,4 +1483,8 @@ class Town:
             "moved_on_price":         {g: round(q, 2) for g, q in self._subst_spill.items()},   # demand that turned to the substitute
             # E40: what the needs asked, value at base prices; only with NEEDS_DEMAND on
             **({"needs": {c: dict(v) for c, v in getattr(self, "needs_asked", {}).items()}} if config.NEEDS_DEMAND else {}),
+            # N3: each class's share met of each need; the basic needs and basic food met, rolling
+            **({"needs_met": {c: dict(v) for c, v in (getattr(self, "needs_met", None) or {}).items()},
+                "basic_met": getattr(self, "basic_met", None), "food_met": getattr(self, "food_met", None)}
+               if config.NEEDS_DEMAND else {}),
         }
