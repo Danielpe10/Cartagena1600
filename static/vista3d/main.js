@@ -5049,12 +5049,62 @@ const SHOTS = {                                                     // fixed vie
   street: () => { goPlaza(); controls.target.y = 0; camera.position.set(controls.target.x + 7, 2.2, controls.target.z + 9); controls.update(); },
 };
 
+/* Into a building from the city (plan D): a double-click on the Cabildo or the palace opens its hall, on a head's
+   own house its room; i with no one followed opens the hall the eye is on. The building is found by its footprint
+   on the map (MAP.placements), the house by its head's home on that footprint. */
+const HALL_SPRITES = [['cabildo', /^cabildo/], ['gobernador', /^(casa_gobierno|palacio)/]];
+function hallOf(p) { const h = p && p.landmark ? HALL_SPRITES.find(([, re]) => re.test(p.sprite)) : null; return h ? h[0] : null; }
+function hallNear(x, z, most = 12) {                                 // the hall whose building is nearest (x, z), within `most` tiles
+  let best = null, bd = most;
+  for (const p of MAP.placements || []) { const h = hallOf(p); if (!h) continue; const d = Math.hypot(p.c + (p.w || 1) / 2 - x, p.r + (p.d || 1) / 2 - z); if (d < bd) { bd = d; best = h; } }
+  return best;
+}
+function buildingAt(x, z) {                                          // the smallest placement whose footprint (half a tile of eaves round it) holds (x, z)
+  let best = null;
+  for (const p of MAP.placements || []) { const w = p.w || 1, d = p.d || 1; if (x >= p.c - 0.5 && x <= p.c + w + 0.5 && z >= p.r - 0.5 && z <= p.r + d + 0.5 && (!best || w * d < (best.w || 1) * (best.d || 1))) best = p; }
+  return best;
+}
+function enterAt(x, z) {                                             // the URL inside the building at (x, z), or null
+  const p = buildingAt(x, z); if (!p) return null;
+  const h = hallOf(p); if (h) return '/vista3d?hall=' + h;
+  let who = null, wd = HOUSE_NEAR;                                    // a head's house: the building nearest his home (homes are street spots by a house, not on it)
+  for (const a of actors.values()) { if (!a.house || !a.home) continue; const [q, d] = houseOf(a); if (q === p && d <= wd) { who = a; wd = d; } }
+  return who ? '/vista3d?room=' + encodeURIComponent(who.name) : null;
+}
+const PICK = { waist: 0.55, person: 0.45 };                          // a person is picked by the ray at this share of his height, within this many tiles
+const HOUSE_NEAR = 3;                                                // tiles from a head's home to his house at most; further, he has none to click
+function footDist(p, x, z) { const dx = Math.max(p.c - x, 0, x - (p.c + (p.w || 1))), dz = Math.max(p.r - z, 0, z - (p.r + (p.d || 1))); return Math.hypot(dx, dz); }
+function houseOf(a) {                                                // [the building nearest the head's home, how far], kept until the map or the home changes
+  const key = a.home[0] + ',' + a.home[1];
+  if (a.houseFor === MAP.placements && a.houseKey === key) return a.houseAt;
+  let best = null, bd = Infinity; const x = a.home[0] / VS + 0.5, z = a.home[1] / VS + 0.5;
+  for (const p of MAP.placements || []) { if (p.landmark || p.wall) continue; const d = footDist(p, x, z); if (d < bd) { bd = d; best = p; } }
+  a.houseFor = MAP.placements; a.houseKey = key; a.houseAt = [best, bd]; return a.houseAt;
+}
+if (Q.get('probe') === '1') window.__enter = { enterAt, buildingAt, houseOf, hallNear, actors };   // for QA: what a double-click at (x, z) opens
+renderer.domElement.addEventListener('dblclick', e => {
+  if (ROOM_Q || SHEET || !cityMesh) return;
+  const b = renderer.domElement.getBoundingClientRect(), m = new THREE.Vector2(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1);
+  const rc = new THREE.Raycaster(); rc.setFromCamera(m, camera);
+  const R0 = rc.ray, hit = rc.intersectObject(cityMesh, false)[0];
+  let url = null;
+  if (R0.direction.y < 0) {                                          // a head of house double-clicked: his house. The ray at his waist's height, the nearest head to it
+    const t = (PICK.waist * VOX.scale.person_height - R0.origin.y) / R0.direction.y, x = R0.origin.x + R0.direction.x * t, z = R0.origin.z + R0.direction.z * t;
+    let bd = PICK.person, who = null;
+    for (const a of actors.values()) { if (!a.house || a.in) continue; const d = Math.hypot(a.x - x, a.z - z); if (d < bd && (!hit || hit.distance > t - 0.5)) { bd = d; who = a; } }   // not one hidden behind a building
+    if (who) url = '/vista3d?room=' + encodeURIComponent(who.name);
+  }
+  if (!url && hit) url = enterAt(hit.point.x / VS, hit.point.z / VS);
+  if (url) location.href = url;
+});
+
 window.addEventListener('keydown', e => {
   if (ROOM_Q) return;                                                // a room has its own keys (bootRoom)
   if (e.key === ' ') { paused = !paused; renderHud(); e.preventDefault(); }
   else if (e.key === 'ArrowRight') step();
   else if (e.key === 'c' || e.key === 'C') setFollow(!follow);
   else if ((e.key === 'i' || e.key === 'I') && followed && followed.house) location.href = '/vista3d?room=' + encodeURIComponent(followed.name);   // into the followed head's house (plan D)
+  else if (e.key === 'i' || e.key === 'I') { const h = hallNear(controls.target.x, controls.target.z); if (h) location.href = '/vista3d?hall=' + h; }   // no one followed: into the Cabildo or the palace the eye is on
   else if ((e.key === 'm' || e.key === 'M') && (AMB || MUSIC)) {     // all sound on or off together, as /spectate
     const on = MUSIC ? Music.toggle() : Ambience.toggle();
     if (MUSIC && AMB && (Ambience.state() === 'muted') === on) Ambience.toggle();
