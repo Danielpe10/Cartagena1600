@@ -29,3 +29,8 @@ runs/saves/
 _crew_scratch/
 runs/_test_seat/
 *.world.*.tmp
+
+# records (docs/PARTITION_PLAN.md, phase 4b; ruling C16): screenshots and art previews are kept in the sibling repository
+# Cartagena1600-records, at these same paths. A tool may still write here; the file is then copied there and pushed.
+docs/shots/
+docs/archive/claude-outputs/

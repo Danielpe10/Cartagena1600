@@ -6,7 +6,7 @@ The tests are filed by area (tests/README.md).  This reads the files a change to
     a file of core (c1600/sim, systems, houses, buildings, orders)   core, agents, view, whole
     files of agents only (c1600/brain, the evaluation tools)          agents, whole
     files of view only (c1600/server, c1600/map, static, studio)      view, whole
-    documents only                                                    docs: the two tests that read the tree's layout
+    documents only                                                    docs: the tests that read the tree's layout and its size
     a file no rule names (CI, requirements, tests/conftest.py, ...)   everything
 
     python tools/ci_areas.py                    # this worktree against origin/main: what to run before a pull request
@@ -46,7 +46,7 @@ SUITES = {
     "agents": "tests/agents",
     "view": "tests/view",
     "whole": "tests --ignore=tests/core --ignore=tests/agents --ignore=tests/view",
-    "docs": "tests/whole/test_guardrails.py tests/whole/test_areas.py",
+    "docs": "tests/whole/test_guardrails.py tests/whole/test_areas.py tests/whole/test_records.py",
 }
 EVERYTHING = ["core", "agents", "view", "whole"]
 

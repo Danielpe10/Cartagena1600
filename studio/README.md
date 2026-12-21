@@ -4,6 +4,8 @@ How the watchable city gets made: the art, the map picture and the spectator vie
 
 This file is the source of truth for the studio. Read it at the start of every session. When something is learned that changes how the studio works, write it here in the same session.
 
+**Screenshots are records (since 2026-12-21).** Every path under `docs/shots/` named below is in the sibling repository `../Cartagena1600-records/`, at that same path, not in this one. Write a new shot to `docs/shots/` as before (git ignores it here), then copy it there and push.
+
 Simulation and economy work is a different desk: see `docs/WORKSTREAM_ECONOMY_REVIEW.md`.
 
 ## The parts
