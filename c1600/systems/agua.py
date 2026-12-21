@@ -12,7 +12,8 @@ dry months, December to April, fall mostly in the first.
 - **The cisterns** (c1600/buildings/aljibe.py) are told the season and the year's rain each turn before
   the houses decide (`step`), fill with the rains and are sold by their owners.
 - **The water-carriers** offer water each turn at AGUADOR_PRICE_MULT of its usual price, up to
-  AGUADOR_SHARE of the town's usual demand (by its buyers, the fleet's people too). They are poor men:
+  AGUADOR_SHARE of the town's usual demand (by its buyers, the fleet's people too); in the dry season the
+  mainland runs low too, and they bring AGUADOR_DRY_SHARE at AGUADOR_DRY_PRICE_MULT (E76). They are poor men:
   what the town pays them goes to the poor stratum (ledger.household), so no peso leaves the city.
   They sell after cheaper cistern water, by the market's own order. A tasa under their price keeps them
   away: a cap without supply makes a shortage (plan §3).
@@ -120,15 +121,22 @@ def cisterns(sim: Any) -> List[Any]:
     return out
 
 
-def carriers_quantity(town: Any) -> float:
-    """Units a turn the water-carriers can bring: AGUADOR_SHARE of the usual demand, by the town's buyers."""
+def is_dry(season: Optional[int]) -> bool:
+    return season is not None and int(season) in tuple(config.WATER_DRY_SEASONS)
+
+
+def carriers_quantity(town: Any, season: Optional[int] = None) -> float:
+    """Units a turn the water-carriers can bring: AGUADOR_SHARE of the usual demand (AGUADOR_DRY_SHARE in the
+    dry season, E76), by the town's buyers."""
     buyers = float(getattr(town, "consumer_population", getattr(town, "population", config.DEMAND_SCALE_POP)))
-    return round(float(config.AGUADOR_SHARE) * float(config.BASE_WATER_DEMAND) * buyers
-                 / max(1.0, float(config.DEMAND_SCALE_POP)), 2)
+    share = config.AGUADOR_DRY_SHARE if is_dry(season) else config.AGUADOR_SHARE
+    return round(float(share) * float(config.BASE_WATER_DEMAND) * buyers / max(1.0, float(config.DEMAND_SCALE_POP)), 2)
 
 
-def carriers_price() -> float:
-    return round(BASE_PRICES[GOOD] * float(config.AGUADOR_PRICE_MULT), 2)
+def carriers_price(season: Optional[int] = None) -> float:
+    """The carriers' price: AGUADOR_PRICE_MULT of water's usual price, AGUADOR_DRY_PRICE_MULT in the dry season."""
+    mult = config.AGUADOR_DRY_PRICE_MULT if is_dry(season) else config.AGUADOR_PRICE_MULT
+    return round(BASE_PRICES[GOOD] * float(mult), 2)
 
 
 class WaterBook:
@@ -140,12 +148,14 @@ class WaterBook:
         self.offered: float = 0.0
         self.away: bool = False              # a tasa under their price kept them away this turn
         self.aguada: Optional[dict] = None   # the fleet's water this turn: {wanted, took, paid, from}
+        self.season: Optional[int] = None    # this turn's season (step); None before the first step
 
     # ------------------------------------------------------------------ each turn, before the houses
     def step(self, sim: Any, turn: int) -> None:
         if not on(sim):
             return
         season = season_of(turn)
+        self.season = season
         if season == int(config.WATER_RAIN_ROLL_SEASON):
             rng = getattr(sim, "rng", None)
             g = rng.gauss(float(config.WATER_YEAR_RAIN_MEAN), float(config.WATER_YEAR_RAIN_STD)) if rng else 1.0
@@ -164,7 +174,8 @@ class WaterBook:
         allowed = getattr(town, "allowed_goods", None)
         if not getattr(config, "WATER_ON", False) or (allowed is not None and GOOD not in allowed):
             return
-        price, qty = carriers_price(), carriers_quantity(town)
+        season = getattr(self, "season", None)
+        price, qty = carriers_price(season), carriers_quantity(town, season)
         cap = (tasas or {}).get(GOOD)
         if cap is not None and cap < price - 1e-9:
             self.away = True
@@ -189,8 +200,9 @@ class WaterBook:
                 "turns_to_rains": turns_to_rains(turn), "year_rain": self.year_rain,
                 "held": round(held, 1), "capacity": round(size, 1),
                 "caught": round(sum(c.caught for c in cs), 1), "spilled": round(sum(c.spilled for c in cs), 1),
+                "lost": round(sum(getattr(c, "lost", 0.0) for c in cs), 1),
                 "carriers": {"offered": self.offered, "sold": self.carried, "paid": self.carried_paid,
-                             "price": carriers_price(), "away": self.away},
+                             "price": carriers_price(getattr(self, "season", None)), "away": self.away},
                 **({"aguada": dict(self.aguada)} if getattr(self, "aguada", None) else {}),
                 "cisterns": {c.owner.name: {"held": round(c.stock, 1), "size": round(c.capacity, 1)} for c in cs
                              if getattr(c, "owner", None) is not None}}

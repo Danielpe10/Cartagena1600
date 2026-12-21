@@ -325,7 +325,7 @@ class Market:
     # long if/elif chain that must be extended every time a new chain is added.
     _PRICE_CEIL_MULT: Dict[str, float] = {
         # ── Water (agua.py) ──────────────────────────────────────────────
-        "water":         config.PRICE_CEIL_WATER,         # 2.20 × 1.00  =  2.20
+        "water":         config.PRICE_CEIL_WATER,         # 3.30 × 1.00  =  3.30
         # ── Textiles chain ───────────────────────────────────────────────
         "raw_cotton":    config.PRICE_CEIL_RAW_COTTON,    # 2.00 × 2.00  =  4.00
         "cloth":         config.PRICE_CEIL_CLOTH,         # 2.20 × 14.0  = 30.8 → 3.50 × 14 = 49.0

@@ -155,7 +155,7 @@ PRICE_CEIL_SAUSAGES:       float = 3.20
 PRICE_CEIL_FRESH_FISH:     float = 3.00
 PRICE_CEIL_SALTED_FISH:    float = 2.80
 PRICE_CEIL_SMOKED_FISH:      float = 3.00
-PRICE_CEIL_WATER:            float = 2.20   # 2.20 × 1.0 = 2.2 PoE: a dry year; the carriers ask 2.0 (agua.py)
+PRICE_CEIL_WATER:            float = 3.30   # 3.30 × 1.0 = 3.3 PoE: the dry season; the carriers ask 3.0 then (agua.py, E76)
 # ── Indigo chain price ceilings ───────────────────────────────────────────
 PRICE_CEIL_RAW_INDIGO:       float = 2.50   # 2.50 × 3.5  =  8.75 PoE max
 PRICE_CEIL_INDIGO_CAKE:      float = 2.20   # 2.20 × 16.0 = 35.2 PoE max
@@ -2028,10 +2028,11 @@ ABASTO_GOODS:          dict  = {
     # (WATER_DRY_SEASONS). With one price the holder sold his cistern dry by the second season and water never grew
     # dear enough for the cisterns to be enlarged. Probe, five seeds x 60 turns: the town's shortfall and the
     # cisterns' sizes level with no contract (what the weather moves), water cheaper in the rains (about 0.67
-    # against 0.87 in the third season). dry 2.0 with floor 0.60: the dry cap is 1.20, over the 1.15 at which an
-    # owner enlarges his cistern (LAND_INVEST_THRESHOLD); the two cistern houses bid each other down to the floor.
+    # against 0.87 in the third season). dry 2.0 with floor 0.60 made the dry cap 1.20, over the 1.15 at which an
+    # owner enlarges his cistern (LAND_INVEST_THRESHOLD). Since E76 (2026-12-21) dry is 3.0, with the dry season's
+    # carriers: at the floor the dry cap is 1.80.
     "water":      {"name": "agua", "words": ("agua", "water", "aljibe"), "ceiling": 1.05, "floor": 0.60,
-                   "duty": 0.40, "fine": 1.00, "dry": 2.0, "switch": "ABASTO_WATER_ON"},
+                   "duty": 0.40, "fine": 1.00, "dry": 3.0, "switch": "ABASTO_WATER_ON"},   # 3.0 with the carriers (E76)
 }
 ABASTO_WATER_ON:       bool  = True   # water's row (E60); off, the abasto is meat's alone, as before (a row's "switch")
 ABASTO_TERM:           int   = 4      # turns a contract runs (a year, E13)
@@ -2110,6 +2111,16 @@ ALJIBE_PROFIT_DRAW:     float = 0.85
 # of water's usual price; what they sell is paid to the poor stratum (ledger.household).
 AGUADOR_SHARE:          float = 0.50
 AGUADOR_PRICE_MULT:     float = 2.0
+# The dry season (Daniel, 2026-12-21, E76: "water should be way scarcer on dry season"): the mainland's springs and wells
+# run low too, so in WATER_DRY_SEASONS the carriers bring AGUADOR_DRY_SHARE of the usual demand at AGUADOR_DRY_PRICE_MULT,
+# and a cistern loses ALJIBE_DRY_LOSS of what it holds each dry turn (evaporation, leaks, its owners' own households).
+# Aimed at the poor getting about 70% of their water in the driest turn of a usual year (E76): season 1, January to
+# March, as season 2 has the first rains (ALJIBE_FILL_BY_SEASON). The loss is large because the owners enlarge their
+# cisterns while water is dear (ALJIBE_GROWS, to LAND_MAX_FIELDS): at 0.15 the poor still got 0.99; 0.42 gives about
+# 0.63-0.74 in a usual year and 0.41-0.51 in a dry one, with the needs on (six seeds, QA; ECONOMY_JOURNAL.md). First figures.
+AGUADOR_DRY_SHARE:      float = 0.25
+AGUADOR_DRY_PRICE_MULT: float = 3.0
+ALJIBE_DRY_LOSS:        float = 0.42
 # The ships' water (aguada; Daniel, 2026-12-18, E61): on its last turn in port the fleet takes water for the run to
 # Havana, where the fleets watered again: AGUADA_WEEKS weeks for its FLEET_PEOPLE at the town's rate a head
 # (BASE_WATER_DEMAND for DEMAND_SCALE_POP a week) -- 60 units for 4,000; the town buys about 80 a turn (seed 1700, 1586 start). It buys
