@@ -5,6 +5,7 @@ Never imported by the game. Each script says how to run it in its header; run th
 | Script | For |
 |---|---|
 | `golden.py` | The golden run: check, or `--update "why"` |
+| `record_view.py` | Records a short run as the spectator view is told it, into the view's fixture (`tests/view/fixtures/view_1586_s1700.jsonl.gz`): what `python play_server.py --replay` and `tests/view/test_replay.py` read in place of a world. Run it again when `tests/whole/test_view_drift.py` fails. Needs flask |
 | `review_rounds.py` | Counts the review rounds on each topic from the notes in `docs/reviews/`, how each ended, and marks a topic at its third round (`docs/DECISIONS.md` C15) |
 | `test_fast.py` | The test suite on Python 3.12 across several processors, in a throwaway container of the game's Docker image; tests the worktree as it is on disk and writes nothing to it. For a machine where the suite is slow |
 | `ci_areas.py` | Which test suites a change needs: reads the files changed (this worktree against `origin/main`, or `--diff A B`) and prints the `pytest` commands to run. The workflow runs what it says (`.github/workflows/tests.yml`; ruling C17): a core change runs all four suites, an agents-only or view-only change its own and `whole`, documents alone two layout tests |

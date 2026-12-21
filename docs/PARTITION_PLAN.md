@@ -98,6 +98,18 @@ Both views read six routes: `/api/spectate/map`, `state`, `thoughts`, `step`, `v
 
 **Done when:** `/vista3d` plays the fixture with `c1600.sim.engine` never imported, and `tests/view` passes without building a world.
 
+**Built 2026-12-21** (`c1600/server/replay.py`, `tools/record_view.py`). What was built, and where it differs from the steps above:
+
+- **Step 1.** Beyond the turn log, `state` reads the live simulation for where each building stands (`_building_sites`), the crowd (the whole log), the weather (the seed), and on the 1586 layer the year, the wall and the map's revision (`ashes_view.Driver`); the thoughts come from the brain. So the answers are recorded, not rebuilt.
+- **Step 2.** A live server writes `view.jsonl.gz` in the run's folder: each turn's `step` answer, the thoughts as they arrive, and the map **whenever it changes**, not once. Measured on the 1586 start, seed 1700: the map answer is 440 KB and changes on 26 of the first 30 turns. Its ground tiles are written only when they change, and the file is compressed: about 15 KB a turn. Only turns the spectator view asks for are recorded; a run played from the game page has no view record.
+- **Step 3.** `python play_server.py --replay <run folder or file>` (`--view vista3d`, `--from-turn N`, `--speed`, `--port`). Checked on a real six-turn run in the Docker image: every answer the same as the live server gave, 0.014 s a turn against 0.47 s. The pages were fetched, not looked at in a browser.
+- **Step 4.** `tests/view/fixtures/view_1586_s1700.jsonl.gz`: 20 turns, 263 KB, the same bytes on every recording (the offline writer, inside the turn, giving no orders). `tests/view/test_replay.py` reads it.
+- **Step 5.** `tests/whole/test_view_drift.py`: three live turns, read back from their own record exactly, and compared field by field with the fixture's.
+
+**What a replay does not show.** The record holds the map as it was answered, so a change to `studio/world.json` or to the placements in `spectate.py` is not in an old record: record again to see it. The pages, the scripts, the sprites, `studio/voxels.json` and `static/buildings.json` are read as they are now.
+
+**Not done.** `tests/view` still builds a world in the files written before this (`test_ashes_view.py`, `test_run_record.py`, `test_seat.py` and others): they test the live routes and the recorder, which need one. The new tests need none. Moving the others onto the fixture is a later step, test by test, where the test is about the picture and not about the route.
+
 ## Phase 4a: prune the branches (before phase 1b)
 
 1. **Done 2026-12-18.** GitHub already deletes a branch when its pull request merges. `art-ashes` (`8ecd658`) and `prologue-1585` (`a0d89d5`) were deleted: their work is on `main`.

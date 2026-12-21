@@ -18,7 +18,7 @@ c1600/
   orders/     agent_actions, player_gates   (every order passes here: ruling A4)
   brain/      cerebro_cartagena, house_memory   (was cerebro/)
   map/        city_map, real_map, plan_lots, maps, ashes_layer, ashes_view
-  server/     play_server, spectate, run_record, export_html
+  server/     play_server, spectate, run_record, export_html, replay (a recorded run in the view: no simulation)
 play_server.py   the command everyone knows: it runs c1600/server/play_server.py as the program
 runs/main.py     the old console entry point
 tools/  tests/  static/  studio/  docs/  crew/  .claude/

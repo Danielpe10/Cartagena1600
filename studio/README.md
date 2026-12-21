@@ -90,6 +90,8 @@ cd <Projects>\Cartagena_1600
 python play_server.py --spectate
 ```
 
+To work on the view without running the simulation, play a recorded run: `python play_server.py --replay tests/view/fixtures/view_1586_s1700.jsonl.gz` (twenty turns of the 1586 start), or `--replay logs/runs/<folder>` for any run the spectator view has shown; add `--view vista3d` for the city in blocks. It starts at once, plays the same every time and needs no model. The pages, scripts, sprites, `studio/voxels.json` and `static/buildings.json` are read as they are now; the map's layout is the recorded one, so after a change to `studio/world.json` or to the placements, use a live run (or record again: `python tools/record_view.py`). How it works: `c1600/server/replay.py`.
+
 Python changes (`c1600/server/spectate.py`, `studio/world.json`) need the server **stopped (Ctrl+C) and started again**. The page itself is never cached. If the view looks old, the server is old.
 
 Mouse: drag to move, wheel to zoom. Keys: space pause · → next turn · +/− speed · `c` camera follows speakers · `f` whole city · `0` back to the plaza. URL: `?speed=12&cam=0&panel=0&crowd=90`.
