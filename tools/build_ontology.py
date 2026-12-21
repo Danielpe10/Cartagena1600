@@ -457,7 +457,7 @@ def _module_imports():
 
 
 def code_layout():
-    """Where the code lives and which layer may call which (docs/STRUCTURE.md, c1600.LAYERS)."""
+    """Where the code lives and which layer may call which (docs/project/STRUCTURE.md, c1600.LAYERS)."""
     import c1600
     rank = {name: i for i, (name, _, _) in enumerate(c1600.LAYERS)}
     mods = _module_imports()
@@ -471,7 +471,7 @@ def code_layout():
             if a != b:
                 between[f"{a} -> {b}"] = between.get(f"{a} -> {b}", 0) + 1
     return {"code_layout": {
-        "defined_in": "c1600/__init__.py LAYERS, LAYER_EXCEPTIONS; the package tree (docs/STRUCTURE.md)",
+        "defined_in": "c1600/__init__.py LAYERS, LAYER_EXCEPTIONS; the package tree (docs/project/STRUCTURE.md)",
         "rule": "a module imports modules of its own layer or a lower one; an import that goes up is listed in exceptions",
         "layers": [{"name": n, "rank": rank[n], "what": w, "members": list(ms)} for n, w, ms in c1600.LAYERS],
         "exceptions": [{"from": a, "to": b, "why": why} for (a, b), why in sorted(c1600.LAYER_EXCEPTIONS.items())],

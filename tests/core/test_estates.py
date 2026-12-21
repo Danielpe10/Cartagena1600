@@ -1,4 +1,4 @@
-"""The estates and the bodegas (rulings E68-E70, 2026-12-21; docs/reviews/2026-12-21_c16-tracer_plantations.md):
+"""The estates and the bodegas (rulings E68-E70, 2026-12-21; docs/archive/reviews/2026-12/2026-12-21_c16-tracer_plantations.md):
 a farm's hiring counts its house's stock in the bodegas; a defaulting tenant's goods go to the bodega's owner,
 who sells them; the fleet buys the export goods for the run home (retornos)."""
 import os
@@ -107,6 +107,42 @@ def test_what_it_sold_drops_off_the_seized_book(world, monkeypatch):
     assert "tobacco_leaf" not in owner.seized_stock
 
 
+def test_the_book_drains_by_what_sold_though_the_owner_restocks_the_good(world, monkeypatch):
+    a, b, owner, _ = _default(world, monkeypatch, True)
+    monkeypatch.setattr(world.market, "post_sell_order", lambda *x, **k: None)
+    bodega_mod.sell_seized(owner, world.market)          # offers the 500
+    owner.sold_last_turn = {"tobacco_leaf": 200.0}       # 200 of them sold ...
+    owner.inventory["tobacco_leaf"] += 1_000.0           # ... and the house brought in more of its own
+    bodega_mod.sell_seized(owner, world.market)
+    assert owner.seized_stock["tobacco_leaf"] == pytest.approx(300.0)
+
+
+def _bodega_owner_turn(e, monkeypatch, good="salted_fish", seized=50.0, own=200.0):
+    """One turn with a bodega owner holding `seized` of `good` from a tenant and `own` of its own;
+    returns the owner and the sell offers it posted of `good` (aid, qty, ask)."""
+    owner = _bodega(e).owner
+    owner.inventory[good] = seized + own
+    owner.seized_stock, owner._seized_posted = {good: seized}, {}
+    posted, real = [], e.market.post_sell_order
+    def spy(aid, g, q, ask, *x, **k):
+        if aid == owner.id and g == good:
+            posted.append((q, ask))
+        return real(aid, g, q, ask, *x, **k)
+    monkeypatch.setattr(e.market, "post_sell_order", spy)
+    e.run_turn()
+    return owner, posted
+
+
+def test_in_a_turn_the_owner_offers_the_seized_goods_and_its_own_stock_apart(world, monkeypatch):
+    assert config.FOB_PRICES.get("salted_fish") is not None   # an import good, sold from stock at 9a
+    owner, posted = _bodega_owner_turn(world, monkeypatch)
+    qtys = sorted(round(q, 1) for q, _ in posted)
+    assert 50.0 in qtys                                       # sell_seized: the engine calls it
+    assert max(qtys) <= 200.0 + 1e-6                          # the stock sale leaves the seized 50 to it
+    seized_ask = [a for q, a in posted if round(q, 1) == 50.0][0]
+    assert seized_ask < config.FOB_PRICES["salted_fish"] * config.IMPORT_MARKUP_FACTOR
+
+
 # ── E70: the fleet's return cargo ───────────────────────────────────────────
 
 def _load(e, monkeypatch, offers, sails=True):
@@ -145,6 +181,17 @@ def test_then_the_stock_in_the_bodegas_at_the_markets_price(world, monkeypatch):
     taken = 1_000.0 - b.tenant_inventory[a.id]["cacao_beans"]
     assert taken > 0 and a.gold - gold == pytest.approx(taken * price)
     assert paid == pytest.approx(config.RETORNO_BUDGET)  # one good, plenty: its even share, then the rest
+
+
+def test_the_fleet_pays_no_house_that_has_failed(world, monkeypatch):
+    a, b = _estate(world), _bodega(world)
+    a.inventory["tobacco_leaf"] = 100.0
+    a.bankrupt = True
+    gold = a.gold
+    paid, tl = _load(world, monkeypatch, [OrderEntry(a.id, "tobacco_leaf", 100.0, 1.5)])
+    b.tenant_inventory[a.id] = {"tobacco_leaf": 100.0}  # and not from the bodegas either
+    paid += retornos.load(world, world.turn, {"trades": [], "events": []})
+    assert paid == 0.0 and a.gold == gold
 
 
 def test_the_budget_is_shared_evenly_among_the_goods_first(world, monkeypatch):

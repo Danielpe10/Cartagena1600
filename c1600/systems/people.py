@@ -1,5 +1,5 @@
 """
-c1600/systems/people.py — the families behind the houses (docs/AGENTS_AND_WORLD.md, section 10; B1 and B2).
+c1600/systems/people.py — the families behind the houses (docs/agents/AGENTS_AND_WORLD.md, section 10; B1 and B2).
 
 Every house is a family: a head, a spouse, children. People age once a year
 (config.TURNS_PER_YEAR turns), may die, are born, come of age; a dead head is succeeded;
@@ -9,7 +9,7 @@ Facts only, with their own dice (seeded from the simulation's seed), so the peop
 disturb the economy's random draws. Orders that touch people (a marriage offer) arrive
 through agent_actions and its gates.
 
-Calidad (docs/SOCIETY_FAITH_INQUISITION.md, S1): each household has a nación (public), a true
+Calidad (docs/core/SOCIETY_FAITH_INQUISITION.md, S1): each household has a nación (public), a true
 lineage (old or New Christian; private to the house), the fama the city believes (public, may be
 wrong), for some New Christian houses a secret practice, and perhaps a proof of limpieza (probanza),
 honest or bought. A child of a New Christian parent is a New Christian, so a marriage carries a

@@ -1,4 +1,4 @@
-"""Censos: the convent lends against a building (plan step 4, docs/PLAN_FLEET_WATER_ABASTO_CENSOS.md §5; rulings E41,
+"""Censos: the convent lends against a building (plan step 4, docs/core/PLAN_FLEET_WATER_ABASTO_CENSOS.md §5; rulings E41,
 E52: the convent is a fund founded with the world, and sells what it seizes at auction).
 
 A house pledges a building (CENSO <building> <pesos>) and pays interest without end, no due date, until it redeems

@@ -126,7 +126,7 @@ class Bodega(Building):
     @property
     def capacity_working(self) -> float:
         """What it can hold in its condition: config.BUILD_CONDITION_OUTPUT of its capacity
-        (docs/REBUILDING_SYSTEM.md (branch art-ashes) §4: damaged = REBUILD_DAMAGED_OUTPUT, as the briefing tells
+        (docs/core/REBUILDING_SYSTEM.md (branch art-ashes) §4: damaged = REBUILD_DAMAGED_OUTPUT, as the briefing tells
         houses for every building). Goods already in a damaged bodega stay; it takes no
         more until what it holds is under this."""
         from c1600.systems import obras
@@ -451,11 +451,18 @@ def sell_seized(agent, market) -> None:
     book = getattr(agent, "seized_stock", None)
     if not book:
         return
+    # What it sold of them last turn comes off the book (no more than it offered of them), so the
+    # book drains though the house restocks the same good (QA F5).
+    posted = getattr(agent, "_seized_posted", None) or {}
+    sold = getattr(agent, "sold_last_turn", None) or {}
+    agent._seized_posted = {}
     for g in list(book):
-        q = min(book[g], agent.inventory.get(g, 0.0))
+        left = book[g] - min(float(sold.get(g, 0.0)), float(posted.get(g, 0.0)))
+        q = min(left, agent.inventory.get(g, 0.0))
         if q < 0.5:
             book.pop(g)
             continue
         book[g] = q
         ask = market.last_price.get(g, BASE_PRICES.get(g, 1.0)) * config.BODEGA_SEIZED_ASK_MULT
         market.post_sell_order(agent.id, g, q, ask)
+        agent._seized_posted[g] = q

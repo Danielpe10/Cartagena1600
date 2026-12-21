@@ -1,6 +1,6 @@
 # Why houses fail: 300 turns, six seeds, the draw as now and with losses carried forward
 
-2026-12-18 · branch `house-failures` · see `docs/STUDY_HOUSE_FAILURES_2026-12-18.md` §4.
+2026-12-18 · branch `house-failures` · see `docs/archive/STUDY_HOUSE_FAILURES_2026-12-18.md` §4.
 
 ## The draw as now
 

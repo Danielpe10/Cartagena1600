@@ -1,5 +1,5 @@
 """The ontology is current and names every book and log key a run has; the brain reaches the simulation only through
-its orders. Cut from tests/whole/test_sim.py on 2026-12-21 (docs/PARTITION_PLAN.md, phase 1b)."""
+its orders. Cut from tests/whole/test_sim.py on 2026-12-21 (docs/project/PARTITION_PLAN.md, phase 1b)."""
 import os, sys, re
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 from c1600.sim import config

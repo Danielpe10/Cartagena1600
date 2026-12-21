@@ -70,7 +70,7 @@ def _buy(sim: Any, t: int, want: Dict[str, float], purse: float, records: List[d
                 break
             seller = by_id.get(o.agent_id)
             price = m._clamp_price(g, float(o.ask_price))
-            if seller is None or getattr(seller, "bankrupt", False) or price <= 0:
+            if seller is None or getattr(seller, "bankrupt", False) or price <= 0:     # no house that has failed
                 continue
             q = min(need, float(o.quantity), float(seller.inventory.get(g, 0.0)), (purse - spent) / price)
             if q < 0.01:
@@ -106,30 +106,33 @@ def step(sim: Any, t: int, turn_log: dict) -> None:
     town = sim.town
     bk = book(sim)
     target = int(float(town.population) // max(1, int(config.TIENDAS_PEOPLE_PER_SHOP)))
-    if bk.shops + bk.building < target:
-        bk.building += min(int(config.TIENDAS_NEW_PER_TURN), target - bk.shops - bk.building)
+    bk.building = max(0, min(target - bk.shops, max(bk.building, int(config.TIENDAS_NEW_PER_TURN))))   # a few under way at once
     bk.owed += bk.shops * float(config.TIENDAS_WEAR_RATE)
     # what is wanted: the repairs owed, then the new shops, less what is in store
     want = {g: max(0.0, q - bk.store.get(g, 0.0)) for g, q in _bill(bk.owed + bk.building).items()}
-    purse = max(0.0, float(town.strata_gold.get("high", 0.0))) * float(config.TIENDAS_PURSE_SHARE)
+    # The turn's budget, materials and builders' pay together: a share of the purse (QA F4).
+    budget = max(0.0, float(town.strata_gold.get("high", 0.0))) * float(config.TIENDAS_PURSE_SHARE)
+    pay = float(config.TIENDAS_LABOUR)
+    reserve = min(budget, pay * (bk.owed + bk.building))            # kept back for the builders
     records: List[dict] = []
-    spent = _buy(sim, t, want, purse, records) if any(q > 1e-6 for q in want.values()) else 0.0
-    town.strata_gold["high"] -= spent
+    spent = _buy(sim, t, want, budget - reserve, records) if any(q > 1e-6 for q in want.values()) else 0.0
+    left = budget - spent
     labour = 0.0
-    done_repairs = 0.0
-    if bk.owed > 0 and _use(bk, bk.owed):                 # the repairs first
-        done_repairs, bk.owed = bk.owed, 0.0
-        labour += float(config.TIENDAS_LABOUR) * done_repairs
+    if bk.owed > 0 and pay * bk.owed <= left + 1e-9 and _use(bk, bk.owed):   # the repairs first, their builders paid
+        labour += pay * bk.owed
+        left -= pay * bk.owed
+        bk.owed = 0.0
     stood = 0
-    while bk.building > 0 and _use(bk, 1.0):
+    while bk.building > 0 and pay <= left + 1e-9 and _use(bk, 1.0):          # a shop stands when its builders are paid
         bk.building -= 1
         bk.shops += 1
         bk.built += 1
         stood += 1
-        labour += float(config.TIENDAS_LABOUR)
-    labour = min(labour, max(0.0, float(town.strata_gold.get("high", 0.0))))
+        labour += pay
+        left -= pay
+    if spent + labour > 0:
+        town.strata_gold["high"] = float(town.strata_gold.get("high", 0.0)) - spent - labour
     if labour > 0:
-        town.strata_gold["high"] -= labour
         ledger.household(config.PAY_STRATUM["construction"], labour, "shop works")
     if bk.owed > float(config.TIENDAS_RUIN_BACKLOG) and bk.shops > 0:
         bk.shops -= 1

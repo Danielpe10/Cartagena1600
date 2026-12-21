@@ -2,10 +2,10 @@
 """tools/agent_cases.py -- one decision, asked many times, in a moment that does not move.
 
 A whole run mixes the model's noise with everything that follows from it, so two runs of one seed differ by more
-than most changes we test (docs/AGENTS_AND_WORLD.md, section 5).  A case stops the city at one moment where a
+than most changes we test (docs/agents/AGENTS_AND_WORLD.md, section 5).  A case stops the city at one moment where a
 sound house's move is known, builds that house's briefing with today's code, asks the model for its decision
 several times, previews each answer through the gates and counts the answers that break the case's rules.
-Nothing is committed to the city.  docs/AGENT_LITERATURE_REVIEW.md, section 2.1.
+Nothing is committed to the city.  docs/agents/AGENT_LITERATURE_REVIEW.md, section 2.1.
 
     python tools/agent_cases.py --list
     python tools/agent_cases.py                                # every case, the scripted stand-in, free

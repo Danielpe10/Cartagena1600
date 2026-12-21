@@ -1,1 +1,1 @@
-"""See c1600/__init__.py and docs/STRUCTURE.md."""
+"""See c1600/__init__.py and docs/project/STRUCTURE.md."""

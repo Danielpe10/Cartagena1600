@@ -1,6 +1,6 @@
 """
 c1600/systems/intel.py — what agents know of one another, what they sell, and whether it was true
-(docs/INTEL_AND_LIES.md; docs/AGENTS_AND_WORLD.md, line B).
+(docs/core/INTEL_AND_LIES.md; docs/agents/AGENTS_AND_WORLD.md, line B).
 
 Three things, all bookkeeping, none of them a model call:
 

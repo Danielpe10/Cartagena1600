@@ -1,4 +1,4 @@
-"""Four small defects found by the crew's first reviews (docs/reviews/2026-12-03_c16-*):
+"""Four small defects found by the crew's first reviews (docs/archive/reviews/2026-12/2026-12-03_c16-*):
 money lost to rounding, the speech guard skipped on the text path, a letter that could
 close its own quotation or the report's script block."""
 import json

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """tools/econ_scorecard.py -- the economy's acceptance targets, measured: the evidence a change to
-the economy is judged by (docs/ECONOMY_JOURNAL.md; targets from WORKSTREAM_ECONOMY_REVIEW.md §5).
+the economy is judged by (docs/core/ECONOMY_JOURNAL.md; targets from WORKSTREAM_ECONOMY_REVIEW.md §5).
 
     python tools/econ_scorecard.py                              # six seeds, 200 turns, 1586 start, cartagena_1600
     python tools/econ_scorecard.py --label pr58 --write         # also write scriptoutputs/eval_econ_<label>.md (kept in git)

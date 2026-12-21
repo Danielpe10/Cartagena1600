@@ -1,5 +1,5 @@
 {
- "about": "Contestants for tools/bake_off.py: each is one provider, model and setting, run through tools/agent_eval.py on the same seeds and cast. Prices are USD per million tokens [input, cached input, output], for the spend ledger and the estimate: xAI's from docs/TOKEN_ECONOMY.md (Dec 2026), Anthropic's list prices (Dec 2026). 'core' contestants run by default; 'optional' ones only with --only. 'env' is set for that contestant's run alone. Model ids are checked against each account by 'bake_off.py check' before anything is spent.",
+ "about": "Contestants for tools/bake_off.py: each is one provider, model and setting, run through tools/agent_eval.py on the same seeds and cast. Prices are USD per million tokens [input, cached input, output], for the spend ledger and the estimate: xAI's from docs/agents/TOKEN_ECONOMY.md (Dec 2026), Anthropic's list prices (Dec 2026). 'core' contestants run by default; 'optional' ones only with --only. 'env' is set for that contestant's run alone. Model ids are checked against each account by 'bake_off.py check' before anything is spent.",
  "estimate": {
   "calls_per_run": 90,
   "tokens_in_per_call": 5800,

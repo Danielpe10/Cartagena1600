@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The run report (docs/TOKEN_ECONOMY.md, T7): every model call is in the ledger, and the report's
+"""The run report (docs/agents/TOKEN_ECONOMY.md, T7): every model call is in the ledger, and the report's
 figures agree with the brain's own counters and with what the model actually answered."""
 import logging
 import os

@@ -45,7 +45,7 @@ import random
 import sys
 from typing import Any, Dict, List, Optional
 
-# Imports are absolute from the c1600 package (docs/STRUCTURE.md, phase 1): the repository
+# Imports are absolute from the c1600 package (docs/project/STRUCTURE.md, phase 1): the repository
 # root must be on sys.path, as it is for `python play_server.py`, the tools and the tests.
 
 from c1600.sim import config
@@ -390,6 +390,7 @@ class SimEngine:
         self.obras      = _obras.WorksBook()              # the book of works: every building takes materials and time
         self.muralla    = _muralla.Muralla()              # the wall by auction: stretches let by remate (muralla.py)
         self.town       = Town(population=sc["population"])
+        self.tiendas    = _tiendas.Tiendas(self.town.population)   # the town's shops, built by the well-off (tiendas.py, E73)
         self.town.housing_capacity = sc["housing_capacity"]
         self.governor   = Governor()
         self.governor.treasury = sc["treasury_seed"]
@@ -2191,12 +2192,14 @@ class SimEngine:
                 continue
             _bodega_mod.sell_seized(agent, self.market)              # a defaulting tenant's goods (E69)
             tariff_none = 0.0
+            seized = getattr(agent, "seized_stock", None) or {}
             for good, qty in list(agent.inventory.items()):
+                qty -= seized.get(good, 0.0)          # the seized goods are offered by sell_seized (E69); its own stock here
                 if qty < 0.1:
                     continue
                 fob = config.FOB_PRICES.get(good)
-                if fob is None or good in (getattr(agent, "seized_stock", None) or {}):
-                    continue  # only sell import goods from stock; seized goods are sold by sell_seized (E69)
+                if fob is None:
+                    continue  # only sell import goods from stock
                 ask = fob * config.IMPORT_MARKUP_FACTOR  # no tariff on re-sell from stock
                 self.market.post_sell_order(agent.id, good, qty, ask)
 
@@ -2873,8 +2876,9 @@ class SimEngine:
         turn_log["exports_by_good"] = _exports
         turn_log["town"]           = self.town.snapshot()
         turn_log["governor"]       = self.governor.snapshot()
+        _bodega_mod.note_stored(self.bodegas, [a for a in self.agents if not a.bankrupt])   # as the turn ends: deposits, the fleet, seizures (E68; QA F1)
         turn_log["agents"]         = [a.snapshot() for a in self.agents]
-        # Works (obras.py; docs/REBUILDING_SYSTEM.md (branch art-ashes) §7): additive keys
+        # Works (obras.py; docs/core/REBUILDING_SYSTEM.md (branch art-ashes) §7): additive keys
         turn_log["city"]           = {"rebuilt_share": _obras.rebuilt_share(self.agents)}
         turn_log["works"]          = self.obras.snapshot()
         # F3.1 — fleet positions for Caribbean map overlay

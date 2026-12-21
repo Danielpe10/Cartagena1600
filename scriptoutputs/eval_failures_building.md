@@ -6,10 +6,23 @@
 | 42 | 48 | 0 | 0 | 0 |
 | 7 | 48 | 0 | 0 | 0 |
 | 11 | 48 | 0 | 0 | 0 |
-| 99 | 48 | 0 | 0 | 0 |
+| 99 | 48 | 1 | 0 | 1 |
 | 123 | 48 | 0 | 0 | 0 |
 
 ## Each failure (money in and out over the 20 turns before it, by function)
 
 | Seed | House | Kind | Buildings | Failed | Gold: start / peak (turn) | In | Out | Biggest in | Biggest out |
 |---|---|---|---|---|---|---|---|---|---|
+| 99 | El Contrabandista | resident | Merchant | 90 | 1754 / 1754 (0) | 275 | -460 | engine:_credit_step_inner +275 | engine:_credit_step_inner -188, merchant:pay_workers -152, base:pay_storage_costs -119 |
+
+## All 1 failures together: money by function over the window, a failure's mean
+
+| Function | In | Out | Net |
+|---|---|---|---|
+| engine:_credit_step_inner | 275.0 | -188.2 | 86.8 |
+| merchant:pay_workers | 0.0 | -152.0 | -152.0 |
+| base:pay_storage_costs | 0.0 | -119.4 | -119.4 |
+
+**By kind:** resident 1
+
+**Mean failures a seed:** 0.17; bankrupt at the end 0.17

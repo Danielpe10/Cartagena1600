@@ -1,6 +1,6 @@
 # tests/agent_cases/ — frozen moments for one decision
 
-`cases.json` is read by `tools/agent_cases.py`. Each case stops the city at one moment, asks one house for its decision several times, and counts the answers that break the case's rules. Why this exists: `docs/AGENT_LITERATURE_REVIEW.md` §2.1.
+`cases.json` is read by `tools/agent_cases.py`. Each case stops the city at one moment, asks one house for its decision several times, and counts the answers that break the case's rules. Why this exists: `docs/agents/AGENT_LITERATURE_REVIEW.md` §2.1.
 
 ```bash
 python tools/agent_cases.py --list

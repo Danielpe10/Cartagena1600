@@ -1,0 +1,181 @@
+# Partition plan: three areas in one repository
+
+**Status:** plan, written 2026-12-18 from `origin/main` at `062ca5d` · **Owner:** Daniel · ruled 2026-12-18 (`DECISIONS.md` C16 to C19) · nothing built
+
+## Why
+
+One person is running three projects on one trunk: the simulation, the agents that play it, and the views (2D stream, 3D). Today every change pays for all three.
+
+| Cost | Measured |
+|---|---|
+| Tests | The quick suite takes 14 to 23 minutes in the Docker image on the laptop, 5 to 6 across six processes (`tools/test_fast.py`, 2026-12-15). All 60 test files sit in one folder and CI runs all of them for any change. |
+| Documents | 42 documents flat in `docs/`, 112 review notes, 172 screenshots. `CLAUDE.md` is 144 lines and still carries a balance diagnosis it calls superseded. |
+| Branches | 24 remote branches, none merged; 15 are `vista-3d-*` and all sit inside `vista-3d-camera`. (This line first said 93 with 56 merged: those were stale entries on one laptop, already deleted on GitHub.) |
+| Weight | `docs/shots` is 30.5 MB and `docs/archive` 6.9 MB, against 2.2 MB of game code. |
+
+## The three areas
+
+| Area | Code | Depends on |
+|---|---|---|
+| **core** | `c1600/sim`, `systems`, `houses`, `buildings`, `orders` | nothing else |
+| **agents** | `c1600/brain`, `tools/bake_off.py`, `tools/agent_eval.py`, `tools/agent_cases.py` | core |
+| **view** | `c1600/server`, `c1600/map`, `static/`, `studio/`, `tools/art`, `tools/voxel`, `tools/qa` | core, through the turn log and the spectate routes |
+
+One repository stays. The turn log still changes most weeks, and separate repositories would turn each such change into three pull requests.
+
+## Order of work
+
+`0 → 1a → 4a → 1b–1d → 2 → 4b → 3 → 5`
+
+Two steps move many files at once (1b the tests, 3 the documents). Each collides with every open branch that touches those files, so each is one pull request made when few branches are open. That is why the branches are pruned (4a) before either.
+
+---
+
+## Phase 0: baseline (one short session)
+
+1. Bring local `main` level with `origin/main`. Land or close `bake-off` (149 commits behind), `memory-long-run` and `vista-3d-camera`.
+2. Run the whole suite once with `--durations=0` and keep the per-test times in `scriptoutputs/` as the figure to beat.
+3. The four questions at the end of this page are answered (2026-12-18).
+
+**Baseline, measured 2026-12-18** on `main` at `062ca5d`, on the laptop, outside Docker, one process: the whole suite, slow tests included, ran in 3 minutes 34 seconds (795 tests), and the quick suite in 2 minutes 38 seconds. `test_sim.py` (since cut in three) alone is 70 of the 163 seconds spent in tests over half a second; `tests/whole/test_mvp_acceptance.py` is 23. Three tests over 7 seconds were not marked slow (34 seconds together) and are marked since: the quick suite then ran in 1 minute 47 seconds. The 14 to 23 minutes above is the same suite inside the Docker image with the worktree mounted.
+
+## Phase 1: tests by area
+
+**1a. Mark the long tests slow (minutes).** Three briefing-budget tests in `test_sim.py` (since cut in three) took 60 of 213 seconds in a quick run on 2026-12-18 (on `bake-off`; check them on `main`). Mark every quick test over 7 seconds, which is the rule `pytest.ini` already states.
+
+**1b. Move the files.** *Whole files moved 2026-12-18 (31 core, 10 agents, 11 view, 8 whole; 895 tests collected before and after). `tests/test_sim.py` moved intact to `tests/whole/`: its split waits for branch `memorable-events`, which edits it. Nine files still import across areas and are listed in `tests/whole/test_areas.py`. `golden/`, `agent_cases/` and `conftest.py` stay at `tests/`.* Four folders:
+
+| Folder | Holds | May import |
+|---|---|---|
+| `tests/core/` | economy, politics, works, saves, the golden run | core only |
+| `tests/agents/` | brain, briefing, memory, bake-off, agent cases | core, agents |
+| `tests/view/` | spectate, maps, ashes, seat, voxel kit, reports | core, view |
+| `tests/whole/` | `test_mvp_acceptance`, `test_structure`, `test_guardrails`, live-run tests | everything |
+
+- Sort a test by what it asserts, not by what it imports. A first pass by imports puts 21 files under agents only because they start a brain offline.
+- **Done 2026-12-21.** `test_sim.py` (65 tests, 1,568 lines) is cut in three: `tests/core/test_sim.py` (33 tests: determinism, the turn log, money, guilds, letters, families, hiring), `tests/agents/test_brain.py` (29: the cast, the briefing and its budget, memory, lessons) and `tests/whole/test_ontology.py` (3). No test changed; 910 are collected before and after. Branch `memorable-events` edits one briefing test (9 lines) and re-applies them in `test_brain.py`.
+- A new test in `tests/whole/` checks the "may import" column, the way the ontology check holds the layers.
+- Things that name test paths and must move with them: `tools/golden.py`, `tests/golden/`, `tests/agent_cases/`, `tools/test_fast.py` and the folder `tests/view/test_seat.py` keeps for itself.
+
+**1c. Shared worlds.** *Closed 2026-12-21: measured first, and the premise did not hold.* This step assumed that building a world is what costs. It is not:
+
+| Measured on the laptop, scenario `cartagena_1600`, seed 1700 | Time |
+|---|---|
+| Building a world | under 0.01 s |
+| One turn of the rule city | about 0.025 s (100 turns: 2.3 s) |
+| Saving or loading a world at turn 30 | 0.06 s |
+
+- Tests repeat the same plain run 57 times, but 24 of those are runs of 3 or 4 turns, a tenth of a second each. Sharing them would save a second or two and tie tests to one another.
+- The time is elsewhere. Of 275 seconds measured in the whole suite, 56 tests take 240, and one test took 42: the ontology check, which parsed the same source files 2,015 times.
+- **Done instead:** `tools/build_ontology.py` parses each file once (`_tree` is cached): the check went from about 57 seconds to about 4, with the same output. That shortens the test, CI's lint job and every `--check` by hand. In `tests/whole/test_mvp_acceptance.py` two tests ran the same hundred turns of seed 1700; they now read one run.
+- **What is left is the brain's tests**, not worlds: the briefing-budget tests (about 45 seconds, already marked slow) and two acceptance tests with a scripted cast (about 25). They are slow in building and weighing briefings, which is the brain's own cost and worth a profile of its own.
+
+**1d. CI by area.** *Built 2026-12-19 (`tools/ci_areas.py` holds the rules; `tests/whole/test_ci_areas.py` tests them). Its first run, with all four suites side by side: core 1.4 minutes, agents 0.8, view 0.9, whole 2.8, lint and ontology 0.9; about 3 minutes from start to finish, against about 7 for the single job before. `whole` is the longest because it holds `test_sim.py`. `pytest-xdist` is not used in CI yet.* In `.github/workflows/tests.yml`:
+
+| A pull request touches | Runs |
+|---|---|
+| core | core, agents, view, whole |
+| agents only | agents, whole |
+| view only | view, whole |
+| documents only | two layout tests (`test_guardrails.py`, `test_areas.py`); no lint. The document-link check of phase 3 joins them |
+| a file no rule names (CI, requirements, `tests/conftest.py`, a new folder) | everything |
+| push to `main` | everything, slow tests included |
+
+- One first job works out the changed areas; the suites are jobs with an `if`. One last job, the only required check, passes when every job that ran passed. A required check that is skipped by a path filter would block the merge.
+- Run with `pytest-xdist` (`-n auto --dist loadfile`), already pinned in `requirements.txt`.
+
+**Done when:** a view-only pull request is checked in under 2 minutes; `python -m pytest tests/core -m "not slow"` is the command for economy work; the phase 0 figure for the whole quick suite is at least halved.
+
+## Phase 2: the view on a recorded run
+
+Both views read seven routes: `/api/spectate/map`, `state`, `thoughts`, `step`, `voxels`, `stages` and `sprite`. A run's record keeps `turns.jsonl`, `map.jsonl`, `run.json` and `thoughts.json`. Nothing replays a record today.
+
+1. **Find what `state` needs.** List what the `state` route reads from the live simulation beyond the turn log (`_placements` in `spectate.py` is 314 lines of homes and errands).
+2. **Record the answers.** The recorder also writes what `state` and `thoughts` answered each turn, and `map` once. This is exact and needs no second implementation of placements.
+3. **Replay.** `python play_server.py --replay <run folder>` serves the same routes from the files; `step` moves a cursor. It builds no `SimEngine`.
+4. **A fixture.** One short run (20 turns, compressed) is committed under `tests/view/fixtures/`. View tests and 3D work use it.
+5. **A drift alarm.** A test in `tests/whole/` checks that a live turn's answers have the same keys as the fixture's. It runs on core changes, so a turn-log change that would break the view fails there.
+
+**Done when:** `/vista3d` plays the fixture with `c1600.sim.engine` never imported, and `tests/view` passes without building a world.
+
+**Built 2026-12-21** (`c1600/server/replay.py`, `tools/record_view.py`). What was built, and where it differs from the steps above:
+
+- **Step 1.** Beyond the turn log, `state` reads the live simulation for where each building stands (`_building_sites`), the crowd (the whole log), the weather (the seed), and on the 1586 layer the year, the wall and the map's revision (`ashes_view.Driver`); the thoughts come from the brain. So the answers are recorded, not rebuilt.
+- **Step 2.** A live server writes `view.jsonl.gz` in the run's folder: each turn's `step` answer, the thoughts as they arrive, and the map **whenever it changes**, not once. Measured on the 1586 start, seed 1700: the map answer is 440 KB and changes on 26 of the first 30 turns. Its ground tiles are written only when they change, and the file is compressed: about 15 KB a turn. Only turns the spectator view asks for are recorded; a run played from the game page has no view record.
+- **Step 3.** `python play_server.py --replay <run folder or file>` (`--view vista3d`, `--from-turn N`, `--speed`, `--port`). Checked on a real six-turn run in the Docker image: every answer the same as the live server gave, 0.014 s a turn against 0.47 s. The pages were fetched, not looked at in a browser.
+- **Step 4.** `tests/view/fixtures/view_1586_s1700.jsonl.gz`: 20 turns, 263 KB, the same bytes on every recording (the offline writer, inside the turn, giving no orders). `tests/view/test_replay.py` reads it.
+- **Step 5.** `tests/whole/test_view_drift.py`: three live turns, read back from their own record exactly, and compared field by field with the fixture's.
+
+**What a replay does not show.** The record holds the map as it was answered, so a change to `studio/world.json` or to the placements in `spectate.py` is not in an old record: record again to see it. The pages, the scripts, the sprites, `studio/voxels.json` and `static/buildings.json` are read as they are now.
+
+**Not done.** `tests/view` still builds a world in the files written before this (`test_ashes_view.py`, `test_run_record.py`, `test_seat.py` and others): they test the live routes and the recorder, which need one. The new tests need none. Moving the others onto the fixture is a later step, test by test, where the test is about the picture and not about the route.
+
+## Phase 4a: prune the branches (before phase 1b)
+
+1. **Done 2026-12-18.** GitHub already deletes a branch when its pull request merges. `art-ashes` (`8ecd658`) and `prologue-1585` (`a0d89d5`) were deleted: their work is on `main`.
+2. Still open. The 15 `vista-3d-*` branches go when `vista-3d-camera` merges. `briefing-targets`, `play-1586` and `workstreams-review-1207` hold text that is not on `main` (pull requests 38 and 44 were closed unmerged): open a pull request, or tag `archive/<name>` and delete.
+3. Remove the worktrees whose branch is gone.
+4. From then on a branch is deleted when its pull request merges (the repository setting does this).
+
+## Phase 4b: records out of git
+
+1. A sibling repository, `Cartagena1600-records`, takes `docs/shots/`, `docs/archive/` images and the bake-off folders in `scriptoutputs/`. **Created 2026-12-21, private** (Daniel, 2026-12-21). It holds the 456 files of the bake-offs of 14 to 17 December, byte for byte as on branch `bake-off` at `fce3bc0`, at the paths they had in the game; that branch is deleted. `docs/shots/` (376 files, 67 MB) and `docs/archive/claude-outputs/` (6 files, 7 MB) moved on 2026-12-21, after `vista-3d-camera` landed: 382 files, byte for byte as on `main` at `19731a8`. The four April write-ups stay in `docs/archive/`.
+2. The game repository keeps the score sheets (`eval_*.md`) and one summary page per bake-off, each naming where its record is.
+3. **Done 2026-12-21.** `.gitignore` names one bake-off folder only, and ignores `docs/shots/` and `docs/archive/claude-outputs/`. `tests/whole/test_records.py` fails on a tracked file over 1 MB outside `static/`, and on any tracked file in a records folder.
+4. **Two laptops.** Each laptop clones the records next to the game, so `../Cartagena1600-records` resolves on both. The records are optional: the game, the tests and CI never read them, and a tool that needs them says "records folder not found" when they are absent. Records are only added, in new dated folders, never edited. The bake-off tool ends by printing the commit-and-push command for the records, so a run is not left on one laptop (built 2026-12-21: `bake_off.records_note`).
+5. History is not rewritten. The repository is public with open branches, and the 82 MB already in history is paid once per clone.
+
+## Phase 3: documents by area
+
+**Layout.**
+
+```
+docs/
+  core/      economy, politics, society, needs, construction, units and time
+  agents/    agent system, memory, token economy, local models, bake-off
+  view/      FX, 3D, maps, art acts        (studio/README.md stays the source of truth)
+  world/     lore, prologue, game concept, sources
+  project/   DECISIONS, CREW, STRUCTURE, ARCHITECTURE, DOCKER, this plan
+  archive/   every dated page: reviews by month, STATUS_*, HANDOFF_*, RUN_REVIEW_*, findings
+```
+
+1. **One `STATE.md` per area**, at most 150 lines: what is built, what is open, what is next. It takes over from `AGENTS_AND_WORLD.md` as the entry point and from "Open problems" in `CLAUDE.md`. Everything else is either a design (stable) or dated (archive).
+2. **Move by script.** Code, tests and tools cite 33 documents about 330 times (`STRUCTURE.md` 24, `PLAN_FLEET_WATER_ABASTO_CENSOS.md` 19, `FX_PLAN.md` 18). A table of old to new paths drives `git mv` and rewrites every citation in one commit. File names and section numbers do not change, so "§21" stays true.
+3. **A link check.** A test fails when code cites a document that does not exist. This makes the move safe and keeps it so.
+4. **`CLAUDE.md`.** The root file shrinks to about 60 lines: the summary, the direction, the three areas, how to run and test, and the rules that hold everywhere. The superseded balance diagnosis goes to the archive. Gotchas move next to their code as nested files: `c1600/server/CLAUDE.md` (the f-string page, truncation), `c1600/brain/CLAUDE.md` (providers, typed orders), `static/CLAUDE.md`.
+5. **Crew notes** go to `docs/archive/reviews/YYYY-MM/`.
+
+**Done when:** a session on one area reads the root `CLAUDE.md`, that area's `STATE.md` and nothing else to start; the link check is green.
+
+**Steps 2, 3 and 5 built 2026-12-21.** 46 documents moved into the six folders and the 151 files of the crew's notes into `docs/archive/reviews/2026-12/`; 908 citations rewritten in 286 files, by one table of old to new paths. Counted then, over every tracked file and not code alone, which is why it is more than the 330 above. `tests/whole/test_doc_links.py` is the link check, and also holds `docs/` to the map and the six folders; it runs in CI's `docs` suite. `tools/review_rounds.py` reads the month folders, and `crew/GUIDE.md` tells the crew to write there.
+
+- **Where a dated page went.** Every page with a date in its name is in `archive/`, also the ones still in use: `STUDY_HOUSE_FAILURES_2026-12-18.md` (rulings asked, not given), `BAKEOFF_PLAN_2026-12-15.md`, `ECONOMY_REVIEW_2026-12-09.md`. One rule with no exceptions was chosen over judging each page; the area's `STATE.md` is to point at the ones in use.
+- **A comment that names a document without its folder** (`FX_PLAN.md`, stage 2) was left as written: the name is still one file.
+- **Branches open during the move** (`vista-3d-rulings`, `estates-demand`, `memory-long-run`, `plain-persona`): git follows a renamed file, so their edits to a document merge into its new place. A document or crew note they add in the old place fails the link check's first test when they merge `main`, and is moved then.
+- **Steps 1 and 4 built the same day.** `docs/core/STATE.md`, `docs/agents/STATE.md`, `docs/view/STATE.md`, each under 150 lines, written from the documents and checked against the code (where they differed, the page follows the code). The root `CLAUDE.md` went from 146 lines to about 50. What it held moved: the rules of a folder to a `CLAUDE.md` in that folder (`c1600/sim`, `c1600/houses`, `c1600/brain`, `c1600/server`, `static`; the plan named three, and the simulation's and the houses' rules needed their own), the state to the state pages, the superseded balance diagnosis to `docs/archive/BALANCE_DIAGNOSIS_2026-12.md`. The two workstream briefs are no longer named in it: their branches were never created (`docs/README.md`).
+- **Not done:** whether a session can start from the root `CLAUDE.md` and one state page alone is the test of the done-when line; it has not been tried yet. The stale statements the state pages' writers found in older documents are listed in the pull request, not fixed.
+
+## Phase 5: the large functions (after the MVP, not scheduled)
+
+- **`run_turn`** (1,015 lines, 82 branches). Extract one named phase at a time into a method, in turn order. The golden run must be byte-identical after each. This is the "system registry" step of `FOUNDATION_PLAN.md`.
+- **`GAME_HTML`** (`play_server.py`, 5,787 lines). The page moves to `static/` as plain HTML and JavaScript reading the JSON routes that exist. `export_html.build_html` (2,374 lines) follows the same way.
+
+Neither is what costs time today.
+
+## Risks
+
+| Risk | Guard |
+|---|---|
+| A file move conflicts with open branches | Phases 1b and 3 are each one pull request, made after 4a, with no other branch open on those folders |
+| A moved test silently stops running | Compare the count of collected tests before and after each move; it must be equal |
+| Shared worlds leak state between tests | Each test loads its own copy; state kept in modules is restored by the load (`_collect_module_state`) |
+| The recorded answers drift from the live ones | The drift alarm of phase 2, step 5 |
+
+## Questions for Daniel
+
+1. **Records:** ~~a sibling repository, or release files on GitHub?~~ **Ruled 2026-12-18: a sibling repository.**
+2. **CI:** ~~a core change runs all four suites, or core and whole only?~~ **Ruled 2026-12-18: a core change runs all four suites.**
+3. **Crew:** ~~a QA note only for core changes, or for every area as now?~~ **Ruled 2026-12-18: a QA note is required only for core changes** (C18; it amends the three levels of C14, and `crew/GUIDE.md` is not yet changed).
+4. **Documents:** ~~`docs/world/` as a fourth folder, or inside `docs/core/`?~~ **Ruled 2026-12-18: `docs/world/` is a fourth folder for lore and history.**
+
+All four are ruled and indexed in `DECISIONS.md` as C16 to C19.

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""tools/seat_desk.py -- a person at the desk of one house (docs/GAME_CONCEPT.md, step H1).
+"""tools/seat_desk.py -- a person at the desk of one house (docs/world/GAME_CONCEPT.md, step H1).
 
 The person reads the briefing a model-driven house reads and answers with the same
 decision object, through the same preview and the same gates. No model is called.

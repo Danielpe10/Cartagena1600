@@ -1,4 +1,4 @@
-"""S1 calidad: nación, lineage, fama and limpieza de sangre (people.py; docs/SOCIETY_FAITH_INQUISITION.md)."""
+"""S1 calidad: nación, lineage, fama and limpieza de sangre (people.py; docs/core/SOCIETY_FAITH_INQUISITION.md)."""
 import os
 import random
 import sys

@@ -2,7 +2,7 @@
 """
 c1600/systems/rescate.py  --  the ransom of 1586: the same start for every house, and its debt
 ============================================================================================
-docs/PROLOGUE_1585.md §6-§7; Daniel's rulings N3-N10 (2026-12-08).
+docs/world/PROLOGUE_1585.md §6-§7; Daniel's rulings N3-N10 (2026-12-08).
 
 The English held the city until the vecinos paid about 107,000 ducats, part of it silver
 taken from the King's chest against each man's signature. In the game every house comes

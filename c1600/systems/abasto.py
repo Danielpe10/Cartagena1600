@@ -1,7 +1,7 @@
 """
 c1600/systems/abasto.py -- the obligado del abasto: the Cabildo auctions, for a term, the first right and the
-duty to supply the town with a staple, at no more than the price bid (docs/PLAN_FLEET_WATER_ABASTO_CENSOS.md §4;
-docs/ECONOMY_REVIEW_2026-12-09.md §8b; ruling E44: meat first, the machinery for any staple).
+duty to supply the town with a staple, at no more than the price bid (docs/core/PLAN_FLEET_WATER_ABASTO_CENSOS.md §4;
+docs/archive/ECONOMY_REVIEW_2026-12-09.md §8b; ruling E44: meat first, the machinery for any staple).
 
 One row of config.ABASTO_GOODS per staple. For each:
 - An auction is cried (the pregón) ABASTO_CRY_TURNS before the contract in force ends, or, with none, every

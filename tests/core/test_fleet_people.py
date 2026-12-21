@@ -1,4 +1,4 @@
-"""The fleet brings people (ruling E42, Daniel 2026-12-16; docs/PLAN_FLEET_WATER_ABASTO_CENSOS.md §2).
+"""The fleet brings people (ruling E42, Daniel 2026-12-16; docs/core/PLAN_FLEET_WATER_ABASTO_CENSOS.md §2).
 
 Before, the fleet was a flat 1.8 on everyone's demand for two turns, with no one behind it and no
 money to pay for it. Now FLEET_PEOPLE come ashore by class with a stake from abroad, buy as their
@@ -185,7 +185,7 @@ def test_the_fleets_stake_does_not_count_toward_promotion(monkeypatch):
     assert t.strata_fracs["middle"] == config.STRATA_MIDDLE_SHARE
 
 
-# ── QA 2026-12-16 (docs/reviews/2026-12-16_c16-qa_fleet-people.md) ──────────────────────────
+# ── QA 2026-12-16 (docs/archive/reviews/2026-12/2026-12-16_c16-qa_fleet-people.md) ──────────────────────────
 from c1600.systems import needs
 
 

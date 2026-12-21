@@ -150,7 +150,9 @@ def _tier(name):
 
 def _ready_to_build(monkeypatch, tier, stock):
     """A city that wants housing and has the fund for `tier` (the only tier the
-    Governor may build), with the five depot goods at `stock`."""
+    Governor may build), with the five depot goods at `stock`. The dwellings' wear (E72), which
+    draws from the depot after the build, is off: it has its own tests (test_building_demand.py)."""
+    monkeypatch.setattr(config, "HOUSING_WEAR_RATE", 0.0)
     e = SimEngine(seed=1700, verbose=False)
     monkeypatch.setattr(housing, "HOUSING_TIERS", [tier])
     e.town.population = e.town.housing_capacity          # pop ratio 1.0

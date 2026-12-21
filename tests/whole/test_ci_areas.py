@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""tools/ci_areas.py: which suites a change needs (docs/PARTITION_PLAN.md, phase 1d; ruling C17)."""
+"""tools/ci_areas.py: which suites a change needs (docs/project/PARTITION_PLAN.md, phase 1d; ruling C17)."""
 import os
 import re
 import sys
@@ -14,7 +14,7 @@ ALL = ["core", "agents", "view", "whole"]
 
 def test_a_core_change_runs_every_suite():
     assert ci_areas.suites_for(["c1600/systems/market.py"]) == ALL
-    assert ci_areas.suites_for(["c1600/orders/agent_actions.py", "docs/DECISIONS.md"]) == ALL
+    assert ci_areas.suites_for(["c1600/orders/agent_actions.py", "docs/project/DECISIONS.md"]) == ALL
     assert ci_areas.suites_for(["tests/core/test_abasto.py"]) == ALL
     assert ci_areas.suites_for(["tests/golden/rule_city.json"]) == ALL
 
@@ -22,13 +22,13 @@ def test_a_core_change_runs_every_suite():
 def test_an_agents_or_a_view_change_runs_its_suite_and_whole():
     assert ci_areas.suites_for(["c1600/brain/cerebro_cartagena.py", "studio/ontology.json"]) == ["agents", "whole"]
     assert ci_areas.suites_for(["tools/bake_off.py", "tests/agents/test_bake_off.py"]) == ["agents", "whole"]
-    assert ci_areas.suites_for(["static/vista3d/main.js", "docs/FX_PLAN.md"]) == ["view", "whole"]
+    assert ci_areas.suites_for(["static/vista3d/main.js", "docs/view/FX_PLAN.md"]) == ["view", "whole"]
     assert ci_areas.suites_for(["c1600/server/spectate.py", "studio/world.json"]) == ["view", "whole"]
     assert ci_areas.suites_for(["c1600/brain/house_memory.py", "c1600/map/city_map.py"]) == ["agents", "view", "whole"]
 
 
 def test_documents_alone_run_the_two_tests_that_read_the_layout_and_no_lint():
-    docs = ["docs/ECONOMY_JOURNAL.md", "CLAUDE.md", "crew/a_note.txt", ".claude/agents/c16-qa.md", "docs/shots/a/b.png"]
+    docs = ["docs/core/ECONOMY_JOURNAL.md", "CLAUDE.md", "crew/a_note.txt", ".claude/agents/c16-qa.md", "docs/shots/a/b.png"]
     assert ci_areas.suites_for(docs) == ["docs"]
     assert not ci_areas.needs_lint(docs)
     assert ci_areas.needs_lint(docs + ["static/spectate.html"])

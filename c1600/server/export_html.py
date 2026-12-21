@@ -1706,7 +1706,7 @@ body {{
     </div>
 
     <!-- ESCLAVOS: the old gauge was computed from unemployment, not from any mechanism; retired (F3).
-         Enslaved people enter the simulation with S5, docs/SOCIETY_FAITH_INQUISITION.md. -->
+         Enslaved people enter the simulation with S5, docs/core/SOCIETY_FAITH_INQUISITION.md. -->
     <div style="border:1px solid var(--border);background:var(--parchment2);padding:1.4rem 1.4rem 1.2rem">
       <div style="font-family:Cinzel,serif;font-size:0.75rem;letter-spacing:0.18em;text-transform:uppercase;color:var(--wood-light);margin-bottom:0.9rem;border-bottom:1px solid var(--border);padding-bottom:0.4rem">Esclavizados</div>
       <p style="font-size:0.75rem;color:var(--ink-light);font-style:italic;line-height:1.5">

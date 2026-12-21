@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """tools/review_rounds.py -- how many times each piece of work has been reviewed, and how each round ended.
 
-Reads the crew's notes in docs/reviews/ (the crew's guide in crew/, "The note") and counts the rounds on each topic: a first
+Reads the crew's notes in docs/archive/reviews/ (the crew's guide in crew/, "The note") and counts the rounds on each topic: a first
 review and every re-check of it.  A topic that reaches its third round is marked, because by then the approach
-is in question and not the patch (Daniel, 2026-12-15; docs/DECISIONS.md C15).
+is in question and not the patch (Daniel, 2026-12-15; docs/project/DECISIONS.md C15).
 
     python tools/review_rounds.py                # every topic with more than one round, the longest first
     python tools/review_rounds.py --all          # single reviews too
@@ -25,7 +25,8 @@ import argparse, os, re, sys
 from typing import Dict, List, Optional
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-NOTES = os.path.join(ROOT, "docs", "reviews")
+NOTES = os.path.join(ROOT, "docs", "archive", "reviews")    # the notes are in one folder a month: reviews/YYYY-MM/
+_MONTH = re.compile(r"^\d{4}-\d{2}$")
 FLAG_AT = 3                              # rounds on one topic at which the approach is in question (C15)
 
 _NAME = re.compile(r"^(\d{4}-\d{2}-\d{2})_([a-z0-9-]+?)_(.+)\.md$")
@@ -75,13 +76,20 @@ def read_note(folder: str, name: str) -> Optional[dict]:
             "minutes": int(took.group(1)) if took else None}
 
 
+def note_folders(folder: str = NOTES) -> List[str]:
+    """The folder itself and its month folders (YYYY-MM): where a note may be."""
+    months = sorted(d for d in os.listdir(folder) if _MONTH.match(d) and os.path.isdir(os.path.join(folder, d)))
+    return [folder] + [os.path.join(folder, d) for d in months]
+
+
 def rounds(folder: str = NOTES) -> List[dict]:
     """One entry per agent and topic, its notes in the order they were written."""
     by: Dict[tuple, List[dict]] = {}
-    for name in sorted(os.listdir(folder)):
-        note = read_note(folder, name)
-        if note:
-            by.setdefault((note["agent"], note["topic"]), []).append(note)
+    for where in note_folders(folder):
+        for name in sorted(os.listdir(where)):
+            note = read_note(where, name)
+            if note:
+                by.setdefault((note["agent"], note["topic"]), []).append(note)
     out = []
     for (agent, topic), notes in by.items():
         notes.sort(key=lambda n: (n["date"], n["named"], n["file"]))          # within a day, by the round the name states
@@ -108,17 +116,21 @@ def table(rows: List[dict]) -> str:
 
 
 def not_notes(folder: str = NOTES) -> List[str]:
-    """Markdown files under the folder that are not notes by name, so are not in the count."""
+    """Markdown files under the folder that are not notes by name, so are not in the count. Each is named from
+    the folder its notes would be in: the month folder, for the notes filed by month."""
     out = []
-    for d, _dirs, files in os.walk(folder):
-        for f in sorted(files):
-            if f.endswith(".md") and (d != folder or read_note(folder, f) is None):
-                out.append(os.path.relpath(os.path.join(d, f), folder).replace(os.sep, "/"))
+    for where in note_folders(folder):
+        for d, dirs, files in os.walk(where):
+            if d == folder:
+                dirs[:] = [x for x in dirs if not _MONTH.match(x)]      # a month folder is read in its own turn
+            for f in sorted(files):
+                if f.endswith(".md") and (d != where or read_note(where, f) is None):
+                    out.append(os.path.relpath(os.path.join(d, f), where).replace(os.sep, "/"))
     return sorted(out)
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    ap = argparse.ArgumentParser(description="Count the review rounds on each topic in docs/reviews/.")
+    ap = argparse.ArgumentParser(description="Count the review rounds on each topic in docs/archive/reviews/.")
     ap.add_argument("--all", action="store_true", help="topics reviewed once too")
     ap.add_argument("--topic", default=None, help="topics containing this text")
     ap.add_argument("--agent", default=None, help="one agent, by the name in its notes (c16-qa)")

@@ -1,5 +1,5 @@
 """What the stream and the run's record say of a house left with no building, and which world events reach the
-ticker (c16-tracer 2026-12-17, docs/reviews/2026-12-17_c16-tracer_censos-seized-building.md, F1 and F2)."""
+ticker (c16-tracer 2026-12-17, docs/archive/reviews/2026-12/2026-12-17_c16-tracer_censos-seized-building.md, F1 and F2)."""
 import os
 import sys
 

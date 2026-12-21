@@ -1,5 +1,5 @@
 """Licences to open a business (ruling E38): the order FOUND, its gates, the fee to the Real Caja,
-and the building as a work. docs/ECONOMY_REVIEW_2026-12-09.md §8; docs/ECONOMY_JOURNAL.md."""
+and the building as a work. docs/archive/ECONOMY_REVIEW_2026-12-09.md §8; docs/core/ECONOMY_JOURNAL.md."""
 import os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)

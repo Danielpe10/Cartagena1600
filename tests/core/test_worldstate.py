@@ -1,6 +1,6 @@
-"""Step 1 of docs/FOUNDATION_PLAN.md: a world can be saved and loaded, a run is the
+"""Step 1 of docs/project/FOUNDATION_PLAN.md: a world can be saved and loaded, a run is the
 same in any process and beside another world, and the city has not moved (the golden run).
-Several tests here exist because of the QA review of 2026-12-03 (docs/FOUNDATION_PLAN.md)."""
+Several tests here exist because of the QA review of 2026-12-03 (docs/project/FOUNDATION_PLAN.md)."""
 import hashlib, json, math, os, pickle, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, ROOT); sys.path.insert(0, os.path.join(ROOT, "tools"))

@@ -294,7 +294,7 @@ class Driver:
 
         out: List[dict] = []
         stages: Dict[str, int] = {}
-        busy: List[List[int]] = []          # the houses en obra whose work went forward this turn (docs/FX_PLAN.md stage 2)
+        busy: List[List[int]] = []          # the houses en obra whose work went forward this turn (docs/view/FX_PLAN.md stage 2)
         works_book = getattr(getattr(self.sim, "obras", None), "works", None) or []
         self._left[int(turn)] = {int(w["id"]): int(w.get("turns_left") or 0) for w in works_book if "id" in w}
         before = [t for t in self._left if t < int(turn)]

@@ -1,4 +1,4 @@
-// Measure the 3D view's frame time on this machine's graphics chip (docs/VISTA_3D_PLAN.md, section 13).
+// Measure the 3D view's frame time on this machine's graphics chip (docs/view/VISTA_3D_PLAN.md, section 13).
 //
 //     node tools/qa/fps3d.mjs [http://127.0.0.1:5000] [set] [out_dir]
 //

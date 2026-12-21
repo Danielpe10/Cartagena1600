@@ -1,5 +1,5 @@
 """Steady demand for building materials (rulings E72-E74, 2026-12-21;
-docs/reviews/2026-12-21_c16-tracer_building-demand.md): the town's dwellings wear and are mended
+docs/archive/reviews/2026-12/2026-12-21_c16-tracer_building-demand.md): the town's dwellings wear and are mended
 from the royal depot; the well-off build and mend the town's shops; the wall is a longer line, and the
 Crown mends its standing stretches."""
 import os
@@ -71,6 +71,39 @@ def test_switched_off_nothing_wears(world, monkeypatch):
     assert all(world.town.endowment[g] == 1_000.0 for g in BILL.materials)
 
 
+def test_a_depot_short_of_one_material_mends_only_what_that_material_allows(world):
+    timber = [g for g in BILL.materials if BILL.materials[g] > 0][0]
+    depot = {g: 1_000.0 for g in BILL.materials}
+    want = BILL.materials[timber] * 10_000 / BILL.capacity_units * config.HOUSING_WEAR_RATE
+    depot[timber] = want / 2                                   # half of one material
+    _wear(world, depot)
+    for g, q in BILL.materials.items():
+        if q > 0:                                              # half of every material drawn (QA F5)
+            assert 1_000.0 - world.town.endowment[g] == pytest.approx(q * 10_000 / BILL.capacity_units * config.HOUSING_WEAR_RATE / 2) or g == timber
+    assert world.town.housing_capacity == 10_000 - int(10_000 * config.HOUSING_WEAR_RATE / 2)
+
+
+def test_a_fraction_of_a_place_lost_is_carried_to_the_next_turn(world):
+    g = world.governor
+    g.built_structures, g._ruin_owed = [], 0.0
+    world.town.housing_capacity, world.town.endowment = 50, {}
+    g._housing_wear(world.town, [])                            # half a place owed
+    assert world.town.housing_capacity == 50
+    g._housing_wear(world.town, [])
+    assert world.town.housing_capacity == 49
+
+
+def test_past_the_towns_own_houses_the_governors_buildings_are_lost(world):
+    g, tier = world.governor, HOUSING_TIERS[0]
+    world.town.housing_capacity = 1_000
+    g.built_structures = [{"tier": tier.name, "capacity": 1_000.0, "maintenance": 10.0}]   # all of it the Governor's
+    g._ruin_owed, world.town.endowment = 0.0, {}
+    g._housing_wear(world.town, [])
+    lost = int(1_000 * config.HOUSING_WEAR_RATE)
+    assert g.built_structures[0]["capacity"] == pytest.approx(1_000.0 - lost)
+    assert g.built_structures[0]["maintenance"] == pytest.approx(10.0 * (1_000.0 - lost) / 1_000.0)
+
+
 # ── E73: the shops ──────────────────────────────────────────────────────────
 
 def _offers(e, qty=50.0, ask=3.0):
@@ -131,6 +164,60 @@ def test_switched_off_the_shops_do_nothing(world, monkeypatch):
     assert "tiendas" not in tl
 
 
+def _one_shop(e, offers, purse=5_000.0):
+    bk = e.tiendas
+    bk.shops, bk.owed, bk.store, bk.building = 0, 0.0, {}, 0
+    e.town.population = 1_000
+    e.market.unsold = offers
+    e.town.strata_gold["high"] = purse
+    tl = {"trades": [], "events": []}
+    tiendas.step(e, e.turn, tl)
+    return bk, tl
+
+
+def test_a_shop_buys_no_more_than_the_seller_holds_and_the_offer_shrinks(world):
+    seller = world.agents[0]
+    offers = _offers(world, qty=50.0)
+    g = offers[0].resource
+    seller.inventory[g] = 0.4                                  # it says 50, it holds 0.4
+    bk, tl = _one_shop(world, offers)
+    assert sum(t["qty"] for t in tl["trades"] if t["resource"] == g) <= 0.4 + 1e-9
+    for o in offers[1:]:
+        bought = sum(t["qty"] for t in tl["trades"] if t["resource"] == o.resource)
+        assert bought > 0 and o.quantity == pytest.approx(50.0 - bought)
+
+
+def test_a_shop_pays_no_house_that_has_failed(world):
+    seller = world.agents[0]
+    seller.bankrupt = True
+    gold = seller.gold
+    bk, tl = _one_shop(world, _offers(world))
+    assert tl["trades"] == [] and seller.gold == gold and bk.shops == 0
+
+
+def test_the_purse_share_holds_materials_and_builders_together(world):
+    purse = 1_000.0
+    bk, tl = _one_shop(world, _offers(world, ask=1.0), purse=purse)
+    out = purse - world.town.strata_gold["high"]
+    assert 0 < out <= purse * config.TIENDAS_PURSE_SHARE + 1e-9
+
+
+def test_no_shop_stands_with_its_builders_unpaid(world):
+    bk = world.tiendas
+    bk.shops, bk.owed, bk.building = 0, 0.0, 1
+    bk.store = {g: 10.0 for g in config.TIENDAS_BILL}            # the materials are in
+    world.town.population = config.TIENDAS_PEOPLE_PER_SHOP        # one shop wanted
+    world.market.unsold = []
+    world.town.strata_gold["high"] = -500.0
+    tiendas.step(world, world.turn, {"trades": [], "events": []})
+    assert bk.shops == 0 and bk.building == 1 and world.town.strata_gold["high"] == -500.0
+
+
+def test_a_town_without_a_high_purse_builds_nothing_and_does_not_fail(world):
+    world.town.strata_gold.pop("high")
+    tiendas.step(world, world.turn, {"trades": [], "events": []})
+
+
 # ── E74: the wall ───────────────────────────────────────────────────────────
 
 def test_a_stretch_takes_brick_and_timber_with_its_stone(world):
@@ -142,6 +229,7 @@ def test_the_crown_mends_a_stretch_that_has_stood_long_enough_and_it_stays_stand
     e, m = world, world.muralla
     s = m.stretches[0]
     s["state"], s["built"], s["mode"] = "built", e.turn - config.MURALLA_REPAIR_EVERY, "administracion"
+    e.governor.treasury = 100_000.0
     tl = {"events": []}
     m._repairs(e, e.turn, tl["events"])
     assert len(m.repairs) == 1 and m.repairs[0]["n"] == s["n"]
@@ -162,6 +250,50 @@ def test_a_young_stretch_wants_no_repair(world):
     s["state"], s["built"] = "built", world.turn - 1
     m._repairs(world, world.turn, [])
     assert m.repairs == []
+
+
+def _due(e, n):
+    m = e.muralla
+    for i, s in enumerate(m.stretches[:n]):
+        s["state"], s["built"], s["mode"] = "built", e.turn - config.MURALLA_REPAIR_EVERY - i, "administracion"
+    e.governor.treasury = 100_000.0
+    return m
+
+
+def test_no_more_than_a_few_repairs_at_once_the_most_overdue_first(world):
+    m = _due(world, 10)
+    m._repairs(world, world.turn, [])
+    assert len(m.repairs) == config.MURALLA_REPAIR_MAX_OPEN
+    assert {r["n"] for r in m.repairs} == {s["n"] for s in m.stretches[10 - config.MURALLA_REPAIR_MAX_OPEN:10]}
+
+
+def test_no_repair_is_opened_on_a_treasury_at_its_floor(world):
+    m = _due(world, 3)
+    world.governor.treasury = float(config.MURALLA_TREASURY_FLOOR)
+    m._repairs(world, world.turn, [])
+    assert m.repairs == []
+
+
+def test_a_stalled_repair_is_dropped_and_waits_before_it_is_cried_again(world):
+    m = _due(world, 1)
+    m._repairs(world, world.turn, [])
+    r = m.repairs[0]
+    world.obras._abandon(r["_work"], [], "stalled")
+    ev = []
+    m._repairs(world, world.turn + 1, ev)
+    assert m.repairs == [] and any(x["name"] == "MURALLA_REPAIR_STALLED" for x in ev)
+    m._repairs(world, world.turn + 2, [])
+    assert m.repairs == []                                     # not at once
+    m._repairs(world, world.turn + 1 + config.MURALLA_REPAIR_RETRY, [])
+    assert len(m.repairs) == 1
+
+
+def test_a_wall_saved_before_the_repairs_takes_them_up(world):
+    m = _due(world, 1)
+    del m.__dict__["repairs"]
+    assert m.snapshot()["repairing"] == 0
+    m._repairs(world, world.turn, [])
+    assert len(m.repairs) == 1
 
 
 # ── the whole ───────────────────────────────────────────────────────────────

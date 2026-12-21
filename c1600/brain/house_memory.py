@@ -3,7 +3,7 @@
 c1600/brain/house_memory.py -- what a model-driven house remembers
 ========================================================
 One HouseMemory per cast house.  It is organised as tabs, each with an owner
-and a size cap (docs/AGENT_SYSTEM_DESIGN.md, section 15):
+and a size cap (docs/agents/AGENT_SYSTEM_DESIGN.md, section 15):
 
   FACT tabs, written only from the turn log -- the agent cannot edit them:
     Record    career facts: peak worth, best and worst turn, how it has played
@@ -91,7 +91,7 @@ class HouseMemory:
     def record_order(self, turn: int, action: str, applied: bool, result: str,
                      gate: str = "", lack: Optional[dict] = None, standing: bool = False) -> None:
         """One order as the gates answered it.  `gate` is the gate that refused it and `lack` what that gate found
-        wanting, typed (agent_actions sets it; docs/AGENT_MEMORY_DESIGN.md, 5.2).  `standing`: the brain cast it
+        wanting, typed (agent_actions sets it; docs/agents/AGENT_MEMORY_DESIGN.md, 5.2).  `standing`: the brain cast it
         for the house with no decision asked (its vote of the last election, standing). It is shown on the page, and
         it is not the house's last order: the check-in, the rival's move and the outcome are counted from the order
         the house itself last gave."""
@@ -109,7 +109,7 @@ class HouseMemory:
         return next((o for o in reversed(self.orders) if not o.get("standing")), None)
 
     def orders_tab(self, turn: int) -> List[str]:
-        """The house's recent orders, one line for each kind of order (docs/AGENT_MEMORY_DESIGN.md, 5.3): what was
+        """The house's recent orders, one line for each kind of order (docs/agents/AGENT_MEMORY_DESIGN.md, 5.3): what was
         asked each time, whether the gates passed it, a refusal's reason whole, and for what passed how the books
         moved over the turns it has stood.  Five separate lines held less than two decisions, cut the reason short
         and put the next turn's figures under whichever order came last."""
@@ -346,7 +346,7 @@ class HouseMemory:
         self.plans_made += 1
         return "new"
 
-    # ---- lessons checked against the books (docs/AGENTS_AND_WORLD.md, A3) --------------------
+    # ---- lessons checked against the books (docs/agents/AGENTS_AND_WORLD.md, A3) --------------------
     # A lesson carries a test tag, [WHEN=<situation> DO=<move>], from these two small vocabularies.
     # The books then count: in that situation, how often did worth rise over the next turns when
     # the house made that move, and how often when it did something else.
@@ -567,7 +567,7 @@ class HouseMemory:
             out.append("Your price is {:+.0f}% against your cheapest rival ({:.1f}).".format(gap, last["rival"]))
         at = self.price_bound()
         if at:
-            # A blocker, stated as a fact (docs/AGENT_MEMORY_DESIGN.md, 5.2): first in the list, so the cut to nine keeps it.
+            # A blocker, stated as a fact (docs/agents/AGENT_MEMORY_DESIGN.md, 5.2): first in the list, so the cut to nine keeps it.
             out.insert(0, "Your price of {} is at the {} the plaza allows ({:.1f}): it cannot be {} further.".format(
                 at[2], "lowest" if at[0] == "floor" else "highest", at[1], "cut" if at[0] == "floor" else "raised"))
         return out[:9]
