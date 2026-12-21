@@ -103,3 +103,20 @@ Fixes 4 and 5 are small.
 - **The builder's line-up pictures hide two figures.** A palm and a lamp post stand in front of the townsman and the liberto in every frame of `logs/people/v2` and `v2b`. My `1_buff_front.png` and `3_carry_*` show them clear.
 - **Merchant against governor.** Merchant and governor are told apart at the default view by hat and plume (`default_zoom.png`, first figure). Their breeches (`#1f2a44` against `#1f2f5f`, 1.11:1) are the same at any distance, which is acceptable.
 - **No other faults close up:** nothing floats, the hats sit, and the cloak and the long coat move well while walking.
+
+## Re-check, 2026-12-21: commit `e843194`
+*I read the diff and confirmed that the server on port 5001 serves this `main.js` byte for byte. I glanced at the builder's `logs/people/v3` and `v3b`, but judged from my own pictures, retaken with the same scripts into `logs/qa_people/shots2/`; the summary sheet is `logs/qa_people/recheck_sheet.png`.*
+
+**VERDICT: SHIP.** All five fixes hold. Two observations remain.
+
+| Fix | Result |
+|---|---|
+| 1. Legs under skirts | **PASS.** The probe now counts 0 parts without a colour on every one of the 17 looks (it was 4 each on `fraile`, `mujer_ocre`, `mujer_salvia` and `nina`). In `shots2/4_walk_front.png` the friar's swinging leg is habit grey, and the women's legs are their skirt colours. The fallback `L.legs \|\| L.skirt \|\| L.body` is on line 1901 only. The shin line still reads `L.hose \|\| L.legs`; the data now covers it, so this is not a fault today. |
+| 2. Water carrier | **PASS.** The jar (0.16 h) hangs at the hip beside the thigh, and no arm is raised (`shots2/3_carry_front.png`, `3_carry_34.png`). He reads as a man carrying a jar, as in the concept. The hand sits inside the jar's top, which reads as holding it by the neck. |
+| 3. Craftsman and townsman | **PASS.** From behind, the craftsman's tan-orange back against the townsman's buff is 2.27:1, and the two are plainly different figures close up and at stream distance (`recheck_sheet.png`, top left and bottom left). The townsman's cap against the craftsman's body (1.49:1) does not matter: they are different parts, and what tells the two men apart is torso against torso, plus cap against bare head. From the front the apron `#7e5530` shows as a darker panel on the body (1.42:1) between cream sleeves (3.97:1). |
+| 4. Pike | **PASS.** The butt meets the ground level with the feet (`shots2/3_carry_front.png`). |
+| 5. Tray | **PASS.** The tray is wide and light, with three wares, and rests on the hands. It reads as a tray from the front and the three-quarter view, no longer as a pouch. |
+
+**Observations (no fix needed to ship):**
+- **A ginger craftsman's head merges with his back.** The craftsman's hair `#a0602c` (one of his three hair colours, by hash) against his new body `#9c6b3f` is 1.09:1. From behind, his head and back are one colour (`recheck_sheet.png`, top left, rightmost figure). He still reads as a figure. `hair_range [2,3]` would avoid it.
+- **Still open from the first review:** the 23 merchant heads still look alike, and the house "El Contrabandista" walks in merchant dress.
