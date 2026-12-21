@@ -29,6 +29,6 @@ The domain modules the engine calls each turn. The rules that hold here are in `
 | `residencia.py` | The Crown's audit of the Governor. Keeps a `DEFAULTS` table of its own |
 | `retornos.py` | The fleet's return cargo: in port, its merchants buy export goods for the run home, paid from abroad (E70; `RETORNO_ON`) |
 | `tiendas.py` | Shops: the well-off build them to rent as the town grows (E73; `TIENDAS_ON`) |
-| `town.py` | Population, strata, demand, happiness, the labour pool, housing and slums. Holds the **slum sickness**'s state: `disease_outbreak_turns`, and `disease_penalty`, which takes `DISEASE_WORKER_PENALTY` (0.15) of the labour pool while an outbreak runs. The outbreak is drawn in the engine (step 10a-bis), only above `SLUM_THRESHOLD_MED` (0.20) of the town in slums, for `DISEASE_DURATION_MIN` to `_MAX` turns. It kills no one: it takes hands away for a while |
+| `town.py` | Population, strata, demand, happiness, the labour pool, housing and slums. Holds the **slum sickness**'s state: `disease_outbreak_turns`, and `disease_penalty`, which takes `DISEASE_WORKER_PENALTY` (0.15) of the labour pool while an outbreak runs. The outbreak is drawn in the engine (step 10a-bis, `SimEngine._slums_and_sickness`), only above `SLUM_THRESHOLD_MED` (0.20) of the town in slums, for `DISEASE_DURATION_MIN` to `_MAX` turns. It kills no one: it takes hands away for a while |
 | `trade_policy.py` | Two dataclasses for the player's say over the outer policy levers (the Crown's) |
 | `world.py` | The other cities: trade routes, external prices, arbitrage |
