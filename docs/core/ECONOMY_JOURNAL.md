@@ -1508,10 +1508,10 @@ On 24 seeds at the 1586 start (1700, 42, 7, 11, 99, 123, 1-6, 8-10, 12-20; `main
 
 **What casabe does** (seeds 1700 and 99, 1586 start, turns 51-200, `logs/_cb2.py` with `START_1586_THIRDS` on; the first version of this entry gave the 1600 start's figures under the 1586 label, QA finding 1):
 
-- The maker buys about 75 yuca a turn from the farm and bakes about 37 casabe (67 and 33 on seed 99).
-- The households buy about 73 casabe a turn from the maker, the holders' tribute and the Crown's reserve together, and 13 from the towns (70 and 15 on seed 99).
-- Casabe sells under its base, 2.0 to 4.9 against 6.0, so the poor's mix leans to it (`NEEDS_SPLIT_POWER`). The yuca farm never grows past its first 7 fields (8 by the end on seed 99).
-- **The first 50 turns are tight:** the 1586 start opens in the ashes. On seed 1700 the maker falls to 79 pesos at turn 47; on seed 99 the farm falls to 23 at turn 50. Both recover: on seed 1700 the farm ends at 9,139 and the maker at 4,116; on seed 99, 6,935 and 6,202.
+- The maker buys about 75 yuca a turn from the farm and bakes and sells about 62 casabe (67 and 56 on seed 99): its works' productivity makes more than the recipe's one in two. (Round 1's figures halved this, dividing the yuca by the recipe; QA round 2 counted the casabe; `logs/_cb3.py`.)
+- The towns sell about 13 casabe a turn (15 on seed 99).
+- Casabe's price runs 2.02 to 6.00 over the turns measured (2.46 to 6.80 on seed 99), mostly under its base of 6.0, so the poor's mix leans to it (`NEEDS_SPLIT_POWER`). The yuca farm stays at its first 7 fields (8 by the end on seed 99).
+- **The first 50 turns are tight:** the 1586 start opens in the ashes. On seed 1700 the maker falls to 50 pesos at turn 47; on seed 99 the farm falls to 17 at turn 52 and the maker to 59 at turn 55. Both recover: on seed 1700 the farm ends at 9,139 and the maker at 4,116; on seed 99, 6,935 and 6,202.
 - The households buy about 560 maize a turn on seed 1700: 322 from the towns, 237 from the milpa, the holders and the reserve.
 
 **Tests.**
@@ -1538,7 +1538,7 @@ On 24 seeds at the 1586 start (1700, 42, 7, 11, 99, 123, 1-6, 8-10, 12-20; `main
 **Review.** `docs/archive/reviews/2026-12/2026-12-21_c16-qa_staples-casabe.md`, round 1 AMBER: the money balanced on 14 runs (frontier, default, ciudad, both starts, the later eras), a save and load matched, and no test change hid a regression. Each finding and what was done:
 
 - **1, the casabe figures under the wrong start:** measured again at the 1586 start (above).
-- **2, the council's poor's table:** it was the old demand table's poor row, which named wheat bread, flour and grain and not maize; a councillor with no stake agreed to the bakery's flour cap 8 to 0 in one run. Daniel: "The needs' poor mix". It is now every good with a share in the poor's needs (`agent_actions._poor_table`).
+- **2, the council's poor's table:** it was the old demand table's poor row, which named wheat bread, flour and grain and not maize. Daniel: "The needs' poor mix". It is now every good with a share in the poor's needs (`agent_actions._poor_table`). (Round 1 tied the bakery's flour cap, carried 8 to 0 on seed 42, to this table; round 2 found the councillors voted it by the mover's record and name, which the table does not touch. See round 2.)
 - **3, `POLITICS_DESIGN.md`:** brought up to date.
 - **4, the election test's reason:** it was a marriage between Cañaveral de Ríos and Rancho del Norte at turn 4, not casabe money.
 - **5, untested claims:** tests for the alcabala, for staying in the city, and for each good priced from its own market.
@@ -1548,13 +1548,24 @@ On 24 seeds at the 1586 start (1700, 42, 7, 11, 99, 123, 1-6, 8-10, 12-20; `main
 - **9, low:** the maker prices as a mill selling to a works, and once sold a casabe at the 15.0 ceiling against a 6.36 quote. Left open.
 - **10, low:** the scorecard's staples line does not read maize or casabe; the change was reverted.
 
-None of these fixes moved the scorecards' figures: the 1586 six-seed, default and 24-seed runs came out the same. The frontier aldea, six seeds, 100 turns (`--scenario frontier --start 1600 --turns 100`), against `main` at 930af3a: failures 0.67 against 0.50 (one house on four seeds against three), contentment 0.556 against 0.558, the town 918 against 894. Before the fix QA measured 4.5 failures a seed against 3.0, on its own settings.
+Round 2, AMBER (`2026-12-21_c16-qa_staples-casabe-r2.md`): the fixes did what was ruled, the runs repeated exactly and the money balanced. What it found, and what was done:
 
-**Decision.** Daniel's, in session: "Two new small houses"; "A third of the starch"; "Yes, part in casabe"; after QA, "The needs' poor mix" and "Maize only where none is made".
+- **1, the flour cap:** still carried 8 to 0 on seed 42, by the mover's record and name. Daniel, 2026-12-22: "Refuse it". The council's gate refuses a cap on grain or flour under what Sevilla's fleet lands it at (`agent_actions`, the TASA gate; `trigo.usual_price`).
+- **2, the casabe figures:** the maker's output was halved; measured again (above).
+- **3, rum and cigars:** the poor's table read the needs' row as written and left out rum and cigars where they exist. Daniel: "What the poor buy in that world". It is now the mix the needs give in that world (`_poor_table(sim)`).
+- **4, three behaviours no test caught:** the refresh of absent staples each turn, the towns as bringers of casabe, and the tribute stake at the brake's mover. Each now has a test that fails when its line is taken out.
+- **5, the frontier's mix:** casabe's share went to all the poor's other foods. Daniel: "To maize alone" (`STAPLES_ONLY_WHERE_MADE` is now `{staple: instead}`).
+- **6, the rulings index:** brought up to date.
+
+After round 2 the 1586 six-seed, default and 24-seed figures are again unchanged, and the frontier aldea (six seeds, 100 turns) now matches `main` exactly: failures 0.50, contentment 0.558, the town 894. Its poor eat what they ate before casabe.
+
+None of the round-1 fixes moved the scorecards' figures: the 1586 six-seed, default and 24-seed runs came out the same. The frontier aldea, six seeds, 100 turns (`--scenario frontier --start 1600 --turns 100`), against `main` at 930af3a: failures 0.67 against 0.50 (one house on four seeds against three), contentment 0.556 against 0.558, the town 918 against 894. Before the fix QA measured 4.5 failures a seed against 3.0, on its own settings.
+
+**Decision.** Daniel's, in session: "Two new small houses"; "A third of the starch"; "Yes, part in casabe"; after QA, "The needs' poor mix" and "Maize only where none is made"; after round 2 (2026-12-22), "Refuse it" (wheat caps under the landed price), "What the poor buy in that world" and "To maize alone".
 
 **Open.**
 
 - **The maker's pricing** (QA finding 9): it prices as a mill selling to a works, and once sold at the ceiling.
-- **Casabe is under its base price** and the yuca farm never grows: the towns' casabe and the maker's 30 a turn cover the ask. Whether the towns should bring less is a measure to take, not taken.
+- **Casabe is mostly under its base price** and the yuca farm never grows: the towns' casabe and the maker's 60 a turn cover the ask. Whether the towns should bring less is a measure to take, not taken.
 - **The grain glut on the default roster** (S2) is unchanged.
 - **S4:** the words, the art, the brain's lines, the player's archetypes, the 1586 stores, and casabe as the ships' provision.
