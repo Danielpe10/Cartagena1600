@@ -44,7 +44,7 @@
    "log.depot.chars": 440,
    "log.events.abs": 13062.7,
    "log.events.leaves": 2642,
-   "log.events.chars": 122142,
+   "log.events.chars": 122582,
    "log.exports_by_good.abs": 1561.8024,
    "log.exports_by_good.leaves": 118,
    "log.exports_by_good.chars": 1032,
@@ -163,7 +163,7 @@
    "log.depot.chars": 440,
    "log.events.abs": 12318.09,
    "log.events.leaves": 2889,
-   "log.events.chars": 134142,
+   "log.events.chars": 134582,
    "log.exports_by_good.abs": 1409.5503,
    "log.exports_by_good.leaves": 109,
    "log.exports_by_good.chars": 908,
@@ -284,7 +284,7 @@
    "log.depot.chars": 330,
    "log.events.abs": 9745.27,
    "log.events.leaves": 1813,
-   "log.events.chars": 88943,
+   "log.events.chars": 89295,
    "log.exports_by_good.abs": 1042.525,
    "log.exports_by_good.leaves": 72,
    "log.exports_by_good.chars": 640,
@@ -429,6 +429,7 @@
   "E80 S1 and S2 after QA round 1: the standing order sized to what sells (5 flour a turn, not 20); only the fleet's wheat sells to the works in the wholesale stage",
   "E80 S3, casabe: a yuca farm and a casabe-maker join the roster (59 houses), casabe a third of the poor's starch, part of the towns' tribute and surplus in casabe, the Cabildo's brake on casabe",
   "E80 S3 merged with main's #169 (A31 candidacy): the scripted run's council and relations move as on main; the rule run as S3",
-  "Holy Week halts work, not eating (E81): food is bought in full in Holy Week; Sevilla's grain order 25 -> 18 (E80, the river not built)"
+  "Holy Week halts work, not eating (E81): food is bought in full in Holy Week; Sevilla's grain order 25 -> 18 (E80, the river not built)",
+  "Holy Week's event text says food still sells (E81, QA F3): the log's event characters only"
  ]
 }

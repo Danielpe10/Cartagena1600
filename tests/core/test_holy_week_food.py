@@ -42,24 +42,30 @@ def test_the_needs_ask_full_basic_food_and_cut_the_rest():
     e.run_turn()
     usual = needs.asked(e.town, None)
     holy = needs.asked(e.town, None, 0.3, food_mult=1.0)
+    assert tuple(config.EVENT_FOOD_NEEDS) == ("basic_food",)          # Daniel: basic food, not the rest (QA F4)
     for c in usual:
         assert holy[c]["basic_food"] == pytest.approx(usual[c]["basic_food"])
         for n in usual[c]:
-            if n not in config.EVENT_FOOD_NEEDS and n != "water" and usual[c][n] > 0:
+            if n not in ("basic_food", "water") and usual[c][n] > 0:
                 assert holy[c][n] < usual[c][n]                  # the rest is still cut
     assert needs.asked(e.town, None, 0.3) == needs.asked(e.town, None, 0.3, food_mult=None)   # no food_mult: as before
 
 
 def test_in_a_run_holy_week_is_not_counted_as_hunger():
     e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
-    met = {}
+    met, pool, other = {}, {}, {}
     for t in range(1, 11):
         tl = e.run_turn()
         met[t] = tl["town"]["needs_met"]["poor"]["basic_food"]
+        pool[t] = tl["town"]["labour_pool"]
+        other[t] = sum(v for n, v in e.town.needs_asked["poor"].items() if n not in ("basic_food", "water"))
         assert abs(tl["flows"]["unexplained"]) < 1e-6
     holy = [t for t in met if events.season_of(t) == config.CALENDAR_HOLY_WEEK_SEASON]
     assert holy == [2, 6, 10]
     assert min(met[t] for t in holy[1:]) > 0.8                     # about 0.3 before (turn 2 is the market's first days)
+    for t in holy[1:]:                                             # but the week still halts work and the rest of trade (QA F4)
+        assert pool[t] < 0.6 * pool[t - 1]
+        assert other[t] < 0.5 * other[t - 1]
 
 
 def test_the_old_rule_returns_with_the_number(monkeypatch):

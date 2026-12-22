@@ -238,8 +238,8 @@ _EV_EVENTS:  List[WorldEvent] = [e for _, e in EVENT_TABLE]
 HOLY_WEEK = WorldEvent(
     name="Holy Week",
     description=(
-        "Semana Santa processions halt commerce — "
-        "little is bought or made this week."
+        "Semana Santa processions halt work and trade — "
+        "people still buy their food, but little else is bought or made this week."
     ),
     demand_mult=0.3,
     labour_mult=0.4,
@@ -317,7 +317,7 @@ def calendar_outlook(turn: int) -> List[str]:
     def when(configured):
         n = (_season(configured) - season_of(turn)) % year              # 0 = it was this turn
         return "was this turn" if n == 0 else "next turn" if n == 1 else "in {} turns".format(n)
-    return ["Calendar:         season {} of {}. Holy Week {} (trade nearly stops); the fleet, "
+    return ["Calendar:         season {} of {}. Holy Week {} (work and trade stop, food still sells); the fleet, "
             "two years in three, {} (about {:,} people ashore while it stays: more buyers, dearer rents; "
             "they sail with it).".format(
                 season_of(turn), year, when(_cfg.CALENDAR_HOLY_WEEK_SEASON), when(_cfg.CALENDAR_FLEET_SEASON),

@@ -69,7 +69,7 @@ Each step is one branch, measured with the scorecard on six seeds (and QA's 24 w
 ## 7. Daniel's answers to the questions left (2026-12-21, in session)
 
 1. **When the wheat comes:** "A standing order each fleet". Each fleet from Sevilla brings a set amount of flour and grain, sized to the town, whatever was short (not the builder's reading, an order when the town ran short). What sizes the order, and whether it follows the middle's and the high's numbers, is the builder's first guess, measured in S2.
-2. **Upriver:** "Later, after Sevilla". S2 builds Sevilla's fleet alone; the river (flour by Mompox) is its own step once the fleet's gaps are measured. **Measured 2026-12-22** (seeds 1700, 42, 99, 1586 start, 200 turns): the store never ran out, even through 28 turns between fleets; grain piled up instead (450 to 1,030 on average, up to 3,200). Daniel: "Skip it, trim the grain": no river, and the order 25 to 18 grain a turn (journal, 2026-12-22).
+2. **Upriver:** "Later, after Sevilla". S2 builds Sevilla's fleet alone; the river (flour by Mompox) is its own step once the fleet's gaps are measured. **Measured 2026-12-22** (seeds 1700, 42, 99, 1586 start, 200 turns): grain and flour were never out of the fleet's store together, even through 28 turns between fleets (grain alone ran out on 0, 10 and 33 of 180 turns, and the mill had flour); grain piled up instead (362 to 1,337 on average, up to 3,213). Daniel: "Skip it, trim the grain": no river, and the order 25 to 18 grain a turn (journal, 2026-12-22).
 3. **The Cabildo's brake (A27):** "Casabe". It follows the poor's loaf to casabe at S3; wheat bread is left to its price.
 4. **Fish and meat** stay in every class's basic food as they are (the builder's reading; not asked).
 

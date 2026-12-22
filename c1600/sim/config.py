@@ -283,8 +283,9 @@ LAND_MAX_FIELDS_BY_GOOD: dict = {"maize": 88}
 # against their usual number. Sold to the households first. The amounts are the builder's first guess.
 SEA_WHEAT_ON:        bool  = True
 SEA_WHEAT_PER_TURN:  dict  = {"grain": 18, "flour": 5}   # sized to what sold: flour landed in 2026-12-21 runs mostly spoiled (QA), the mill makes it cheaper from grain;
-# grain 25 until 2026-12-22 piled up in store (about 450 to 1,030 on average, up to 3,200) and spoiled: Daniel, "Skip it, trim
-# the grain" (the river not built, as no gap showed). At 18 the store holds 200 to 300 and runs out on 22 to 46 of 180 turns
+# grain 25 until 2026-12-22 piled up in store (362 to 1,337 on average, up to 3,213, three seeds) and spoiled: Daniel, "Skip it,
+# trim the grain" (the river not built: grain and flour were never out together). At 18, with Holy Week eating (E81), the
+# grain store holds 200 to 300 and runs out on 22 to 46 of 180 turns
 SEA_WHEAT_TURNS:     int   = 6       # about the gap between fleets: one a year (4 turns) in two of three years
 SEA_WHEAT_MIN_LOT:   float = 0.01    # less than this in store is not offered
 # What no farm here grows while SEA_WHEAT_ON (E80, S4): a house's FOUND and the player's BUILD refuse a farm
