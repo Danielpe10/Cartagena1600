@@ -20,6 +20,8 @@ import copy
 import os
 from typing import Any, Dict, List, Optional
 
+from c1600.sim import config
+
 GAME = """HOW THE GAME IS PLAYED
 - Your house is judged by four ledgers and by what its head wants. Caudal: worth, cash in full and stock at half (unsold goods are not riches). Mando: a Cabildo seat held, an election won, a motion carried, a petition or licence granted, the Governor's favour; it is won at elections: stand, and vote for yourself. Honra: a marriage, a guild floor kept, a gift, a debt paid, a vote given; lost by a broken floor, contraband found, an office lost. Sombra: what is done unseen. A ruined house is remembered for nothing; a rival's loss is not, by itself, your gain.
 - Money is made along the chain from field to mill to shop: each stage buys its input, pays its hands and sells its output in the plaza. A unit that sells above what it costs is profit; a positive margin that SELLS OUT means hire and make more.
@@ -150,6 +152,11 @@ def page(sp: dict, tl: dict, memory: Any, items: List[dict], turn: int) -> str:
     if affairs:
         L.append("")
         L += affairs
+    forms = _forms(sp)
+    if forms:
+        L.append("")
+        L.append("ORDERS OPEN TO YOU (the form, then its limits; the rules tool says the rest):")
+        L += forms
     L.append("")
     L.append("AGENDA (why you are asked now, and what is owed this turn):")
     L += ["- " + it["line"] for it in items] or ["- (nothing owed: a check-in)"]
@@ -171,6 +178,19 @@ def _fabric(sp: dict) -> List[str]:
             out += [r.rstrip() for r in help_[i:] if r.startswith("    ")][:1 + 12]
             break
     out += ["Fabric:     " + l.strip()[len("Buildings: "):] for l in help_ if l.strip().startswith("Buildings: ")][:1]
+    return out
+
+
+def _forms(sp: dict) -> List[str]:
+    """The house's own orders as the single pass's help gives them, each with its limits today, one line each. In the
+    L3 play (2026-12-22) the rules tool was called 113 times in 58 decisions, mostly for HIRE, PRICE, REPAIR, REBUILD
+    and STOCK: a look spent on what the single pass's page says in a line."""
+    cap = int(config.LOOP_FORM_CHARS)
+    out = []
+    for l in sp.get("_orders_help") or []:
+        t = " -- ".join(x.strip() for x in l.strip().split("  ") if x.strip())     # the help's padding out
+        if t.startswith('{"verb"'):
+            out.append("  " + (t if len(t) <= cap else t[:cap - 3].rstrip() + "..."))
     return out
 
 
