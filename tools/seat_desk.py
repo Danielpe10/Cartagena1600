@@ -25,7 +25,7 @@ At the prompt, each turn:
     loan <house> <pesos> <rate%> <turns>      borrow: the same with "borrow"
     marry <house> <dowry> [mine]  offers a marriage; "mine" = your son, their daughter
     spy <house>   gift <house> <pesos>   accept <id>   reject <id>
-    price <good> <+N|-N>   hire <n>   fire <n>   stand
+    price <good> <+N|-N>   hire <n>   fire <n>   stand   withdraw
 
 This host uses the brain's own steps (brief, then take) by calling them one after the
 other. Step H2 makes that split part of the brain.
@@ -286,6 +286,8 @@ def plain_words(line, name, sim, sp):
                 orders.append({"verb": k.upper(), "n": int(w[1])})
             elif k == "stand":
                 orders.append({"verb": "STAND"})
+            elif k == "withdraw":
+                orders.append({"verb": "WITHDRAW"})
             else:
                 return None, "do not know {!r}".format(k)
         except (ValueError, IndexError):

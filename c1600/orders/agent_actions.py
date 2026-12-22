@@ -131,7 +131,8 @@ VERBS: Dict[str, dict] = {
     "PROBANZA": {"args": "[pesos to the witnesses]", "standing": "your house has no proof under way",
                  "limit": "PROBANZA_COST pesos; read in PROBANZA_TURNS turns; PROBANZA_BRIBE_MIN or more to the witnesses buys a clean proof, which can be found out",
                  "es": "manda hacer probanza de limpieza de sangre"},
-    "STAND":   {"args": "", "standing": "any live house", "limit": "once per election", "es": "se presenta a la elección del Cabildo"},
+    "STAND":   {"args": "", "standing": "any live house", "limit": "once; it lasts, election after election, until WITHDRAW (A31)", "es": "se presenta a la elección del Cabildo"},
+    "WITHDRAW": {"args": "", "standing": "the house stands, or its candidacy lasts", "limit": "-", "es": "retira su candidatura al Cabildo"},
     "VOTE":    {"args": "<candidate>", "standing": "the candidate stands for the next election", "limit": "one vote per house",
                 "es": "vota en la elección del Cabildo"},
     "TASA":    {"args": "<good> <price cap>", "standing": "holds a seat in the Cabildo", "limit": "one open motion per councillor; within the price bounds",
@@ -205,7 +206,7 @@ WORKS_VERBS = ("REBUILD", "REPAIR")
 _MATERIAL_WORDS = {"thatch": "thatch", "paja": "thatch", "bahareque": "thatch",
                    "timber": "timber", "madera": "timber", "wood": "timber",
                    "stone": "stone", "piedra": "stone", "cal y canto": "stone", "calicanto": "stone"}
-CABILDO_VERBS = ("STAND", "VOTE", "TASA", "BREAK", "NOMINATE", "RESOLVE", "AYE", "NAY")
+CABILDO_VERBS = ("STAND", "WITHDRAW", "VOTE", "TASA", "BREAK", "NOMINATE", "RESOLVE", "AYE", "NAY")
 CABILDO = "El Cabildo"                  # the city as a petitioner before the Governor (a carried RESOLVE)
 HOUSE_POLITICS = ("GIFT", "REPAY", "DEMAND", "FORGIVE", "DENOUNCE")
 GOV_POLITICS = ("GRANT", "REVOKE", "SEIZE", "FINE", "PARDON", "DISMISS", "INQUIRE")
@@ -294,6 +295,8 @@ from c1600 import ROOT as _ROOT
 # C1600_DECISIONS_FILE moves the record (the tests set it, so a child process or a reload keeps it out of logs/).
 DECISIONS_FILE = os.environ.get("C1600_DECISIONS_FILE") or os.path.join(_ROOT, "logs", "decisions.jsonl")
 _DRY = False            # True while preview() runs: gates decide, nothing is recorded
+_ON_COPY = False        # True while project() carries a house's orders out on a copy of the city: they act there,
+                        # as they would in the city, and nothing is recorded (QA 2026-12-21, loop-tools F2)
 MAX_ORDERS = 3          # orders one decision may carry
 
 
@@ -313,7 +316,7 @@ DECISION_LISTENERS: List[Callable[[Any, dict], None]] = []
 def _decide(sim: Any, name: str, turn: int, text: str, order: Optional[dict],
             passed: bool, gate: str, message: str) -> Tuple[bool, str]:
     """Record one decision (design doc, section 9) and return apply()'s answer."""
-    if _DRY:
+    if _DRY or _ON_COPY:
         return passed, message
     global STATE_VERSION
     if passed and not (order and order.get("verb") == "HOLD" and message == "mantiene sus órdenes"):
@@ -392,8 +395,8 @@ def parse_action(text: str, good_aliases: Optional[Dict[str, str]] = None) -> Op
             return {"verb": "SAY", "to": parts[0], "words": "|".join(parts[1:]).strip()} if len(parts) >= 2 else None
         terms = _parse_terms(parts[1], good_aliases) if len(parts) >= 2 else None
         return {"verb": "OFFER", "to": parts[0], "terms": terms, "words": "|".join(parts[2:]).strip()} if terms else None
-    if verb == "STAND":
-        return {"verb": "STAND"}
+    if verb in ("STAND", "WITHDRAW"):
+        return {"verb": verb}
     if verb in WORKS_VERBS:
         # Exactly: REPAIR <building>  |  REBUILD <building> <material>  (REBUILD mill stone, REPAIR taller,
         # REBUILD taller cal y canto). A leftover word, a second building or material: not an order.
@@ -1384,8 +1387,8 @@ def order_text(act: dict) -> str:
         return "{} {}".format(v, act["house"])
     if v in ("GRANT", "REVOKE"):
         return "{} {} {}".format(v, act["house"], act["licence"])
-    if v == "STAND":
-        return "STAND"
+    if v in ("STAND", "WITHDRAW"):
+        return v
     if v == "PROBANZA":
         return "PROBANZA" + (" {:g}".format(act["amount"]) if act.get("amount") else "")
     if v == "SMUGGLE":
@@ -1621,8 +1624,8 @@ def order_from_json(o: Any, good_aliases: Optional[Dict[str, str]] = None) -> Tu
         else:
             return None, "OFFER necesita terms: GREMIO good floor, SELL/BUY good qty price, MARRY son_of dowry, LOAN/BORROW amount rate turns, o INTEL about fact value price"
         return dict({"verb": "OFFER", "to": to, "terms": terms, "words": str(o.get("words") or "")}, **({"claims": claims} if claims else {})), ""
-    if verb == "STAND":
-        return {"verb": "STAND"}, ""
+    if verb in ("STAND", "WITHDRAW"):
+        return {"verb": verb}, ""
     if verb == "PROBANZA":
         if o.get("amount") is None:               # no sum: an honest proof, nothing to the witnesses
             return {"verb": "PROBANZA", "amount": 0.0}, ""
@@ -2502,7 +2505,7 @@ def _main_good(agent: Any) -> Tuple[Optional[str], Optional[Any]]:
     return None, None
 
 
-_PROJ: Dict[str, Any] = {"key": None, "blob": None, "base": None}    # one city state: its snapshot and its baseline
+_PROJ: Dict[str, Any] = {"key": None, "blob": None, "base": None, "short": {}}    # one city state: its snapshot and its baseline
 _POOL: Dict[str, Any] = {"pool": None, "n": 0}
 
 
@@ -2564,7 +2567,7 @@ def _snapshot(sim: Any, horizon: int) -> Optional[bytes]:
             blob = None
         finally:
             sim.log = full
-        _PROJ.update(key=key, blob=blob, base=None)
+        _PROJ.update(key=key, blob=blob, base=None, short={})
     return _PROJ["blob"]
 
 
@@ -2723,9 +2726,6 @@ def options(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = None,
     return L
 
 
-PROJECT_MAX_TURNS = 3       # the agent loop's `project` tool looks at most this far ahead (AGENT_LOOP_DESIGN.md §5)
-
-
 def _house_worth(agent: Any, prices: Dict[str, float]) -> float:
     """Worth as the score sheet counts it (tools/agent_trial.worth): cash, and stock at AGENT_WORTH_STOCK_FACTOR."""
     return float(agent.gold) + float(config.AGENT_WORTH_STOCK_FACTOR) * sum(
@@ -2759,40 +2759,58 @@ def project(sim: Any, name: str, orders: List[Any], turns: int = OPTIONS_HORIZON
     that buys input is not ranked as money lost (the loop audit, fix 3). With `rivals_follow`, the other makers of a
     good answer a PRICE order in kind. The real city is untouched and nothing is recorded: the copies run dry, as the
     options table's do, and share its "change nothing" run for the same state."""
-    global _DRY
+    global _DRY, _ON_COPY, PERSISTENT_HOUSES
     from c1600.sim import ledger as _ledger
     from c1600.systems import market as _market
     import random
     agent = _find_agent(sim, name)
     if agent is None or getattr(agent, "bankrupt", False):
         return {"error": "no such house in play"}
-    turns = max(1, min(PROJECT_MAX_TURNS, int(turns or OPTIONS_HORIZON)))
-    orders = list(orders or [])[:max_orders()]
+    try:
+        turns = max(1, min(int(config.AGENT_PROJECT_MAX_TURNS), int(turns or OPTIONS_HORIZON)))
+    except (TypeError, ValueError):
+        return {"error": "turns must be a whole number"}
+    orders = list(orders or [])[:max_orders()] if isinstance(orders, (list, tuple)) else []
     goods = sorted({g for g in (_output_good(b) for b in _npc_buildings(agent)) if g}
-                   | {str(o.get("good")) for o in orders if isinstance(o, dict) and o.get("good") in BASE_PRICES})
+                   | {o["good"] for o in orders if isinstance(o, dict) and isinstance(o.get("good"), str)
+                      and o["good"] in BASE_PRICES})
     now = dict(BASE_PRICES)
     now.update(getattr(getattr(sim, "market", None), "last_price", None) or {})
     cash0, worth0 = float(agent.gold), _house_worth(agent, now)
     saved = (dict(_overrides), _ledger.CURRENT, _market._effective_alcabala_ordinaria, dict(_market._player_alcabala_rates),
-             dict(last_decision), _DRY)
+             dict(last_decision), _DRY, _ON_COPY, set(PERSISTENT_HOUSES))
     out: Dict[str, Any] = {"turns": turns, "orders": [], "refused": []}
+    seed = 7919 * int(getattr(sim, "seed", 0) or 0) + int(sim.turn)
+
+    def change_nothing() -> dict:
+        clone = _clone(sim, OPTIONS_HORIZON)
+        clone.verbose = False
+        clone.rng = random.Random(seed)
+        cash = {a.name: float(a.gold) for a in clone.agents}                # before the turns run (F1)
+        return {"tls": [clone.run_turn() for _ in range(turns)], "clone": clone, "cash0": cash}
+
     try:
         _DRY = True
-        _snapshot(sim, turns)
-        if _PROJ["base"] is None:                # the "change nothing" run, once for this state (shared with options)
-            clone = _clone(sim, turns)
-            clone.verbose = False
-            clone.rng = random.Random(7919 * int(getattr(sim, "seed", 0) or 0) + int(sim.turn))
-            _PROJ["base"] = {"tls": [clone.run_turn() for _ in range(turns)], "clone": clone,
-                             "cash0": {a.name: float(a.gold) for a in clone.agents}}
-        base = _PROJ["base"]
+        _snapshot(sim, OPTIONS_HORIZON)          # the options table's state: a shorter look does not throw it away (F7)
+        if turns == OPTIONS_HORIZON:             # the "change nothing" run, once for this state (shared with options)
+            if _PROJ["base"] is None:
+                _PROJ["base"] = change_nothing()
+            base = _PROJ["base"]
+        else:
+            short = _PROJ.setdefault("short", {})
+            if turns not in short:
+                short[turns] = change_nothing()
+            base = short[turns]
         px = dict(BASE_PRICES)
         px.update(base["clone"].market.last_price)
         out["change_nothing"] = _measure_house(base["tls"], _find_agent(base["clone"], name), name, goods, cash0, worth0, px)
-        clone = _clone(sim, turns)
+        clone = _clone(sim, OPTIONS_HORIZON)
         clone.verbose = False
-        clone.rng = random.Random(7919 * int(getattr(clone, "seed", 0) or 0) + int(clone.turn))   # as the base run
+        clone.rng = random.Random(seed)          # as the base run
         me = _find_agent(clone, name)
+        _ledger.use(clone.ledger)                # the orders act on the copy's own books and counters, never the city's
+        clone._use_counters()
+        _DRY, _ON_COPY = False, True             # carried out, not only checked: a GIFT costs its pesos (F2)
         for o in orders:
             act, why = order_from_json(o, good_aliases)
             if act is None:
@@ -2811,6 +2829,7 @@ def project(sim: Any, name: str, orders: List[Any], turns: int = OPTIONS_HORIZON
                             rb.player_price_targets[good] = round(max(lo_, min(hi_, cur * (1 + act["pct"] / 100.0))), 2)
             ok, msg = _apply_act(clone, name, text, act, clone.turn, good_aliases)
             (out["orders"] if ok else out["refused"]).append({"order": text, "answer": msg} if ok else {"order": text, "why": msg})
+        _DRY, _ON_COPY = True, False             # the turns that follow run as the base run's did
         tls = [clone.run_turn() for _ in range(turns)]
         px = dict(BASE_PRICES)
         px.update(clone.market.last_price)
@@ -2825,7 +2844,7 @@ def project(sim: Any, name: str, orders: List[Any], turns: int = OPTIONS_HORIZON
         _market._effective_alcabala_ordinaria = saved[2]
         _market._player_alcabala_rates = saved[3]
         last_decision.clear(); last_decision.update(saved[4])
-        _DRY = saved[5]
+        _DRY, _ON_COPY, PERSISTENT_HOUSES = saved[5], saved[6], saved[7]
     return out
 
 
@@ -3437,12 +3456,21 @@ def _cabildo(sim: Any, agent: Any, name: str, act: dict, turn: int, label) -> Tu
         if not book.holds(book.next_election(turn)):
             act["_gate"] = "legality"
             return False, "no hay elección del Cabildo por delante"
-        if name in book.candidates:
+        if name in book.candidates or book.stands_lasting(name):
             act["_gate"] = "rate"
-            return False, "ya se presenta a la elección"
+            return False, "ya se presenta a la elección: su candidatura sigue hasta que la retire"
+        lasting = not _rule_house(sim, name)          # a rule house decides again at each canvass (A31)
         if not _DRY:
-            book.stand(name, turn)
-        return True, "se presenta a la elección del Cabildo (vuelta {})".format(book.next_election(turn))
+            book.stand(name, turn, lasting=lasting)
+        return True, "se presenta a la elección del Cabildo (vuelta {}){}".format(
+            book.next_election(turn), "; sigue presentándose hasta que la retire" if lasting else "")
+    if v == "WITHDRAW":
+        if name not in book.candidates and not book.stands_lasting(name):
+            act["_gate"] = "standing"
+            return False, "no se presenta a la elección"
+        if not _DRY:
+            book.withdraw(name, turn)
+        return True, "retira su candidatura al Cabildo"
     if v == "VOTE":
         cand = _canon(sim, act.get("house", ""))
         if cand is None or cand not in book.candidates:
@@ -3711,6 +3739,7 @@ def cabildo_step(sim: Any, turn: int) -> int:
             book.enacted(m, turn, _enact(sim, m, turn))
         n += 1
     if book.canvass_open(turn) and not book.canvassed(turn):
+        book.redeclare(turn, {h for h in alive if not _rule_house(sim, h)})   # candidacies that last (A31) stand again, before the rule houses declare
         # Rule-driven houses declare ahead of the vote, so the names are public while a house may still vote for
         # them or court them: first the heads who want an office (character.py), then the richest, up to
         # CABILDO_RULE_STAND_TOP. Counted among rule houses: a cast house's wealth takes no place.
@@ -3919,9 +3948,11 @@ def _cabildo_open(sim: Any, name: str, agent: Any, out: dict, add) -> None:
         return
     turn = getattr(sim, "turn", 0)
     uses = sorted(_trade(agent)[1])
-    if name not in book.candidates and book.holds(book.next_election(turn + 1)):
+    if name in book.candidates or book.stands_lasting(name):
+        add("WITHDRAW", '{"verb":"WITHDRAW"}', "ends your candidacy for the Cabildo, for this election and those to come")
+    elif book.holds(book.next_election(turn + 1)):
         dear = ["{} (plaza {:.1f}, usual {:.1f})".format(g, _market_price(sim, g), BASE_PRICES[g]) for g in uses if BASE_PRICES.get(g)]
-        add("STAND", '{"verb":"STAND"}', "for the Cabildo, election turn {}".format(book.next_election(turn + 1)) + (
+        add("STAND", '{"verb":"STAND"}', "for the Cabildo, election turn {}; it lasts until you WITHDRAW".format(book.next_election(turn + 1)) + (
             "; your head wants an office: no seat without standing" if _want(sim, name)[0] == "oficio" else "") + (
             "" if name in book.seats else "; a seat may move a price cap{}".format(" on what you buy: " + ", ".join(dear[:2]) if dear else "")))
     others = [c for c in book.candidates if c != book.ballots.get(name)]

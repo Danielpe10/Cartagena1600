@@ -1352,8 +1352,14 @@
       "STAND": {
         "args": "",
         "standing": "any live house",
-        "limit": "once per election",
+        "limit": "once; it lasts, election after election, until WITHDRAW (A31)",
         "es": "se presenta a la elección del Cabildo"
+      },
+      "WITHDRAW": {
+        "args": "",
+        "standing": "the house stands, or its candidacy lasts",
+        "limit": "-",
+        "es": "retira su candidatura al Cabildo"
       },
       "VOTE": {
         "args": "<candidate>",
@@ -1928,7 +1934,19 @@
           "kind": "rebound by a function (global)",
           "put_back_by": []
         },
+        "_ON_COPY": {
+          "kind": "rebound by a function (global)",
+          "put_back_by": []
+        },
         "_PLACE_CHAIN": {
+          "kind": "a table that code adds to",
+          "put_back_by": []
+        },
+        "_POOL": {
+          "kind": "a table that code adds to",
+          "put_back_by": []
+        },
+        "_PROJ": {
           "kind": "a table that code adds to",
           "put_back_by": []
         },
@@ -2095,7 +2113,7 @@
       }
     ],
     "imports_between_layers": {
-      "brain -> foundations": 8,
+      "brain -> foundations": 9,
       "brain -> orders": 3,
       "brain -> run": 1,
       "brain -> world": 9,

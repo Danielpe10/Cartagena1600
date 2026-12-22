@@ -151,3 +151,45 @@ def test_the_tools_are_described_in_a_bounded_and_narrowed_schema(play):
     assert "clothing" in by["market"]["input_schema"]["properties"]["good"]["enum"]
     size = len(json.dumps(defs, ensure_ascii=False))
     assert size < 9000, "the tool definitions travel with every look: {} characters".format(size)
+
+
+def _city(e):
+    """What a look must not move: every house's cash and stock, the ledger, the generator, the gates' tables."""
+    return ([(a.name, round(a.gold, 6), sorted((g, round(q, 6)) for g, q in a.inventory.items())) for a in e.agents],
+            json.dumps(e.ledger.__dict__, default=str, sort_keys=True)[:20000], e.rng.getstate(), dict(aa._overrides),
+            set(aa.PERSISTENT_HOUSES), aa._DRY, aa._ON_COPY)
+
+
+def test_project_carries_the_orders_out_on_the_copy_and_leaves_the_city_alone(play):
+    """A GIFT projects as the pesos it costs (QA 2026-12-21, loop-tools F2: run dry it cost nothing), and the city,
+    its ledger, its generator and the gates' tables are as they were (F8)."""
+    e, b, _ = play
+    before, rows = _city(e), b.query("SELECT COUNT(*) FROM orders")[0][0]
+    got = aa.project(e, A, [{"verb": "GIFT", "house": aa.GOVERNOR, "amount": 50}], 3)
+    assert [r["order"] for r in got["orders"]] == ["GIFT {} 50".format(aa.GOVERNOR)], got
+    assert got["difference"]["cash"] == pytest.approx(-50, abs=15), "the gift's pesos are gone on the copy"
+    assert _city(e) == before and b.query("SELECT COUNT(*) FROM orders")[0][0] == rows
+
+
+def test_project_keeps_the_options_table_true(play):
+    """A project that builds the shared "change nothing" run leaves options() reading what it reads alone (F1); a
+    shorter look keeps the options table's state (F7)."""
+    e, _, _ = play
+    aa._PROJ.update(key=None, blob=None, base=None, short={})
+    alone = aa.options(e, A)
+    aa._PROJ.update(key=None, blob=None, base=None, short={})
+    aa.project(e, A, [], aa.OPTIONS_HORIZON)
+    key, base = aa._PROJ["key"], aa._PROJ["base"]
+    aa.project(e, A, [], 1)
+    assert aa._PROJ["key"] == key and aa._PROJ["base"] is base, "a one-turn look keeps the options' state"
+    assert aa.options(e, A) == alone
+
+
+def test_the_desk_never_raises(play, monkeypatch):
+    d = _desk(play)
+    assert "error" in d.call(["books"], {}) and "error" in d.call({"a": 1}, {})
+    bad = d.call("project", {"orders": [{"verb": "PRICE", "good": ["clothing"], "pct": -5}]})
+    assert bad["refused"] and bad["refused"][0]["why"], "a list for a good is refused with its reason, not raised"
+    assert "error" in d.call("project", {"orders": [], "turns": "three"})
+    monkeypatch.setattr(Desk, "read_books", lambda self, **k: 1 / 0)
+    assert "error" in d.call("books", {"figures": ["cash"]})

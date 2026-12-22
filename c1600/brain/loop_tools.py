@@ -18,8 +18,9 @@ no way into the simulation but its hooks. No tool returns another house's cash, 
 argument comes back as {"error": ...}, which the model reads and may correct. Standard library only."""
 from typing import Any, Callable, Dict, List, Optional
 
-READ_MAX_TURNS = 20         # the furthest back a read tool looks in one call
-ROWS_MAX = 12               # the most rows of orders, sellers or letters one answer carries
+from c1600.sim import config
+
+# the limits are config's (LOOP_READ_MAX_TURNS, LOOP_int(config.LOOP_ROWS_MAX), AGENT_PROJECT_MAX_TURNS), read when used
 
 BOOK_FIGURES = ("cash", "worth", "hands", "takings", "costs", "mando", "honra", "sombra")
 GOOD_FIGURES = ("made", "sold", "stock", "price")
@@ -55,8 +56,8 @@ class Desk:
         """The tools as the providers take them: name, description and a JSON schema for the arguments, narrowed to
         what this house may ask now (the goods traded, the houses in play, the verbs)."""
         from c1600.orders.agent_actions import VERBS
-        turns = {"type": "integer", "minimum": 1, "maximum": READ_MAX_TURNS, "description": "how many turns back"}
-        orders = {"type": "array", "items": self.order_schema, "minItems": 1, "maxItems": 3}
+        turns = {"type": "integer", "minimum": 1, "maximum": int(config.LOOP_READ_MAX_TURNS), "description": "how many turns back"}
+        orders = {"type": "array", "items": self.order_schema, "minItems": 1, "maxItems": _max_orders()}
         tools = [
             ("books", "Your own figures turn by turn: cash, worth (cash and stock at half the market price, as you are "
                       "scored), hands, takings, costs, your four ledgers; and for each good you make, sell or hold: made, "
@@ -79,10 +80,11 @@ class Desk:
             tools.append(("check", "What the gates would do with these orders now: passed, trimmed or refused, and why. "
                                    "Nothing is carried out.", {"orders": orders}, ["orders"]))
         if self.on_project:
-            tools.append(("project", "These orders played up to 3 turns ahead on a copy of the city, every other house "
-                                     "keeping its orders, against changing nothing: cash, worth, hands, and by good made, "
-                                     "sold, takings and unsold. A reckoning, not a promise.",
-                          {"orders": dict(orders, minItems=0), "turns": {"type": "integer", "minimum": 1, "maximum": 3},
+            most = int(config.AGENT_PROJECT_MAX_TURNS)
+            tools.append(("project", "These orders carried out on a copy of the city and played up to {} turns ahead, "
+                                     "every other house keeping its orders, against changing nothing: cash, worth, hands, "
+                                     "and by good made, sold, takings and unsold. A reckoning, not a promise.".format(most),
+                          {"orders": dict(orders, minItems=0), "turns": {"type": "integer", "minimum": 1, "maximum": most},
                            "rivals_follow": {"type": "boolean", "description": "the other makers answer a PRICE in kind"}},
                           ["orders"]))
         return [{"name": n, "description": d,
@@ -91,6 +93,8 @@ class Desk:
 
     # -- answering --------------------------------------------------------------------------------------------------
     def call(self, name: str, args: Optional[dict] = None) -> dict:
+        if not isinstance(name, str):
+            return {"error": "a tool is named by a string"}
         fn = {"books": self.read_books, "orders": self.read_orders, "market": self.read_market, "house": self.read_house,
               "rules": self.read_rules, "check": self.check, "project": self.project}.get(name)
         if fn is None or (name == "check" and not self.on_preview) or (name == "project" and not self.on_project):
@@ -109,7 +113,7 @@ class Desk:
             n = int(turns)
         except (TypeError, ValueError):
             n = 5
-        return max(1, min(READ_MAX_TURNS, n))
+        return max(1, min(int(config.LOOP_READ_MAX_TURNS), n))
 
     def read_books(self, figures: List[str], turns: int = 5) -> dict:
         bad = [f for f in figures or [] if f not in BOOK_FIGURES + GOOD_FIGURES]
@@ -156,9 +160,9 @@ class Desk:
             import json
             pcts = [float((json.loads(r[4] or "{}") or {}).get("pct") or 0.0) for r in rows if r[2]]
             out.update({"cuts_passed": sum(1 for p in pcts if p < 0), "raises_passed": sum(1 for p in pcts if p > 0)})
-        out["rows"] = [{"turn": t, "order": text, "passed": bool(ok), "answer": msg} for t, text, ok, msg, _ in rows[-ROWS_MAX:]]
-        if len(rows) > ROWS_MAX:
-            out["older_not_shown"] = len(rows) - ROWS_MAX
+        out["rows"] = [{"turn": t, "order": text, "passed": bool(ok), "answer": msg} for t, text, ok, msg, _ in rows[-int(config.LOOP_ROWS_MAX):]]
+        if len(rows) > int(config.LOOP_ROWS_MAX):
+            out["older_not_shown"] = len(rows) - int(config.LOOP_ROWS_MAX)
         return out
 
     def read_market(self, good: str, turns: int = 5) -> dict:
@@ -171,7 +175,7 @@ class Desk:
                                    "AND ? GROUP BY seller ORDER BY SUM(qty) DESC", (good, first, self.turn))
         return {"good": good, "turns": [r[0] for r in rows], "price": [_num(r[1]) for r in rows],
                 "sold": [_num(r[2]) for r in rows], "trades": [r[3] for r in rows],
-                "sellers": [{"house": s, "sold": _num(q), "at": _num(v / q) if q else None} for s, q, v in sellers[:ROWS_MAX]]}
+                "sellers": [{"house": s, "sold": _num(q), "at": _num(v / q) if q else None} for s, q, v in sellers[:int(config.LOOP_ROWS_MAX)]]}
 
     def read_house(self, name: str) -> dict:
         if name == self.house:
@@ -197,11 +201,13 @@ class Desk:
             seats, cands = json.loads(cab[0][0] or "{}"), json.loads(cab[0][1] or "[]")
             out["cabildo"] = {"seat": seats.get(name), "candidate": name in cands}
         out["letters_with_you"] = [
-            {"turn": t, "from": f, "to": to, "kind": k, "terms": terms, "words": w, "outcome": o}
-            for t, f, to, k, terms, w, o in self.books.query(
-                "SELECT turn, sender, recipient, kind, terms, words, outcome FROM letters WHERE turn <= ? AND "
+            # an answer given after this house's turn is not known yet (the live store can be a turn ahead; F4)
+            {"turn": t, "from": f, "to": to, "kind": k, "terms": terms, "words": w,
+             "outcome": o if a is None or a <= self.turn else ""}
+            for t, f, to, k, terms, w, o, a in self.books.query(
+                "SELECT turn, sender, recipient, kind, terms, words, outcome, answered FROM letters WHERE turn <= ? AND "
                 "((sender = ? AND recipient = ?) OR (sender = ? AND recipient = ?)) ORDER BY id DESC LIMIT ?",
-                (self.turn, name, self.house, self.house, name, ROWS_MAX))]
+                (self.turn, name, self.house, self.house, name, int(config.LOOP_ROWS_MAX)))]
         return out
 
     def read_rules(self, verb: str) -> dict:
@@ -217,13 +223,21 @@ class Desk:
         if not isinstance(orders, list) or not orders:
             return {"error": "orders must be a list of one to three orders"}
         try:
-            seen = self.on_preview(self.house, orders[:3], self.turn)
+            seen = self.on_preview(self.house, orders[:_max_orders()], self.turn)
         except Exception as e:
             return {"error": "the check failed: {}".format(str(e)[:160])}
         return {"results": [{"order": r.get("text"), "passed": bool(r.get("applied")), "answer": r.get("message")}
                             for r in seen or []]}
 
-    def project(self, orders: List[Any], turns: int = 3, rivals_follow: bool = False) -> dict:
+    def project(self, orders: List[Any], turns: Optional[int] = None, rivals_follow: bool = False) -> dict:
         if not isinstance(orders, list):
             return {"error": "orders must be a list (empty: change nothing)"}
-        return self.on_project(self.house, orders[:3], max(1, min(3, int(turns or 3))), bool(rivals_follow))
+        most = int(config.AGENT_PROJECT_MAX_TURNS)
+        if turns is not None and (isinstance(turns, bool) or not isinstance(turns, int)):
+            return {"error": "turns must be a whole number from 1 to {}".format(most)}
+        return self.on_project(self.house, orders[:_max_orders()], max(1, min(most, int(turns or most))), bool(rivals_follow))
+
+
+def _max_orders() -> int:
+    from c1600.orders.agent_actions import max_orders
+    return max_orders()

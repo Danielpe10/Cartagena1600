@@ -306,3 +306,16 @@ def test_a_house_that_stands_keeps_a_vote_it_chose_itself(tmp_path):
     finally:
         aa.PERSISTENT_HOUSES = set()
 
+
+def test_a_voter_whose_candidate_withdraws_is_asked_and_a_lost_candidacy_is_told():
+    """QA 2026-12-21 (candidacy), F2: a withdrawal voids the ballots cast for the house; each such voter is asked once,
+    as a house whose candidate does not stand is (A27). A31 (7): a candidacy ended with the house's standing is told
+    at its next decision, with no call of its own."""
+    from c1600.brain import cerebro_cartagena as brain
+    tl = {"turn": 7, "cabildo": {"candidates": ["Casa X", "Casa Y"], "ballots": {}, "next_election": 9,
+                                 "events": [{"kind": "withdrew", "house": "Casa Z", "voided": ["Casa V"]},
+                                            {"kind": "lasting_ended", "house": "Casa W", "why": "multado por el Gobernador"}]}}
+    assert "Casa Z has withdrawn from the Cabildo election: your vote for it is void" in brain.politics_news(tl, "Casa V")
+    assert not any("withdrawn" in w for w in brain.politics_news(tl, "Casa U"))
+    assert brain.CANDIDACY_ENDED_NEWS in brain.politics_news(tl, "Casa W") and brain.CANDIDACY_ENDED_NEWS in brain.RIDING_NEWS
+
