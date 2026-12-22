@@ -11,22 +11,29 @@
    The page calls:
      Ambience.start(vol)                 begin (browsers allow sound only after a click or key; OBS needs none)
      Ambience.toggle()                   mute / unmute
+     Ambience.mix({sfx})                 the short sounds' level against the bed, 0..2 (1: as made; the page's ?sfx=)
      Ambience.setMood({wind, rain, night, dawn, music, harbour, market, harbourPan, marketPan, salute, salutePan})
                                          wind, rain 0..1; night/dawn: true/false; music: a song is playing;
                                          harbour, market: how near the camera is to each, 0..1 (left out with fx=0);
                                          harbourPan, marketPan: on which side of the picture each lies, -1..1;
                                          salute, salutePan: the same for the ship that fires the salute (the 3D
                                          page's, 2026-12-17); null or left out: the salute is the harbour's
+                                         places: {cart, works, crier, dogs: [near 0..1, pan -1..1, busy]}, the 3D
+                                         page's moving places (VISTA_PLAN E, 2026-12-21); the sounds that belong to
+                                         them are heard only near them, and never on a page that gives none
+     Ambience.crier()                    the town crier is about to read: his drummer's roll, in the next quiet
+                                         (never over a song or a salute; dropped if no quiet comes within CRIER_WAIT s)
      Ambience.salute()                   a ship come home fires its guns (in the next quiet, never over a song; no short
                                          sound starts while it waits); Ambience.salute(false) withdraws one not yet fired
      Ambience.onSound = fn(kind, inSeconds, length, place)   set by the page: told of each short sound (its sound map)
      Ambience.state()                    'off' | 'waiting' | 'on' | 'muted'
-   For checks: Ambience.hear('salute' | 'creak') plays one now; Ambience.look() shows the mood and what is due.
+   For checks: Ambience.hear('salute' | 'creak' | 'hammer' | 'cart' | 'drum') plays one now; Ambience.look() shows the mood and what is due.
 */
 (function () {
   'use strict';
-  let ctx = null, master = null, seaGain = null, waveBus = null, fxBus = null, windGain = null, windBand = null, rainGain = null, bed = null, dip = null, lastWind = -1, lastRain = 0, timer = null, muted = false, volume = 0.6;
-  const mood = { night: false, dawn: false, music: false, harbour: 0, market: 0, salute: null, salutePan: null };
+  let sfxLevel = 1, ctx = null, master = null, seaGain = null, waveBus = null, fxBus = null, windGain = null, windBand = null, rainGain = null, bed = null, dip = null, lastWind = -1, lastRain = 0, timer = null, muted = false, volume = 0.6;
+  const mood = { night: false, dawn: false, music: false, harbour: 0, market: 0, salute: null, salutePan: null, places: {} };
+  const placeOf = (m, k) => (m.places[k] || [0, 0, false]);       // a moving place the page reports: [near, pan, busy]
 
   // Levels raised about 5 dB on 2026-12-15: measured live in the laptop band they sat 5-12 dB under the songs.
   // One-shot sounds: files, how often (seconds between, a range), how loud, how long a piece of the file to play
@@ -40,7 +47,18 @@
     creak:   { files: [], synth: creak, plan: creakPlan, every: [18, 45], gain: 0.9, piece: null, when: m => m.harbour > 0.25, near: 'harbour' },
     rooster: { files: ['rooster_1', 'rooster_2'], every: [20, 50], gain: 0.4, piece: null, when: m => m.dawn },
     donkey:  { files: ['donkey'], every: [150, 400], gain: 0.29, piece: null, when: m => !m.night },
+    // The 3D page's moving places (VISTA_PLAN E): heard only near them, so a page that reports none never plays them.
+    hammer:  { files: [], synth: hammer, plan: hammerPlan, every: [12, 30], gain: 1.1, piece: null, when: m => !m.night && placeOf(m, 'works')[0] > 0.3 && placeOf(m, 'works')[2], near: 'works' },
+    cart:    { files: [], synth: cartRoll, plan: cartPlan, every: [14, 35], gain: 1.2, piece: null, when: m => !m.night && placeOf(m, 'cart')[0] > 0.3 && placeOf(m, 'cart')[2], near: 'cart' },
+    // The cathedral's bell (Daniel, 2026-12-21: "only missing some church bells for the cathedral"; of three, "keep bell_2":
+    // Cologne cathedral's great bell, static/sfx/SOURCES.md): a recording, played
+    // from its start so the first strike is whole ('head'); heard across the town, louder and from its side near the
+    // cathedral; only on a page that says where the cathedral is (the 3D view).  The bell made in code was dropped on
+    // 2026-12-07 ("it did not sound right").
+    bell:    { files: ['bell'], every: [80, 200], gain: 1.5, piece: [10, 15], head: true, when: m => !m.night && !!m.places.cathedral, near: 'cathedral' },
+    // A dog's bark near the nearest dog ('dogs') waits for a recording (VISTA_PLAN E): none in the public domain was fit.
   };
+  const PLACES = ['cart', 'works', 'crier', 'dogs', 'cathedral'];
   const bufs = {}, nextAt = {};
   const GAP = 8;                                             // seconds of quiet kept round each short sound
   let quietUntil = 0;
@@ -48,6 +66,8 @@
   // every SALUTE_EVERY s, so a ship coming in most turns does not take every quiet from the gulls (Daniel, 2026-12-14).
   const SALUTE_WAIT = 180, SALUTE_EVERY = 150, SALUTE_LEN = 3 * 2.6 + 3.4;
   let saluteAsk = -1, lastSalute = -1e9;
+  const CRIER_WAIT = 25, CRIER_EVERY = 60;                   // the crier's drum: within 25 s of his asking, or not at all; at most once a minute
+  let crierAsk = -1, lastCrier = -1e9;
   const rand = (a, b) => a + Math.random() * (b - a);
 
   function noiseBuffer(seconds, brown) {                     // white noise, or brown (deep, like surf far off)
@@ -91,7 +111,7 @@
     const wetLP = ctx.createBiquadFilter(); wetLP.type = 'lowpass'; wetLP.frequency.value = 7000;
     rainGain = ctx.createGain(); rainGain.gain.value = 0;
     wet.connect(wetHP); wetHP.connect(wetLP); wetLP.connect(rainGain); rainGain.connect(bed);
-    fxBus = ctx.createGain(); fxBus.gain.value = 1; fxBus.connect(master);
+    fxBus = ctx.createGain(); fxBus.gain.value = sfxLevel; fxBus.connect(master);
     for (const k in KINDS) nextAt[k] = ctx.currentTime + rand(4, KINDS[k].every[1] * 0.6);
     for (const k in KINDS) for (const f of KINDS[k].files) load(f);
   }
@@ -167,6 +187,82 @@
     g.connect(d); cg.connect(d); d.connect(dl); dl.connect(dg); dg.connect(out);
     return 3.4;
   }
+  // A mason's or a carpenter's hammer at a works: a few blows, each a sharp click, a ring and a thud, with a short
+  // echo off the walls; now and then two quick taps (a chisel).  Drawn first, like the creak, so its length is known.
+  function hammerPlan() {
+    const hits = []; let t = 0;
+    for (let k = 0, n = 3 + Math.floor(rand(0, 4)); k < n; k++) { hits.push([t, rand(0.75, 1)]); if (Math.random() < 0.25) { t += 0.16; hits.push([t, rand(0.4, 0.6)]); } t += rand(0.5, 0.8); }
+    return { hits, ring: rand(650, 1100), len: t + 0.4 };
+  }
+  function hammer(at, lvl, out, plan) {
+    plan = plan || hammerPlan();
+    const echo = ctx.createDelay(1); echo.delayTime.value = rand(0.09, 0.16); const eg = ctx.createGain(); eg.gain.value = 0.25; echo.connect(eg); eg.connect(out);
+    for (const [off, f] of plan.hits) {
+      const t = at + off, v = lvl * f;
+      const c = ctx.createBufferSource(); c.buffer = white; const cb = ctx.createBiquadFilter(); cb.type = 'bandpass'; cb.frequency.value = rand(2500, 3800); cb.Q.value = 1.2;
+      const cg = ctx.createGain(); cg.gain.setValueAtTime(0.0001, t); cg.gain.exponentialRampToValueAtTime(v, t + 0.002); cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.035);
+      c.connect(cb); cb.connect(cg); cg.connect(out); cg.connect(echo); c.start(t, rand(0, 3)); c.stop(t + 0.05);
+      const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'triangle'; o.frequency.value = plan.ring * rand(0.97, 1.03);
+      og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(v * 0.6, t + 0.003); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);   // the ring: in the band a laptop plays (measured 2026-12-21: under the bed before)
+      o.connect(og); og.connect(out); og.connect(echo); o.start(t); o.stop(t + 0.1);
+      const d = ctx.createOscillator(), dg = ctx.createGain(); d.frequency.setValueAtTime(140, t); d.frequency.exponentialRampToValueAtTime(70, t + 0.06);
+      dg.gain.setValueAtTime(0.0001, t); dg.gain.exponentialRampToValueAtTime(v * 0.5, t + 0.004); dg.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
+      d.connect(dg); dg.connect(out); d.start(t); d.stop(t + 0.1);
+    }
+    return plan.len;
+  }
+  // The ox-cart going by: the solid wheels' rumble on the stones, a knock each time a wheel's flat comes round, and the
+  // ungreased axle's squeal that the colonial carreta was known for.
+  function cartPlan() {
+    const len = rand(4, 6), knocks = [], squeals = [];
+    for (let t = rand(0.2, 0.5); t < len - 0.3; t += rand(0.45, 0.75)) knocks.push(t);
+    for (let k = 0, n = 1 + Math.floor(rand(0, 3)); k < n; k++) squeals.push([rand(0.3, len - 1.2), rand(0.5, 0.9)]);
+    return { len, knocks, squeals };
+  }
+  function cartRoll(at, lvl, out, plan) {
+    plan = plan || cartPlan();
+    const s = ctx.createBufferSource(); s.buffer = noiseBuffer(3, true); s.loop = true;
+    const lp = ctx.createBiquadFilter(); lp.type = 'bandpass'; lp.frequency.value = 420; lp.Q.value = 0.8;   // the rumble where a laptop can play it (a 260 Hz low-pass was lost under the bed: measured 2026-12-21)
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(lvl * 0.9, at + 1.2); g.gain.setValueAtTime(lvl * 0.9, at + plan.len - 1.4); g.gain.exponentialRampToValueAtTime(0.0001, at + plan.len);
+    s.connect(lp); lp.connect(g); g.connect(out); s.start(at, rand(0, 2)); s.stop(at + plan.len + 0.1);
+    for (const t0 of plan.knocks) {
+      const t = at + t0, env = Math.max(0.05, Math.min(1, t0 / 1.2, (plan.len - t0) / 1.4)), k = ctx.createBufferSource(); k.buffer = white;   // a wooden thunk: noise through a woody band, short
+      const kb = ctx.createBiquadFilter(); kb.type = 'bandpass'; kb.frequency.value = rand(480, 700); kb.Q.value = 2.5;
+      const kg = ctx.createGain(); kg.gain.setValueAtTime(0.0001, t); kg.gain.exponentialRampToValueAtTime(lvl * 1.2 * env, t + 0.004); kg.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+      k.connect(kb); kb.connect(kg); kg.connect(out); k.start(t, rand(0, 3)); k.stop(t + 0.1);
+    }
+    for (const [off, len] of plan.squeals) {
+      const t = at + off, o = ctx.createOscillator(), bp = ctx.createBiquadFilter(), sg = ctx.createGain(); o.type = 'sawtooth';
+      const f0 = rand(170, 240); o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f0 * rand(1.4, 1.8), t + len * 0.5); o.frequency.linearRampToValueAtTime(f0 * 1.15, t + len);
+      bp.type = 'bandpass'; bp.frequency.value = rand(1100, 1600); bp.Q.value = 7;
+      sg.gain.setValueAtTime(0, t); sg.gain.linearRampToValueAtTime(lvl * 0.8, t + 0.08); sg.gain.setValueAtTime(lvl * 0.8, t + len - 0.12); sg.gain.linearRampToValueAtTime(0, t + len);
+      o.connect(bp); bp.connect(sg); sg.connect(out); o.start(t); o.stop(t + len + 0.05);
+    }
+    return plan.len;
+  }
+  // The crier's drummer: a roll on a side drum that swells and falls, then three strokes, before the crier reads.
+  // Each stroke is the snares' rattle (noise, high) and the shell's knock (a falling tone).
+  const DRUM_LEN = 2.2 + 3 * 0.38 + 0.3;
+  function stroke(t, v, out) {
+    const n = ctx.createBufferSource(); n.buffer = white; const nb = ctx.createBiquadFilter(); nb.type = 'bandpass'; nb.frequency.value = rand(2000, 2600); nb.Q.value = 0.8;
+    const ng = ctx.createGain(); ng.gain.setValueAtTime(0.0001, t); ng.gain.exponentialRampToValueAtTime(v, t + 0.003); ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.13);
+    n.connect(nb); nb.connect(ng); ng.connect(out); n.start(t, rand(0, 3)); n.stop(t + 0.15);
+    const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(420, t); o.frequency.exponentialRampToValueAtTime(260, t + 0.1);   // the shell's knock high enough for a laptop
+    og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(v * 0.7, t + 0.004); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+    o.connect(og); og.connect(out); o.start(t); o.stop(t + 0.17);
+  }
+  function drum(at, lvl, out) {
+    for (let t = 0; t < 2.2; t += 1 / 15) { const sw = Math.sin(Math.PI * Math.min(1, t / 2.2)) * 0.7 + 0.3; stroke(at + t + rand(-0.006, 0.006), lvl * 0.45 * sw, out); }
+    for (let k = 0; k < 3; k++) stroke(at + 2.2 + 0.1 + k * 0.38, lvl * (k === 2 ? 1 : 0.8), out);
+    return DRUM_LEN;
+  }
+  function drumNow(at, trial) {                                 // the roll, from the crier's side of the picture, as loud as he is near
+    const [nr, pn] = placeOf(mood, 'crier'), pan = ctx.createStereoPanner(); pan.pan.value = clampPan(0.85 * pn); pan.connect(fxBus);
+    drum(at, 1.0 * (trial ? 1 : 0.45 + 0.55 * nr), pan);   // levels measured in a laptop's band (a 300 Hz high-pass), 2026-12-21: the roll's top about 15 dB over the bed, under clipping
+    hush(at, DRUM_LEN); told('drum', at, DRUM_LEN, 'crier');
+    if (trial) return;
+    quietUntil = at + DRUM_LEN + GAP; lastCrier = at;
+  }
   // The sea and the wind step back under each short sound, so it is heard: a live recording (2026-12-15, laptop band)
   // found the gulls and the creaks no louder than the waves under them, and Daniel heard none.  On its own gain, so
   // the songs' ducking (duck) is untouched.
@@ -175,12 +271,12 @@
   // How near the camera is to a sound's place, 0..1; null when the sound has no place (rooster, donkey) or the page
   // gives none (fx=0): then the sound is exactly as before places (QA 2026-12-14): its own interval and level, any side.
   let placed = false;
-  function nearness(K) { return K.near && placed ? mood[K.near] || 0 : null; }
+  function nearness(K) { return K.near && placed ? (PLACES.includes(K.near) ? placeOf(mood, K.near)[0] : mood[K.near] || 0) : null; }
   // Left or right: a sound with a place comes from the side its place is on in the picture (the page's harbourPan /
   // marketPan, -1 left .. 1 right), spread a little; one without from anywhere.  Then the page is told, for its sound
   // map (?sounds=1).
   const clampPan = x => Math.max(-0.9, Math.min(0.9, x));
-  function panOf(K, spread) { return nearness(K) !== null ? clampPan(0.85 * (mood[K.near + 'Pan'] || 0) + rand(-0.15, 0.15)) : rand(-spread, spread); }
+  function panOf(K, spread) { return nearness(K) !== null ? clampPan(0.85 * (PLACES.includes(K.near) ? placeOf(mood, K.near)[1] : mood[K.near + 'Pan'] || 0) + rand(-0.15, 0.15)) : rand(-spread, spread); }
   function told(kind, at, len, place) { const f = window.Ambience && Ambience.onSound; if (f) try { f(kind, at - ctx.currentTime, len, place || null); } catch (e) { /* the page's map only */ } }
   function pick(kind) {                                       // which file, and how long a piece of it
     const K = KINDS[kind];
@@ -189,7 +285,7 @@
     if (!have.length) return null;
     const b = bufs[have[Math.floor(Math.random() * have.length)]];
     let off = 0, len = b.duration;
-    if (K.piece) { len = Math.min(b.duration, rand(K.piece[0], K.piece[1])); off = rand(0, b.duration - len); }
+    if (K.piece) { len = Math.min(b.duration, rand(K.piece[0], K.piece[1])); off = K.head ? 0 : rand(0, b.duration - len); }
     return { b, off, len };
   }
   function shot(kind, at, p) {
@@ -207,8 +303,8 @@
     far.type = 'lowpass'; far.frequency.value = 9000 - 6000 * dist;
     pan.pan.value = panOf(K, 0.8);
     const lvl = K.gain * (1 - 0.55 * dist) * (nr === null ? 1 : 0.7 + 0.5 * nr);   // a little louder near its place
-    const f = Math.min(0.4, len / 4);
-    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(lvl, at + f);
+    const f = Math.min(K.head ? 2.5 : 0.4, len / 4), f0 = K.head ? 0.01 : f;   // a sound played from its start keeps its attack, and dies away slowly
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(lvl, at + f0);
     g.gain.setValueAtTime(lvl, at + len - f); g.gain.linearRampToValueAtTime(0, at + len);
     s.connect(far); far.connect(g); g.connect(pan); pan.connect(fxBus);
     s.start(at, off, len);
@@ -257,10 +353,16 @@
       if (now - saluteAsk > SALUTE_WAIT) saluteAsk = -1;
       else if (at <= ahead) { guns(at); saluteAsk = -1; }
     }
+    if (crierAsk >= 0 && saluteAsk < 0) {                     // the crier's drum: the next clear quiet, if it comes soon; never over a song or ahead of a salute
+      let at = Math.max(now + 0.3, quietUntil);
+      if (song && !(at + DRUM_LEN + 1 < song.start)) at = Math.max(at, song.end + 1.01);
+      if (now - crierAsk > CRIER_WAIT) crierAsk = -1;
+      else if (at <= ahead && at - crierAsk <= CRIER_WAIT) { drumNow(at); crierAsk = -1; }
+    }
     if (nextWave < now) nextWave = now + 0.5;                 // a tab whose timers were held back starts from now
     while (nextWave < ahead) { wave(nextWave); nextWave += rand(5, 10); }
     for (const k in KINDS) {
-      if (nextAt[k] > ahead || saluteAsk >= 0) continue;        // a salute asked for has the next quiet: no short sound starts ahead of it (studio QA, 2026-12-17)
+      if (nextAt[k] > ahead || saluteAsk >= 0 || crierAsk >= 0) continue;        // a salute asked for has the next quiet: no short sound starts ahead of it (studio QA, 2026-12-17)
       const at = Math.max(nextAt[k], now + 0.1, quietUntil);
       if (at > ahead) continue;                                 // another sound still has the floor: wait for it
       const p = KINDS[k].when(mood) ? pick(k) : null;
@@ -285,6 +387,7 @@
 
   window.Ambience = {
     start(vol) { if (typeof vol === 'number' && vol >= 0) volume = Math.min(1, vol); begin(); if (master) master.gain.value = muted ? 0 : volume; },
+    mix(m) { if (m && typeof m.sfx === 'number' && isFinite(m.sfx)) { sfxLevel = Math.max(0, Math.min(2, m.sfx)); if (fxBus) fxBus.gain.setTargetAtTime(sfxLevel, ctx.currentTime, 0.05); } return { sfx: sfxLevel }; },
     toggle() { begin(); muted = !muted; if (master) master.gain.setTargetAtTime(muted ? 0 : volume, ctx.currentTime, 0.05); return !muted; },
     setMood(m) {
       if (!ctx) return;
@@ -300,6 +403,7 @@
         const r = Math.max(0, Math.min(1, +m.rain || 0));
         if (Math.abs(r - lastRain) > 0.02 || (r === 0 && lastRain > 0)) { lastRain = r; rainGain.gain.setTargetAtTime(0.11 * r, ctx.currentTime, 0.8); }
       }
+      if (m.places && typeof m.places === 'object') for (const k of PLACES) { const v = m.places[k]; mood.places[k] = v ? [Math.max(0, Math.min(1, +v[0] || 0)), Math.max(-1, Math.min(1, +v[1] || 0)), !!v[2]] : [0, 0, false]; }
       for (const k of ['harbourPan', 'marketPan']) if (k in m) mood[k] = Math.max(-1, Math.min(1, +m[k] || 0));
       if ('salutePan' in m) mood.salutePan = m.salutePan === null || m.salutePan === undefined ? null : Math.max(-1, Math.min(1, +m.salutePan || 0));
       if ('salute' in m) mood.salute = m.salute === null || m.salute === undefined ? null : Math.max(0, Math.min(1, +m.salute || 0));
@@ -331,16 +435,28 @@
       saluteAsk = now;
       return true;
     },
-    hear(kind) {                                               // to judge a made-in-code sound now: Ambience.hear('salute' | 'creak')
+    crier() {                                                  // the crier is about to read: his drum in the next clear quiet (pump), if he is near enough to hear
+      if (!ctx || ctx.state !== 'running' || !white) return false;
+      const now = ctx.currentTime;
+      if (crierAsk >= 0 || saluteAsk >= 0 || now - lastCrier < CRIER_EVERY || placeOf(mood, 'crier')[0] < 0.2 || mood.night) return false;
+      crierAsk = now; return true;
+    },
+    hear(kind) {                                               // to judge a sound now: Ambience.hear('salute' | 'creak' | 'hammer' | 'cart' | 'drum'), or a file by name ('bell')
       if (!ctx) return false;
       const at = ctx.currentTime + 0.2;
       if (kind === 'salute') guns(at, true);
+      else if (kind === 'drum') drumNow(at, true);
+      else if (kind === 'hammer' || kind === 'cart') { const K = KINDS[kind], pan = ctx.createStereoPanner(); pan.pan.value = panOf(K, 0.6); pan.connect(fxBus); const len = K.synth(at, K.gain, pan); hush(at, len); told(kind, at, len, K.near); }
+      else if (bufs[kind]) {                                   // a recording by its file name (Ambience.hear('bell')), whole, as its kind would play it
+        const k = Object.keys(KINDS).find(n => KINDS[n].files.includes(kind)), b = bufs[kind];
+        shot(k, at, { b, off: 0, len: KINDS[k].piece && KINDS[k].head ? Math.min(b.duration, KINDS[k].piece[1]) : b.duration });
+      }
       else if (kind === 'creak') { const pan = ctx.createStereoPanner(); pan.pan.value = panOf(KINDS.creak, 0.6); pan.connect(fxBus); const len = creak(at, KINDS.creak.gain, pan); hush(at, len); told('creak', at, len, 'harbour'); }
       else return false;
       return true;
     },
     loaded() { return Object.keys(bufs).length; },
-    look() { return ctx && { t: +ctx.currentTime.toFixed(2), mood: Object.assign({}, mood), next: Object.fromEntries(Object.keys(nextAt).map(k => [k, +(nextAt[k] - ctx.currentTime).toFixed(1)])), quiet: +(quietUntil - ctx.currentTime).toFixed(1), salute: { waiting: saluteAsk >= 0, last: +(lastSalute - ctx.currentTime).toFixed(1) } }; },   // for the page's checks
+    look() { return ctx && { t: +ctx.currentTime.toFixed(2), mood: Object.assign({}, mood), crier: { waiting: crierAsk >= 0, last: +(lastCrier - ctx.currentTime).toFixed(1) }, next: Object.fromEntries(Object.keys(nextAt).map(k => [k, +(nextAt[k] - ctx.currentTime).toFixed(1)])), quiet: +(quietUntil - ctx.currentTime).toFixed(1), salute: { waiting: saluteAsk >= 0, last: +(lastSalute - ctx.currentTime).toFixed(1) } }; },   // for the page's checks
     state() { return !ctx ? 'off' : muted ? 'muted' : ctx.state === 'running' ? 'on' : 'waiting'; },
   };
 })();
