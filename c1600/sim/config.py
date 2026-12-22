@@ -2159,6 +2159,11 @@ TURNS_PER_YEAR:          int   = 4      # the calendar moves a season each turn 
 # ── The calendar's own events (events.py). Ruled 2026-12-04: scheduled by the year, not
 # drawn at random each turn. Seasons count 1..TURNS_PER_YEAR; turn 1 is season 1. ──
 CALENDAR_HOLY_WEEK_SEASON: int   = 2      # spring: every year
+# Holy Week halts work and trade, not eating (Daniel, 2026-12-22: "Halts work, not eating"): what the
+# households ask of the needs in EVENT_FOOD_NEEDS is multiplied by this, not by the week's demand cut (0.3).
+# Before, the cut fell on food too, and the needs counted it as hunger: basic food met 0.3 one turn in four.
+HOLY_WEEK_FOOD_MULT:       float = 1.0
+EVENT_FOOD_NEEDS:          tuple = ("basic_food",)   # the needs an event's food_mult governs (water follows the bodies)
 CALENDAR_FLEET_SEASON:     int   = 3      # left Spain mostly April-May, about seven weeks out, left Cartagena June-August:
                                           # in port in summer (sources note, S19 p. 21-22). It was 4 until the review of
                                           # 2026-12-04: that rested on a summary nobody had read. Daniel may move it

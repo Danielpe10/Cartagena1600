@@ -60,6 +60,8 @@ class WorldEvent:
     cotton_regen_mult : multiplied into TOWN_COTTON_REGEN this turn
     dye_regen_mult    : multiplied into TOWN_DYE_REGEN this turn
     demand_mult       : multiplied into all consumer demand quantities
+    food_mult         : multiplied into what the needs of config.EVENT_FOOD_NEEDS ask in its place
+                        (None: demand_mult, as for every other need)
     labour_mult       : fraction of the labour pool that remains available
     price_shock       : optional (resource, multiplier) applied immediately
     gold_penalty      : optional (target_string, amount_PoE) applied once
@@ -71,6 +73,7 @@ class WorldEvent:
     dye_regen_mult:    float = 1.0
     demand_mult:       float = 1.0
     labour_mult:       float = 1.0
+    food_mult:         Optional[float] = None
     price_shock:       Optional[Tuple[str, float]] = None
     gold_penalty:      Optional[Tuple[str, float]] = None
     duration:          int   = 1
@@ -240,6 +243,7 @@ HOLY_WEEK = WorldEvent(
     ),
     demand_mult=0.3,
     labour_mult=0.4,
+    food_mult=None,       # set below from config: Holy Week halts work, not eating (2026-12-22)
     duration=1,
 )
 
@@ -298,7 +302,9 @@ def calendar_events(turn: int, rng: random.Random) -> List[WorldEvent]:
     from c1600.sim import config as _cfg
     season, out = season_of(turn), []
     if season == _season(_cfg.CALENDAR_HOLY_WEEK_SEASON):
-        out.append(copy.deepcopy(HOLY_WEEK))
+        hw = copy.deepcopy(HOLY_WEEK)
+        hw.food_mult = getattr(_cfg, "HOLY_WEEK_FOOD_MULT", None)    # halts work, not eating (2026-12-22)
+        out.append(hw)
     if season == _season(_cfg.CALENDAR_FLEET_SEASON) and rng.random() < _cfg.CALENDAR_FLEET_ODDS:
         out.append(copy.deepcopy(TREASURE_FLEET))
     return out
@@ -349,7 +355,7 @@ def aggregate_mods(active_events: List[WorldEvent]) -> dict:
     Returns
     -------
     dict with keys:
-        cotton_regen_mult, dye_regen_mult, demand_mult, labour_mult
+        cotton_regen_mult, dye_regen_mult, demand_mult, labour_mult, food_mult
     All default to 1.0 (no effect) when no events are active.
     """
     mods = {
@@ -357,11 +363,13 @@ def aggregate_mods(active_events: List[WorldEvent]) -> dict:
         "dye_regen_mult":    1.0,
         "demand_mult":       1.0,
         "labour_mult":       1.0,
+        "food_mult":         1.0,
     }
     for ev in active_events:
         mods["cotton_regen_mult"] *= ev.cotton_regen_mult
         mods["dye_regen_mult"]    *= ev.dye_regen_mult
         mods["demand_mult"]       *= ev.demand_mult
+        mods["food_mult"]         *= ev.demand_mult if getattr(ev, "food_mult", None) is None else ev.food_mult
         mods["labour_mult"]       *= ev.labour_mult
     return mods
 
