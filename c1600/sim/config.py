@@ -673,6 +673,12 @@ CLASS_BUYER: dict = {
 # No estanco (exclusive licence) in this build.
 LICENCES_ON:      bool  = True    # False: FOUND is refused, as before 2026-12-10 (no house could open a business)
 LICENCE_FEE_MULT: float = 1.0     # "the same as building the business" (Daniel, 2026-12-09)
+# The player's licence (E38, Daniel 2026-12-09: "the player pays the same as a house"; built 2026-12-22): a new
+# building pays the licence fee to the Real Caja and needs the Governor's favour as a house's FOUND does, unless it
+# makes a good on the player's archetype's list (houses/player.py ARCHETYPES "licenses"; Daniel, 2026-12-22: the
+# archetype's goods are licensed). The player gives gifts to win favour (POST /api/player/gift). False: the player
+# pays only the work, as before.
+PLAYER_LICENCE_ON: bool = True
 FOUND_MAX_OPEN:   int   = 1       # new buildings a house may have under way at once
 FOUND_OFFER_MAX:  int   = 2       # FOUND lines a house's briefing lists at most (the briefing's budget: QA 2026-12-10, finding 1)
 # Rule-driven houses found too (ruling A3: every verb an agent has, the house rule has), through the same

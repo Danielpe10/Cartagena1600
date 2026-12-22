@@ -321,3 +321,35 @@ def test_every_cancel_is_checked_for_standing_and_recorded(client):
     r = c.post("/api/player/building/0/workers/reset")            # nothing set any more: refused like the others
     assert r.status_code == 404 and r.get_json()["gate"] == "standing"
     sim.run_turn()
+
+
+# -- the player's licence (E38, built 2026-12-22): the fee and the favour, the gift that buys it ---------------
+def test_a_building_outside_the_archetypes_trade_needs_the_governors_favour(client):
+    c, sim = client
+    from c1600.houses.player import building_prices
+    lic = c.get("/api/player/licence").get_json()
+    assert lic["on"] and "maize" in lic["licensed_goods"] and lic["favour"] < lic["need"]
+    gold, caja = sim.player.gold, sim.governor.treasury
+    r = c.post("/api/player/building", json={"building_type": "processor:grain", "budget": 100})
+    assert r.status_code == 422 and r.get_json()["gate"] == "legality" and "favor" in r.get_json()["error"]
+    assert sim.player.gold == gold
+    r = c.post("/api/player/gift", json={"amount": lic["need"] + 5})
+    assert r.status_code == 200 and r.get_json()["licence"]["favour"] >= lic["need"]
+    assert sim.player.gold == gold - lic["need"] - 5
+    r = c.post("/api/player/building", json={"building_type": "processor:grain", "budget": 100})
+    assert r.status_code == 200, r.get_json()
+    fee = building_prices()["processor:grain"]["fee"]
+    assert sim.governor.treasury == caja + fee
+
+
+def test_the_gift_route_passes_a_houses_gift_gates(client):
+    c, sim = client
+    sim.player.gold = 400.0
+    for bad, gate in ((101, "means"), (0, "shape"), ("x", "shape")):
+        r = c.post("/api/player/gift", json={"amount": bad})
+        assert r.status_code == 422 and r.get_json()["gate"] == gate
+    assert sim.player.gold == 400.0
+    assert c.post("/api/player/gift", json={"amount": 50}).status_code == 200
+    r = c.post("/api/player/gift", json={"amount": 10})
+    assert r.status_code == 422 and r.get_json()["gate"] == "rate"
+    assert sim.player.gold == 350.0

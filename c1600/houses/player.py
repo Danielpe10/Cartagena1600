@@ -133,13 +133,35 @@ def new_building_work_cost(stage: str, material: Optional[str] = None) -> float:
     return round(obras.cost(obras.plan(kind, material or config.BUILD_NEW_MATERIAL, "new")), 2)
 
 
+_STAGE_OUTPUT = {"farm": "raw", "primary": "raw", "processor": "intermediate", "finisher": "finished"}
+
+
+def catalogue_good(catalogue_key: str) -> Optional[str]:
+    """The good a catalogue building ("stage:chain") makes, or None."""
+    from c1600.sim.resources import COMMODITY_CHAINS
+    stage, chain_name = (catalogue_key.split(":", 1) + [""])[:2]
+    chain = COMMODITY_CHAINS.get(chain_name)
+    return getattr(chain, _STAGE_OUTPUT.get(stage, ""), None) if chain is not None else None
+
+
+def licence_fee(stage: str, material: Optional[str] = None) -> float:
+    """A new building's licence: LICENCE_FEE_MULT x its work at base prices, the same figure as a house's FOUND
+    (orders.agent_actions.licence_fee; tests/core/test_player_licence.py holds the two equal)."""
+    return round(float(config.LICENCE_FEE_MULT) * new_building_work_cost(stage, material), 2)
+
+
 def building_prices() -> Dict[str, dict]:
-    """{catalogue key: {"label", "work"}}: what the Construir page shows for each building,
-    the work's cost the engine charges (new_building_work_cost)."""
+    """{catalogue key: {"label", "work", "fee", "good"}}: what the Construir page shows for each building: the
+    work's cost the engine charges (new_building_work_cost), the licence (licence_fee; none for a good on the
+    player's archetype's list, which the page reads from the player) and the good it makes."""
     from c1600.systems import agua
-    return {k: {"label": v["label"], "work": new_building_work_cost(
-                    k.split(":", 1)[0], agua.material(k.split(":", 1)[1]))}   # a cistern in stone (E50)
-            for k, v in BUILDING_CATALOGUE.items()}
+    out = {}
+    for k, v in BUILDING_CATALOGUE.items():
+        stage, chain = k.split(":", 1)
+        mat = agua.material(chain)                                     # a cistern in stone (E50)
+        out[k] = {"label": v["label"], "work": new_building_work_cost(stage, mat),
+                  "fee": licence_fee(stage, mat), "good": catalogue_good(k)}
+    return out
 
 
 @dataclass
@@ -712,6 +734,13 @@ class PlayerCasa:
         pb._last_income = net   # persist for UI display
         pb._last_paid_out = paid
         return net
+
+    def licence_due(self, catalogue_key: str, material: Optional[str] = None) -> float:
+        """What a new building's licence costs this player: nothing while PLAYER_LICENCE_ON or LICENCES_ON is off, or
+        for a good on the archetype's list (Daniel, 2026-12-22); else licence_fee, as a house pays."""
+        if not (config.PLAYER_LICENCE_ON and config.LICENCES_ON) or catalogue_good(catalogue_key) in self.licenses:
+            return 0.0
+        return licence_fee(catalogue_key.split(":", 1)[0], material)
 
     def add_player_building(
         self,
