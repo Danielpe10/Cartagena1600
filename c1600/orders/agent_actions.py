@@ -2047,8 +2047,8 @@ def messages_open(sim: Any, name: str) -> dict:
     cap = max(0, int(config.BRIEFING_MAX_OPEN_OFFERS))
     for m in mine[-cap:] if cap else []:          # the newest, as the letters list them: the briefing has a bound
         out["refs"].append(m["id"])
-        H.append('  {{"kind":"ACCEPT","ref":{0}}} or {{"kind":"REJECT","ref":{0}}}   answers #{0} from {1} (its terms: in the letters)'.format(
-            m["id"], m["from"]))
+        H.append('  {{"kind":"ACCEPT","ref":{0}}} or {{"kind":"REJECT","ref":{0}}}   answers #{0} from {1}: {2}'.format(
+            m["id"], m["from"], m["terms_text"]))     # the terms here too: the letters are the turn's snapshot, the book may have more since (QA 2026-12-21, F1)
     H.append("  Offers lapse after {} turns; at most {} open at once and {} messages a turn.".format(
         config.MSG_OFFER_TTL, config.MSG_MAX_OPEN_OFFERS, config.MSG_MAX_PER_TURN))
     return out
@@ -3810,7 +3810,7 @@ def _cabildo_open(sim: Any, name: str, agent: Any, out: dict, add) -> None:
     others = [c for c in book.candidates if c != book.ballots.get(name)]
     if others:
         out["houses"] = sorted(set(out["houses"]) | set(book.candidates))
-        add("VOTE", '{{"verb":"VOTE","house":"{}"}}'.format(others[0]), "one vote, for a house standing ({} stand; see Cabildo)".format(len(book.candidates)))
+        add("VOTE", '{{"verb":"VOTE","house":"{}"}}'.format(others[0]), "one vote; candidates: {}".format(", ".join(book.candidates)))   # every one: a house votes on its ties, not on Honra (QA 2026-12-21, F2)
     if name not in book.seats:
         return
     for m in book.open_motions():

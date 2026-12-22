@@ -256,8 +256,6 @@ def lines_for(cab: dict, name: str, turn: int, laurels: Optional[dict] = None) -
          + (" You hold a seat: TASA, BREAK, NOMINATE, RESOLVE; AYE/NAY on motions." if name in seats else "")]
     cands = cab.get("candidates") or []
     mine = (cab.get("ballots") or {}).get(name)
-    if laurels:                              # the likeliest first: Honra weighs in the votes (the rest are counted)
-        cands = sorted(cands, key=lambda h: (-float((laurels.get(h) or {}).get("honra") or 0.0), h))
     L.append("  Election turn {}; standing: {}.{}{}".format(cab.get("next_election") or "none to come", names([hon(c) for c in cands], config.BRIEFING_MAX_NAMES) or "nobody yet",
              " You stand." if name in cands else " You may STAND.", " You voted {}.".format(mine) if mine else ""))
     last = cab.get("last_result") or {}

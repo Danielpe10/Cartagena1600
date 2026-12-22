@@ -23,14 +23,32 @@ def test_a_motion_shows_its_votes_counted_and_the_houses_own():
     assert line.endswith("aye 13, nay 7.")
 
 
-def test_the_candidates_shown_are_the_likeliest_and_the_rest_are_counted():
-    cands = ["Casa {}".format(i) for i in range(10)]
-    laurels = {h: {"honra": float(i)} for i, h in enumerate(cands)}
-    line = next(x for x in cabildo.lines_for({"candidates": cands, "next_election": 12}, "Otra", 10, laurels)
-                if "Election turn" in x)
-    shown = line.split("standing: ")[1]
-    assert shown.startswith("Casa 9 (Honra 9), Casa 8 (Honra 8)")
-    assert "and {} more".format(len(cands) - config.BRIEFING_MAX_NAMES) in shown and "Casa 0 " not in shown
+def test_the_vote_form_names_every_candidate():
+    # Kept in full (QA 2026-12-21, F2): a house votes on its ties to a candidate, and the Cabildo line names six.
+    from c1600.orders import agent_actions as aa
+    from c1600.sim.engine import SimEngine
+    e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+    me, *others = sorted(a.name for a in e.agents)
+    e.cabildo.candidates = others[:12]
+    assert len(e.cabildo.candidates) > config.BRIEFING_MAX_NAMES
+    vote = next(x for x in aa.orders_open(e, me)["help"] if '"verb":"VOTE"' in x)
+    assert "candidates: " + ", ".join(others[:12]) in vote
+
+
+def test_the_answer_form_carries_the_offers_terms():
+    # The letters are the turn's snapshot; an offer posted since (a house earlier in the round, the player) is only
+    # in the live book, so its form must carry the terms (QA 2026-12-21, F1).
+    from c1600.orders import agent_actions as aa
+    from c1600.sim.engine import SimEngine
+    e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+    a, b = sorted(x.name for x in e.agents)[:2]
+    m = e.messages.post(e.turn, "OFFER", a, b, {"verb": "LOAN", "amount": 50, "rate": 5, "turns": 6})
+    form = next(x for x in aa.messages_open(e, b)["help"] if '"ref":{}}}'.format(m["id"]) in x)
+    assert form.endswith("answers #{} from {}: {}".format(m["id"], a, m["terms_text"])) and m["terms_text"]
+
+
+def test_the_guild_cap_lives_in_config():
+    assert config.BRIEFING_MAX_GREMIO_NAMES == 3 and not hasattr(c, "_GREMIO_NAMES")
 
 
 def test_a_debts_rate_is_explained_once_in_the_heading():
