@@ -72,7 +72,11 @@ def test_the_guilds_lists_name_three_and_count_the_rest():
     assert text.count("(fined 5 PoE)") == 3 and "and 6 more." in next(x for x in L if "Breaches" in x)
 
 
-def test_an_offer_that_wakes_a_house_is_named_by_its_number():
-    tl = {"messages": {"events": [{"kind": "OFFER", "to": "Casa B", "from": "Casa A", "id": 41,
-                                    "terms_text": "SELL cloth 5 a 9.5 la pieza"}]}}
+def test_an_offer_that_wakes_a_house_is_named_by_its_number_where_the_letters_carry_it():
+    offer = {"kind": "OFFER", "to": "Casa B", "from": "Casa A", "id": 41, "terms_text": "SELL cloth 5 a 9.5 la pieza"}
+    tl = {"messages": {"events": [offer], "open": [dict(offer)]}}
     assert c.inbox_news(tl, "Casa B") == ["Casa A sends you an offer (#41)"]
+    # Past the letters' cap (only the newest are shown), the wake line keeps its terms (QA 2026-12-21, round 2, F1).
+    newer = [dict(offer, id=50 + i) for i in range(config.BRIEFING_MAX_OPEN_OFFERS)]
+    tl = {"messages": {"events": [offer], "open": [dict(offer)] + newer}}
+    assert c.inbox_news(tl, "Casa B") == ["Casa A sends you an offer (#41): SELL cloth 5 a 9.5 la pieza"]

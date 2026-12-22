@@ -117,6 +117,8 @@ def write(path: str) -> None:
 
     c.PROVIDER_CALLS = _Recorder(base, out, world)
     c.JOURNAL_FILE = os.devnull                  # a probe leaves logs/ alone (QA 2026-12-21, F5)
+    env_kept = os.environ.get("C1600_DECISIONS_FILE")
+    os.environ["C1600_DECISIONS_FILE"] = os.devnull      # seat_desk reloads agent_actions, which reads this (QA r2 F3)
     SimEngine.run_turn = hashed
     try:
         import test_briefing_bound as tb
@@ -134,6 +136,10 @@ def write(path: str) -> None:
             _cases(out)
     finally:
         c.PROVIDER_CALLS, c.JOURNAL_FILE, SimEngine.run_turn = base, journal, run_turn
+        if env_kept is None:
+            os.environ.pop("C1600_DECISIONS_FILE", None)
+        else:
+            os.environ["C1600_DECISIONS_FILE"] = env_kept
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps({"hashes": hashes}) + "\n")
         for i, r in enumerate(out):
@@ -209,7 +215,7 @@ def _mask(line: str, names: List[str]) -> str:
     return re.sub(r"\d+(?:[.,]\d+)?", "N", line.strip())
 
 
-def compare(a: str, b: str, show: int = 12) -> int:
+def compare(a: str, b: str, show: int = 12, allow: tuple = ()) -> int:
     def load(p):
         with open(p, encoding="utf-8") as f:
             head = json.loads(f.readline())
@@ -288,7 +294,10 @@ def compare(a: str, b: str, show: int = 12) -> int:
         print("  +{:>5}  {}".format(n, line[:150]))
     if len(A) != len(B):
         print("NOT paired in full: {} before, {} after".format(len(A), len(B)))
-    ok = same_worlds and counted and not parted and len(A) == len(B) and not lost_all and not lost_links
+    unallowed = lambda C: any(v for k, v in C.items() if not any(x in allow for x in k.replace("+", " ").split()))
+    ok = same_worlds and counted and not parted and len(A) == len(B) and not unallowed(lost_all) and not unallowed(lost_links)
+    if allow:
+        print("allowed to go (the change means to drop them): {}".format(", ".join(allow)))
     print("result: {}".format("nothing lost" if ok else "something lost or unpaired: read the lists above (exit 1)"))
     return 0 if ok else 1
 
@@ -299,11 +308,13 @@ def main(argv=None) -> int:
     w = sub.add_parser("write"); w.add_argument("path")
     c = sub.add_parser("compare"); c.add_argument("before"); c.add_argument("after")
     c.add_argument("--show", type=int, default=12, help="kinds of line listed each way")
+    c.add_argument("--allow", default="", help="fact kinds the change means to drop (e.g. house): their loss is listed "
+                   "but does not fail the compare; a link counts as allowed when one of its two kinds is")
     args = ap.parse_args(argv)
     if args.cmd == "write":
         write(args.path)
         return 0
-    return compare(args.before, args.after, args.show)
+    return compare(args.before, args.after, args.show, tuple(x for x in args.allow.split(",") if x))
 
 
 if __name__ == "__main__":

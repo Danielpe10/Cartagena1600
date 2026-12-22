@@ -284,7 +284,8 @@ def test_the_briefing_with_every_list_full_stays_inside_its_budget(monkeypatch, 
         for x in seen:                         # every offer a house may answer has its terms in the letters and in its form
             for ref in re.findall(r'\{"kind":"ACCEPT","ref":(\d+)\}', x[3]):
                 assert re.search(r"#{} from .*: OFFER \S+".format(ref), x[3]), (x[0], ref)
-                assert re.search(r'"ref":{0}\}} +answers #{0} from [^:]+: \S+'.format(ref), x[3]), (x[0], ref)
+                assert re.search(r'"ref":{0}\}} +answers #{0} from [^:(]+: \S+'.format(ref), x[3]), (x[0], ref)
+                assert "(its terms: in the letters)" not in x[3]
             assert "=" * 41 not in x[3]         # the rules are 40 wide (A30)
         assert worst[1] <= c.BRIEFING_TOKEN_BUDGET, "briefing of {} is ~{} tokens (budget {})".format(worst[0], worst[1], c.BRIEFING_TOKEN_BUDGET)
         assert max(x[2] for x in seen) <= c.SCHEMA_TOKEN_BUDGET
