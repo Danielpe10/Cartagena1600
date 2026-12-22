@@ -1,0 +1,153 @@
+"""The agent loop's tools (c1600/brain/loop_tools.py, step L1 of docs/agents/AGENT_LOOP_DESIGN.md; ruling A31), each
+tested alone: the read tools answer from the play's books up to the turn the house was woken on; no tool shows another
+house's books; check and project go through the hooks and leave the city and the books as they were; a bad call
+comes back as an error, never an exception."""
+import json
+import os
+import sys
+import types
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+
+import pytest
+
+from c1600.brain import books as books_mod
+from c1600.brain.loop_tools import Desk
+from c1600.orders import agent_actions as aa
+from c1600.sim.engine import SimEngine
+
+A = "Casa Aguirre"
+
+
+@pytest.fixture(scope="module")
+def play():
+    """Seed 1700, 1600 scenario, 8 turns, its books, and four orders from Casa Aguirre on turns 3, 5 and 6."""
+    aa.PERSISTENT_HOUSES = set()
+    before = list(aa.DECISION_LISTENERS)
+    e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+    b = books_mod.Books(":memory:", e.seed, e.scenario).attach(e)
+    given = {3: [{"verb": "PRICE", "good": "clothing", "pct": -5}], 5: [{"verb": "PRICE", "good": "rum", "pct": -5}],
+             6: [{"verb": "PRICE", "good": "clothing", "pct": 3}, {"verb": "HIRE", "n": 3, "where": "workshop"}]}
+    for _ in range(8):
+        tl = e.run_turn()
+        b.write_turn(tl, e.market.last_price)
+        if e.turn in given:
+            aa.apply_orders(e, A, given[e.turn], e.turn)
+    hooks = types.SimpleNamespace()
+    aa.wire(hooks, e)
+    yield e, b, hooks
+    b.close()
+    aa.DECISION_LISTENERS[:] = before
+    aa.PERSISTENT_HOUSES = set()
+
+
+def _desk(play, turn=None, hooks=True):
+    e, b, h = play
+    return Desk(A, e.turn if turn is None else turn, b, h.on_preview if hooks else None, h.on_project if hooks else None)
+
+
+def test_books_gives_the_house_its_own_figures_and_goods_up_to_its_turn(play):
+    e, b, _ = play
+    got = _desk(play).call("books", {"figures": ["cash", "worth", "sold", "price"], "turns": 4})
+    assert got["turns"] == [5, 6, 7, 8]
+    want = b.query("SELECT cash, worth FROM house_turn WHERE house = ? AND turn BETWEEN 5 AND 8 ORDER BY turn", (A,))
+    assert got["cash"] == [round(c, 2) for c, _ in want] and got["worth"] == [round(w, 2) for _, w in want]
+    assert "clothing" in got["goods"] and len(got["goods"]["clothing"]["sold"]) == 4
+    assert "hands" not in got and "made" not in got["goods"]["clothing"]          # only what was asked
+    early = _desk(play, turn=4).call("books", {"figures": ["cash"], "turns": 20})
+    assert early["turns"] == [1, 2, 3, 4], "a house woken at turn 4 reads nothing after it"
+
+
+def test_orders_answers_how_many_price_cuts_in_one_count(play):
+    """The audit's worst question (39% right on the page): the tool gives one count, by what it counts."""
+    got = _desk(play).call("orders", {"kind": "PRICE"})
+    assert (got["given"], got["passed"], got["refused"]) == (3, 2, 1)
+    assert (got["cuts_passed"], got["raises_passed"]) == (1, 1)
+    refused = [r for r in got["rows"] if not r["passed"]]
+    assert refused[0]["turn"] == 5 and refused[0]["answer"]                         # the reason whole
+    late = _desk(play).call("orders", {"kind": "ALL", "since": 6})["rows"]   # the rules play stands it for the Cabildo too
+    assert {"PRICE clothing +3%", "HIRE 3 workshop"} <= {r["order"] for r in late} and min(r["turn"] for r in late) == 6
+    assert _desk(play, turn=4).call("orders", {"kind": "PRICE"})["given"] == 1
+
+
+def test_market_shows_the_plaza_and_its_sellers(play):
+    e, b, _ = play
+    got = _desk(play).call("market", {"good": "clothing", "turns": 3})
+    assert got["turns"] == [6, 7, 8] and len(got["price"]) == 3
+    assert sum(s["sold"] for s in got["sellers"]) == pytest.approx(sum(got["sold"]), abs=0.05)
+    assert "error" in _desk(play).call("market", {"good": "nothing at all"})
+
+
+def test_house_shows_another_house_as_the_city_sees_it(play):
+    d = _desk(play)
+    got = d.call("house", {"name": "Compañía de Algodón"})
+    assert set(got) <= {"name", "failed", "buildings", "sells_last_5_turns", "asks", "cabildo", "letters_with_you"}
+    assert got["buildings"] and all(set(x) == {"kind", "chain", "state"} for x in got["buildings"])
+    assert "error" in d.call("house", {"name": A}) and "error" in d.call("house", {"name": "Casa de Nadie"})
+
+
+def test_no_tool_shows_another_house_its_books(play):
+    """Ruling A31 (5): every tool, with every value its schema allows, and no rival's cash or worth in the answer."""
+    e, b, _ = play
+    d = _desk(play)
+    secret = set()
+    for house, cash, worth in b.query("SELECT house, cash, worth FROM house_turn WHERE house != ?", (A,)):
+        secret.update("{:.2f}".format(v).rstrip("0").rstrip(".") for v in (cash, worth) if v and v > 100)
+    seen = []
+    for t in d.definitions():
+        props = t["input_schema"]["properties"]
+        if t["name"] in ("check", "project", "books"):
+            continue                                       # their own house only: no argument names another
+        key = next(iter(props))
+        values = props[key].get("enum") or (props[key].get("items") or {}).get("enum") or []
+        for v in values:
+            seen.append(json.dumps(d.call(t["name"], {key: v}), ensure_ascii=False))
+    text = "\n".join(seen)
+    leaked = [s for s in secret if '"{}'.format(s) in text or ' {}'.format(s) in text or ':{}'.format(s) in text]
+    assert len(seen) > 50 and not leaked
+
+
+def test_rules_reads_the_verb_table(play):
+    got = _desk(play).call("rules", {"verb": "hire"})
+    assert got["verb"] == "HIRE" and got["limits"] == aa.VERBS["HIRE"]["limit"]
+    assert "error" in _desk(play).call("rules", {"verb": "CONQUER"})
+
+
+def test_check_and_project_leave_the_city_and_the_books_as_they_were(play):
+    e, b, _ = play
+    d = _desk(play)
+    print_before = aa._fingerprint(e)
+    rows_before = b.query("SELECT COUNT(*) FROM orders")[0][0]
+    got = d.call("check", {"orders": [{"verb": "PRICE", "good": "clothing", "pct": -5}, {"verb": "PRICE", "good": "rum", "pct": -5}]})
+    assert [r["passed"] for r in got["results"]] == [True, False] and got["results"][1]["answer"]
+    p = d.call("project", {"orders": [{"verb": "HIRE", "n": 3, "where": "workshop"}, {"verb": "PRICE", "good": "rum", "pct": -5}],
+                           "turns": 9})
+    assert p["turns"] == 3, "never further than 3 turns"
+    assert set(p["change_nothing"]) == {"cash", "worth", "hands", "goods"} and "clothing" in p["with_orders"]["goods"]
+    assert p["difference"] == {k: round(p["with_orders"][k] - p["change_nothing"][k], 1) for k in ("cash", "worth")}
+    assert [r["order"] for r in p["refused"]] == ["PRICE rum -5%"]
+    nothing = d.call("project", {"orders": []})
+    assert nothing["difference"] == {"cash": 0.0, "worth": 0.0}
+    assert aa._fingerprint(e) == print_before and b.query("SELECT COUNT(*) FROM orders")[0][0] == rows_before
+    assert not aa._DRY
+
+
+def test_a_bad_call_comes_back_as_an_error_and_a_desk_without_hooks_has_no_look_ahead(play):
+    d = _desk(play)
+    for name, args in (("steal", {}), ("books", {"figures": ["gold"]}), ("books", {"figure": ["cash"]}),
+                       ("orders", {"kind": "PILLAGE"}), ("market", "clothing"), ("check", {"orders": []})):
+        assert "error" in d.call(name, args)
+    bare = _desk(play, hooks=False)
+    assert {t["name"] for t in bare.definitions()} == {"books", "orders", "market", "house", "rules"}
+    assert "error" in bare.call("project", {"orders": []})
+
+
+def test_the_tools_are_described_in_a_bounded_and_narrowed_schema(play):
+    e, b, _ = play
+    defs = _desk(play).definitions()
+    assert [t["name"] for t in defs] == ["books", "orders", "market", "house", "rules", "check", "project"]
+    by = {t["name"]: t for t in defs}
+    assert A not in by["house"]["input_schema"]["properties"]["name"]["enum"]
+    assert "clothing" in by["market"]["input_schema"]["properties"]["good"]["enum"]
+    size = len(json.dumps(defs, ensure_ascii=False))
+    assert size < 9000, "the tool definitions travel with every look: {} characters".format(size)

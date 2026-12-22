@@ -102,7 +102,7 @@ def _wire(b: cerebro.Cerebro) -> None:
                 with _step_lock:
                     return fn(*a, **k)
             return call
-        for hook in ("on_orders", "on_preview", "on_messages", "order_help"):
+        for hook in ("on_orders", "on_preview", "on_messages", "order_help", "on_project"):
             setattr(b, hook, locked(getattr(b, hook)))
         b.on_action = _apply_action
         _wired_sim = sim

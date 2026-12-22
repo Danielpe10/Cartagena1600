@@ -1,0 +1,229 @@
+# -*- coding: utf-8 -*-
+"""c1600/brain/loop_tools.py -- the tools a house reaches for before it orders (the agent loop, step L1).
+
+docs/agents/AGENT_LOOP_DESIGN.md §5 (ruled A31). A `Desk` is what one house can reach for one decision:
+
+    read        books     its own figures over the last turns
+                orders    its own orders of one kind, each with the gates' answer, and how many
+                market    one good's price and trade, and who sold it at what price (the plaza is public)
+                house     another house's public face: its buildings, what it sells and asks, its office, letters
+                rules     what one order does, who may give it, and its limits (the verb table)
+    look ahead  check     what the gates would do with some orders now (the preview: nothing is kept)
+                project   some orders played a few turns ahead on a copy of the city, on cash and worth
+
+The read tools answer from the play's books (c1600/brain/books.py) up to the turn the house was woken on. The two
+that look ahead go through the hooks the host wires (agent_actions.wire: on_preview, on_project): the brain still has
+no way into the simulation but its hooks. No tool returns another house's cash, worth, stock, hands or ledgers
+(ruling A31, 5); the model never writes SQL (A31, 3). Every call answers a JSON-able dict and never raises: a bad
+argument comes back as {"error": ...}, which the model reads and may correct. Standard library only."""
+from typing import Any, Callable, Dict, List, Optional
+
+READ_MAX_TURNS = 20         # the furthest back a read tool looks in one call
+ROWS_MAX = 12               # the most rows of orders, sellers or letters one answer carries
+
+BOOK_FIGURES = ("cash", "worth", "hands", "takings", "costs", "mando", "honra", "sombra")
+GOOD_FIGURES = ("made", "sold", "stock", "price")
+_HOUSE_COLUMN = {"cash": "cash", "worth": "worth", "hands": "hands", "takings": "revenue", "costs": "cost",
+                 "mando": "mando", "honra": "honra", "sombra": "sombra"}
+_GOOD_COLUMN = {"made": "made", "sold": "sold", "stock": "stock", "price": "ask"}
+
+
+def _num(v: Any) -> Any:
+    return round(float(v), 2) if isinstance(v, (int, float)) and not isinstance(v, bool) else v
+
+
+class Desk:
+    """One house's tools for one decision. `turn` is the turn it was woken on: the books are read up to it."""
+
+    def __init__(self, house: str, turn: int, books: Any, on_preview: Optional[Callable] = None,
+                 on_project: Optional[Callable] = None, order_schema: Optional[dict] = None):
+        self.house, self.turn, self.books = house, int(turn), books
+        self.on_preview, self.on_project = on_preview, on_project
+        self.order_schema = order_schema or {"type": "object"}
+
+    # -- what the model is told -----------------------------------------------------------------------------------
+    def _goods(self) -> List[str]:
+        return [g for (g,) in self.books.query("SELECT DISTINCT good FROM market_turn WHERE turn <= ? ORDER BY good",
+                                               (self.turn,))]
+
+    def _others(self) -> List[str]:
+        last = self.books.query("SELECT MAX(turn) FROM house_turn WHERE turn <= ?", (self.turn,))[0][0]
+        return [h for (h,) in self.books.query("SELECT house FROM house_turn WHERE turn = ? AND house != ? ORDER BY house",
+                                               (last or 0, self.house))]
+
+    def definitions(self) -> List[dict]:
+        """The tools as the providers take them: name, description and a JSON schema for the arguments, narrowed to
+        what this house may ask now (the goods traded, the houses in play, the verbs)."""
+        from c1600.orders.agent_actions import VERBS
+        turns = {"type": "integer", "minimum": 1, "maximum": READ_MAX_TURNS, "description": "how many turns back"}
+        orders = {"type": "array", "items": self.order_schema, "minItems": 1, "maxItems": 3}
+        tools = [
+            ("books", "Your own figures turn by turn: cash, worth (cash and stock at half the market price, as you are "
+                      "scored), hands, takings, costs, your four ledgers; and for each good you make, sell or hold: made, "
+                      "sold, stock and your asking price.",
+             {"figures": {"type": "array", "items": {"type": "string", "enum": list(BOOK_FIGURES + GOOD_FIGURES)},
+                          "minItems": 1}, "turns": turns}, ["figures"]),
+            ("orders", "Your own orders of one kind (or ALL), newest last, each with what the gates answered; and how "
+                       "many you gave, how many passed and were refused (for PRICE, how many cut and how many raised).",
+             {"kind": {"type": "string", "enum": ["ALL"] + sorted(VERBS)},
+              "since": {"type": "integer", "minimum": 0, "description": "from this turn on"}}, ["kind"]),
+            ("market", "One good in the plaza: its price and how much sold each turn, and who sold it at what price.",
+             {"good": {"type": "string", "enum": self._goods() or ["none"]}, "turns": turns}, ["good"]),
+            ("house", "Another house as the city sees it: its buildings, what it sells and asks, its seat or "
+                      "candidacy on the Cabildo, and the letters between it and you. Never its books.",
+             {"name": {"type": "string", "enum": self._others() or ["none"]}}, ["name"]),
+            ("rules", "What one order does: its arguments, who may give it, and its limits.",
+             {"verb": {"type": "string", "enum": sorted(VERBS)}}, ["verb"]),
+        ]
+        if self.on_preview:
+            tools.append(("check", "What the gates would do with these orders now: passed, trimmed or refused, and why. "
+                                   "Nothing is carried out.", {"orders": orders}, ["orders"]))
+        if self.on_project:
+            tools.append(("project", "These orders played up to 3 turns ahead on a copy of the city, every other house "
+                                     "keeping its orders, against changing nothing: cash, worth, hands, and by good made, "
+                                     "sold, takings and unsold. A reckoning, not a promise.",
+                          {"orders": dict(orders, minItems=0), "turns": {"type": "integer", "minimum": 1, "maximum": 3},
+                           "rivals_follow": {"type": "boolean", "description": "the other makers answer a PRICE in kind"}},
+                          ["orders"]))
+        return [{"name": n, "description": d,
+                 "input_schema": {"type": "object", "properties": p, "required": r, "additionalProperties": False}}
+                for n, d, p, r in tools]
+
+    # -- answering --------------------------------------------------------------------------------------------------
+    def call(self, name: str, args: Optional[dict] = None) -> dict:
+        fn = {"books": self.read_books, "orders": self.read_orders, "market": self.read_market, "house": self.read_house,
+              "rules": self.read_rules, "check": self.check, "project": self.project}.get(name)
+        if fn is None or (name == "check" and not self.on_preview) or (name == "project" and not self.on_project):
+            return {"error": "no tool called {!r}".format(name)}
+        if not isinstance(args, dict):
+            return {"error": "the arguments must be an object"}
+        try:
+            return fn(**args)
+        except TypeError as e:
+            return {"error": "wrong arguments for {}: {}".format(name, e)}
+        except Exception as e:                      # a tool never stops a decision
+            return {"error": "{} failed: {}".format(name, str(e)[:160])}
+
+    def _span(self, turns: Any) -> int:
+        try:
+            n = int(turns)
+        except (TypeError, ValueError):
+            n = 5
+        return max(1, min(READ_MAX_TURNS, n))
+
+    def read_books(self, figures: List[str], turns: int = 5) -> dict:
+        bad = [f for f in figures or [] if f not in BOOK_FIGURES + GOOD_FIGURES]
+        if bad or not figures:
+            return {"error": "figures must be among: {}".format(", ".join(BOOK_FIGURES + GOOD_FIGURES))}
+        first = self.turn - self._span(turns) + 1
+        rows = self.books.query("SELECT turn, cash, worth, hands, revenue, cost, mando, honra, sombra FROM house_turn "
+                                "WHERE house = ? AND turn BETWEEN ? AND ? ORDER BY turn", (self.house, first, self.turn))
+        cols = ("turn", "cash", "worth", "hands", "revenue", "cost", "mando", "honra", "sombra")
+        out: Dict[str, Any] = {"turns": [r[0] for r in rows]}
+        for f in figures:
+            if f in _HOUSE_COLUMN:
+                i = cols.index(_HOUSE_COLUMN[f])
+                out[f] = [_num(r[i]) for r in rows]
+        wanted = [f for f in figures if f in GOOD_FIGURES]
+        if wanted:
+            goods: Dict[str, Dict[str, list]] = {}
+            at = {t: i for i, t in enumerate(out["turns"])}
+            for t, g, stock, made, sold, ask in self.books.query(
+                    "SELECT turn, good, stock, made, sold, ask FROM house_good WHERE house = ? AND turn BETWEEN ? AND ? "
+                    "ORDER BY good, turn", (self.house, first, self.turn)):
+                row = goods.setdefault(g, {f: [None] * len(rows) for f in wanted})
+                vals = {"stock": stock, "made": made, "sold": sold, "price": ask}
+                if t in at:
+                    for f in wanted:
+                        row[f][at[t]] = _num(vals[f])
+            out["goods"] = goods
+        return out
+
+    def read_orders(self, kind: str = "ALL", since: int = 0) -> dict:
+        from c1600.orders.agent_actions import VERBS
+        kind = str(kind or "ALL").upper()
+        if kind != "ALL" and kind not in VERBS:
+            return {"error": "kind must be ALL or a verb"}
+        where, params = "house = ? AND turn BETWEEN ? AND ?", [self.house, int(since or 0), self.turn]
+        if kind != "ALL":
+            where += " AND verb = ?"
+            params.append(kind)
+        rows = self.books.query("SELECT turn, text, passed, message, args FROM orders WHERE {} ORDER BY rowid".format(where),
+                                params)
+        out: Dict[str, Any] = {"kind": kind, "given": len(rows), "passed": sum(1 for r in rows if r[2]),
+                               "refused": sum(1 for r in rows if not r[2])}
+        if kind == "PRICE":
+            import json
+            pcts = [float((json.loads(r[4] or "{}") or {}).get("pct") or 0.0) for r in rows if r[2]]
+            out.update({"cuts_passed": sum(1 for p in pcts if p < 0), "raises_passed": sum(1 for p in pcts if p > 0)})
+        out["rows"] = [{"turn": t, "order": text, "passed": bool(ok), "answer": msg} for t, text, ok, msg, _ in rows[-ROWS_MAX:]]
+        if len(rows) > ROWS_MAX:
+            out["older_not_shown"] = len(rows) - ROWS_MAX
+        return out
+
+    def read_market(self, good: str, turns: int = 5) -> dict:
+        first = self.turn - self._span(turns) + 1
+        rows = self.books.query("SELECT turn, price, qty, trades FROM market_turn WHERE good = ? AND turn BETWEEN ? AND ? "
+                                "ORDER BY turn", (good, first, self.turn))
+        if not rows:
+            return {"error": "no market for {!r} in those turns".format(good)}
+        sellers = self.books.query("SELECT seller, SUM(qty), SUM(qty * price) FROM trades WHERE good = ? AND turn BETWEEN ? "
+                                   "AND ? GROUP BY seller ORDER BY SUM(qty) DESC", (good, first, self.turn))
+        return {"good": good, "turns": [r[0] for r in rows], "price": [_num(r[1]) for r in rows],
+                "sold": [_num(r[2]) for r in rows], "trades": [r[3] for r in rows],
+                "sellers": [{"house": s, "sold": _num(q), "at": _num(v / q) if q else None} for s, q, v in sellers[:ROWS_MAX]]}
+
+    def read_house(self, name: str) -> dict:
+        if name == self.house:
+            return {"error": "that is your own house: use books and orders"}
+        last = self.books.query("SELECT MAX(turn) FROM house_turn WHERE house = ? AND turn <= ?", (name, self.turn))[0][0]
+        if last is None:
+            return {"error": "no house called {!r} in play".format(name)}
+        bankrupt = self.books.query("SELECT bankrupt FROM house_turn WHERE house = ? AND turn = ?", (name, last))[0][0]
+        first = self.turn - 4
+        out: Dict[str, Any] = {"name": name, "failed": bool(bankrupt), "buildings": [
+            {"kind": k, "chain": c, "state": st} for k, c, st in self.books.query(
+                "SELECT kind, chain, state FROM building_turn WHERE house = ? AND turn = ? ORDER BY idx", (name, last))]}
+        out["sells_last_5_turns"] = [{"good": g, "sold": _num(q), "at": _num(v / q) if q else None} for g, q, v in
+                                     self.books.query("SELECT good, SUM(qty), SUM(qty * price) FROM trades WHERE seller = ? "
+                                                      "AND turn BETWEEN ? AND ? GROUP BY good ORDER BY good",
+                                                      (name, first, self.turn))]
+        out["asks"] = {g: _num(a) for g, a in self.books.query(
+            "SELECT good, ask FROM house_good WHERE house = ? AND turn = ? AND ask IS NOT NULL ORDER BY good", (name, last))}
+        cab = self.books.query("SELECT seats, candidates FROM cabildo_turn WHERE turn <= ? ORDER BY turn DESC LIMIT 1",
+                               (self.turn,))
+        if cab:
+            import json
+            seats, cands = json.loads(cab[0][0] or "{}"), json.loads(cab[0][1] or "[]")
+            out["cabildo"] = {"seat": seats.get(name), "candidate": name in cands}
+        out["letters_with_you"] = [
+            {"turn": t, "from": f, "to": to, "kind": k, "terms": terms, "words": w, "outcome": o}
+            for t, f, to, k, terms, w, o in self.books.query(
+                "SELECT turn, sender, recipient, kind, terms, words, outcome FROM letters WHERE turn <= ? AND "
+                "((sender = ? AND recipient = ?) OR (sender = ? AND recipient = ?)) ORDER BY id DESC LIMIT ?",
+                (self.turn, name, self.house, self.house, name, ROWS_MAX))]
+        return out
+
+    def read_rules(self, verb: str) -> dict:
+        from c1600.orders.agent_actions import ALIASES, VERBS
+        v = ALIASES.get(str(verb or "").upper(), str(verb or "").upper())
+        if v not in VERBS:
+            return {"error": "no order called {!r}".format(verb)}
+        e = VERBS[v]
+        return {"verb": v, "arguments": e.get("args", ""), "who_may": e.get("standing", ""), "limits": e.get("limit", ""),
+                "in_spanish": e.get("es", "")}
+
+    def check(self, orders: List[Any]) -> dict:
+        if not isinstance(orders, list) or not orders:
+            return {"error": "orders must be a list of one to three orders"}
+        try:
+            seen = self.on_preview(self.house, orders[:3], self.turn)
+        except Exception as e:
+            return {"error": "the check failed: {}".format(str(e)[:160])}
+        return {"results": [{"order": r.get("text"), "passed": bool(r.get("applied")), "answer": r.get("message")}
+                            for r in seen or []]}
+
+    def project(self, orders: List[Any], turns: int = 3, rivals_follow: bool = False) -> dict:
+        if not isinstance(orders, list):
+            return {"error": "orders must be a list (empty: change nothing)"}
+        return self.on_project(self.house, orders[:3], max(1, min(3, int(turns or 3))), bool(rivals_follow))
