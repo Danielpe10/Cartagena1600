@@ -2993,6 +2993,7 @@ class SimEngine:
             if agent.check_bankruptcy() and not self._was_bankrupt(agent, t):
                 turn_log["events"].append({
                     "name":        "BANKRUPTCY",
+                    "house":       agent.name,              # who: the pairs it dealt in are marked (relations, A29 (4))
                     "description": f"{agent.name} has collapsed.",
                 })
 
@@ -3131,7 +3132,7 @@ class SimEngine:
         turn_log["gremios"] = self.gremios.snapshot(t)
         turn_log["petitions"] = self.petitions.snapshot()
         turn_log["messages"] = self.messages.snapshot()
-        turn_log["people"] = self.people.snapshot()
+        turn_log["people"] = self.people.snapshot(t)
         turn_log["politics"] = self.politics.snapshot(t, self.petitions.open)
         self.cabildo.absorb(turn_log)
         turn_log["cabildo"] = self.cabildo.snapshot(t)
