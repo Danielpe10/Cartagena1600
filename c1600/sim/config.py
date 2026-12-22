@@ -681,8 +681,10 @@ FOUND_OFFER_MAX:  int   = 2       # FOUND lines a house's briefing lists at most
 # and RULE_WORKS_CASH_TURNS turns of its running costs), gives the Governor what his favour asks and founds the
 # works that make the dearest such good; no second founding of a trade within RULE_FOUND_COOLDOWN turns, nor
 # while a new works of that trade is still being built anywhere in the city (QA 2026-12-10, finding 3).
-# Off: measured in docs/core/ECONOMY_JOURNAL.md (2026-12-10), waiting for Daniel's ruling.
-RULE_FOUND_ON:         bool  = False
+# On since 2026-12-22 (ruling E82), as built: measured against a patient form (12 turns, 24 cooldown), which did
+# no better (docs/core/ECONOMY_JOURNAL.md, 2026-12-22, idle money). Off from 2026-12-10, when it doubled the houses
+# that failed (journal, 2026-12-10). False: no rule house founds.
+RULE_FOUND_ON:         bool  = True
 RULE_FOUND_PRICE_MULT: float = 1.5
 RULE_FOUND_TURNS:      int   = 6
 RULE_FOUND_COOLDOWN:   int   = 12
