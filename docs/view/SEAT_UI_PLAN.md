@@ -1,0 +1,120 @@
+# The seat's screen: a plan
+
+*Written 2026-12-22 for Daniel's rulings. Nothing here is built. The statements about what exists were read from the code on `main` at `12a1371`; no page was opened or measured for this plan.*
+
+Daniel's ask, 2026-12-22: a professional display of the player's actions. A map with the place in town of the player's own house, of the other houses and of the works. Tabs at the bottom, CHARACTER, HOUSE, GUILD, CABILDO, and under them the sub-tabs each needs, such as one for each shop or building owned. "So that players can actually play."
+
+## 1. What exists
+
+| Piece | Where | What it does |
+|---|---|---|
+| The seat's host | `tools/seat_play.py` | Serves `/play` (the isometric page) and `/play3d` (the 3D page), each with the desk added; the routes `/api/seat/state`, `/api/seat/preview`, `/api/seat/decide`; takes over the step route so a turn passes only when the desk is sealed |
+| The desk | `static/seat.js` (326 lines) | One button, "Tu despacho", that opens one window over the whole city. In it, from top to bottom: the four ledgers, letters to answer, every order card, the letter writer, then five folded lists (household and dealings, the projection, the houses of the city, the chronicle) and the seal |
+| The order cards | `tools/seat_cards.py` | One Spanish card for each kind of order the engine offers this turn (34 kinds of order), in six sections: Tu taller; Dinero y deudas; Gremio, abastos y obras; Cabildo y Gobernador; Favores y honra; En la sombra. Rebuilt 2026-12-22 (`docs/view/VISTA_PLAN.md`, F) |
+| The living town | `tools/seat_town.py` | Traits and a want for each head of house; the rule-played houses write, offer and act toward the person |
+| The city in 3D | `static/vista3d/main.js` | Gives the desk two calls only: `step()` and `followHouse(name)`. A double-click on a head of house, a house, the Cabildo or the palace leaves the page for a room or a hall and Esc comes back |
+| A house's inside | `/api/spectate/house/<id>` in `c1600/server/spectate.py` | Cash, goods, and each building with its hands, room, condition, material, what it made, what it uses and makes |
+| The halls | `/api/spectate/hall/cabildo`, `/hall/gobernador` | Seats, term, election, candidates, motions, tasas; the Governor's treasury, budget, petitions, residencia |
+| The guilds | the turn log's `gremios` | Members and events of each guild. No route gives them to a page yet |
+
+## 2. What stops a person from playing well
+
+1. **The desk hides the city.** It is a window over everything. The person reads the town or gives orders, never both.
+2. **One scroll.** Every card the turn offers is in one list. Sections help, but the person still scrolls past all of them to find the two that matter.
+3. **Nothing is tied to a place.** A card says "Tomar brazos · workshop". It does not say which building, where it stands, or what state it is in. The room that shows this is on another page.
+4. **The facts are lines of text.** The household, the dealings and the projection are the model's briefing lines printed as they are. The cabildo and the guild have no sheet at all at the desk; a person learns of a vote from a card.
+5. **Other houses are a table.** One row for each house, folded away. Nothing on the map says whose house is whose.
+6. **A works has no place on the map.** This is the finding that decides the size of the work. Each house has one home tile, given by the view (`_assign_homes` in `c1600/server/spectate.py`). Every building a house holds stands at that home (`_building_sites`). The 460 houses the 1586 map draws are tied about eight to one of the simulation's buildings, to show fire and rebuilding (`c1600/map/ashes_view.py`), not to say who owns them. The simulation does not use the map, so nothing there can answer "where is my telar".
+7. **An order names a kind of building, not one building.** `HIRE` carries `where` (the building type) and `place` (its name). A house with two works of one kind is a case to check before a sub-tab for each building is promised.
+
+## 3. The screen proposed
+
+The city always in view. A bar at the bottom. One panel that rises from the bar and takes about the lower two fifths of the screen, never the whole of it.
+
+```
+┌──────────────────────────────────────────────────────────────────────────────────────────┐
+│ Casa Aguirre · vuelta 14 de 96 · caja 1.240 pesos     CAUDAL 3º  MANDO 7º  HONRA 2º  SOMBRA │
+│                                                                                 ┌────────┐│
+│                         the city in 3D                                          │ plano  ││
+│              your house and works under your colours                            │ ● ● ○  ││
+│              a click on a building selects it                                   │  ○ ●   ││
+│                                                              ┌─ selected ─────┐ └────────┘│
+│                                                              │ Telar de Aguirre│          │
+│                                                              │ 6 de 8 brazos   │          │
+│                                                              │ [abrir] [dentro]│          │
+│                                                              └─────────────────┘          │
+├──────────────────────────────────────────────────────────────────────────────────────────┤
+│ Resumen │ Telar │ Sastrería │ Bodega │ Fundar │ Dinero │ En la sombra            ▾ plegar  │
+│                                                                                          │
+│   the sheet of the chosen sub-tab: its facts on the left, its order cards on the right   │
+│                                                                                          │
+├──────────────────────────────────────────────────────────────────────────────────────────┤
+│ PERSONA │ CASA │ GREMIO │ CABILDO      ✉ 2 cartas      2 de 3 órdenes   [ Sellar la vuelta ]│
+└──────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+**Always on screen:** the house, the turn, the cash and the four ledgers at the top; the four tabs, the letters waiting, the count of orders chosen and the seal at the bottom. The orders chosen so far show as chips beside the seal, so the person sees the turn they are about to seal from any tab.
+
+**The four tabs and their sub-tabs.** The names are in Spanish, as the rest of the seat. This is a first sorting of the 34 kinds of order; each card is checked against it in stage 1.
+
+| Tab | Sub-tabs | Facts shown | Orders and letters |
+|---|---|---|---|
+| **PERSONA** | La cabeza · La familia · Tratos · Los libros | The head of house, age, temper; the children and who is of age to marry; the record with each other house; the four ledgers and the deeds written in them | `GIFT`, `PROBANZA`; letters of words, marriages; answers to letters |
+| **CASA** | Resumen · one for each building held · Fundar · Dinero · En la sombra | Resumen: cash, income and costs, debts, stock, the three-turn projection. A building: hands and room, condition and material, what it uses, what it made, the price of its good. Dinero: censos and loans | A building: `PRICE`, `DUMP`, `HIRE`, `FIRE`, `STOCK`, `REPAIR`, `REBUILD`. Fundar: `FOUND`. Dinero: `CENSO`, `REDIMIR`, `REPAY`, `DEMAND`, `FORGIVE`, loan letters. En la sombra: `SMUGGLE`, `OVERCHARGE` |
+| **GREMIO** | Mi gremio · Abastos y obras · Los gremios de la ciudad | Members, the floor, who keeps it; the open contracts and bids; rivals and partners in the house's trade | `GREMIO`, `JOIN`, `LEAVE`, `BID`; the guild letter |
+| **CABILDO** | El Cabildo · El Gobernador · Justicia | Seats, the term, the next election, candidates, the last vote, motions, tasas; the Governor's treasury, petitions, the house's favour and licence | `STAND`, `WITHDRAW`, `VOTE`, `AYE`/`NAY`, `TASA`, `BREAK`, `NOMINATE`, `INSPECT`, `PETITION`, `RESOLVE`; Justicia: `DENOUNCE`, `BRIBE` |
+
+A sub-tab with an order to give this turn carries a dot. A sub-tab with nothing to do still shows its facts.
+
+**The map.**
+- The player's house and each of its works carry the house's colours. Choosing a building's sub-tab turns the eye to that building; a click on the building opens its sub-tab.
+- A switch shows every house's mark at once: rivals in the player's trade, partners, members of the player's guild, the seats of the Cabildo.
+- A click on another house's building opens a small sheet: the house, its head with his traits and want, what it makes, the record with the player, and three actions (write a letter, see inside, show its other buildings). It shows only what the table "Las casas de la ciudad" shows today. Its books stay closed unless a spy opened them.
+- A small plan of the town in a corner, with the same marks as dots, for finding a place fast.
+- "Ver por dentro" opens the room without leaving the page's state (today it is another page and Esc reloads the city).
+
+## 4. Three ways to build it
+
+| | What | For | Against |
+|---|---|---|---|
+| **A. Dock the desk** | Keep `static/seat.js` and its three routes. The window becomes the bottom bar and panel; the cards are sorted into the four tabs; the 3D page gains a few calls (mark a house, turn the eye to a place, report a click) | Small. View only. Playable within days. No change to the host or the engine | Building sub-tabs are thin: the facts are still text lines. Works still have no place of their own |
+| **B. A seat page of its own, in stages** | A's dock first. Then the host gives the state in parts a page can lay out (persona, casa with its buildings, gremio, cabildo) in place of text lines; the view gives each works a lot; the seat's script is split into files under `static/seat/`; the host moves from `tools/` into `c1600/server/` | Each stage is playable and shown to Daniel. Ends at the screen in section 3. Uses what is built: the cards, the room and hall data, the 3D city | Medium to large. Touches `static/vista3d/main.js`, which another session is working in (`vista-3d-faces`) |
+| **C. A flat plan as the board** | The main map is a drawn plan of the town from above, each lot a thing to click; the 3D city is a backdrop or a second page | The clearest to read and the cheapest to draw. Lots and owners are natural on a plan | Against ruling V19 (the 3D view is going to be the only view of the city). Needs new art through the studio's gates |
+
+**Recommended: B.** Its first stage is A, so nothing is lost if the later stages change. C's best part, the small plan in the corner, is kept inside B.
+
+## 5. The work in order
+
+Each stage is built on the 1586 start, shown to Daniel from a live link, and merged before the next. None of it changes the simulation: every order is still the engine's own example with the person's figure, and still passes the scribe's preview and the same gates.
+
+| Stage | What | Touches | Done when |
+|---|---|---|---|
+| **S0** | Daniel's answers to section 7 | this page | The answers are written here and in `docs/project/DECISIONS.md` |
+| **S1. The dock** | The bottom bar, the four tabs, the sub-tabs as far as today's data allows, the letters as a drawer, the seal and the chosen orders always in view, the city never covered. `seat_cards` gives each card a tab and a sub-tab | `static/seat.js`, `tools/seat_cards.py`, `tests/view/test_seat_cards.py` (every kind of order lands in exactly one sub-tab) | Daniel plays ten turns on `/play3d` without opening a window over the city |
+| **S2. The house by building** | `/api/seat/state` gives the house in parts: each building with its figures (as `_house_room` reads them), the money, the stock. One sub-tab for each building, with its facts and only its orders. The case of two works of one kind settled (finding 7) | `tools/seat_play.py`, `static/seat.js`, `tests/view/test_seat.py` | Every figure on a building's sheet is the turn log's; an order given from a building's sheet reaches that building |
+| **S3. Places** | A lot for every works, kept by the view for the run (question 2). The house's colours on its buildings; the switch for all houses; a click selects; a sub-tab turns the eye; the small plan; the other house's sheet. New calls on `window.Vista3D` | `c1600/server/spectate.py`, `static/vista3d/main.js`, `static/seat.js`, the view's drift fixture if the answers change shape | From the map alone the person can say which buildings are theirs and whose the house next door is; frame time on the widest view no worse by more than a tenth |
+| **S4. The other three sheets** | Persona, Gremio and Cabildo laid out from data, not from text lines: the household from the turn log's `people`, the record from `relations`, the guilds from `gremios`, the Cabildo and the Governor from what the hall routes already read | `tools/seat_play.py`, `static/seat.js` | No sheet prints a briefing line as it is |
+| **S5. Finish** | Keys (1 to 4 for the tabs, Enter to seal); the screen at 1366 by 768 and 1920 by 1080; empty states; the first turns' hints; the room opened in place; the seat's script split into `static/seat/`; the host moved into `c1600/server/`. Studio QA's note on the look; `c16-qa` on the code | as named | A person who has not read the code plays Act I to its end, as in F (`docs/view/VISTA_PLAN.md`) |
+
+Sending the head of house by a click (question 17 of `docs/view/VISTA_PLAN.md`, "F2") stays apart. S3's click on a place does part of what it asked.
+
+## 6. Rules that hold
+
+- The view only reads. The lots of S3 are the view's, as the homes are; the simulation, its log and the golden run do not change.
+- Sombra stays secret until the act closes. Another house's books stay closed.
+- Looks are approved by Daniel from a live look. The bar, the panel and the marks are a look.
+- The freeze is 2026-12-24 and the release candidate 2026-12-29 (`docs/view/VISTA_PLAN.md`, question 4). Only S1 could land before the freeze.
+- The isometric seat at `/play` is frozen with its page. The new screen is built for `/play3d`.
+
+## 7. Questions for Daniel
+
+| # | Question | Proposed |
+|---|---|---|
+| 1 | Which way: A, B or C? | B, in the stages of section 5 |
+| 2 | Does each works get a place of its own on the map? If yes: workshops and mills on lots in the house's own district, bodegas by the harbour, farms outside the wall, each fixed for the run by the view. If no: every building stays at the house's home, as now, and only the sub-tabs tell them apart | Yes |
+| 3 | The tabs' names: PERSONA · CASA · GREMIO · CABILDO, in Spanish as the rest of the seat? | Yes |
+| 4 | Where the shadow goes. Smuggling and overcharging under CASA as "En la sombra"; denouncing and bribing under CABILDO as "Justicia"? Or a fifth tab? | As written: no fifth tab |
+| 5 | What a click on another house shows: what the table "Las casas de la ciudad" shows today, and nothing of its books without a spy? | Yes |
+| 6 | The isometric `/play`: left as it is, the new screen on `/play3d` only? | Yes |
+| 7 | The small plan in the corner: wanted? | Yes, in S3 |
+| 8 | S1 before the freeze of 2026-12-24, or all of it after the release candidate? | S1 before, the rest after |
