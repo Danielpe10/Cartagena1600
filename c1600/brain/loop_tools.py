@@ -20,7 +20,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 from c1600.sim import config
 
-# the limits are config's (LOOP_READ_MAX_TURNS, LOOP_int(config.LOOP_ROWS_MAX), AGENT_PROJECT_MAX_TURNS), read when used
+# the limits are config's (LOOP_READ_MAX_TURNS, LOOP_ROWS_MAX, AGENT_PROJECT_MAX_TURNS), read when used
 
 BOOK_FIGURES = ("cash", "worth", "hands", "takings", "costs", "mando", "honra", "sombra")
 GOOD_FIGURES = ("made", "sold", "stock", "price")
@@ -78,7 +78,8 @@ class Desk:
         ]
         if self.on_preview:
             tools.append(("check", "What the gates would do with these orders now: passed, trimmed or refused, and why. "
-                                   "Nothing is carried out.", {"orders": orders}, ["orders"]))
+                                   "Nothing is carried out. An ACCEPT is checked on its terms: the deal can still "
+                                   "fall through when it is carried out.", {"orders": orders}, ["orders"]))
         if self.on_project:
             most = int(config.AGENT_PROJECT_MAX_TURNS)
             tools.append(("project", "These orders carried out on a copy of the city and played up to {} turns ahead, "
@@ -221,7 +222,7 @@ class Desk:
 
     def check(self, orders: List[Any]) -> dict:
         if not isinstance(orders, list) or not orders:
-            return {"error": "orders must be a list of one to three orders"}
+            return {"error": "orders must be a list of one to {} orders".format(_max_orders())}
         try:
             seen = self.on_preview(self.house, orders[:_max_orders()], self.turn)
         except Exception as e:
@@ -233,9 +234,11 @@ class Desk:
         if not isinstance(orders, list):
             return {"error": "orders must be a list (empty: change nothing)"}
         most = int(config.AGENT_PROJECT_MAX_TURNS)
-        if turns is not None and (isinstance(turns, bool) or not isinstance(turns, int)):
+        if turns is not None and (isinstance(turns, bool) or not isinstance(turns, int) or turns < 1):
             return {"error": "turns must be a whole number from 1 to {}".format(most)}
-        return self.on_project(self.house, orders[:_max_orders()], max(1, min(most, int(turns or most))), bool(rivals_follow))
+        if not isinstance(rivals_follow, bool):                 # "no" is not true (QA round 2, F)
+            return {"error": "rivals_follow must be true or false"}
+        return self.on_project(self.house, orders[:_max_orders()], min(most, turns or most), rivals_follow)
 
 
 def _max_orders() -> int:

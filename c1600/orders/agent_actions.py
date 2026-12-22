@@ -2505,7 +2505,7 @@ def _main_good(agent: Any) -> Tuple[Optional[str], Optional[Any]]:
     return None, None
 
 
-_PROJ: Dict[str, Any] = {"key": None, "blob": None, "base": None, "short": {}}    # one city state: its snapshot and its baseline
+_PROJ: Dict[str, Any] = {"key": None, "blob": None, "base": None, "live": {}}     # one city state: its snapshot, the options' baseline, project's by turns
 _POOL: Dict[str, Any] = {"pool": None, "n": 0}
 
 
@@ -2567,7 +2567,7 @@ def _snapshot(sim: Any, horizon: int) -> Optional[bytes]:
             blob = None
         finally:
             sim.log = full
-        _PROJ.update(key=key, blob=blob, base=None, short={})
+        _PROJ.update(key=key, blob=blob, base=None, live={})
     return _PROJ["blob"]
 
 
@@ -2757,8 +2757,11 @@ def project(sim: Any, name: str, orders: List[Any], turns: int = OPTIONS_HORIZON
     copy of the city, every other house keeping the orders it has now, against changing nothing. Reported on cash and
     on worth as the score sheet counts it (cash, and stock at AGENT_WORTH_STOCK_FACTOR of the market price), so a move
     that buys input is not ranked as money lost (the loop audit, fix 3). With `rivals_follow`, the other makers of a
-    good answer a PRICE order in kind. The real city is untouched and nothing is recorded: the copies run dry, as the
-    options table's do, and share its "change nothing" run for the same state."""
+    good answer a PRICE order in kind. The real city is untouched and nothing is recorded: on the copies the orders and
+    the turns after them are carried out (`_ON_COPY`: every house's orders act, so a rival's answer to an OFFER lands
+    in the projection, and the gates record nothing), unlike the options table's copies, which run dry. Its own
+    "change nothing" run is kept for the state, one for each number of turns. A refused order comes back with the
+    gate's answer whole, which may name a figure of another house's (an open question for Daniel under A31 (5))."""
     global _DRY, _ON_COPY, PERSISTENT_HOUSES
     from c1600.sim import ledger as _ledger
     from c1600.systems import market as _market
@@ -2792,15 +2795,11 @@ def project(sim: Any, name: str, orders: List[Any], turns: int = OPTIONS_HORIZON
     try:
         _DRY = True
         _snapshot(sim, OPTIONS_HORIZON)          # the options table's state: a shorter look does not throw it away (F7)
-        if turns == OPTIONS_HORIZON:             # the "change nothing" run, once for this state (shared with options)
-            if _PROJ["base"] is None:
-                _PROJ["base"] = change_nothing()
-            base = _PROJ["base"]
-        else:
-            short = _PROJ.setdefault("short", {})
-            if turns not in short:
-                short[turns] = change_nothing()
-            base = short[turns]
+        _DRY, _ON_COPY = False, True             # the copies' turns are carried out, as the city's would be (QA r2, A)
+        live = _PROJ.setdefault("live", {})
+        if turns not in live:                    # the "change nothing" run, once for this state and length
+            live[turns] = change_nothing()
+        base = live[turns]
         px = dict(BASE_PRICES)
         px.update(base["clone"].market.last_price)
         out["change_nothing"] = _measure_house(base["tls"], _find_agent(base["clone"], name), name, goods, cash0, worth0, px)
@@ -2809,8 +2808,7 @@ def project(sim: Any, name: str, orders: List[Any], turns: int = OPTIONS_HORIZON
         clone.rng = random.Random(seed)          # as the base run
         me = _find_agent(clone, name)
         _ledger.use(clone.ledger)                # the orders act on the copy's own books and counters, never the city's
-        clone._use_counters()
-        _DRY, _ON_COPY = False, True             # carried out, not only checked: a GIFT costs its pesos (F2)
+        clone._use_counters()                    # (a GIFT costs its pesos, F2)
         for o in orders:
             act, why = order_from_json(o, good_aliases)
             if act is None:
@@ -2829,8 +2827,7 @@ def project(sim: Any, name: str, orders: List[Any], turns: int = OPTIONS_HORIZON
                             rb.player_price_targets[good] = round(max(lo_, min(hi_, cur * (1 + act["pct"] / 100.0))), 2)
             ok, msg = _apply_act(clone, name, text, act, clone.turn, good_aliases)
             (out["orders"] if ok else out["refused"]).append({"order": text, "answer": msg} if ok else {"order": text, "why": msg})
-        _DRY, _ON_COPY = True, False             # the turns that follow run as the base run's did
-        tls = [clone.run_turn() for _ in range(turns)]
+        tls =[clone.run_turn() for _ in range(turns)]
         px = dict(BASE_PRICES)
         px.update(clone.market.last_price)
         out["with_orders"] = _measure_house(tls, me, name, goods, cash0, worth0, px)
