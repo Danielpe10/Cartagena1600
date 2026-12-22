@@ -20,9 +20,13 @@ A = "Casa Aguirre"
 
 
 @pytest.fixture(scope="module")
-def play():
-    """Seed 1700, 1600 scenario, 8 turns, its books, and four orders from Casa Aguirre on turns 3, 5 and 6."""
+def play(_session_logs):
+    """Seed 1700, 1600 scenario, 8 turns, its books, and four orders from Casa Aguirre on turns 3, 5 and 6. The
+    decision record goes to the session's folder here too: a module's fixture runs before conftest's redirect (QA
+    2026-12-21 round 2, C)."""
     aa.PERSISTENT_HOUSES = set()
+    record = aa.DECISIONS_FILE
+    aa.DECISIONS_FILE = str(_session_logs / "decisions.jsonl")
     before = list(aa.DECISION_LISTENERS)
     e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
     b = books_mod.Books(":memory:", e.seed, e.scenario).attach(e)
@@ -35,10 +39,29 @@ def play():
             aa.apply_orders(e, A, given[e.turn], e.turn)
     hooks = types.SimpleNamespace()
     aa.wire(hooks, e)
+    aa.DECISIONS_FILE = record
     yield e, b, hooks
     b.close()
     aa.DECISION_LISTENERS[:] = before
     aa.PERSISTENT_HOUSES = set()
+
+
+def _city(e):
+    """What a look must not move: every house's cash and stock, the ledger, the generator, the gates' tables and
+    flags, the state version and the decision record (QA round 2, D)."""
+    size = os.path.getsize(aa.DECISIONS_FILE) if os.path.exists(aa.DECISIONS_FILE) else 0
+    return ([(a.name, round(a.gold, 6), sorted((g, round(q, 6)) for g, q in a.inventory.items())) for a in e.agents],
+            json.dumps(e.ledger.__dict__, default=str, sort_keys=True)[:20000], e.rng.getstate(), dict(aa._overrides),
+            set(aa.PERSISTENT_HOUSES), aa._DRY, aa._ON_COPY, aa.STATE_VERSION, size)
+
+
+@pytest.fixture(autouse=True)
+def _the_city_stays(play):
+    """Every test here leaves the city as it found it, so a flag or a table left set fails the test that left it."""
+    before = _city(play[0])
+    yield
+    assert _city(play[0]) == before
+    assert not aa._DRY and not aa._ON_COPY
 
 
 def _desk(play, turn=None, hooks=True):
@@ -92,7 +115,9 @@ def test_no_tool_shows_another_house_its_books(play):
     d = _desk(play)
     secret = set()
     for house, cash, worth in b.query("SELECT house, cash, worth FROM house_turn WHERE house != ?", (A,)):
-        secret.update("{:.2f}".format(v).rstrip("0").rstrip(".") for v in (cash, worth) if v and v > 100)
+        for v in (cash, worth):
+            if v and v > 100:                              # to the cent, and to the whole peso (QA round 2, D)
+                secret.update(("{:.2f}".format(v).rstrip("0").rstrip("."), "{:.0f}".format(v)))
     seen = []
     for t in d.definitions():
         props = t["input_schema"]["properties"]
@@ -103,7 +128,8 @@ def test_no_tool_shows_another_house_its_books(play):
         for v in values:
             seen.append(json.dumps(d.call(t["name"], {key: v}), ensure_ascii=False))
     text = "\n".join(seen)
-    leaked = [s for s in secret if '"{}'.format(s) in text or ' {}'.format(s) in text or ':{}'.format(s) in text]
+    import re                                              # a figure on its own, not the head of another (689 in 689.6)
+    leaked = [s for s in secret if re.search(r'(?<![\d.])' + re.escape(s) + r'(?![\d.])', text)]
     assert len(seen) > 50 and not leaked
 
 
@@ -153,13 +179,6 @@ def test_the_tools_are_described_in_a_bounded_and_narrowed_schema(play):
     assert size < 9000, "the tool definitions travel with every look: {} characters".format(size)
 
 
-def _city(e):
-    """What a look must not move: every house's cash and stock, the ledger, the generator, the gates' tables."""
-    return ([(a.name, round(a.gold, 6), sorted((g, round(q, 6)) for g, q in a.inventory.items())) for a in e.agents],
-            json.dumps(e.ledger.__dict__, default=str, sort_keys=True)[:20000], e.rng.getstate(), dict(aa._overrides),
-            set(aa.PERSISTENT_HOUSES), aa._DRY, aa._ON_COPY)
-
-
 def test_project_carries_the_orders_out_on_the_copy_and_leaves_the_city_alone(play):
     """A GIFT projects as the pesos it costs (QA 2026-12-21, loop-tools F2: run dry it cost nothing), and the city,
     its ledger, its generator and the gates' tables are as they were (F8)."""
@@ -172,16 +191,16 @@ def test_project_carries_the_orders_out_on_the_copy_and_leaves_the_city_alone(pl
 
 
 def test_project_keeps_the_options_table_true(play):
-    """A project that builds the shared "change nothing" run leaves options() reading what it reads alone (F1); a
-    shorter look keeps the options table's state (F7)."""
+    """A project leaves options() reading what it reads alone (F1); project keeps its own "change nothing" runs, so
+    neither a full nor a shorter look throws away or replaces the options table's state (F7)."""
     e, _, _ = play
-    aa._PROJ.update(key=None, blob=None, base=None, short={})
+    aa._PROJ.update(key=None, blob=None, base=None, live={})
     alone = aa.options(e, A)
-    aa._PROJ.update(key=None, blob=None, base=None, short={})
-    aa.project(e, A, [], aa.OPTIONS_HORIZON)
     key, base = aa._PROJ["key"], aa._PROJ["base"]
+    aa.project(e, A, [], aa.OPTIONS_HORIZON)
     aa.project(e, A, [], 1)
-    assert aa._PROJ["key"] == key and aa._PROJ["base"] is base, "a one-turn look keeps the options' state"
+    assert aa._PROJ["key"] == key and aa._PROJ["base"] is base, "the options' state is kept"
+    assert set(aa._PROJ["live"]) == {aa.OPTIONS_HORIZON, 1}
     assert aa.options(e, A) == alone
 
 
@@ -191,5 +210,36 @@ def test_the_desk_never_raises(play, monkeypatch):
     bad = d.call("project", {"orders": [{"verb": "PRICE", "good": ["clothing"], "pct": -5}]})
     assert bad["refused"] and bad["refused"][0]["why"], "a list for a good is refused with its reason, not raised"
     assert "error" in d.call("project", {"orders": [], "turns": "three"})
+    assert "error" in d.call("project", {"orders": [], "turns": 0}) and "error" in d.call("project", {"orders": [], "turns": -2})
+    assert "error" in d.call("project", {"orders": [], "rivals_follow": "no"})
     monkeypatch.setattr(Desk, "read_books", lambda self, **k: 1 / 0)
     assert "error" in d.call("books", {"figures": ["cash"]})
+
+
+def test_project_carries_the_turns_out_so_an_answer_lands(play, monkeypatch):
+    """On the copy the turns after the orders are carried out too: Obraje de Getsemaní accepts Casa Aguirre's offer of
+    cloth there, and the projection moves (QA round 2, A: run dry, the offer was never answered and the difference was
+    0)."""
+    e, _, _ = play
+    made = []
+    clone = aa._clone
+    monkeypatch.setattr(aa, "_clone", lambda sim, h: made.append(clone(sim, h)) or made[-1])
+    offer = {"verb": "OFFER", "to": "Obraje de Getsemaní", "terms": {"verb": "SELL", "good": "cloth", "qty": 2, "price": 8.67}}
+    got = aa.project(e, A, [offer], 3)
+    assert got["orders"] and got["difference"]["cash"] != 0, got
+    mine = [m for m in made[-1].messages.log if m.get("from") == A and m.get("kind") == "OFFER"]
+    assert mine and mine[-1].get("outcome") == "accepted"
+    assert not any(m.get("from") == A and m.get("kind") == "OFFER" and m.get("turn") == e.turn for m in e.messages.log)
+
+
+def test_house_hides_an_answer_given_after_the_desk_s_turn(play):
+    """A letter answered after the house's turn shows no outcome yet (F4; QA round 2, D: no test caught it)."""
+    e, b, _ = play
+    other = "Compañía de Algodón"
+    b.db.execute("INSERT INTO letters VALUES (?,?,?,?,?,?,?,?,?)", (99001, e.turn - 1, "OFFER", other, A, "{}", "", "accepted", e.turn + 1))
+    b.db.execute("INSERT INTO letters VALUES (?,?,?,?,?,?,?,?,?)", (99002, e.turn - 1, "OFFER", other, A, "{}", "", "rejected", e.turn))
+    try:
+        seen = {(x["turn"], x["outcome"]) for x in _desk(play).call("house", {"name": other})["letters_with_you"]}
+        assert (e.turn - 1, "") in seen and (e.turn - 1, "rejected") in seen and (e.turn - 1, "accepted") not in seen
+    finally:
+        b.db.execute("DELETE FROM letters WHERE id IN (99001, 99002)")
