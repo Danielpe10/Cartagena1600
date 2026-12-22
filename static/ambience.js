@@ -50,11 +50,12 @@
     // The 3D page's moving places (VISTA_PLAN E): heard only near them, so a page that reports none never plays them.
     hammer:  { files: [], synth: hammer, plan: hammerPlan, every: [12, 30], gain: 1.1, piece: null, when: m => !m.night && placeOf(m, 'works')[0] > 0.3 && placeOf(m, 'works')[2], near: 'works' },
     cart:    { files: [], synth: cartRoll, plan: cartPlan, every: [14, 35], gain: 1.2, piece: null, when: m => !m.night && placeOf(m, 'cart')[0] > 0.3 && placeOf(m, 'cart')[2], near: 'cart' },
-    // The cathedral's bell (Daniel, 2026-12-21: "only missing some church bells for the cathedral"): a recording, played
+    // The cathedral's bell (Daniel, 2026-12-21: "only missing some church bells for the cathedral"; of three, "keep bell_2":
+    // Cologne cathedral's great bell, static/sfx/SOURCES.md): a recording, played
     // from its start so the first strike is whole ('head'); heard across the town, louder and from its side near the
     // cathedral; only on a page that says where the cathedral is (the 3D view).  The bell made in code was dropped on
     // 2026-12-07 ("it did not sound right").
-    bell:    { files: ['bell_1', 'bell_2', 'bell_3'], every: [80, 200], gain: 1.5, piece: [10, 15], head: true, when: m => !m.night && !!m.places.cathedral, near: 'cathedral' },
+    bell:    { files: ['bell'], every: [80, 200], gain: 1.5, piece: [10, 15], head: true, when: m => !m.night && !!m.places.cathedral, near: 'cathedral' },
     // A dog's bark near the nearest dog ('dogs') waits for a recording (VISTA_PLAN E): none in the public domain was fit.
   };
   const PLACES = ['cart', 'works', 'crier', 'dogs', 'cathedral'];
@@ -440,13 +441,13 @@
       if (crierAsk >= 0 || saluteAsk >= 0 || now - lastCrier < CRIER_EVERY || placeOf(mood, 'crier')[0] < 0.2 || mood.night) return false;
       crierAsk = now; return true;
     },
-    hear(kind) {                                               // to judge a sound now: Ambience.hear('salute' | 'creak' | 'hammer' | 'cart' | 'drum'), or a file by name ('bell_2')
+    hear(kind) {                                               // to judge a sound now: Ambience.hear('salute' | 'creak' | 'hammer' | 'cart' | 'drum'), or a file by name ('bell')
       if (!ctx) return false;
       const at = ctx.currentTime + 0.2;
       if (kind === 'salute') guns(at, true);
       else if (kind === 'drum') drumNow(at, true);
       else if (kind === 'hammer' || kind === 'cart') { const K = KINDS[kind], pan = ctx.createStereoPanner(); pan.pan.value = panOf(K, 0.6); pan.connect(fxBus); const len = K.synth(at, K.gain, pan); hush(at, len); told(kind, at, len, K.near); }
-      else if (bufs[kind]) {                                   // a recording by its file name (Ambience.hear('bell_2')), whole, as its kind would play it
+      else if (bufs[kind]) {                                   // a recording by its file name (Ambience.hear('bell')), whole, as its kind would play it
         const k = Object.keys(KINDS).find(n => KINDS[n].files.includes(kind)), b = bufs[kind];
         shot(k, at, { b, off: 0, len: KINDS[k].piece && KINDS[k].head ? Math.min(b.duration, KINDS[k].piece[1]) : b.duration });
       }

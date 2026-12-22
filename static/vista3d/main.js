@@ -5751,7 +5751,7 @@ async function boot() {
   if (AMB) { if (Q.get('sfx') !== null) Ambience.mix({ sfx: parseFloat(Q.get('sfx')) }); Ambience.start(Q.get('amb') === null ? ((VOX.weather || {}).sound || {}).volume : parseFloat(Q.get('amb')));   // ?sfx=: the short sounds against the bed, 0..2 (the mixer: vol the music, amb the ambience)
     let was = ''; setInterval(() => { const st = (MUSIC ? Music : Ambience).state(); if (st !== was) { was = st; renderHud(); } }, 500);   // the top line says when the sound waits for a click
     const TRY = (Q.get('try') || '').split(',').filter(Boolean);     // ?try=drum,hammer,cart: each played once, 8 s apart, once the sound has started (to judge them by ear without the console)
-    if (TRY.length) { const go = setInterval(() => { if (Ambience.state() !== 'on') return; clearInterval(go); const gap = TRY.some(k => /_\d+$/.test(k)) ? 17000 : 8000; TRY.forEach((k, i) => setTimeout(() => Ambience.hear(k), 1500 + i * gap)); }, 300); }   // a recording (bell_2) rings longer: 17 s apart
+    if (TRY.length) { const go = setInterval(() => { if (Ambience.state() !== 'on') return; clearInterval(go); const gap = TRY.some(k => k === 'bell' || /_\d+$/.test(k)) ? 17000 : 8000; TRY.forEach((k, i) => setTimeout(() => Ambience.hear(k), 1500 + i * gap)); }, 300); }   // a recording (the bell) rings longer: 17 s apart
   }
   showHelp();
   document.body.dataset.ready = '1';
