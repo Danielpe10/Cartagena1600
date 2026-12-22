@@ -47,23 +47,27 @@ class Desk:
         self.order_schema = order_schema or {"type": "object"}
         self.probe_room: Optional[int] = None       # looks left for probes; None: no limit (the loop sets it, A32)
         self.probes = 0                              # probes answered in this decision
+        self._roster: Optional[set] = None           # the other houses in play, names folded (probes_in)
 
     def probes_in(self, orders: List[Any]) -> int:
-        """How many of these orders reach another house: an answer to a letter (ACCEPT, REJECT), or an order whose
-        `to` or `house` names a house other than this one (the Governor is an office, not a house's books). Read from
-        the order as written, not as the gates parse it: a good, a term or a name the parse would not take must not
-        make a probe free (QA round 4, 1: "algodón" is read by the hooks' parse and not by a plain one). An order that
-        names someone and comes to nothing may still be charged: a look lost, never a figure given."""
+        """How many of these orders reach another house: an answer to a letter (ACCEPT, REJECT), or an order in which
+        ANY text, in any field and at any depth (`to`, `house`, the terms' `son_of` or `about`, a claim...), is the
+        name of another house in play, folded as the gates fold names (accents, case, spaces). The gates can act only
+        on a house the order names, so no reading of the order can reach one the count missed: fields are not chosen
+        one by one (QA rounds 4 and 5: a good in Spanish, then `to` and `house` both given, each slipped through a
+        count that read one field). The Governor is an office, not a house's books; a name of no house in play costs
+        nothing, as the gates find no one by it."""
         from c1600.orders.agent_actions import ALIASES, as_order
-        me, n = _plain(self.house), 0
+        if self._roster is None:
+            self._roster = {_plain(h) for h in self._others()} - {_plain(self.house)}
+        n = 0
         for o in orders:
             o = as_order(o)
             if not isinstance(o, dict):
                 continue
             verb = str(o.get("verb") or "").upper().strip()
             verb = ALIASES.get(verb, verb)
-            other = _plain(o.get("to") or o.get("house") or "")
-            if verb in ("ACCEPT", "REJECT") or (other and other != me and "gobernador" not in other):
+            if verb in ("ACCEPT", "REJECT") or any(_plain(t) in self._roster for t in _texts(o)):
                 n += 1
         return n
 
@@ -288,9 +292,25 @@ class Desk:
         refused = self._probe(orders[:_max_orders()])
         if refused:
             return refused
-        out = self.on_project(self.house, orders[:_max_orders()], min(most, turns or most), rivals_follow)
+        try:
+            out = self.on_project(self.house, orders[:_max_orders()], min(most, turns or most), rivals_follow)
+        except Exception as e:
+            self._refund(orders[:_max_orders()])     # nothing was asked of anyone (QA round 5, 2)
+            return {"error": "the projection failed: {}".format(str(e)[:160])}
         n = self.probes_in(orders[:_max_orders()])
         return dict(out, looks_spent_on_other_houses=n) if n and isinstance(out, dict) else out
+
+
+def _texts(v: Any):
+    """Every text in an order, at any depth."""
+    if isinstance(v, str):
+        yield v
+    elif isinstance(v, dict):
+        for x in v.values():
+            yield from _texts(x)
+    elif isinstance(v, (list, tuple)):
+        for x in v:
+            yield from _texts(x)
 
 
 def _plain(name: Any) -> str:
