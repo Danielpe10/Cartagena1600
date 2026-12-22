@@ -1932,6 +1932,14 @@
           "kind": "a table that code adds to",
           "put_back_by": []
         },
+        "_POOL": {
+          "kind": "a table that code adds to",
+          "put_back_by": []
+        },
+        "_PROJ": {
+          "kind": "a table that code adds to",
+          "put_back_by": []
+        },
         "_overrides": {
           "kind": "a table that code adds to",
           "put_back_by": [

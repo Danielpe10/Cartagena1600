@@ -124,11 +124,15 @@ def folder():
     shutil.rmtree(path, ignore_errors=True)
 
 
-def _letter(tl, outcome=None, answered=None):
-    """The turn log with one letter in it: sent at turn 3 from Casa Aguirre, answered as given."""
+def _letter(tl, outcome="", answered=None, more=()):
+    """The turn log with one letter in it: sent at turn 3 from Casa Aguirre, answered as given; and `more`."""
     m = {"id": 8, "turn": 3, "kind": "OFFER", "from": A, "to": "Casa Rios", "terms": {"verb": "SELL"},
          "words": "", "outcome": outcome, "answered": answered}
-    return dict(tl, messages={"recent": [m], "open": []})
+    return dict(tl, messages={"recent": [m] + list(more), "open": []})
+
+
+LATE = {"id": 9, "turn": 4, "kind": "SAY", "from": A, "to": "Casa Rios", "terms": None, "words": "after the save",
+        "outcome": "", "answered": None}
 
 
 def test_a_kept_store_opens_only_for_its_world_and_without_the_turns_after_it(clean, folder):
@@ -138,10 +142,11 @@ def test_a_kept_store_opens_only_for_its_world_and_without_the_turns_after_it(cl
     for _ in range(6):
         tl = e.run_turn()
         t = int(tl["turn"])
-        b.write_turn(_letter(tl, *(("rejected", 5) if t >= 5 else (None, None))) if t >= 3 else tl)
+        b.write_turn(_letter(tl, *(("rejected", 5) if t >= 5 else ("", None)), more=[LATE] if t >= 5 else ())
+                     if t >= 3 else tl)   # letter 9 was sent at turn 4 after the save: the log of turn 5 shows it
         aa.apply_orders(e, A, [{"verb": "PRICE", "good": "clothing", "pct": -1}], e.turn)    # before the save
         if t == 4:
-            b.mark(4)                                                          # the world saved at the end of turn 4
+            b.mark(4, "world_latest.sav")                                      # the world saved at the end of turn 4
             aa.apply_orders(e, A, [{"verb": "PRICE", "good": "clothing", "pct": -2}], e.turn)  # after it
     b.close()
     for seed, scen, turn in ((1701, SCEN, 4), (1700, "cartagena_1586", 4), (1700, SCEN, 7)):
@@ -149,24 +154,54 @@ def test_a_kept_store_opens_only_for_its_world_and_without_the_turns_after_it(cl
             books_mod.Books.open_for(path, seed, scen, turn)
     with pytest.raises(books_mod.BooksRefused):
         books_mod.Books.open_for(os.path.join(folder, "none.sqlite"), 1700, SCEN, 1)
-    k = books_mod.Books.open_for(path, 1700, SCEN, 4)                          # a world loaded from that save
+    whole = books_mod.Books.open_for(path, 1700, SCEN, 4)                      # no save named: the whole turn is kept
+    assert len(whole.query("SELECT 1 FROM orders WHERE turn = 4 AND house = ? AND verb = 'PRICE'", (A,))) == 2
+    assert whole.query("SELECT COUNT(*) FROM letters WHERE id = 9")[0][0] == 1
+    whole.close()
+    k = books_mod.Books.open_for(path, 1700, SCEN, 4, "world_latest.sav")      # a world loaded from that save
     assert k.last_turn() == 4
     mine = k.query("SELECT json_extract(args, '$.pct') FROM orders WHERE turn = 4 AND house = ? AND verb = 'PRICE'", (A,))
     assert mine == [(-1,)], "the order given after the save is struck, the one before it kept (QA 2026-12-21, F3)"
     assert k.query("SELECT MAX(turn) FROM orders")[0][0] == 4
     assert k.query("SELECT COUNT(*) FROM trades WHERE turn > 4")[0][0] == 0
-    assert k.query("SELECT outcome, answered FROM letters WHERE id = 8") == [(None, None)], \
-        "a letter answered after the save is open again (QA 2026-12-21, F2)"
+    assert k.query("SELECT outcome, answered FROM letters WHERE id = 8") == [("", None)], \
+        "a letter answered after the save reads as an open one (QA 2026-12-21, F2; round 2)"
+    assert k.query("SELECT COUNT(*) FROM letters WHERE id = 9")[0][0] == 0, "a letter sent after the save is struck (N1)"
     k.close()
 
 
-def test_a_store_of_another_world_is_never_written_into(clean, folder):
+def test_a_store_of_another_world_or_play_is_never_written_into(clean, folder):
     path = os.path.join(folder, "books.sqlite")
     books_mod.Books(path, 1700, SCEN).close()
     for seed, scen in ((42, SCEN), (1700, "default")):
         with pytest.raises(books_mod.BooksRefused):
             books_mod.Books(path, seed, scen)
-    books_mod.Books(path, 1700, SCEN).close()                                  # its own world opens it
+    e, tls = _world(2)
+    b = books_mod.Books(path, 1700, SCEN)                                      # its own world, still empty, opens it
+    b.write_turn(tls[0])
+    b.close()
+    with pytest.raises(books_mod.BooksRefused, match="open_for"):
+        books_mod.Books(path, 1700, SCEN)                                      # a second play of it does not (N5)
+
+
+def test_the_two_saves_of_one_turn_keep_two_marks(clean, folder):
+    """A checkpoint and the end of a run both save at the last turn: each file gets the books it had (N2)."""
+    path = os.path.join(folder, "books.sqlite")
+    e, _ = _world()
+    b = books_mod.Books(path, e.seed, SCEN).attach(e)
+    b.write_turn(e.run_turn())
+    b.mark(1, "world_latest.sav")
+    aa.apply_orders(e, A, [{"verb": "PRICE", "good": "clothing", "pct": -1}], e.turn)
+    b.mark(1, "world_final.sav")
+    b.close()
+    mine = "SELECT COUNT(*) FROM orders WHERE house = ? AND verb = 'PRICE'"
+    import shutil
+    for save, n in (("world_latest.sav", 0), ("world_final.sav", 1)):
+        copy = os.path.join(folder, save + ".sqlite")                         # open_for cuts the file it opens
+        shutil.copy(path, copy)
+        k = books_mod.Books.open_for(copy, e.seed, SCEN, 1, save)
+        assert k.query(mine, (A,))[0][0] == n, save
+        k.close()
 
 
 def test_a_held_file_costs_a_row_not_the_turn(clean, folder):
@@ -177,10 +212,17 @@ def test_a_held_file_costs_a_row_not_the_turn(clean, folder):
     other = sqlite3.connect(path)
     other.execute("BEGIN IMMEDIATE")                                           # another writer holds the file
     t0 = time.time()
-    aa.apply_orders(e, A, [{"verb": "PRICE", "good": "clothing", "pct": -1}], e.turn)
-    assert time.time() - t0 < 1.0 and b.failed == 1, "the order is decided at once and the lost row counted"
+    for _ in range(5):
+        aa.apply_orders(e, A, [{"verb": "PRICE", "good": "clothing", "pct": -1}], e.turn)
+    assert time.time() - t0 < 0.5 and b.failed == 5, "the orders are decided at once and the lost rows counted (N3)"
+    with pytest.raises(books_mod.BooksRefused):
+        books_mod.Books.open_for(path, e.seed, SCEN, 1)                       # held: refused, not an sqlite error (N4)
     other.rollback()
     other.close()
+    b.write_turn(e.run_turn())                                                # the file free again: the turn gets
+    aa.apply_orders(e, A, [{"verb": "PRICE", "good": "clothing", "pct": -1}], e.turn)    # through, and the orders
+    assert b.query("SELECT COUNT(*) FROM orders WHERE house = ?", (A,))[0][0] == 1
+    assert b.db.execute("PRAGMA journal_mode").fetchone()[0] == "wal", "a reader left open holds no writer up"
     b.close()
 
 
@@ -196,8 +238,9 @@ def test_the_store_does_not_keep_the_simulation_alive(clean):
 
 
 def test_a_recorded_run_gets_the_books_from_its_turn_logs(clean):
-    """A store rebuilt from the turn logs alone has the live store's figures, but worth: the logs round prices and
-    leave some goods out, so stock is valued at the logged prices (QA 2026-12-21, F6)."""
+    """A store rebuilt from the turn logs alone has the live store's house figures and goods, but worth: the logs
+    round prices and leave some goods out (thread), so stock is valued at the logged prices and the market has fewer
+    rows (QA 2026-12-21, F6; round 2)."""
     e, _ = _world()
     live = books_mod.Books(":memory:", e.seed, SCEN)
     tls = []
