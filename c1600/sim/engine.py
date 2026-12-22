@@ -952,12 +952,12 @@ class SimEngine:
         """The player gives the Governor a gift (the gates are player_gates.gift): the same move as a house's GIFT, its
         favour counted in the politics book; his purse is spent with the city's notables (the high households).
         Returns the player's favour after it."""
-        from c1600.sim import ledger
         p = self.player
         if p is None or amount <= 0 or amount > p.gold:
             raise ValueError("no such gift")
         p.gold -= amount
-        ledger.household("high", amount, "regalos al gobernador")
+        # this world's ledger, not the process's current one (QA F1); named in the next turn's flows (F2)
+        self.ledger.household_between("high", amount, "regalos al gobernador")
         self.politics.gift(self.turn, p.name, _politics.GOVERNOR, amount)
         return self.politics.favour(p.name, self.turn)
 

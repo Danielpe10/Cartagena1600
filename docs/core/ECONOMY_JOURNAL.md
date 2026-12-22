@@ -1714,8 +1714,17 @@ The other starts, six seeds, 150 turns, off against on as built:
   - the switch off;
   - the gift's gates and its named flow.
 - `tests/view/test_player_gates.py`: the two routes.
-- The tests that build for a player about something else pin the switch off: `test_agua`, `test_contracts`, `test_obras`, `test_staples_s4`. `tools/turn_fingerprint.py`'s player builds a farm of the hacendado's own trade.
+- The tests that build for a player about something else pin the switch off: `test_agua`, `test_contracts`, `test_obras`, `test_staples_s4`, and one test of `test_worldstate`. With the licence forced on, 20 of them fail, all on favour (QA). `tools/turn_fingerprint.py`'s player builds a farm of the hacendado's own trade.
+
+**Review.** c16-qa, `docs/archive/reviews/2026-12/2026-12-22_c16-qa_player-licence.md`: AMBER. Every fee equals a house's, and the exemption has no hole. An abandoned work keeps its fee in the Caja. A save keeps the favour, the grant and the licence. Nothing else read the old charge. What it found, and what was done:
+- **F1, a money fault.** The gift was credited to the process's current ledger, which between turns may be another world's. It now goes to this world's ledger (`Ledger.household_between`), and a test with two worlds holds it.
+- **F2.** The gift was named in no turn's flows. It is now named in the next turn's (`Ledger.begin_turn` carries what was paid between turns).
+- **F3, F4, F5.** The tests missed a gift that destroyed its money and a fee that ignored the cistern's stone. They now catch both, and the page's figure is checked against the engine's charge for every archetype with the licence on; each defect put back fails a test.
+- **F6.** The page's favour went stale after a turn; the player panel now fetches it again.
+- **F7.** This entry corrected.
+- **F8.** The gift's gate without a politics book is now tested.
+- **F9.** `player.building_good` renamed `catalogue_good`, so it no longer shares its name with `resources.building_good`.
 
 **Decision.** Daniel, 2026-12-22 (E83): the player's licence first; fee and favour, with a gift; the archetype's goods licensed. For the next step: a revoked building is auctioned by the Crown, and revoked for cause only.
 
-**Open.** Revocation (next); a model Governor's own say on licences; the hacendado's and artesano's descriptions still say they "start with" a building, which they do not.
+**Open.** Revocation (next); a model Governor's own say on licences; the hacendado's, artesano's and pescador's descriptions still say they "start with" a building, which they do not. Older than this change (QA F10): the engine accepts a rum distillery that the player's gate refuses on era; the route passes the gate first.

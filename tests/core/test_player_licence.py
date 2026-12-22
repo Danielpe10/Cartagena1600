@@ -123,7 +123,52 @@ def test_a_gift_buys_favour_through_a_houses_gates():
     assert p.gold == pytest.approx(300.0) and favour == pytest.approx(100.0)
     ok, gate, _, _ = player_gates.gift(e, p, 10)                     # one a turn
     assert not ok and gate == "rate"
-    assert abs(e.run_turn()["flows"]["unexplained"]) < 0.01          # the gift is a named flow
+    flows = e.run_turn()["flows"]
+    assert abs(flows["unexplained"]) < 0.01
+    assert flows["households"].get("high:regalos al gobernador") == pytest.approx(100.0)   # named in the next turn
     lic = e.player_licence()
     assert lic["on"] and lic["need"] == float(politics._cfg("GOV_RULE_FAVOUR_LICENCE")) and lic["gifts_left"] == 1
     assert lic["favour"] < 100.0                                      # it fades
+
+
+def test_a_gift_between_turns_keeps_the_money_of_this_world_only():
+    """QA 2026-12-22, F1, F3: the gift is made between turns, when the process's current ledger may be another
+    world's; it must stay in this world's money, and no money is made or lost by it."""
+    a, pa = _engine("comerciante", gold=400.0)
+    b, _ = _engine("comerciante", gold=400.0)                         # built after: the process's ledger is b's
+    stock_a, stock_b = a.money_stock(), b.money_stock()
+    a.player_gift(100)
+    assert a.money_stock() == pytest.approx(stock_a) and b.money_stock() == pytest.approx(stock_b)
+    assert a.ledger.pending["high"] >= 100 and b.ledger.pending["high"] < 100
+
+
+def test_the_gift_gate_needs_a_politics_book():
+    sim = type("S", (), {"politics": None, "turn": 0})()
+    ok, gate, _, _ = player_gates.gift(sim, type("P", (), {"name": "x", "gold": 100.0})(), 10)
+    assert not ok and gate == "legality"
+
+
+def test_a_cistern_pays_its_licence_in_stone():
+    """QA F4: the cistern is built in stone, and so is its licence (300, not a farm's 150)."""
+    e, p = _engine("comerciante")
+    _favour(e, p)
+    fee = P.licence_fee("farm", "stone")
+    assert fee == P.building_prices()["farm:water"]["fee"] == aa.licence_fee("farm", "stone") > P.licence_fee("farm")
+    caja = e.governor.treasury
+    p.add_player_building(e, "farm:water", operating_budget=50)
+    assert e.governor.treasury == pytest.approx(caja + fee)
+
+
+@pytest.mark.parametrize("archetype", sorted(P.ARCHETYPES))
+def test_the_page_shows_what_the_engine_charges_with_the_licence(archetype):
+    """QA F5: for each archetype, the page's figure (building_prices, less the licence for a good on the archetype's
+    list, as game.js _licenceFee does) is what the engine takes from the player, and the fee what the Caja gains."""
+    for key in ("farm:maize", "farm:water", "processor:fish", "finisher:grain"):
+        e, p = _engine(archetype)
+        _favour(e, p)
+        spec = P.building_prices()[key]
+        shown_fee = 0.0 if spec["good"] in p.licenses else spec["fee"]
+        gold, caja = p.gold, e.governor.treasury
+        p.add_player_building(e, key, operating_budget=50)
+        assert gold - p.gold == pytest.approx(spec["work"] + shown_fee + 50), (archetype, key)
+        assert e.governor.treasury - caja == pytest.approx(shown_fee), (archetype, key)

@@ -2617,6 +2617,7 @@ async function updatePlayerPanel() {
     _renderPlayerBuildings(p);
     _updatePnlChart(p);
     _renderOrderBook();
+    _refreshLicence();                     // the favour fades each turn (QA 2026-12-22, F6)
     // Refresh detail tabs if currently visible
     if (document.getElementById('jEmpresas') && document.getElementById('jEmpresas').style.display !== 'none') {
       _renderEmpresasPanel();

@@ -136,7 +136,7 @@ def new_building_work_cost(stage: str, material: Optional[str] = None) -> float:
 _STAGE_OUTPUT = {"farm": "raw", "primary": "raw", "processor": "intermediate", "finisher": "finished"}
 
 
-def building_good(catalogue_key: str) -> Optional[str]:
+def catalogue_good(catalogue_key: str) -> Optional[str]:
     """The good a catalogue building ("stage:chain") makes, or None."""
     from c1600.sim.resources import COMMODITY_CHAINS
     stage, chain_name = (catalogue_key.split(":", 1) + [""])[:2]
@@ -160,7 +160,7 @@ def building_prices() -> Dict[str, dict]:
         stage, chain = k.split(":", 1)
         mat = agua.material(chain)                                     # a cistern in stone (E50)
         out[k] = {"label": v["label"], "work": new_building_work_cost(stage, mat),
-                  "fee": licence_fee(stage, mat), "good": building_good(k)}
+                  "fee": licence_fee(stage, mat), "good": catalogue_good(k)}
     return out
 
 
@@ -738,7 +738,7 @@ class PlayerCasa:
     def licence_due(self, catalogue_key: str, material: Optional[str] = None) -> float:
         """What a new building's licence costs this player: nothing while PLAYER_LICENCE_ON or LICENCES_ON is off, or
         for a good on the archetype's list (Daniel, 2026-12-22); else licence_fee, as a house pays."""
-        if not (config.PLAYER_LICENCE_ON and config.LICENCES_ON) or building_good(catalogue_key) in self.licenses:
+        if not (config.PLAYER_LICENCE_ON and config.LICENCES_ON) or catalogue_good(catalogue_key) in self.licenses:
             return 0.0
         return licence_fee(catalogue_key.split(":", 1)[0], material)
 
