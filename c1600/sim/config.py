@@ -681,13 +681,13 @@ FOUND_OFFER_MAX:  int   = 2       # FOUND lines a house's briefing lists at most
 # and RULE_WORKS_CASH_TURNS turns of its running costs), gives the Governor what his favour asks and founds the
 # works that make the dearest such good; no second founding of a trade within RULE_FOUND_COOLDOWN turns, nor
 # while a new works of that trade is still being built anywhere in the city (QA 2026-12-10, finding 3).
-# On since 2026-12-22 (ruling E82), in the patient form: a good dear for 12 turns, not 6, and no second founding
-# of a trade within 24, not 12 (docs/core/ECONOMY_JOURNAL.md, 2026-12-22, idle money). Off from 2026-12-10: as
-# built then it doubled the houses that failed (journal, 2026-12-10). False: no rule house founds.
+# On since 2026-12-22 (ruling E82), as built: measured against a patient form (12 turns, 24 cooldown), which did
+# no better (docs/core/ECONOMY_JOURNAL.md, 2026-12-22, idle money). Off from 2026-12-10, when it doubled the houses
+# that failed (journal, 2026-12-10). False: no rule house founds.
 RULE_FOUND_ON:         bool  = True
 RULE_FOUND_PRICE_MULT: float = 1.5
-RULE_FOUND_TURNS:      int   = 12
-RULE_FOUND_COOLDOWN:   int   = 24
+RULE_FOUND_TURNS:      int   = 6
+RULE_FOUND_COOLDOWN:   int   = 12
 RULE_FOUND_GIFT_MARGIN: float = 1.0   # pesos a rule house gives above what the favour still asks; keep at 0.5 or more (the gift is rounded to whole pesos)
 
 # ── The staple works: output a hand (docs/archive/ECONOMY_REVIEW_2026-12-09.md §5) ──

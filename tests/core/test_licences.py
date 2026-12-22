@@ -305,10 +305,10 @@ def test_the_rule_passes_over_a_house_that_runs_those_works_and_a_trade_still_be
     assert aa.rule_house_founds(e, e.turn) == 0
 
 
-def test_the_rule_is_on_and_patient_by_default():
-    # E82 (2026-12-22): on, a good dear for 12 turns, no second founding of a trade within 24
+def test_the_rule_is_on_by_default():
+    # E82 (2026-12-22): on, as built: a good dear for 6 turns, no second founding of a trade within 12
     assert config.RULE_FOUND_ON is True
-    assert (config.RULE_FOUND_TURNS, config.RULE_FOUND_COOLDOWN) == (12, 24)
+    assert (config.RULE_FOUND_TURNS, config.RULE_FOUND_COOLDOWN) == (6, 12)
 
 
 @pytest.mark.slow

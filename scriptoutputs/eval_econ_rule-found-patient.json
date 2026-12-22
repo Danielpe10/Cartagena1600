@@ -3,70 +3,72 @@
   "seed": 1700,
   "unexplained_max": 0.0,
   "failed_100": 0,
-  "failed_end": 3,
+  "failed_end": 2,
   "failed_names": [
    "El Armador Criollo",
-   "La Casa Flamenca",
-   "La Compa\u00f1\u00eda Sevillana"
+   "La Casa Flamenca"
   ],
   "pinned": [],
-  "contentment": 0.697,
+  "contentment": 0.695,
   "class_contentment": {
-   "poor": 0.669,
-   "middle": 0.92,
-   "high": 0.563
+   "poor": 0.663,
+   "middle": 0.919,
+   "high": 0.572
   },
-  "basic_met": 0.875,
+  "basic_met": 0.873,
   "food_met": {
    "poor": 0.898,
-   "middle": 0.968,
-   "high": 0.872
+   "middle": 0.961,
+   "high": 0.892
   },
-  "spent_over_asked": 0.285,
+  "spent_over_asked": 0.3,
   "basket": {
-   "grain": 0.1,
-   "flour": 0.52,
+   "grain": 0.09,
+   "flour": 0.51,
    "bread": 0.26,
-   "fresh_fish": 0.33,
-   "salted_fish": 0.66
+   "fresh_fish": 0.32,
+   "salted_fish": 0.77
   },
-  "money": 323923,
-  "houses_share": 0.921,
-  "hands_over_room": 0.14,
-  "pop": 20163,
+  "money": 328257,
+  "houses_share": 0.904,
+  "hands_over_room": 0.192,
+  "pop": 20486,
   "houses": 45
  },
  {
   "seed": 42,
   "unexplained_max": 0.0,
   "failed_100": 0,
-  "failed_end": 0,
-  "failed_names": [],
+  "failed_end": 2,
+  "failed_names": [
+   "El Armador Criollo",
+   "El Contrabandista"
+  ],
   "pinned": [],
-  "contentment": 0.698,
+  "contentment": 0.696,
   "class_contentment": {
-   "poor": 0.665,
-   "middle": 0.762,
-   "high": 0.649
+   "poor": 0.644,
+   "middle": 0.788,
+   "high": 0.643
   },
-  "basic_met": 0.859,
+  "basic_met": 0.857,
   "food_met": {
-   "poor": 0.903,
-   "middle": 0.947,
-   "high": 0.924
+   "poor": 0.904,
+   "middle": 0.952,
+   "high": 0.935
   },
-  "spent_over_asked": 0.391,
+  "spent_over_asked": 0.415,
   "basket": {
-   "grain": 0.09,
-   "flour": 0.58,
-   "bread": 0.29,
-   "fresh_fish": 0.38,
-   "salted_fish": 0.64
+   "grain": 0.06,
+   "flour": 0.55,
+   "bread": 0.28,
+   "fresh_fish": 0.31,
+   "salted_fish": 0.85
   },
-  "money": 389220,
-  "houses_share": 0.957,
-  "hands_over_room": 0.165,
-  "pop": 24791,
+  "money": 347694,
+  "houses_share": 0.961,
+  "hands_over_room": 0.254,
+  "pop": 22180,
   "houses": 45
  },
  {
@@ -76,63 +78,66 @@
   "failed_end": 0,
   "failed_names": [],
   "pinned": [],
-  "contentment": 0.712,
+  "contentment": 0.701,
   "class_contentment": {
-   "poor": 0.684,
-   "middle": 0.926,
-   "high": 0.598
+   "poor": 0.671,
+   "middle": 0.921,
+   "high": 0.586
   },
-  "basic_met": 0.896,
+  "basic_met": 0.884,
   "food_met": {
-   "poor": 0.935,
-   "middle": 0.977,
-   "high": 0.945
+   "poor": 0.936,
+   "middle": 0.973,
+   "high": 0.935
   },
-  "spent_over_asked": 0.299,
+  "spent_over_asked": 0.303,
   "basket": {
-   "grain": 0.09,
-   "flour": 0.59,
-   "bread": 0.27,
-   "fresh_fish": 0.33,
-   "salted_fish": 0.81
+   "grain": 0.03,
+   "flour": 0.49,
+   "bread": 0.23,
+   "fresh_fish": 0.3,
+   "salted_fish": 0.87
   },
-  "money": 381616,
-  "houses_share": 0.908,
-  "hands_over_room": 0.163,
-  "pop": 22715,
+  "money": 373626,
+  "houses_share": 0.896,
+  "hands_over_room": 0.274,
+  "pop": 25000,
   "houses": 45
  },
  {
   "seed": 11,
   "unexplained_max": 0.0,
   "failed_100": 0,
-  "failed_end": 0,
-  "failed_names": [],
+  "failed_end": 2,
+  "failed_names": [
+   "La Casa Flamenca",
+   "La Compa\u00f1\u00eda Sevillana"
+  ],
   "pinned": [],
-  "contentment": 0.705,
+  "contentment": 0.692,
   "class_contentment": {
-   "poor": 0.667,
-   "middle": 0.807,
-   "high": 0.631
+   "poor": 0.648,
+   "middle": 0.909,
+   "high": 0.585
   },
-  "basic_met": 0.863,
+  "basic_met": 0.871,
   "food_met": {
-   "poor": 0.909,
-   "middle": 0.947,
-   "high": 0.905
+   "poor": 0.911,
+   "middle": 0.967,
+   "high": 0.931
   },
-  "spent_over_asked": 0.376,
+  "spent_over_asked": 0.306,
   "basket": {
-   "grain": 0.11,
-   "flour": 0.56,
-   "bread": 0.23,
-   "fresh_fish": 0.37,
-   "salted_fish": 0.79
+   "grain": 0.03,
+   "flour": 0.5,
+   "bread": 0.25,
+   "fresh_fish": 0.33,
+   "salted_fish": 0.83
   },
-  "money": 397277,
-  "houses_share": 0.962,
-  "hands_over_room": 0.201,
-  "pop": 25000,
+  "money": 366898,
+  "houses_share": 0.915,
+  "hands_over_room": 0.232,
+  "pop": 21147,
   "houses": 45
  },
  {
@@ -142,29 +147,29 @@
   "failed_end": 0,
   "failed_names": [],
   "pinned": [],
-  "contentment": 0.691,
+  "contentment": 0.677,
   "class_contentment": {
-   "poor": 0.653,
-   "middle": 0.766,
-   "high": 0.648
+   "poor": 0.633,
+   "middle": 0.772,
+   "high": 0.637
   },
-  "basic_met": 0.848,
+  "basic_met": 0.831,
   "food_met": {
-   "poor": 0.88,
-   "middle": 0.945,
-   "high": 0.925
+   "poor": 0.865,
+   "middle": 0.952,
+   "high": 0.933
   },
-  "spent_over_asked": 0.401,
+  "spent_over_asked": 0.408,
   "basket": {
-   "grain": 0.09,
-   "flour": 0.58,
-   "bread": 0.29,
-   "fresh_fish": 0.36,
-   "salted_fish": 0.76
+   "grain": 0.06,
+   "flour": 0.55,
+   "bread": 0.3,
+   "fresh_fish": 0.35,
+   "salted_fish": 0.77
   },
-  "money": 378377,
-  "houses_share": 0.959,
-  "hands_over_room": 0.18,
+  "money": 391812,
+  "houses_share": 0.96,
+  "hands_over_room": 0.228,
   "pop": 25000,
   "houses": 45
  },
@@ -174,31 +179,33 @@
   "failed_100": 0,
   "failed_end": 0,
   "failed_names": [],
-  "pinned": [],
-  "contentment": 0.711,
+  "pinned": [
+   "grain"
+  ],
+  "contentment": 0.702,
   "class_contentment": {
-   "poor": 0.691,
-   "middle": 0.914,
-   "high": 0.582
+   "poor": 0.67,
+   "middle": 0.926,
+   "high": 0.589
   },
-  "basic_met": 0.887,
+  "basic_met": 0.885,
   "food_met": {
-   "poor": 0.916,
-   "middle": 0.958,
-   "high": 0.903
+   "poor": 0.945,
+   "middle": 0.969,
+   "high": 0.93
   },
-  "spent_over_asked": 0.295,
+  "spent_over_asked": 0.318,
   "basket": {
-   "grain": 0.08,
-   "flour": 0.56,
-   "bread": 0.28,
-   "fresh_fish": 0.3,
-   "salted_fish": 0.75
+   "grain": 0.04,
+   "flour": 0.45,
+   "bread": 0.25,
+   "fresh_fish": 0.27,
+   "salted_fish": 0.84
   },
-  "money": 389670,
-  "houses_share": 0.895,
-  "hands_over_room": 0.21,
-  "pop": 23636,
+  "money": 407027,
+  "houses_share": 0.884,
+  "hands_over_room": 0.253,
+  "pop": 24791,
   "houses": 45
  }
 ]
