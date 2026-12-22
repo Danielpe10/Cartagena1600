@@ -780,6 +780,10 @@ if __name__ == '__main__':
         thoughts=lambda: _brain.thoughts_since(0), brain_status=_brain.status,
         brain_report=getattr(_brain, "run_report", None), brain_memory=getattr(_brain, "memory_state", None))
     _spectate.on_turn = _recorder.turn
+    from c1600.brain import loop_brain as _loop_brain
+    if _loop_brain.wanted(_brain.provider):     # CEREBRO_LOOP=tools: the cast decides through tools over the play's books
+        _brain.books = _recorder.books
+        print("  Cerebro: el bucle de herramientas (CEREBRO_LOOP=tools){}".format("" if _recorder.books is not None else ", sin libros: no se usa"))
     _spectate.on_end = _recorder.finish
     # What the spectator view is told each turn, kept so the run can be watched again with no simulation:
     # python play_server.py --replay <the run's folder> (c1600/server/replay.py)

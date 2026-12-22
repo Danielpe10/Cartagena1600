@@ -1854,6 +1854,12 @@ class Cerebro:
         self.on_orders = None
         self.on_preview = None
         self.on_messages = None
+        self.on_project = None          # agent_actions.wire sets it too: `project` in the loop's tools
+        # The agent loop (L3, docs/agents/AGENT_LOOP_DESIGN.md): with CEREBRO_LOOP=tools a cast house decides through
+        # tools before it orders, on a provider that speaks in tool calls. It needs the play's books (books.Books),
+        # which the host sets here; without them the house decides in the single pass, as before.
+        self.books = None
+        self.loop_script = None         # tests: (name, turn) -> the scripted provider's steps
         self.show_options = os.environ.get("CEREBRO_OPTIONS", "1") != "0"     # the projected options table
         self.moods = list(MOODS)
         self.format = os.environ.get("CEREBRO_FORMAT", "json")      # "text" forces the old block format
@@ -1989,6 +1995,11 @@ class Cerebro:
                     except Exception as e:
                         self.stats["last_error"] = "order_help: {}".format(e)[:300]
             fmt = "json" if typed and all(sp.get("_orders_help") for sp in batch) else "text"
+            if fmt == "json" and len(batch) == 1 and self._loop_for(batch[0]):
+                made_one = self._decide_by_loop(batch[0], city, tl, schema)
+                if made_one is not None:
+                    new.append(made_one)
+                    continue
             prompt = build_unified_prompt(city, batch, self.memory, self.lang, fmt)
             raw, parsed, source = self._ask(prompt, [sp["name"] for sp in batch], schema if fmt == "json" else None)
             made = [self._take(sp, parsed, source, city, prompt if fmt == "json" else None, schema) for sp in batch]
@@ -2302,6 +2313,109 @@ class Cerebro:
                 pass
         return got, results
 
+    # -- the agent loop (L3) ----------------------------------------------------------------------------------
+    def _loop_for(self, sp: dict) -> bool:
+        """This house decides through the loop now: CEREBRO_LOOP=tools, a provider that speaks in tool calls, the
+        play's books, a cast house that is not the Governor, and the budget not reached."""
+        from c1600.brain import loop_brain
+        return bool(loop_brain.wanted(self.provider) and self.books is not None and sp.get("_cast")
+                    and not sp.get("_governor") and self.on_preview and not self.stats.get("budget_stopped"))
+
+    def _decide_by_loop(self, sp: dict, city: dict, tl: dict, schema: dict) -> Optional[dict]:
+        """One decision through the loop (`loop_decision`), then the orders through the gates as in the single pass.
+        None when the loop gave no decision: the house then decides in the single pass (A31, 1)."""
+        got, text = self.loop_decision(sp, city, tl, schema)
+        name, turn = sp["name"], city["turn"]
+        if got["decision"] is None:
+            self.stats["loop_fell_back"] = self.stats.get("loop_fell_back", 0) + 1
+            if got["error"]:
+                self.stats["last_error"] = "loop: " + got["error"][:280]
+            return None
+        typed = parse_json_decision(json.dumps(got["decision"], ensure_ascii=False))
+        if typed is None:
+            self.stats["loop_fell_back"] = self.stats.get("loop_fell_back", 0) + 1
+            return None
+        made = self._take(sp, {name: typed}, self.provider, city, None, schema)
+        made["looks"] = [_look_line(c) for c in got["calls"]][:8]
+        self._journal(turn, [made], text, json.dumps(got["decision"], ensure_ascii=False))
+        return made
+
+    def loop_decision(self, sp: dict, city: dict, tl: dict, schema: dict, max_looks: Optional[int] = None) -> Tuple[dict, str]:
+        """The loop alone, nothing carried out: the short page, up to MAX_LOOKS looks, the one fix inside the
+        conversation. Returns (run_loop's answer, the page). The frozen cases call it too (tools/agent_cases.py)."""
+        from c1600.brain import loop_brain, loop_providers as lp
+        from c1600.brain.loop_tools import Desk
+        name, turn = sp["name"], city["turn"]
+        m = self.mem.get(name)
+        items = loop_brain.agenda(tl, name, list(sp.get("_why") or []))
+        text = loop_brain.page(sp, tl, m, items, turn)
+        sch = loop_brain.loop_schema(schema)
+        desk = Desk(name, turn, self.books, self.on_preview, self.on_project, sch["properties"]["orders"]["items"])
+        looks = lp.MAX_LOOKS if max_looks is None else int(max_looks)
+        chat = lp.Chat(self.provider, self.model or None, loop_brain.system_text(self.lang, looks),
+                       desk.definitions() + [lp.decide_tool(sch)],
+                       script=self.loop_script(name, turn) if (self.provider == "script" and self.loop_script) else None)
+        self._page_sizes[name] = {"loop_page": len(text), "loop_head": len(chat.system)}
+        first = [True]
+
+        def charge(step: dict) -> None:
+            LAST_USAGE.clear()
+            LAST_USAGE.update(step["usage"], stop=step["stop"], thinking=step.get("thinking") or "")
+            acct = self._account("", step.get("text") or "")
+            self.stats["calls"] += 1
+            self._record("loop", [name], time.time() - float(step["usage"].get("latency_s", 0.0) or 0.0), acct,
+                         prompt=text if first[0] else "", raw=json.dumps(step.get("calls") or step.get("text") or "",
+                                                                         ensure_ascii=False, default=str)[:4000])
+            first[0] = False
+            if self.stats.get("budget_stopped"):
+                raise RuntimeError("the spend ceiling was reached in the loop")
+
+        def on_decide(d: dict) -> Optional[str]:
+            orders = [o for o in d.get("orders") or [] if isinstance(o, dict)]
+            msgs = [x for x in d.get("messages") or [] if isinstance(x, dict)]
+            bad: List[dict] = []
+            if orders or msgs:
+                try:
+                    seen = self.on_preview(name, orders, turn, msgs)
+                except TypeError:
+                    seen = self.on_preview(name, orders, turn)
+                except Exception:
+                    seen = []
+                told = self.__dict__.setdefault("_warned", {}).setdefault(name, set())
+                for r in seen or []:
+                    mark = next((w for w in _WARN_MARKS if w in str(r.get("message", ""))), "")
+                    if r.get("applied"):
+                        if not mark:
+                            continue
+                        key = ((str(r.get("text") or "").split() or [""])[0], mark)     # as _typed_orders keys it
+                        if key in told:
+                            continue                     # warned before and kept: the house's own decision
+                        told.add(key)
+                    bad.append(r)
+            note = loop_brain.fix_note(bad, loop_brain.owed_left(items, d))
+            if note:
+                self.stats["loop_fixes"] = self.stats.get("loop_fixes", 0) + 1
+            return note
+
+        got = lp.run_loop(chat, desk, text, looks, charge, on_decide)
+        self.stats["loop_decisions"] = self.stats.get("loop_decisions", 0) + 1
+        self.stats["loop_looks"] = self.stats.get("loop_looks", 0) + got["looks"]
+        self.stats["loop_probes"] = self.stats.get("loop_probes", 0) + got["probes"]
+        ended = self.stats.setdefault("loop_ended", {})
+        ended[got["ended"]] = ended.get(got["ended"], 0) + 1
+        if self.recorder is not None:
+            try:
+                self.recorder.write("looks", {"turn": turn, "house": name, "why": list(sp.get("_why") or []),
+                                              "agenda": [it["line"] for it in items], "page_chars": len(text),
+                                              "looks": got["looks"], "probes": got["probes"], "ended": got["ended"],
+                                              "calls": got["calls"], "fix": got["fix"],
+                                              "first_decision": got["first_decision"], "decision": got["decision"],
+                                              "tokens_in": got.get("in", 0), "tokens_cached": got.get("cached", 0),
+                                              "tokens_out": got.get("out", 0), "error": got["error"]})
+            except Exception:
+                pass
+        return got, text
+
     def _take(self, sp: dict, parsed: Dict[str, dict], source: str, city: dict,
               prompt: Optional[str] = None, schema: Optional[dict] = None) -> dict:
         """Turn one speaker's answer into an order, a thought and memory."""
@@ -2444,6 +2558,7 @@ class Cerebro:
             self._page_sizes[name] = {k: sum(len(x) + 1 for x in v) for k, v in parts}
             sp["_tabs"] = [x for _k, v in parts for x in v]
             sp["_has_rival"] = bool(rivals)
+            sp["_rivals"] = sorted(rivals)                # the other makers of its good (the loop's guild line)
             sp["_gremio_news"] = gremio_news(tl, name, good) + petition_news(tl, name) + inbox_news(tl, name) + politics_news(tl, name)
             self._succession(tl, name, sp, m)
             who = character_words(tl, name)              # after the succession: an heir is another man, with his own want
@@ -2756,6 +2871,17 @@ def _main() -> None:
             print("       ORDEN | {} -> {} {}".format(t["action"], "OK" if t["action_applied"] else "NO", t["action_result"]))
     print(json.dumps(brain.status(), ensure_ascii=False))
     print(format_run_report(brain.run_report(turns=args.turns)))
+
+
+def _look_line(call: dict) -> str:
+    """One tool call as the stream shows it: the tool and its arguments, short."""
+    args = call.get("args") if isinstance(call.get("args"), dict) else {}
+    parts = []
+    for k, v in args.items():
+        if isinstance(v, list):
+            v = ", ".join(str(x.get("verb") or x.get("kind") or "?") if isinstance(x, dict) else str(x) for x in v[:3])
+        parts.append("{}={}".format(k, v))
+    return "{} {}".format(call.get("name", "?"), "; ".join(parts))[:100] + (" (refused)" if call.get("error") else "")
 
 
 def _takes_schema(fn) -> bool:

@@ -222,7 +222,8 @@ def _result_text(answer: Any) -> str:
 
 
 def run_loop(chat: Chat, desk: Any, briefing: str, max_looks: int = MAX_LOOKS,
-             on_step: Optional[Callable[[dict], None]] = None) -> dict:
+             on_step: Optional[Callable[[dict], None]] = None,
+             on_decide: Optional[Callable[[dict], Optional[str]]] = None) -> dict:
     """Play one decision: the briefing, up to `max_looks` rounds of tool calls answered by the Desk, then decide.
 
     Returns {"decision": the decide tool's arguments or None, "ended": decide | text | cap | stop | error,
@@ -231,8 +232,12 @@ def run_loop(chat: Chat, desk: Any, briefing: str, max_looks: int = MAX_LOOKS,
     A decision written as text instead of a decide call is taken if it parses (ended "text"); a turn that runs
     past its looks without deciding ends with no decision (ended "cap"), and the host falls back to its single pass.
     A round of calls is one look; when its orders in check or project reach other houses, it costs one look for each
-    (A32): the Desk is told the looks left (`probe_room`) and refuses a call that would spend more."""
-    out: Dict[str, Any] = {"decision": None, "ended": "", "looks": 0, "probes": 0, "calls": [], "steps": [], "error": ""}
+    (A32): the Desk is told the looks left (`probe_room`) and refuses a call that would spend more.
+    `on_decide(decision)` is the one fix inside the loop (L3): called on the first `decide` call, it returns None to
+    take the decision, or a note that goes back as that call's answer; the house then decides again, and that second
+    decision is taken as it is ("first_decision" keeps the one it replaced). The fix costs no look."""
+    out: Dict[str, Any] = {"decision": None, "ended": "", "looks": 0, "probes": 0, "calls": [], "steps": [], "error": "",
+                           "first_decision": None, "fix": ""}
     chat.user(briefing)
     nudged, over = False, 0
     try:
@@ -246,6 +251,13 @@ def run_loop(chat: Chat, desk: Any, briefing: str, max_looks: int = MAX_LOOKS,
                 break
             decide = next((c for c in step["calls"] if c["name"] == DECIDE), None)
             if decide is not None and isinstance(decide["args"], dict):
+                note = on_decide(decide["args"]) if (on_decide is not None and out["first_decision"] is None) else None
+                if note:
+                    out["first_decision"], out["fix"] = decide["args"], note
+                    chat.answer([{"id": c["id"], "name": c["name"], "error": c is not decide,
+                                  "content": note if c is decide else _result_text({"error": "not run: you decided"})}
+                                 for c in step["calls"]])
+                    continue
                 out["decision"], out["ended"] = decide["args"], "decide"
                 break
             if not step["calls"]:
@@ -291,6 +303,9 @@ def run_loop(chat: Chat, desk: Any, briefing: str, max_looks: int = MAX_LOOKS,
             chat.answer(results, LAST_LOOK if out["looks"] >= max_looks else "")
     except Exception as e:                                 # a failed call ends the loop; the host falls back
         out["ended"], out["error"] = "error", "{}: {}".format(type(e).__name__, str(e)[:300])
+    if out["decision"] is None and out["first_decision"] is not None:
+        out["decision"] = out["first_decision"]              # the fix went unanswered: the first decision stands
+        out["ended"] = "fix unanswered" + (" ({})".format(out["ended"]) if out["ended"] else "")
     out["in"] = sum(s.get("in", 0) for s in out["steps"])
     out["cached"] = sum(s.get("cached", 0) for s in out["steps"])
     out["out"] = sum(s.get("out", 0) for s in out["steps"])
