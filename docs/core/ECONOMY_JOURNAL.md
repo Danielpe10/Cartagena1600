@@ -1660,7 +1660,7 @@ Unexplained money is 0 on every turn of every run. The golden run moved (content
 | The town at the end | 22,571 / 22,214 | 24,865 / 24,303 | 23,101 / 22,093 |
 | Unexplained money | 0 | 0 | 0 |
 
-With the as-built rule, 16 of 18 towns reach 25,000 or close to it (the lowest 20,486). "Hands ÷ room" falls because a new works counts as empty room until it hires (as on 2026-12-10). The failure counts are within the seeds' noise; the town and the money's share are not.
+With the as-built rule, 16 of 18 towns reach 25,000 or close to it (the lowest 20,486). "Hands ÷ room" falls because a new works counts as empty room until it hires (as on 2026-12-10). The failure counts are within the seeds' noise; the town and the money's share are not. QA ran 54 seeds (`docs/archive/reviews/2026-12/2026-12-22_c16-qa_idle-money.md`): failures 0.81 off, 0.83 as built, 0.87 patient, so founding neither saves nor costs houses; the town about 1,800 larger (± 345) and the houses' share 0.028 lower (± 0.004) as built.
 
 Before the fix the smithy was in every "on" run, and the order was the other way: as built 1.22 failures a run and patient 0.72. Daniel's first answer ("On, patient") was given on those figures; asked again on these, he chose as built.
 
@@ -1684,5 +1684,5 @@ The other starts, six seeds, 150 turns, off against on as built:
 
 **Open.**
 - The houses keep about 90% of the money even with founding on.
-- The foundings bunch after the fire (turns 7 to 20) and repeat trades: four mills on one seed, five sweet works late on another. Nothing yet ties a founding to who already makes the good.
+- The foundings bunch after the fire (turns 7 to 20) and repeat trades: four mills on one seed, five sweet works late on another. The rule founds a trade again the turn after the first new works serves, before its price has seen it (QA's re-check of 2026-12-10, finding 3: seed 1700, the same four trades at turns 27 to 30, the first works done at 26); the 12-turn cooldown does not bind. On 54 seeds it costs no failures (QA, 2026-12-22, finding 5).
 - The town's growth hangs on the Governor's investment turns (the entries above, E79, E81); left for the health design.

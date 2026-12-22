@@ -431,7 +431,6 @@
   "E80 S3 merged with main's #169 (A31 candidacy): the scripted run's council and relations move as on main; the rule run as S3",
   "Holy Week halts work, not eating (E81): food is bought in full in Holy Week; Sevilla's grain order 25 -> 18 (E80, the river not built)",
   "Holy Week's event text says food still sells (E81, QA F3): the log's event characters only",
-  "E82: rule houses found new works (RULE_FOUND_ON on, 12 turns dear, 24-turn cooldown); the rule city founds from turn 13",
   "E82: rule houses found new works (RULE_FOUND_ON on, as built); FOUND refuses trades not yet made in the era"
  ]
 }
