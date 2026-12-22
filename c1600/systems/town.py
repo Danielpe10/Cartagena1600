@@ -54,6 +54,7 @@ class Town:
             "cacao_paste":   config.TOWN_CACAO_PASTE_REGEN   * config.TOWN_ENDOWMENT_START_TURNS,
             # ── Food chain backstops (grain, meat, fish) ─────────────────────
             "grain":         config.TOWN_GRAIN_REGEN         * config.TOWN_ENDOWMENT_START_TURNS,
+            "maize":         config.TOWN_MAIZE_REGEN         * config.TOWN_ENDOWMENT_START_TURNS,
             "flour":         config.TOWN_FLOUR_REGEN         * config.TOWN_ENDOWMENT_START_TURNS,
             "livestock":     config.TOWN_LIVESTOCK_REGEN     * config.TOWN_ENDOWMENT_START_TURNS,
             "cured_meat":    config.TOWN_CURED_MEAT_REGEN    * config.TOWN_ENDOWMENT_START_TURNS,
@@ -391,12 +392,12 @@ class Town:
         # Subsistence: minimal PoE floor (reduces inflation) + supply-side goods
         # They produce basic food and raw goods for themselves and for sale.
         subsistence_poe  = own_account * config.SUBSISTENCE_INCOME_FLOOR
-        grain_produced   = own_account * config.SUBSISTENCE_GRAIN_RATE
+        maize_produced   = own_account * config.SUBSISTENCE_MAIZE_RATE   # their plots grow maize (E80)
         fish_produced    = own_account * config.SUBSISTENCE_FISH_RATE
         livestock_prod   = own_account * config.SUBSISTENCE_LIVESTOCK_RATE
         sugarcane_prod   = own_account * config.SUBSISTENCE_SUGARCANE_RATE
-        self.endowment["grain"]      = (
-            self.endowment.get("grain", 0.0) + grain_produced
+        self.endowment["maize"]      = (
+            self.endowment.get("maize", 0.0) + maize_produced
         )
         self.endowment["fresh_fish"] = (
             self.endowment.get("fresh_fish", 0.0) + fish_produced
@@ -409,7 +410,7 @@ class Town:
         )
         # Track subsistence totals for UI (Economía tab: produced column)
         self._subsistence_this_turn: dict = {
-            "grain":      round(grain_produced, 2),
+            "maize":      round(maize_produced, 2),
             "fresh_fish": round(fish_produced,  2),
             "livestock":  round(livestock_prod, 2),
             "sugar_cane": round(sugarcane_prod, 2),
@@ -633,6 +634,11 @@ class Town:
             self.endowment.get("grain", 0) + gr_regen,
             gr_cap,
         )
+        mz_regen = config.TOWN_MAIZE_REGEN * food_tier_mult      # E80: the countryside's maize, a backstop
+        mz_cap   = mz_regen * config.TOWN_ENDOWMENT_CAP_TURNS
+        _mz      = self.endowment.get("maize", 0)
+        self.endowment["maize"] = min(_mz + mz_regen, max(mz_cap, self.crown_held("maize")))   # the cap trims the
+                                                          # countryside's units, never what the Crown's towns or the stimulus put in
         fl_regen = config.TOWN_FLOUR_REGEN * food_tier_mult
         fl_cap   = fl_regen * config.TOWN_ENDOWMENT_CAP_TURNS
         self.endowment["flour"] = min(

@@ -89,7 +89,7 @@ def test_a_need_follows_headcount_and_its_price_and_basic_food_keeps_a_floor():
 
 def test_a_need_with_no_good_in_the_era_asks_nothing():
     e = _engine()
-    e.town.allowed_goods = {"grain", "bread"}
+    e.town.allowed_goods = {"maize", "bread"}                    # the poor's staple is maize since E80
     ask = needs.asked(e.town, None)
     assert "tobacco" not in ask["poor"] and ask["poor"]["basic_food"] > 0
 
@@ -194,10 +194,10 @@ def test_the_mix_is_todays_at_base_and_a_dear_good_loses_part_of_its_share_not_a
     allowed = e.town.allowed_goods
     at_base = needs.mix("poor", "basic_food", _Prices(1.0), allowed)
     assert at_base == pytest.approx({g: s for g, s in config.NEEDS_MIX["poor"]["basic_food"].items() if s > 0}, rel=1e-2)
-    dear = needs.mix("poor", "basic_food", _Prices(1.0, bread=2.0), allowed)
-    assert 0 < dear["bread"] < at_base["bread"] and dear["grain"] > at_base["grain"]     # split, not cheapest-takes-all
+    dear = needs.mix("poor", "basic_food", _Prices(1.0, maize=2.0), allowed)       # the poor's staple since E80
+    assert 0 < dear["maize"] < at_base["maize"] and dear["salted_fish"] > at_base["salted_fish"]     # split, not cheapest-takes-all
     assert sum(dear.values()) == pytest.approx(1.0)
-    assert dear["bread"] == pytest.approx(at_base["bread"] / 4 / (1 - at_base["bread"] + at_base["bread"] / 4), rel=1e-3)
+    assert dear["maize"] == pytest.approx(at_base["maize"] / 4 / (1 - at_base["maize"] + at_base["maize"] / 4), rel=1e-3)
     assert "wine_cask" not in needs.mix("poor", "drink", _Prices(1.0, molasses=50.0), allowed)   # a share of 0 stays 0
 
 
@@ -213,18 +213,20 @@ def test_a_good_the_class_could_not_get_loses_share_next_turn_and_never_all_of_i
     e = _on(monkeypatch)
     allowed = e.town.allowed_goods
     base = needs.mix("poor", "basic_food", None, allowed)
-    none = needs.mix("poor", "basic_food", None, allowed, {"bread": 0.0})
-    assert none["bread"] == pytest.approx(base["bread"] * 0.25 / (1 - base["bread"] + base["bread"] * 0.25), rel=1e-3)
+    none = needs.mix("poor", "basic_food", None, allowed, {"maize": 0.0})          # the poor's staple since E80
+    assert none["maize"] == pytest.approx(base["maize"] * 0.25 / (1 - base["maize"] + base["maize"] * 0.25), rel=1e-3)
 
     class M(_Prices):
         unmet_demand, needs_short = {}, {}
     m = M(1.0)
     full = dict(e.town.consumer_demand(market=m))
-    m.unmet_demand = {"bread": e.town._last_demand["bread"], "grain": e.town._last_demand["grain"]}
-    m.needs_short = {"bread": e.town._last_demand["bread"]}      # bread sold out; grain was on sale, not paid for
+    m.unmet_demand = {"maize": e.town._last_demand["maize"], "salted_fish": e.town._last_demand["salted_fish"]}
+    m.needs_short = {"maize": e.town._last_demand["maize"]}      # maize sold out; salted fish was on sale, not paid for
     now = e.town.consumer_demand(market=m)
-    assert e.town.needs_avail["bread"] == pytest.approx(0.5) and e.town.needs_avail["grain"] == pytest.approx(1.0)
-    assert now["bread"] < 0.8 * full["bread"] and now["grain"] > full["grain"]      # the town's demand follows it
+    assert e.town.needs_avail["maize"] == pytest.approx(0.5) and e.town.needs_avail["salted_fish"] == pytest.approx(1.0)
+    # the town's demand follows it: at half its availability maize, 0.81 of the poor's mix, keeps 0.405 / (0.405 + 0.19)
+    # = 0.68 of it, about 0.84 of its share (bread, at 0.56, fell to about 0.7)
+    assert now["maize"] < 0.88 * full["maize"] and now["salted_fish"] > full["salted_fish"]
     before = dict(e.town.needs_avail)
     e.town.consumer_demand()                                     # the Governor's reckoning, without a market
     assert e.town.needs_avail == before

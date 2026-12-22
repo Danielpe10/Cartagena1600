@@ -178,3 +178,131 @@ def test_a_cap_carried_again_at_the_same_price_asks_the_governor_for_no_decision
     assert not woke(tl({"bread": {"cap": 18.2, "until": 11}}, m))             # the same cap again
     assert woke(tl({"bread": {"cap": 18.2, "until": 11}}, dict(m, args={"good": "bread", "amount": 49.0})))
     assert woke(tl({"bread": {"cap": 18.2, "until": 11}}, dict(m, kind="BREAK")))
+
+
+def test_a_house_that_stands_votes_for_itself_with_no_call_and_never_keeps_a_rivals_vote(tmp_path):
+    """The agent loop's audit of 2026-12-21, fix 1: in the 100-turn sitting, standing model houses voted for a rival
+    29 times and for themselves 4 times; 14 of the rival votes were the brain's no-call standing vote, which kept the
+    last election's vote though the house now stood itself."""
+    from c1600.orders import agent_actions as aa
+    from c1600.brain import cerebro_cartagena as brain
+    from c1600.brain.house_memory import HouseMemory
+    try:
+        e = _fresh(aa, tmp_path, cast=[A])
+        b = brain.Cerebro(provider="offline", background=False, cast=[A], governor_every=0)
+        aa.wire(b, e, brain.GOOD_ES)
+        canvass, first = (cabildo._cfg(k) for k in ("CABILDO_CANVASS_TURNS", "CABILDO_FIRST_ELECTION"))
+        for _ in range(first - canvass - 1):
+            e.run_turn()
+        e.cabildo.stand(A, e.turn)
+        opened = e.run_turn()
+        note = brain.election_notice(opened, A)
+        assert note and note["stands"] and A not in note["candidates"]
+        rival = note["candidates"][0]
+        sp = {"name": A, "_gremio_news": brain.politics_news(opened, A)}
+        for last in ("VOTE " + rival, "HOLD"):              # it voted for a rival last time; it never voted
+            e.cabildo.ballots.pop(A, None)
+            b.__dict__.pop("_election_told", None); b.__dict__.pop("_election_stood", None)
+            m = HouseMemory(A)
+            m.record_order(1, last, True, "")
+            calls = b.stats["calls"]
+            assert b._news_that_wakes(sp, m, opened, []) == []
+            assert e.cabildo.ballots.get(A) == A and b.stats["calls"] == calls
+            assert m.orders[-1]["action"] == "VOTE " + A and "se vota a sí misma" in m.orders[-1]["result"]
+        # a house that does not stand keeps the vote of the last election, as before
+        e.cabildo.candidates.remove(A); e.cabildo.ballots.pop(A, None)
+        opened["cabildo"]["candidates"] = [c for c in opened["cabildo"]["candidates"] if c != A]
+        b.__dict__.pop("_election_told", None); b.__dict__.pop("_election_stood", None)
+        m = HouseMemory(A)
+        m.record_order(1, "VOTE " + rival, True, "")
+        assert not brain.election_notice(opened, A)["stands"]
+        assert b._news_that_wakes({"name": A, "_gremio_news": []}, m, opened, []) == []
+        assert e.cabildo.ballots.get(A) == rival and "mantenido" in m.orders[-1]["result"]
+    finally:
+        aa.PERSISTENT_HOUSES = set()
+
+
+def test_the_vote_form_shows_a_standing_house_its_own_name_and_no_one_elses(tmp_path):
+    """The audit of 2026-12-21, fix 2: the form's example was the first candidate, and models copy examples."""
+    from c1600.orders import agent_actions as aa
+    try:
+        e = _fresh(aa, tmp_path)
+        others = sorted(x.name for x in e.agents if x.name not in (A, B))[:5]
+        e.cabildo.candidates = list(others)
+        vote = lambda: next(x for x in aa.orders_open(e, A)["help"] if '"verb":"VOTE"' in x)
+        assert '"house":"<a candidate>"' in vote() and others[0] + '"' not in vote().split("}")[0]
+        assert "candidates: " + ", ".join(others) in vote()
+        e.cabildo.candidates.append(A)
+        assert '{"verb":"VOTE","house":"' + A + '"}' in vote() and "you stand, and a vote for yourself counts" in vote()
+        e.cabildo.vote(A, A)                                 # once it has voted for itself, nothing is suggested
+        assert '"house":"<a candidate>"' in vote()
+    finally:
+        aa.PERSISTENT_HOUSES = set()
+
+
+def test_the_stand_form_says_so_when_the_head_wants_an_office(tmp_path):
+    from c1600.orders import agent_actions as aa
+    try:
+        e = _fresh(aa, tmp_path)
+        chars = e.people.__dict__.setdefault("characters", {})
+        stand = lambda: [x for x in aa.orders_open(e, A)["help"] if '"verb":"STAND"' in x]
+        for _ in range(12):                                  # until an election is open to stand for
+            if stand():
+                break
+            e.run_turn()
+        assert stand()
+        chars.setdefault(A, {})["want"] = "oficio"
+        assert "your head wants an office: no seat without standing" in stand()[0]
+        chars[A]["want"] = "caudal"
+        assert "wants an office" not in stand()[0]
+    finally:
+        aa.PERSISTENT_HOUSES = set()
+
+
+def test_a_house_that_stands_keeps_a_vote_it_chose_itself(tmp_path):
+    """QA 2026-12-21 (vote fixes), F1 and F2: the no-call self-vote never replaces a vote the house gave itself, whether
+    the turn log shows the ballot (the notice is closed) or is a turn behind the house's own orders."""
+    from c1600.orders import agent_actions as aa
+    from c1600.brain import cerebro_cartagena as brain
+    from c1600.brain.house_memory import HouseMemory
+    try:
+        e = _fresh(aa, tmp_path, cast=[A])
+        b = brain.Cerebro(provider="offline", background=False, cast=[A], governor_every=0)
+        aa.wire(b, e, brain.GOOD_ES)
+        canvass, first = (cabildo._cfg(k) for k in ("CABILDO_CANVASS_TURNS", "CABILDO_FIRST_ELECTION"))
+        for _ in range(first - canvass - 1):
+            e.run_turn()
+        e.cabildo.stand(A, e.turn)
+        opened = e.run_turn()
+        ally = brain.election_notice(opened, A)["candidates"][0]
+        sp = {"name": A, "_gremio_news": brain.politics_news(opened, A)}
+
+        def fresh_memory():
+            b.__dict__.pop("_election_told", None); b.__dict__.pop("_election_stood", None)
+            m = HouseMemory(A)
+            m.record_order(opened["turn"], "VOTE " + ally, True, "")         # its own choice, this election
+            return m
+
+        # the log shows its ballot: no notice, nothing cast
+        e.cabildo.vote(A, ally)
+        shown = dict(opened, cabildo=dict(opened["cabildo"], ballots=dict(opened["cabildo"].get("ballots") or {}, **{A: ally})))
+        assert brain.election_notice(shown, A) is None
+        m = fresh_memory()
+        assert b._news_that_wakes(sp, m, shown, []) == []
+        assert e.cabildo.ballots.get(A) == ally and m.orders[-1]["action"] == "VOTE " + ally
+        # the log is a turn behind (no ballot in it): the house's memory holds the vote, and it stands
+        assert A not in (opened["cabildo"].get("ballots") or {})
+        m = fresh_memory()
+        calls = b.stats["calls"]
+        assert b._news_that_wakes(sp, m, opened, []) == []
+        assert e.cabildo.ballots.get(A) == ally and m.orders[-1]["action"] == "VOTE " + ally and b.stats["calls"] == calls
+        # a vote from before the last election is not this election's choice: it votes for itself
+        e.cabildo.ballots.pop(A, None)
+        b.__dict__.pop("_election_told", None); b.__dict__.pop("_election_stood", None)
+        m = HouseMemory(A)
+        m.record_order(opened["turn"] - int(cabildo._cfg("CABILDO_TERM")), "VOTE " + ally, True, "")
+        assert b._news_that_wakes(sp, m, opened, []) == []
+        assert e.cabildo.ballots.get(A) == A
+    finally:
+        aa.PERSISTENT_HOUSES = set()
+
