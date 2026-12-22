@@ -54,6 +54,21 @@ def test_a_full_line_keeps_its_first_counts_and_names_the_rest():
     assert event.endswith("...") and len(event) <= len(GOV) + 1 + config.BRIEFING_DEALINGS_LAST_CHARS
 
 
+def test_loans_and_defaults_are_counted_however_full_the_line():
+    # They come right after the offers, so a line with every kind at its largest still counts them (Daniel, 2026-12-22).
+    full = {k: 99999 for k in COUNTED}
+    for other in (GOV, "Minas del Chocó"):
+        line = relations.lines_for(_pair(other, {ME: dict(full), other: dict(full)}, text=LONG, deals=99999,
+                                         guild_turns=99999, kin=True), ME)[1]
+        shown, _, named = _parts(line)[0].partition("; also, not counted: ")
+        texts = shown.split("; ")
+        offers = 2 if texts[1].startswith("it made") else 1                  # "offers: you made ...; it made ..."
+        assert texts[offers:offers + 2] == ["loans made: you 99999, it 99999", "defaults: you 99999, it 99999"], texts
+        assert "loans" not in named and "defaults" not in named
+    only = relations.lines_for(_pair("Minas del Chocó", {ME: {"lent": 1, "gave_gift": 2}, "Minas del Chocó": {"defaulted": 1}}), ME)[1]
+    assert _parts(only)[0] == "loans made: you 1, it 0; defaults: you 0, it 1; gifts: you 2, it 0."
+
+
 def test_every_kind_is_either_counted_or_named_in_order(monkeypatch):
     monkeypatch.setattr(config, "BRIEFING_DEALINGS_COUNTS_CHARS", 200)
     parts = [("kind {}".format(i), "count number {} of the line".format(i)) for i in range(30)]

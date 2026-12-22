@@ -186,6 +186,15 @@ def _cut(text: str, room: int) -> str:
     return text[:max(0, room - 3)].rsplit(" ", 1)[0].rstrip(" ,;(") + "..."
 
 
+# The counts a line writes as "<word>: you N, it M". Loans made and defaults come right after the offers: the offers
+# part is never longer than about 110 characters, so these two are always counted, never only named, however full the
+# line (Daniel, 2026-12-22). The rest come last, in this order.
+_CREDIT = (("lent", "loans made"), ("defaulted", "defaults"))
+_WORDS = (("gave_gift", "gifts"), ("repaid", "debts repaid"), ("forgave", "debts forgiven"),
+          ("demanded", "debts demanded before the Governor"), ("denounced", "denunciations"),
+          ("accused_falsely", "false denunciations"), ("voted_for", "Cabildo votes for the other"))
+
+
 def _pair_parts(p: dict, name: str, other: str) -> List[tuple]:
     """The counts of one pair's dealings line, as (kind, text) in the line's order: the kind names the part when the
     line has no room to count it (_counts)."""
@@ -193,6 +202,10 @@ def _pair_parts(p: dict, name: str, other: str) -> List[tuple]:
     parts: List[tuple] = []                       # (kind, text): the kind names a part the line has no room to count
     def offers(d):
         return int(sum(v for k, v in d.items() if k.startswith("offered_")))
+    def words(kinds):
+        for key, word in kinds:
+            if me.get(key) or them.get(key):
+                parts.append((word, "{}: you {}, it {}".format(word, int(me.get(key, 0)), int(them.get(key, 0)))))
     if offers(me) or offers(them):
         sides = []                                    # a side that made no offer is not spelt out as three zeros
         if offers(me):
@@ -202,6 +215,7 @@ def _pair_parts(p: dict, name: str, other: str) -> List[tuple]:
             sides.append("it made {} (you accepted {}, refused {})".format(
                 offers(them), int(me.get("accepted", 0)), int(me.get("rejected", 0))))
         parts.append(("offers", "offers: " + "; ".join(sides)))
+    words(_CREDIT)                                    # right after the offers, so a full line still counts them (Daniel, 2026-12-22)
     if p.get("kin"):
         parts.append(("kin", "KIN by marriage"))
     parts.extend(_intel.intel_parts(them, me))
@@ -220,18 +234,13 @@ def _pair_parts(p: dict, name: str, other: str) -> List[tuple]:
         parts.append(("petitions", "petitions: {} filed; granted {}, in part {}, denied {}".format(
             int((me if other == GOVERNOR else them).get("petitioned", 0)), int(g.get("granted", 0)),
             int(g.get("granted_in_part", 0)), int(g.get("denied", 0)))))
-    for key, word in (("gave_gift", "gifts"), ("lent", "loans made"), ("repaid", "debts repaid"), ("defaulted", "defaults"),
-                      ("forgave", "debts forgiven"), ("demanded", "debts demanded before the Governor"),
-                      ("denounced", "denunciations"), ("accused_falsely", "false denunciations"),
-                      ("voted_for", "Cabildo votes for the other")):
-        if me.get(key) or them.get(key):
-            parts.append((word, "{}: you {}, it {}".format(word, int(me.get(key, 0)), int(them.get(key, 0)))))
+    words(_WORDS)
     return parts
 
 
 def _named(kinds: List[str], room: int) -> str:
     """The kinds a line has no room to count, as many by name as fit in `room`, the rest a number:
-    "also, not counted: gifts, defaults and 3 more"; "" when not even that fits."""
+    "also, not counted: sales, gifts and 3 more"; "" when not even that fits."""
     for k in range(len(kinds), -1, -1):
         rest = len(kinds) - k
         more = "" if not rest else " and {} more".format(rest) if k else "{} more kind{}".format(rest, "" if rest == 1 else "s")
@@ -244,7 +253,7 @@ def _named(kinds: List[str], room: int) -> str:
 def _counts(parts: List[tuple]) -> str:
     """One dealings line's counts in config.BRIEFING_DEALINGS_COUNTS_CHARS characters at most: the parts in their
     order while they fit with a word for the rest; each part from the first that does not fit is named by its kind,
-    not counted ("also, not counted: gifts, defaults and 3 more"), so the house knows there is more between them and the bound
+    not counted ("also, not counted: sales, gifts and 3 more"), so the house knows there is more between them and the bound
     holds (QA 2026-12-22, PR 92 r4, finding 1)."""
     room = int(config.BRIEFING_DEALINGS_COUNTS_CHARS)
     texts = [text for _k, text in parts]
