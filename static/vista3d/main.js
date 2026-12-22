@@ -2314,7 +2314,7 @@ function addFace(g, h, crown, skin, hair, kind, name, ruff) {
   const F = (VOX.people || {}).face;
   if (!F || Q.get('faces') === '0') return;                          // ?faces=0: plain heads, to measure what the faces cost
   const front = 0.095, T = F.depth, B = F.beard_depth, S = F.shapes; // the head's front face (half its 0.19 depth); a feature's depth, a beard's
-  const seen = (col, dark) => { for (const k of [0, 0.25, 0.5, 0.75]) { const c = k ? mix(col, dark, k) : col; if (contrastOf(c, skin) >= F.min_contrast) return c; } return dark; };   // its own colour, else the first shade toward the dark one that shows: a red beard stays reddish
+  const seen = (col, dark) => { for (const k of [1, 0.75, 0.5, 0.25]) { const c = '#' + new THREE.Color(col).multiplyScalar(k).getHexString(); if (contrastOf(c, skin) >= F.min_contrast) return c; } return dark; };   // its own colour, else the first darker shade of it that shows (its light scaled, so a red beard goes red-brown, not brown)
   const brow = seen(hair, F.dark_hair), mouth = seen(F.mouth, F.dark_mouth);
   const bit = (w, ht, col, y, x = 0, d = T, out = 0) => { const o = part(w * h, ht * h, d * h, col, crown - y * h); o.position.x = x * h; o.position.z = (front + d / 2 - 0.004 + out) * h; g.add(o); };
   const box = ([w, ht, y, x = 0], col, d, out) => bit(w, ht, col, y, x, d, out);
@@ -2385,7 +2385,12 @@ function makeFigure(L, name, head, kind) {
   if (acc && acc.sash) g.add(part(0.32 * h, 0.065 * h, acc.deep * h, acc.col, legH + 0.11 * h));   // over an apron it stands proud of it
   const backHair = (dn) => g.add(at(part(0.21 * h, dn * h, 0.05 * h, hair, crown - 0.005 * h), 0, -0.075));
   if (L.tonsure) { backHair(0.12); g.add(at(part(0.03 * h, 0.08 * h, 0.17 * h, hair, crown - 0.04 * h), -0.095, -0.01), at(part(0.03 * h, 0.08 * h, 0.17 * h, hair, crown - 0.04 * h), 0.095, -0.01)); }
-  else if (!H.type) { backHair(0.13); g.add(part(0.21 * h, 0.035 * h, 0.2 * h, hair, crown + 0.03 * h)); }
+  else if (!H.type) {
+    const st = L.hair_style;                                         // 'long': to the shoulders, a lock down each side of the face (the line-up's girl); 'bun': pulled back into a bun (Doña Dhyna Luna, as María)
+    backHair(st === 'long' ? 0.3 : 0.13); g.add(part(0.21 * h, 0.035 * h, 0.2 * h, hair, crown + 0.03 * h));
+    if (st === 'long') for (const sx of [-1, 1]) g.add(at(part(0.025 * h, 0.17 * h, 0.12 * h, hair, crown + 0.01 * h), sx * 0.11, -0.03));
+    if (st === 'bun') g.add(at(part(0.1 * h, 0.09 * h, 0.07 * h, hair, crown - 0.03 * h), 0, -0.13));
+  }
   else if (H.type !== 'scarf' && H.type !== 'morion') backHair(0.08);
   if (L.hood) g.add(at(part(0.22 * h, 0.1 * h, 0.08 * h, L.hood, top + 0.06 * h), 0, -0.11));
   const y0 = crown;

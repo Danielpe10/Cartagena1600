@@ -95,3 +95,41 @@ Either the claim or the code should change.
 - **Other notables:** I counted the five notables on this map. Others may come with other maps or later data.
 
 Pictures: `logs/faces/qa/` (scripts `qa.mjs` and `dhyna.mjs`, run as `QAJS=0 node <script> 5003`; `crop.py` makes the `z_*` enlargements), plus the maker's `logs/faces/b_*.jpg`. The server on 5006 was not touched.
+
+## Re-check of `00bd5e9` (same day)
+
+**VERDICT: GREEN (SHIP) for how the faces look. Merge still waits on finding 3**, the frame time, to be measured with the `faces` set of `fps3d.mjs` once the soak on 5006 has finished. Findings 1, 2 and 4 are fixed, and the fixes broke nothing that I could find. Two small new observations follow; neither blocks.
+
+I read `git show 00bd5e9`, looked at the maker's pictures in `logs/faces/fix/`, and took my own with `logs/faces/qa/recheck.mjs` (the `r_*` pictures and their `zr_*` enlargements). For finding 2 I worked out the new colours for every skin and hair pair from the data.
+
+| Finding | Re-check | Evidence |
+|---|---|---|
+| 1. Doña Dhyna Luna's beard | **Fixed.** `spawnNotables` passes `n.sprite` / `f.sprite` as the face's kind. Dhyna and the two pupils now have looks of their own, which are not in any `beards` list, so all three are clean-shaven. Her name can no longer pick up a stand-in's beard, and the masons keep theirs through `cantero`. | `logs/faces/fix/z_dhyna.jpg`, `qa/zr_dhyna_front_x2.jpg`, `fix/z_masons.jpg` |
+| 2. Mouth unseen on the darkest skin | **Fixed.** On `#5e3b22` the mouth becomes `#371a15` (1.61 : 1, from 1.16), and the bread-woman's smile now shows. Every other skin keeps the original mouth colour. Brows and beards step darker only when they would fall under 1.6 : 1. | `fix/z_women.jpg` (second figure), `fix/z_work.jpg` |
+| 3. Frame cost | **Open**, as agreed: not measured during the soak. | none |
+| 4. Numbers in the code | **Fixed.** The beard shapes, the sideburn, the depths, `over_ruff` and `smile_corner` are now in `people.face`. A few small offsets stay in `addFace`: the head's front `0.095` (half the head's depth, which is itself drawn in code), the spectacles standing `0.006` proud, and the smile corners' `0.7` and `0.003` placing. None of them is a size a designer would tune. | the diff |
+| Obs. moustache split into "a second pair of eyes" | **Fixed.** The nose is shortened to 0.034, and the moustache sits whole under it. | `fix/z_men_a.jpg`, `fix/z_men_b.jpg` (the monopolist) |
+| Obs. the ruff hides the governor's beard | **Fixed.** The mouth ends where the ruff starts, and the pointed beard stands in front of the ruff. It reads as a beard from the front, at three-quarter and from above. | `qa/zr_ruffs_34_x2.jpg`, `qa/zr_ruffs_above_x3.jpg` |
+| Obs. goatee like a tongue | **Fixed.** It is wider and shorter (0.06 × 0.04) and now ends only 0.008 below the chin. | `qa/zr_beards_front_x2.jpg` (last figure) |
+
+**What you asked me to look at.**
+- **The faces of a girl and a woman.** All three have a plain face with no beard, and Dhyna has her glad face (`zr_dhyna_front_x2.jpg`). The pupils now have a child's scale and an apron instead of a grown vecino's body.
+- **Spectacles at stream distance and from above.** At the default plaza distance (`r_dhyna_plaza.jpg`) they are a pale speck, like the rest of the face. In `view=close` (`zr_dhyna_close_x4.jpg`) and from above (`zr_dhyna_above_x3.jpg`) they read as light frames round the eyes. They do not merge with the brows into a band. The frame colour `#cfc6b0` keeps them apart from the dark brows, which is the opposite of the "sunglasses" fault.
+- **Ruffed men from above.** The beard tip shows as a dark block on the front of the ruff (`zr_ruffs_above_x3.jpg`). The ruff still reads as a ruff, and nothing pokes through the hat.
+- **The red-hair beard on brown skin.** See the first observation below.
+
+**New observations (minor, no change needed to ship).**
+- **OBSERVATION `zr_beards_front_x2.jpg`, first figure (`Q hacendado 49`: skin `#8a5a36`, hair `#a0602c`, full beard):** the commit says "a red beard stays reddish", but on this skin the stepping takes the beard halfway to `dark_hair`, which gives `#5d3a1e`, a plain dark brown. The red lock of hair beside it under the hat stays red. Two other cases:
+  - On the darkest skin, red hair is already lighter than the face at 1.98 : 1, so it is left as it is. The governor's light brows and beard from my first note remain on that pairing (`fix/z_men_a.jpg`, left).
+  - On `#b07a4f` the beard does stay reddish (`#7f4d25`).
+
+  Stepping toward a dark red-brown for red hair, rather than toward near-black, would keep the claim. This pairing is rare and does not need to block.
+- **OBSERVATION `zr_beards_front_x2.jpg`, third and fourth figures:** over a ruff, a thin white strip of the ruff's top shows between the mouth (which ends at 0.165) and the pointed beard (which starts at 0.168). Head-on, the beard can look like a dark tie on the collar more than a beard on the chin. At three-quarter it reads as a beard. Starting the beard at 0.165 would close the gap.
+- **OBSERVATION `zr_dhyna_front_x2.jpg`:** Dhyna and the two girls wear the same short boxy crop of hair as the men. That comes from the figure's hair, not the face. The approved line-up gives girls long hair (`people_concept_2.jpg`, top row, the red-haired girl), and Dhyna reads as a woman only from her skirt and smile. It is outside this change, but a viewer following her will notice it.
+
+**Not re-checked:**
+- motion shimmer (I looked only at stills);
+- the rooms, the night and the friar's tonsure (`addFace` changed only in ways the pictures above cover);
+- frame time.
+
+No page I loaded showed an error. The server on 5006 was not touched.
