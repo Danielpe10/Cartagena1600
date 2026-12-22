@@ -1,6 +1,6 @@
 # The seat's screen: a plan
 
-*Written 2026-12-22. Ruled the same day: Daniel took every proposed answer of section 7 ("yes to all proposed answers"; ruling V21) and said the freeze's timing is not material to this work. S1 is being built. The statements about what exists were read from the code on `main` at `12a1371`; no page was opened or measured for this plan.*
+*Written 2026-12-22. Ruled the same day: Daniel took every proposed answer of section 7 ("yes to all proposed answers"; ruling V21) and said the freeze's timing is not material to this work. S1, the dock, was built the same day (section 5). The statements about what exists were read from the code on `main` at `12a1371`; no page was opened or measured for this plan.*
 
 Daniel's ask, 2026-12-22: a professional display of the player's actions. A map with the place in town of the player's own house, of the other houses and of the works. Tabs at the bottom, CHARACTER, HOUSE, GUILD, CABILDO, and under them the sub-tabs each needs, such as one for each shop or building owned. "So that players can actually play."
 
@@ -95,6 +95,16 @@ Each stage is built on the 1586 start, shown to Daniel from a live link, and mer
 | **S3. Places** | A lot for every works, kept by the view for the run (question 2). The house's colours on its buildings; the switch for all houses; a click selects; a sub-tab turns the eye; the small plan; the other house's sheet. New calls on `window.Vista3D` | `c1600/server/spectate.py`, `static/vista3d/main.js`, `static/seat.js`, the view's drift fixture if the answers change shape | From the map alone the person can say which buildings are theirs and whose the house next door is; frame time on the widest view no worse by more than a tenth |
 | **S4. The other three sheets** | Persona, Gremio and Cabildo laid out from data, not from text lines: the household from the turn log's `people`, the record from `relations`, the guilds from `gremios`, the Cabildo and the Governor from what the hall routes already read | `tools/seat_play.py`, `static/seat.js` | No sheet prints a briefing line as it is |
 | **S5. Finish** | Keys (1 to 4 for the tabs, Enter to seal); the screen at 1366 by 768 and 1920 by 1080; empty states; the first turns' hints; the room opened in place; the seat's script split into `static/seat/`; the host moved into `c1600/server/`. Studio QA's note on the look; `c16-qa` on the code | as named | A person who has not read the code plays Act I to its end, as in F (`docs/view/VISTA_PLAN.md`) |
+
+**S1 as built, 2026-12-22.** `/play3d` now loads `static/seat/dock.js` in place of the desk; `/play` keeps `static/seat.js` unchanged. The bar holds the four tabs, the house with its turn and cash, the four ledgers, the letters, the count and the seal. The panel takes two fifths of the window's height and the picture gives up that room, so the city is never covered; "plegar" folds it. `tools/seat_cards.py` gives every card a tab and a sub-tab (`PLACE`, `place`), and `/api/seat/state` now carries the house in parts (`casa`, what the house's room reads), the guilds, the tabs and the goods' names.
+
+- Part of S2 came with it, because the data was already there: CASA has a sub-tab for each works the house holds, with its hands, what it uses and makes, what it made and its state. An order that names a works is on that works' sub-tab; so are the price and the clearance of what it makes and the input it uses. Two works of one name share one sub-tab (finding 7, still to settle).
+- Of S4, the Cabildo's and the Governor's facts are read from the hall routes, and the guilds from the turn log. The family and the dealings are still the briefing's lines.
+- The letters are a sheet of their own, opened from the bar; it opens by itself when a letter waits. The seal opens the scribe's sheet: what will pass, what will be refused, then "Enviar y pasar la vuelta".
+- A link opens one place: `/play3d?tab=cabildo&sub=justicia`, `/play3d?tab=cartas`.
+- Checked: `tests/view/test_seat_cards.py` (every kind of order has one place on the screen) and `tests/view/test_seat.py`; `node tools/qa/seat_dock.mjs`, which opened a 1586 game as Casa Aguirre in Chrome, drew all 18 sheets, and played three turns by clicking a card, the scribe and the seal, with no page error.
+- Not checked: Daniel's ten turns, which close the stage; studio QA has not seen the look; no game was played to the end of the act on the dock; nothing was measured for frame time.
+- Not in S1: marks on the map, the click on a building, the small plan (S3); the room opened in place ("ver la casa por dentro" still leaves the page, as before); keys for the tabs (S5).
 
 Sending the head of house by a click (question 17 of `docs/view/VISTA_PLAN.md`, "F2") stays apart. S3's click on a place does part of what it asked.
 

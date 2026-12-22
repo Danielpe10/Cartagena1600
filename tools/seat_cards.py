@@ -21,6 +21,27 @@ GOVERNOR = "El Gobernador"
 GROUPS = [("taller", "Tu taller"), ("dinero", "Dinero y deudas"), ("tratos", "Gremio, abastos y obras"),
           ("cabildo", "Cabildo y Gobernador"), ("favor", "Favores y honra"), ("sombra", "En la sombra")]
 
+# The seat's screen (docs/view/SEAT_UI_PLAN.md, ruling V21): four tabs at the foot of the city, each with its sub-tabs.
+# CASA also gets one sub-tab for each works the house holds ("obra:<its name>"), put after Resumen by the page.
+TABS = [("persona", "PERSONA", [("familia", "La familia"), ("honra", "Favores y honra"), ("tratos", "Tratos"),
+                                ("casas", "Las casas"), ("libros", "Los libros")]),
+        ("casa", "CASA", [("resumen", "Resumen"), ("plaza", "Ventas y compras"), ("fundar", "Fundar y remates"),
+                          ("dinero", "Dinero"), ("sombra", "En la sombra")]),
+        ("gremio", "GREMIO", [("mio", "Mi gremio"), ("abastos", "Abastos y obras"), ("ciudad", "Los gremios de la ciudad")]),
+        ("cabildo", "CABILDO", [("cabildo", "El Cabildo"), ("gobernador", "El Gobernador"), ("justicia", "Justicia"),
+                                ("cronica", "Crónica")])]
+OBRA = "obra:"                                  # a works' own sub-tab under CASA
+PLACE = {"PRICE": ("casa", "plaza"), "DUMP": ("casa", "plaza"), "STOCK": ("casa", "plaza"),      # on their works' sub-tab when the house holds it
+         "HIRE": ("casa", "plaza"), "FIRE": ("casa", "plaza"), "REPAIR": ("casa", "plaza"), "REBUILD": ("casa", "plaza"),
+         "FOUND": ("casa", "fundar"), "CENSO": ("casa", "dinero"), "REDIMIR": ("casa", "dinero"), "REPAY": ("casa", "dinero"),
+         "DEMAND": ("casa", "dinero"), "FORGIVE": ("casa", "dinero"), "SMUGGLE": ("casa", "sombra"), "OVERCHARGE": ("casa", "sombra"),
+         "GIFT": ("persona", "honra"), "PROBANZA": ("persona", "honra"),
+         "GREMIO": ("gremio", "mio"), "JOIN": ("gremio", "mio"), "LEAVE": ("gremio", "mio"), "BID": ("gremio", "abastos"),
+         "STAND": ("cabildo", "cabildo"), "WITHDRAW": ("cabildo", "cabildo"), "VOTE": ("cabildo", "cabildo"), "AYE": ("cabildo", "cabildo"),
+         "NAY": ("cabildo", "cabildo"), "TASA": ("cabildo", "cabildo"), "BREAK": ("cabildo", "cabildo"), "NOMINATE": ("cabildo", "cabildo"),
+         "RESOLVE": ("cabildo", "cabildo"), "INSPECT": ("cabildo", "cabildo"), "PETITION": ("cabildo", "gobernador"),
+         "DENOUNCE": ("cabildo", "justicia"), "BRIBE": ("cabildo", "justicia")}
+
 MATERIAL = {"thatch": "paja", "timber": "madera", "stone": "piedra", "cut_timber": "madera aserrada"}
 KIND = {"farm": "hacienda", "mill": "molino", "workshop": "taller", "bodega": "bodega"}
 
@@ -386,6 +407,37 @@ def card(example: Dict[str, Any], note: str, others: List[str]) -> Dict[str, Any
     return c
 
 
+def place(deck: List[Dict[str, Any]], rooms: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
+    """Each card's tab and sub-tab. rooms: the works the house holds (name, uses, makes), as the server's house
+    route gives them. An order that names a works goes to that works; a price or a clearance to the works that makes
+    the good; an input to the works that uses it. A card nobody placed goes to the Cabildo's own sub-tab and is
+    marked `placed` False, so the test sees a new kind of order."""
+    rooms = rooms or []
+    names = {str(r.get("name") or "").lower(): str(r.get("name")) for r in rooms if r.get("name")}
+    makes = {r.get("makes"): str(r.get("name")) for r in reversed(rooms) if r.get("makes") and r.get("name")}
+    uses = {r.get("uses"): str(r.get("name")) for r in reversed(rooms) if r.get("uses") and r.get("name")}
+    subs = {(t, k): n for t, _, ss in TABS for k, n in ss}
+    for c in deck:
+        v, o = c["verb"], c["order"]
+        tab, sub = PLACE.get(v, ("cabildo", "cabildo"))
+        c["placed"] = v in PLACE
+        at = None
+        if v in ("HIRE", "FIRE", "REPAIR", "REBUILD"):
+            w = str(o.get("where") or "")
+            at = names.get(w.lower()) or w or None                 # a works the list does not hold still gets its own sub-tab
+        elif v in ("PRICE", "DUMP"):
+            at = makes.get(o.get("good"))
+        elif v == "STOCK":
+            at = uses.get(o.get("good"))
+        elif v == "BID" and str(o.get("obra") or "").startswith("remate"):
+            tab, sub = "casa", "fundar"                            # the convent's sale of a seized building: a building to buy
+        if at:
+            sub = OBRA + at
+        c["tab"], c["sub"] = tab, sub
+        c["sub_name"] = at[0].upper() + at[1:] if at else subs[(tab, sub)]
+    return deck
+
+
 def _key(order: Dict[str, Any]) -> str:
     return "{}:{}".format(order.get("verb"), json.dumps({k: v for k, v in order.items() if k in ("good", "where", "house", "obra", "n")}, sort_keys=True))
 
@@ -418,8 +470,9 @@ def said(order: Dict[str, Any], help_lines: Optional[List[str]]) -> str:
     return " · ".join(out)
 
 
-def cards(help_lines: Optional[List[str]], others: List[str]) -> List[Dict[str, Any]]:
-    """The orders open to the house, each as a card; AYE and NAY on one motion make one card."""
+def cards(help_lines: Optional[List[str]], others: List[str], rooms: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
+    """The orders open to the house, each as a card; AYE and NAY on one motion make one card. rooms: the works the
+    house holds, for the card's place on the seat's screen (place)."""
     out: List[Dict[str, Any]] = []
     for line in help_lines or []:
         t = line.strip()
@@ -443,4 +496,4 @@ def cards(help_lines: Optional[List[str]], others: List[str]) -> List[Dict[str, 
     out.sort(key=lambda c: (rank.get(c["group"], 99), c["_i"]))
     for c in out:
         del c["_i"]
-    return out
+    return place(out, rooms)

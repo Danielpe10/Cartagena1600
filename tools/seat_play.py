@@ -138,10 +138,10 @@ def add_routes(app):
     app.config["MAX_CONTENT_LENGTH"] = 64 * 1024         # a desk's decision is a few hundred bytes
     import seat_desk, seat_cards; from c1600.server import spectate; from c1600.systems import relations; from c1600.systems import people
 
-    def with_desk(page):
+    def with_desk(page, script="seat.js"):
         with open(os.path.join(ROOT, "static", page), encoding="utf-8") as fh:
             html = fh.read()
-        html = html.replace("</body>", '<script src="/static/seat.js?v={}"></script>\n</body>'.format(int(time.time())))
+        html = html.replace("</body>", '<script src="/static/{}?v={}"></script>\n</body>'.format(script, int(time.time())))
         return Response(html, mimetype="text/html", headers={"Cache-Control": "no-store"})
 
     @app.route("/play")
@@ -150,7 +150,7 @@ def add_routes(app):
 
     @app.route("/play3d")
     def play3d_page():
-        return with_desk("vista3d.html")
+        return with_desk("vista3d.html", "seat/dock.js")     # the seat's screen (docs/view/SEAT_UI_PLAN.md): the city stays in view
 
     def seat_step():
         since = request.args.get("since", 0, type=int)
@@ -227,14 +227,19 @@ def add_routes(app):
                            "to_marry": [{"name": c["name"], "sex": c["sex"], "age": c["age"]} for c in h.get("children") or []
                                         if not c["married"] and c["age"] >= (18 if c["sex"] == "m" else 15)],
                            "makes": makes, "rival": n != name and bool(mine & set(makes))})
+        casa = spectate._house_room(me, int(p["city"]["turn"])) if me else {}       # the house in parts, as its room reads it
+        g = tl.get("gremios") or {}
+        gremios = [{"good": k, "name": seat_cards.good(k), "floor": v.get("floor"), "members": v.get("members") or [], "since": v.get("since"),
+                    "mine": name in (v.get("members") or [])} for k, v in sorted((g.get("gremios") or {}).items())]
         return jsonify({
+            "casa": casa, "gremios": gremios, "good_names": seat_cards.GOOD_ES, "tabs": [{"key": t, "name": n, "subs": [{"key": k, "name": sn} for k, sn in ss]} for t, n, ss in seat_cards.TABS],
             "ledgers": standing, "end_turn": S["end_turn"], "resumed": S.get("resumed") or "",
             "house": name, "turn": p["city"]["turn"], "score": sp.get("_score", ""), "gold": round(float(me.get("gold", 0.0)), 0),
             "good": sp.get("_good_en", ""), "decided": S["decided"], "last": S["last"],
             "household": people.household_lines(tl.get("people") or {}, name)[1:],
             "letters": letters, "news": news,
             "dealings": relations.lines_for(tl.get("relations") or {}, name, limit=6)[1:],
-            "cards": seat_cards.cards(sp.get("_orders_help"), [h["name"] for h in houses if not h["me"]]), "options": sp.get("_options") or [],
+            "cards": seat_cards.cards(sp.get("_orders_help"), [h["name"] for h in houses if not h["me"]], casa.get("buildings")), "options": sp.get("_options") or [],
             "houses": houses, "chronicle": tl.get("chronicle") or [], "said": S["said"],
             "max_orders": S["aa"].MAX_ORDERS, "max_letters": S["aa"].MAX_MESSAGES, "hood_secs": round(S["hood_secs"], 0)})
 
