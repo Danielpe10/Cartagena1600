@@ -7,7 +7,7 @@
 // profile, on the real graphics chip, with the frame cap off, so the gap between frames is the cost of a frame.
 // Each row opens /vista3d with perf=1 and one switch changed (static/vista3d/main.js reads them), waits three
 // seconds, then samples eight. Sets: "compare" (shadow drawn once against every frame, each view), "causes" (one
-// cost switched off at a time), "quick", "corners" (the darkened corners on and off), "sea" (the sea's edge on and off), "smoke" (smoke and crews on and off; the "ruins" rows want a server started with --start 1586 in its first four turns), "boats" (the bay's boats and two ships on and off; wants the real map), "animals" (the dogs, chickens, pigs, donkeys and birds on and off; wants the real map). Writes fps3d_<set>.json into out_dir (default logs/vista3d_fps, ignored).
+// cost switched off at a time), "quick", "corners" (the darkened corners on and off), "sea" (the sea's edge on and off), "smoke" (smoke and crews on and off; the "ruins" rows want a server started with --start 1586 in its first four turns), "boats" (the bay's boats and two ships on and off; wants the real map), "animals" (the dogs, chickens, pigs, donkeys and birds on and off; wants the real map), "trades" (the stallkeepers, the crier, the cart and the quay on and off; wants the real map). Writes fps3d_<set>.json into out_dir (default logs/vista3d_fps, ignored).
 //
 // A visible browser (plan C1, 2026-12-18: the floor is 30 frames a second on the laptop, read in a visible browser):
 // C16_VISIBLE=1 opens a real window, C16_WIN=x,y,w,h places it (screen pixels; default 0,0,1536,960), and the page
@@ -33,6 +33,7 @@ const SMALL = { w: 1366, h: 768 };
 
 const SETS = {
   animals: [['animals, harbour', 'at=180,290,34'], ['no animals, harbour', 'animals=0&at=180,290,34'], ['animals, whole city', 'view=all'], ['no animals, whole city', 'animals=0&view=all'], ['animals, harbour again', 'at=180,290,34'], ['no animals, harbour again', 'animals=0&at=180,290,34']],
+  trades: [['trades, plaza', 'at=124,290,30'], ['no trades, plaza', 'trades=0&at=124,290,30'], ['trades, whole city', 'view=all'], ['no trades, whole city', 'trades=0&view=all'], ['trades, plaza again', 'at=124,290,30'], ['no trades, plaza again', 'trades=0&at=124,290,30']],
   boats: [['boats and two ships, harbour', 'at=180,290,34&ship=2'], ['no boats, harbour', 'boats=0&at=180,290,34'], ['boats, whole city', 'view=all'], ['no boats, whole city', 'boats=0&view=all'], ['boats and two ships, harbour again', 'at=180,290,34&ship=2'], ['no boats, harbour again', 'boats=0&at=180,290,34']],
   smoke: [['smoke, plaza', ''], ['no smoke, plaza', 'smoke=0'], ['smoke, ruins', 'at=84,270,30'], ['no smoke, ruins', 'smoke=0&at=84,270,30'], ['smoke, whole city', 'view=all'], ['no smoke, whole city', 'smoke=0&view=all'], ['smoke, plaza again', ''], ['no smoke, plaza again', 'smoke=0']],
   sea: [['sea edge, harbour', 'view=harbour'], ['no sea edge, harbour', 'sea=0&view=harbour'], ['sea edge, whole city', 'view=all'], ['no sea edge, whole city', 'sea=0&view=all'], ['sea edge, plaza', ''], ['no sea edge, plaza', 'sea=0'], ['sea edge, harbour again', 'view=harbour'], ['no sea edge, harbour again', 'sea=0&view=harbour']],   // shallows, foam and swell on and off (weather.sea)
