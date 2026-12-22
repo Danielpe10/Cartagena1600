@@ -70,6 +70,7 @@ class CabildoBook:
         self.seats: Dict[str, str] = {}             # house -> office
         self.term_from = 0
         self.candidates: List[str] = []
+        self.lasting: List[str] = []                # candidacies that last until withdrawn (A31): declared again at each canvass
         self.ballots: Dict[str, str] = {}           # voter -> candidate (this election)
         self.last_result: Dict[str, int] = {}       # candidate -> votes, last election
         self.next_id = 1
@@ -113,10 +114,35 @@ class CabildoBook:
     def canvass_done(self, turn: int) -> None:
         self._canvassed = self.next_election(turn)
 
-    def stand(self, house: str, turn: int) -> None:
+    def stand(self, house: str, turn: int, lasting: bool = False) -> None:
+        """A candidacy for the next election; `lasting` (A31, Daniel 2026-12-21): it holds, election after election,
+        until withdrawn. A rule-driven house decides again at each canvass, so its candidacy is not kept."""
         if house not in self.candidates:
             self.candidates.append(house)
             self._ev(turn, "stood", house=house)
+        kept = self.__dict__.setdefault("lasting", [])          # setdefault: a world saved before this field
+        if lasting and house not in kept:
+            kept.append(house)
+
+    def withdraw(self, house: str, turn: int) -> None:
+        """The candidacy ends, now and for the elections to come. Ballots cast for it are void: those voters may vote again."""
+        if house in self.candidates:
+            self.candidates.remove(house)
+        kept = self.__dict__.setdefault("lasting", [])
+        if house in kept:
+            kept.remove(house)
+        for voter in [v for v, c in self.ballots.items() if c == house]:
+            del self.ballots[voter]
+        self._ev(turn, "withdrew", house=house)
+
+    def redeclare(self, turn: int, alive: set) -> None:
+        """At the canvass: every lasting candidacy of a live house stands again."""
+        self.lasting = [h for h in self.__dict__.get("lasting", []) if h in alive]
+        for h in self.lasting:
+            self.stand(h, turn)
+
+    def stands_lasting(self, house: str) -> bool:
+        return house in self.__dict__.get("lasting", [])
 
     def vote(self, voter: str, candidate: str) -> None:
         self.ballots[voter] = candidate
@@ -230,6 +256,7 @@ class CabildoBook:
         ev, self.events = self.events, []
         return {"seats": dict(self.seats), "term_from": self.term_from, "next_election": self.next_election(turn + 1) if self.holds(self.next_election(turn + 1)) else None,
                 "candidates": list(self.candidates), "ballots": dict(self.ballots), "last_result": dict(self.last_result),
+                **({"lasting": list(self.lasting)} if self.__dict__.get("lasting") else {}),
                 "motions": [dict(m, votes=dict(m["votes"])) for m in self.motions.values()
                             if m["status"] in ("open", "passed") or turn - m.get("passed", m["filed"]) < 4],
                 "tasas": {g: {"cap": c, "until": self._tasa_until.get(g)} for g, c in self.tasas.items()},
@@ -257,7 +284,10 @@ def lines_for(cab: dict, name: str, turn: int, laurels: Optional[dict] = None) -
     cands = cab.get("candidates") or []
     mine = (cab.get("ballots") or {}).get(name)
     L.append("  Election turn {}; standing: {}.{}{}".format(cab.get("next_election") or "none to come", names([hon(c) for c in cands], config.BRIEFING_MAX_NAMES) or "nobody yet",
-             " You stand." if name in cands else " You may STAND.", " You voted {}.".format(mine) if mine else ""))
+             " You stand (until you WITHDRAW)." if name in cands else (
+                 " Your candidacy lasts: you stand again when the names come out (WITHDRAW ends it)."
+                 if name in (cab.get("lasting") or []) else " You may STAND (it lasts until you WITHDRAW)."),
+             " You voted {}.".format(mine) if mine else ""))
     last = cab.get("last_result") or {}
     if last:
         top = sorted(last.items(), key=lambda kv: (-kv[1], kv[0]))[:int(_cfg("CABILDO_BRIEFING_TALLY"))]
