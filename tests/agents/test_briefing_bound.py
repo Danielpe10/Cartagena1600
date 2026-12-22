@@ -307,7 +307,7 @@ def test_the_briefing_with_every_list_full_stays_inside_its_budget(monkeypatch, 
                                               and worst[3].count('"obra":"remate-') == config.CENSO_OFFER_MAX)
         assert worst[3].count("Usual need met:") == config.BRIEFING_MAX_NEED_LINES   # N5: at its cap
         deal = worst[3].split("Who you deal with")[1].split("\n")[1:5]                    # the dealings tab at its cap (PR 92 r4)
-        assert all("; also: " in x and x.endswith("...") for x in deal), deal
+        assert all("; also, not counted: " in x and x.endswith("...") for x in deal), deal
         for x in seen:                         # every offer a house may answer has its terms in the letters and in its form
             for ref in re.findall(r'\{"kind":"ACCEPT","ref":(\d+)\}', x[3]):
                 assert re.search(r"#{} from .*: OFFER \S+".format(ref), x[3]), (x[0], ref)

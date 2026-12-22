@@ -186,12 +186,56 @@ def _cut(text: str, room: int) -> str:
     return text[:max(0, room - 3)].rsplit(" ", 1)[0].rstrip(" ,;(") + "..."
 
 
+def _pair_parts(p: dict, name: str, other: str) -> List[tuple]:
+    """The counts of one pair's dealings line, as (kind, text) in the line's order: the kind names the part when the
+    line has no room to count it (_counts)."""
+    me, them = p["by"].get(name, {}), p["by"].get(other, {})
+    parts: List[tuple] = []                       # (kind, text): the kind names a part the line has no room to count
+    def offers(d):
+        return int(sum(v for k, v in d.items() if k.startswith("offered_")))
+    if offers(me) or offers(them):
+        sides = []                                    # a side that made no offer is not spelt out as three zeros
+        if offers(me):
+            sides.append("you made {} (it accepted {}, refused {})".format(
+                offers(me), int(them.get("accepted", 0)), int(them.get("rejected", 0))))
+        if offers(them):
+            sides.append("it made {} (you accepted {}, refused {})".format(
+                offers(them), int(me.get("accepted", 0)), int(me.get("rejected", 0))))
+        parts.append(("offers", "offers: " + "; ".join(sides)))
+    if p.get("kin"):
+        parts.append(("kin", "KIN by marriage"))
+    parts.extend(_intel.intel_parts(them, me))
+    if p["deals"]:
+        parts.append(("sales", "{} sale(s) done between you".format(p["deals"])))
+    if p["guild_turns"] or me.get("broke_floor") or them.get("broke_floor"):
+        parts.append(("a guild", "{} turns in a guild together; floor broken by you {} times, by it {}".format(
+            p["guild_turns"], int(me.get("broke_floor", 0)), int(them.get("broke_floor", 0)))))
+    for who, d, word in (("you", me, "left"), ("it", them, "left")):
+        if d.get("left_guild"):
+            parts.append(("{} left a guild".format(who), "{} left the guild {} time(s)".format(who, int(d["left_guild"]))))
+        if d.get("was_expelled"):
+            parts.append(("{} {} expelled".format(who, "were" if who == "you" else "was"), "{} {} expelled".format(who, "were" if who == "you" else "was")))
+    if me.get("petitioned") or them.get("petitioned"):
+        g = them if other == GOVERNOR else me
+        parts.append(("petitions", "petitions: {} filed; granted {}, in part {}, denied {}".format(
+            int((me if other == GOVERNOR else them).get("petitioned", 0)), int(g.get("granted", 0)),
+            int(g.get("granted_in_part", 0)), int(g.get("denied", 0)))))
+    for key, word in (("gave_gift", "gifts"), ("lent", "loans made"), ("repaid", "debts repaid"), ("defaulted", "defaults"),
+                      ("forgave", "debts forgiven"), ("demanded", "debts demanded before the Governor"),
+                      ("denounced", "denunciations"), ("accused_falsely", "false denunciations"),
+                      ("voted_for", "Cabildo votes for the other")):
+        if me.get(key) or them.get(key):
+            parts.append((word, "{}: you {}, it {}".format(word, int(me.get(key, 0)), int(them.get(key, 0)))))
+    return parts
+
+
 def _named(kinds: List[str], room: int) -> str:
     """The kinds a line has no room to count, as many by name as fit in `room`, the rest a number:
-    "also: gifts, defaults and 3 more"; "" when not even that fits."""
+    "also, not counted: gifts, defaults and 3 more"; "" when not even that fits."""
     for k in range(len(kinds), -1, -1):
         rest = len(kinds) - k
-        text = "also: " + ", ".join(kinds[:k]) + (" and {} more".format(rest) if rest and k else "{} more kinds".format(rest) if rest else "")
+        more = "" if not rest else " and {} more".format(rest) if k else "{} more kind{}".format(rest, "" if rest == 1 else "s")
+        text = "also, not counted: " + ", ".join(kinds[:k]) + more
         if len(text) <= room:
             return text
     return ""
@@ -200,7 +244,7 @@ def _named(kinds: List[str], room: int) -> str:
 def _counts(parts: List[tuple]) -> str:
     """One dealings line's counts in config.BRIEFING_DEALINGS_COUNTS_CHARS characters at most: the parts in their
     order while they fit with a word for the rest; each part from the first that does not fit is named by its kind,
-    not counted ("also: gifts, defaults and 3 more"), so the house knows there is more between them and the bound
+    not counted ("also, not counted: gifts, defaults and 3 more"), so the house knows there is more between them and the bound
     holds (QA 2026-12-22, PR 92 r4, finding 1)."""
     room = int(config.BRIEFING_DEALINGS_COUNTS_CHARS)
     texts = [text for _k, text in parts]
@@ -233,43 +277,7 @@ def lines_for(relations: dict, name: str, limit: int = 4, first: Optional[List[s
     out: List[str] = []
     for p in mine[:limit]:
         other = p["b"] if p["a"] == name else p["a"]
-        me, them = p["by"].get(name, {}), p["by"].get(other, {})
-        parts: List[tuple] = []                       # (kind, text): the kind names a part the line has no room to count
-        def offers(d):
-            return int(sum(v for k, v in d.items() if k.startswith("offered_")))
-        if offers(me) or offers(them):
-            sides = []                                    # a side that made no offer is not spelt out as three zeros
-            if offers(me):
-                sides.append("you made {} (it accepted {}, refused {})".format(
-                    offers(me), int(them.get("accepted", 0)), int(them.get("rejected", 0))))
-            if offers(them):
-                sides.append("it made {} (you accepted {}, refused {})".format(
-                    offers(them), int(me.get("accepted", 0)), int(me.get("rejected", 0))))
-            parts.append(("offers", "offers: " + "; ".join(sides)))
-        if p.get("kin"):
-            parts.append(("kin", "KIN by marriage"))
-        parts.extend(_intel.intel_parts(them, me))
-        if p["deals"]:
-            parts.append(("sales", "{} sale(s) done between you".format(p["deals"])))
-        if p["guild_turns"] or me.get("broke_floor") or them.get("broke_floor"):
-            parts.append(("a guild", "{} turns in a guild together; floor broken by you {} times, by it {}".format(
-                p["guild_turns"], int(me.get("broke_floor", 0)), int(them.get("broke_floor", 0)))))
-        for who, d, word in (("you", me, "left"), ("it", them, "left")):
-            if d.get("left_guild"):
-                parts.append(("{} left a guild".format(who), "{} left the guild {} time(s)".format(who, int(d["left_guild"]))))
-            if d.get("was_expelled"):
-                parts.append(("{} expelled".format(who), "{} {} expelled".format(who, "were" if who == "you" else "was")))
-        if me.get("petitioned") or them.get("petitioned"):
-            g = them if other == GOVERNOR else me
-            parts.append(("petitions", "petitions: {} filed; granted {}, in part {}, denied {}".format(
-                int((me if other == GOVERNOR else them).get("petitioned", 0)), int(g.get("granted", 0)),
-                int(g.get("granted_in_part", 0)), int(g.get("denied", 0)))))
-        for key, word in (("gave_gift", "gifts"), ("lent", "loans made"), ("repaid", "debts repaid"), ("defaulted", "defaults"),
-                          ("forgave", "debts forgiven"), ("demanded", "debts demanded before the Governor"),
-                          ("denounced", "denunciations"), ("accused_falsely", "false denunciations"),
-                          ("voted_for", "Cabildo votes for the other")):
-            if me.get(key) or them.get(key):
-                parts.append((word, "{}: you {}, it {}".format(word, int(me.get(key, 0)), int(them.get(key, 0)))))
+        parts = _pair_parts(p, name, other)
         last = p["events"][-1] if p["events"] else None
         said = "" if not last else _cut(last["text"], int(config.BRIEFING_DEALINGS_LAST_CHARS))
         tail = "" if not last else " Last (turn {}): {} {}{}".format(last["turn"], "you" if last["by"] == name else other,
