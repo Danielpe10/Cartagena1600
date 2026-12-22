@@ -225,7 +225,9 @@ def test_project_carries_the_turns_out_so_an_answer_lands(play, monkeypatch):
     made = []
     clone = aa._clone
     monkeypatch.setattr(aa, "_clone", lambda sim, h: made.append(clone(sim, h)) or made[-1])
-    offer = {"verb": "OFFER", "to": "Obraje de Getsemaní", "terms": {"verb": "SELL", "good": "cloth", "qty": 2, "price": 8.67}}
+    # at the market's own price, so the answer does not hang on where cloth trades (main's E80/E81 moved it under 8.67)
+    price = round(float(e.market.last_price["cloth"]), 2)
+    offer = {"verb": "OFFER", "to": "Obraje de Getsemaní", "terms": {"verb": "SELL", "good": "cloth", "qty": 2, "price": price}}
     got = aa.project(e, A, [offer], 3)
     assert got["orders"] and got["difference"]["cash"] != 0, got
     mine = [m for m in made[-1].messages.log if m.get("from") == A and m.get("kind") == "OFFER"]
