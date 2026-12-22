@@ -52,12 +52,6 @@ class GremioBook:
     # ------------------------------------------------------------- orders
     def _event(self, turn: int, good: str, kind: str, by: str, text: str) -> str:
         self.events.append({"turn": turn, "good": good, "kind": kind, "by": by, "text": text})
-        if by and kind in ("breach", "expelled", "left"):
-            e = self.book_of(good).setdefault(by, {"breaches": 0, "fines": 0.0})
-            if kind == "breach":
-                e["breaches"] += 1
-            else:
-                e[kind] = turn
         return text
 
     def book_of(self, good: str) -> Dict[str, dict]:
@@ -136,8 +130,19 @@ class GremioBook:
                      if turn - p["turn"] > config.GREMIO_PROPOSAL_TTL or p["by"] not in alive]:
             del self.proposals[good]
 
-    def snapshot(self) -> dict:
+    def snapshot(self, turn: Optional[int] = None) -> dict:
+        """The turn's guilds and events for the turn log. The guild's book takes the turn's breaches, leavings and
+        expulsions here, stamped with `turn`, the log's own turn (the engine passes it), which is the turn the pair's
+        marks give the same deed (relations); a LEAVE order's event carries the turn the order was given, the
+        others the turn they were run (QA 2026-12-22, #184, finding 1). Without `turn`, each event's own."""
         ev, self.events = self.events, []
+        for e in ev:
+            if e.get("by") and e.get("kind") in ("breach", "expelled", "left"):
+                entry = self.book_of(e["good"]).setdefault(e["by"], {"breaches": 0, "fines": 0.0})
+                if e["kind"] == "breach":
+                    entry["breaches"] += 1
+                else:
+                    entry[e["kind"]] = e["turn"] if turn is None else int(turn)
         return {"gremios": {k: g.to_dict() for k, g in self.gremios.items()},
                 "books": {good: {n: dict(e, fines=round(e["fines"], 1)) for n, e in b.items()}
                           for good, b in getattr(self, "books", {}).items() if b},

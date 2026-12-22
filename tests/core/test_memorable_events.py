@@ -145,3 +145,55 @@ def test_settling_a_breach_writes_the_fine_in_the_book():
     gb.settle([Tr()], [House()], gov, 6)
     e = gb.snapshot()["books"]["clothing"][OLD]
     assert e["breaches"] == 1 and e["fines"] > 0 and e["fines"] == round(gov.treasury, 1)
+
+
+def test_one_deed_has_one_turn_in_the_book_and_in_the_marks():
+    """A LEAVE order's event carries the turn it was given; the log it lands in is the next. The book and the pair's
+    mark both give the log's turn (QA 2026-12-22, #184, finding 1)."""
+    gb, b = _guild_book(), relations.RelationBook()
+    b.absorb({"turn": 5, "gremios": gb.snapshot(5)})                     # the relations book learns the members
+    gb.leave(OLD, "clothing", 5)
+    snap = gb.snapshot(6)
+    b.absorb({"turn": 6, "gremios": snap})
+    marks = [m for p in b.snapshot().values() for m in p.get("marks") or [] if m["what"] == "left_guild"]
+    assert snap["books"]["clothing"][OLD]["left"] == 6
+    assert marks and {(m["by"], m["subject"], m["last"]) for m in marks} == {(OLD, "clothing", 6)}
+
+
+def test_a_guild_formed_again_inherits_its_book():
+    gb = _guild_book()
+    gb._event(4, "clothing", "breach", OLD, "vendió bajo la postura")
+    gb.leave(OLD, "clothing", 5)
+    gb.leave(THIRD, "clothing", 5)                                      # dissolved
+    assert "clothing" not in gb.snapshot(6)["gremios"]
+    gb.propose(THIRD, "clothing", 9.0, 10)
+    gb.join(ME, "clothing", 11)
+    gb._event(12, "clothing", "breach", THIRD, "vendió bajo la postura")
+    snap = gb.snapshot(12)
+    assert "clothing" in snap["gremios"]
+    assert snap["books"]["clothing"][OLD] == {"breaches": 1, "fines": 0.0, "left": 6}
+    assert snap["books"]["clothing"][THIRD] == {"breaches": 1, "fines": 0.0, "left": 6}
+
+
+def test_the_turn_logs_hold_copies_that_later_deeds_do_not_rewrite():
+    """A snapshot goes into the turn log and the saved run: a deed done later must not change it (QA 2026-12-22,
+    #184, finding 3)."""
+    b = relations.RelationBook()
+    b.absorb(_guild(12, [{"kind": "breach", "by": OLD}]))
+    first = b.snapshot()
+    b.absorb(_guild(13, [{"kind": "breach", "by": OLD}]))
+    assert _pair(first)["marks"][0]["n"] == 1 and _pair(first)["marks"][0]["last"] == 12
+    assert _pair(b.snapshot())["marks"][0]["n"] == 2
+    gb = _guild_book()
+    gb._event(4, "clothing", "breach", OLD, "vendió bajo la postura")
+    early = gb.snapshot(4)
+    gb.book_of("clothing")[OLD]["fines"] += 50.0
+    gb._event(5, "clothing", "breach", OLD, "vendió bajo la postura")
+    gb.snapshot(5)
+    assert early["books"]["clothing"][OLD] == {"breaches": 1, "fines": 0.0}
+
+
+def test_a_pair_without_marks_has_no_marks_key():
+    b = relations.RelationBook()
+    _letters(b, 3, 2)
+    assert "marks" not in _pair(b.snapshot())

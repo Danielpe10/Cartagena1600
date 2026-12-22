@@ -134,8 +134,8 @@ class RelationBook:
     def snapshot(self) -> dict:
         return {k: {"a": p["a"], "b": p["b"], "since": p["since"], "guild_turns": p["guild_turns"], "deals": p["deals"], "kin": bool(p.get("kin")),
                     "by": {n: dict(v) for n, v in p["by"].items()}, "events": list(p["events"]),
-                    "marks": [dict(m) for m in (p.get("marks") or {}).values()]}
-                for k, p in self.pairs.items()}
+                    **({"marks": [dict(m) for m in p["marks"].values()]} if p.get("marks") else {})}   # no key on a pair
+                for k, p in self.pairs.items()}                                                          # without marks
 
 
 def _ruined(tl: dict) -> set:
