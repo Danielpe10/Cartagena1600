@@ -3806,7 +3806,7 @@ def _cabildo_open(sim: Any, name: str, agent: Any, out: dict, add) -> None:
     if name not in book.candidates and book.holds(book.next_election(turn + 1)):
         dear = ["{} (plaza {:.1f}, usual {:.1f})".format(g, _market_price(sim, g), BASE_PRICES[g]) for g in uses if BASE_PRICES.get(g)]
         add("STAND", '{"verb":"STAND"}', "for the Cabildo, election turn {}".format(book.next_election(turn + 1)) + (
-            "; your head wants an office: a seat is won by standing" if _want(sim, name)[0] == "oficio" else "") + (
+            "; your head wants an office: no seat without standing" if _want(sim, name)[0] == "oficio" else "") + (
             "" if name in book.seats else "; a seat may move a price cap{}".format(" on what you buy: " + ", ".join(dear[:2]) if dear else "")))
     others = [c for c in book.candidates if c != book.ballots.get(name)]
     if others:
