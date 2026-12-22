@@ -1,0 +1,232 @@
+[
+ {
+  "seed": 1700,
+  "unexplained_max": 0.0,
+  "failed_100": 1,
+  "failed_end": 5,
+  "failed_names": [
+   "Botica de Extractos",
+   "Casa Cubillana",
+   "La Casa Flamenca",
+   "La Compa\u00f1\u00eda Sevillana",
+   "Real Casa de la Moneda"
+  ],
+  "pinned": [],
+  "contentment": 0.697,
+  "class_contentment": {
+   "poor": 0.656,
+   "middle": 0.76,
+   "high": 0.678
+  },
+  "basic_met": 0.805,
+  "food_met": {
+   "poor": 0.761,
+   "middle": 0.741,
+   "high": 0.716
+  },
+  "spent_over_asked": 0.491,
+  "basket": {
+   "grain": 0.1,
+   "flour": 0.53,
+   "bread": 0.22,
+   "fresh_fish": 0.46,
+   "salted_fish": 0.63
+  },
+  "money": 351450,
+  "houses_share": 0.959,
+  "hands_over_room": 0.155,
+  "pop": 20163,
+  "houses": 61
+ },
+ {
+  "seed": 42,
+  "unexplained_max": 0.0,
+  "failed_100": 1,
+  "failed_end": 2,
+  "failed_names": [
+   "La Casa Flamenca",
+   "Real Casa de la Moneda"
+  ],
+  "pinned": [],
+  "contentment": 0.702,
+  "class_contentment": {
+   "poor": 0.649,
+   "middle": 0.767,
+   "high": 0.703
+  },
+  "basic_met": 0.808,
+  "food_met": {
+   "poor": 0.784,
+   "middle": 0.783,
+   "high": 0.759
+  },
+  "spent_over_asked": 0.489,
+  "basket": {
+   "grain": 0.1,
+   "flour": 0.53,
+   "bread": 0.21,
+   "fresh_fish": 0.42,
+   "salted_fish": 0.63
+  },
+  "money": 385155,
+  "houses_share": 0.968,
+  "hands_over_room": 0.146,
+  "pop": 20163,
+  "houses": 61
+ },
+ {
+  "seed": 7,
+  "unexplained_max": 0.0,
+  "failed_100": 1,
+  "failed_end": 5,
+  "failed_names": [
+   "Botica de Extractos",
+   "Casa Cubillana",
+   "La Casa Flamenca",
+   "Real Casa de la Moneda",
+   "Secadero de Quina Mora"
+  ],
+  "pinned": [],
+  "contentment": 0.676,
+  "class_contentment": {
+   "poor": 0.638,
+   "middle": 0.734,
+   "high": 0.665
+  },
+  "basic_met": 0.787,
+  "food_met": {
+   "poor": 0.749,
+   "middle": 0.737,
+   "high": 0.714
+  },
+  "spent_over_asked": 0.469,
+  "basket": {
+   "grain": 0.11,
+   "flour": 0.51,
+   "bread": 0.2,
+   "fresh_fish": 0.46,
+   "salted_fish": 0.62
+  },
+  "money": 377801,
+  "houses_share": 0.956,
+  "hands_over_room": 0.19,
+  "pop": 22004,
+  "houses": 61
+ },
+ {
+  "seed": 11,
+  "unexplained_max": 0.0,
+  "failed_100": 1,
+  "failed_end": 3,
+  "failed_names": [
+   "Casa Cubillana",
+   "El Armador Criollo",
+   "Real Casa de la Moneda"
+  ],
+  "pinned": [],
+  "contentment": 0.691,
+  "class_contentment": {
+   "poor": 0.655,
+   "middle": 0.746,
+   "high": 0.672
+  },
+  "basic_met": 0.793,
+  "food_met": {
+   "poor": 0.763,
+   "middle": 0.747,
+   "high": 0.719
+  },
+  "spent_over_asked": 0.475,
+  "basket": {
+   "grain": 0.11,
+   "flour": 0.5,
+   "bread": 0.2,
+   "fresh_fish": 0.43,
+   "salted_fish": 0.68
+  },
+  "money": 391215,
+  "houses_share": 0.961,
+  "hands_over_room": 0.152,
+  "pop": 23263,
+  "houses": 61
+ },
+ {
+  "seed": 99,
+  "unexplained_max": 0.0,
+  "failed_100": 3,
+  "failed_end": 5,
+  "failed_names": [
+   "Botica de Extractos",
+   "El Armador Criollo",
+   "El Contrabandista",
+   "La Casa Flamenca",
+   "Real Casa de la Moneda"
+  ],
+  "pinned": [],
+  "contentment": 0.677,
+  "class_contentment": {
+   "poor": 0.635,
+   "middle": 0.74,
+   "high": 0.658
+  },
+  "basic_met": 0.801,
+  "food_met": {
+   "poor": 0.769,
+   "middle": 0.743,
+   "high": 0.719
+  },
+  "spent_over_asked": 0.447,
+  "basket": {
+   "grain": 0.1,
+   "flour": 0.5,
+   "bread": 0.21,
+   "fresh_fish": 0.37,
+   "salted_fish": 0.76
+  },
+  "money": 343641,
+  "houses_share": 0.972,
+  "hands_over_room": 0.131,
+  "pop": 19688,
+  "houses": 61
+ },
+ {
+  "seed": 123,
+  "unexplained_max": 0.0,
+  "failed_100": 2,
+  "failed_end": 6,
+  "failed_names": [
+   "Botica de Extractos",
+   "Casa Cubillana",
+   "Casa de los Genoveses",
+   "El Armador Criollo",
+   "La Casa Flamenca",
+   "Real Casa de la Moneda"
+  ],
+  "pinned": [],
+  "contentment": 0.697,
+  "class_contentment": {
+   "poor": 0.65,
+   "middle": 0.76,
+   "high": 0.675
+  },
+  "basic_met": 0.816,
+  "food_met": {
+   "poor": 0.775,
+   "middle": 0.756,
+   "high": 0.727
+  },
+  "spent_over_asked": 0.48,
+  "basket": {
+   "grain": 0.1,
+   "flour": 0.52,
+   "bread": 0.23,
+   "fresh_fish": 0.45,
+   "salted_fish": 0.62
+  },
+  "money": 328527,
+  "houses_share": 0.962,
+  "hands_over_room": 0.163,
+  "pop": 18041,
+  "houses": 61
+ }
+]

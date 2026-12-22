@@ -43,7 +43,7 @@ The keys stay: `grain`, `flour` and `bread` keep their names in the code and bec
 
 Each step is one branch, measured with the scorecard on six seeds (and QA's 24 where the gap is small), reviewed by c16-qa, with a journal entry.
 
-1. **S1, maize.** The good and its farm (a one-stage chain, as water's); maize takes grain's numbers today (price, yield, the staple labour multiplier); the Granja de Trigo grows maize; the endowment, the plots and the Governor's stimulus give maize. The poor's `NEEDS_MIX` moves its wheat share to maize; the middle's and the high's are recalibrated with maize beside wheat. Wheat is still grown in S1, so the change is one thing at a time.
+1. **S1, maize** (built with S2 in one branch, §8). The good and its farm (a one-stage chain, as water's); maize takes grain's numbers today (price, yield, the staple labour multiplier); the Granja de Trigo grows maize; the endowment, the plots and the Governor's stimulus give maize. The poor's `NEEDS_MIX` moves its wheat share to maize; the middle's and the high's are recalibrated with maize beside wheat. Wheat is still grown in S1, so the change is one thing at a time.
 2. **S2, wheat by trade.** No house grows grain; flour and grain come from Sevilla, a standing order with each fleet (§7.1). Imported wheat is sold to the households first. The mill and the bakery work what the ships bring.
 3. **S3, casabe.** Cassava farms and a casabe bakery; casabe in the poor's basic food beside maize. The Cabildo's bread brake (A27) follows the poor's loaf to casabe (§7.3).
 4. **S4, the words and the pictures.** One set of labels; art for maize, cassava, casabe (a `voxels.json` piece each); the brain's briefing lines that say the poor eat bread (`cerebro_cartagena.py`); the player's archetypes that hold grain and flour licences; the 1586 stores (`PROLOGUE_STORES`); the documents that say otherwise (`NEEDS_DESIGN.md`, `UNITS_AND_TIME.md`, E12).
@@ -72,6 +72,38 @@ Each step is one branch, measured with the scorecard on six seeds (and QA's 24 w
 2. **Upriver:** "Later, after Sevilla". S2 builds Sevilla's fleet alone; the river (flour by Mompox) is its own step once the fleet's gaps are measured.
 3. **The Cabildo's brake (A27):** "Casabe". It follows the poor's loaf to casabe at S3; wheat bread is left to its price.
 4. **Fish and meat** stay in every class's basic food as they are (the builder's reading; not asked).
+
+## 8. S1 and S2 as built (2026-12-21)
+
+Daniel's answers while it was built, in session: the maize from the Indian towns is sold by "Encomenderos, local houses"; "Ship S1 and S2 together"; the towns are held by "A few landed houses + the Crown"; "Fixed towns, milpas fill the gap"; "Towns shrink and recover"; then, when the tasa alone left the poor eating less than on wheat bread, "Towns also sell surplus"; and their takings go "Half poor, half middle".
+
+**The encomiendas** (`c1600/systems/encomienda.py`, `ENCOMIENDA_*` in `config.py`):
+
+- Four towns, each with a holder and its tributaries: Turbaco (Hacienda San Marcos, 500), Turbana (Rancho del Norte, 400), Mahates (Cañaveral de Ríos, 350), Bayunca (the Crown, 250). The names after Turbaco, the holders and the sizes are the builder's first guesses.
+- **The tasa:** 0.2 maize a turn per tributary, about 300 a turn in all, the city of 1586's ask. A house's tasa goes into its store and onto its tribute book. The Crown's goes into the town's reserve as the Crown's stock, up to six turns of it.
+- **The doctrina:** the holder pays the doctrinero 2 a turn for each town, to the middle class (the Crown pays from the treasury).
+- **The towns' own maize:** 0.8 a turn per tributary, offered in the city, so the maize reaching the city comes to 1.0 a tributary. What they take is spent in the city, half as the poor's pay (hucksters, porters) and half as the middle's (pulperos, shops), free of alcabala. Taken home instead, the town ended 6,000 people smaller (the table below).
+- **Pricing:** the holders and the towns price as a farm does: when they sold, halfway from base to the market; when most of what they offered was left, 10% under the market.
+- **Fever and recovery:** a town loses 3% of its people each turn a fever is abroad and regains 5% of the gap after. A holder that fails loses its towns to the Crown.
+- Taking more than the tasa, flight, the protector de naturales and the inspector are a later step.
+
+**The milpas** (`buildings/farm.py`): maize yields 9 a field, six times wheat's 1.5 (the yield of maize per hand is not anchored, `UNITS_AND_TIME.md`). A milpa may hold 88 fields and may buy one every 2 turns, while maize sells at base or above (`LAND_MAX_FIELDS_BY_GOOD`, `FARMER_COMMIT_TURNS_BY_GOOD`, `LAND_INVEST_THRESHOLD_BY_GOOD`). The Milpa de Turbaco is the one milpa of the roster.
+
+**The poor's food** (`NEEDS_MIX`): maize is 0.81 of their basic food. That is the share of wheat they actually bought on main, where bread sold at 0.58 of its base price; their fish (0.042 fresh, 0.137 salted) is what they bought there too. The middle eat maize at 0.20 and the high at 0.05 beside their wheat (first guesses).
+
+**Wheat by sea** (`c1600/systems/trigo.py`, `SEA_WHEAT_*`):
+
+- No grain or flour from the countryside (`TOWN_GRAIN_REGEN`, `TOWN_FLOUR_REGEN` 0).
+- **The standing order:** each fleet from Sevilla brings 25 grain and 20 flour a turn for 6 turns, at the usual town of 8,000, times the middle's and the high's people against their usual number. The game opens with one such cargo in store, the last fleet's.
+- **The seller:** the cargo is the shippers', on no house's books. It sells at the landed price (FOB × 2.2, with the customs), 1.54 times base. The customs go to the Crown, the alcabala as for any import, and the rest leaves the city.
+- **Households first:** each turn as much as the households asked of a good last turn is offered to them alone, and the rest to the mill and the bakery too. A foreign seller's cargo may now sell to a works in the wholesale stage (`market.py`, Stage 1.5); before, only households could buy it. What is not sold stays in store and spoils at the good's rate.
+- **The council:** a rule councillor judges his input dear against what it lands at, for wheat, not its base (`agent_actions.cabildo_step`), or the miller and the baker would ask for a cap under the landed price every turn.
+
+**Open, for S3 and S4:**
+
+- A council cap on flour or grain under the landed price would make the shippers sell at a loss: the cap lowers any ask, an import's too (`market.py`). The abasto's brake is still on bread until S3 moves it to casabe.
+- The 1586 stores (`PROLOGUE_STORES`), the words and the brain's lines (S4).
+- The Milpa de Turbaco is the only grower; a second milpa house is not built.
 
 ## Sources
 
