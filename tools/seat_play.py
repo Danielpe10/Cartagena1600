@@ -24,36 +24,6 @@ S = {"sim": None, "brain": None, "mod": None, "aa": None, "name": "", "hood": No
      "pending": None, "decided": False, "last": None, "hood_secs": 0.0, "said": [],
      "ledgers": None, "fallen": "", "end_turn": 96, "save": "", "resumed": "", "log": ""}
 
-TITLES = {"PRICE": "Cambiar el precio", "DUMP": "Liquidar existencias", "HIRE": "Tomar brazos", "FIRE": "Despedir brazos",
-          "STOCK": "Insumo en almacén", "GREMIO": "Proponer un gremio", "JOIN": "Entrar al gremio", "LEAVE": "Salir del gremio",
-          "GIFT": "Hacer un regalo", "SMUGGLE": "Contrabando", "DENOUNCE": "Denunciar una casa", "STAND": "Presentarse al Cabildo", "WITHDRAW": "Retirar la candidatura",
-          "VOTE": "Votar", "PETITION": "Pedir al Gobernador", "REPAY": "Pagar una deuda", "DEMAND": "Reclamar una deuda",
-          "FORGIVE": "Perdonar una deuda", "TASA": "Moción: tasa", "BREAK": "Moción: romper un gremio",
-          "NOMINATE": "Moción: licencia", "AYE": "Votar sí", "NAY": "Votar no"}
-NUMBER_KEYS = ("pct", "n", "floor", "amount", "level", "rate")
-
-
-def cards(help_lines):
-    """The orders open to the house, each as a card: the engine's own example is the order."""
-    out = []
-    for line in help_lines or []:
-        t = line.strip()
-        if not t.startswith("{"):
-            continue
-        try:
-            order, end = json.JSONDecoder().raw_decode(t)
-        except ValueError:
-            continue
-        verb = order.get("verb")
-        if not verb or verb == "HOLD":
-            continue
-        inner = order.get("petition") if isinstance(order.get("petition"), dict) else order
-        key = next((k for k in NUMBER_KEYS if isinstance(inner.get(k), (int, float)) and not isinstance(inner.get(k), bool)), None)
-        out.append({"verb": verb, "title": TITLES.get(verb, verb), "order": order, "note": t[end:].strip(),
-                    "number": key, "needs_house": "house" in order or any(isinstance(v, str) and v.startswith("<") for v in order.values())})
-    return out
-
-
 def log(kind, **row):
     """One line per event of the sitting, in logs/ (what the person did, what the gates said, what the neighbours said)."""
     if not S.get("log"):
@@ -166,7 +136,7 @@ def _decision(body):
 
 def add_routes(app):
     app.config["MAX_CONTENT_LENGTH"] = 64 * 1024         # a desk's decision is a few hundred bytes
-    import seat_desk; from c1600.server import spectate; from c1600.systems import relations; from c1600.systems import people
+    import seat_desk, seat_cards; from c1600.server import spectate; from c1600.systems import relations; from c1600.systems import people
 
     def with_desk(page):
         with open(os.path.join(ROOT, "static", page), encoding="utf-8") as fh:
@@ -264,7 +234,7 @@ def add_routes(app):
             "household": people.household_lines(tl.get("people") or {}, name)[1:],
             "letters": letters, "news": news,
             "dealings": relations.lines_for(tl.get("relations") or {}, name, limit=6)[1:],
-            "cards": cards(sp.get("_orders_help")), "options": sp.get("_options") or [],
+            "cards": seat_cards.cards(sp.get("_orders_help"), [h["name"] for h in houses if not h["me"]]), "options": sp.get("_options") or [],
             "houses": houses, "chronicle": tl.get("chronicle") or [], "said": S["said"],
             "max_orders": S["aa"].MAX_ORDERS, "max_letters": S["aa"].MAX_MESSAGES, "hood_secs": round(S["hood_secs"], 0)})
 

@@ -276,7 +276,7 @@ A new seat game now starts in 1586, after Drake's fire (Act I, `--start 1600` fo
 the start it was saved with, and a save from before counts as 1600. `tests/view/test_seat.py` plays both pages' routes and
 a 1586 game to its end and on from its save.
 
-Walking: Daniel chose follow for now (question 17, "follow is fine for now", 2026-12-22); sending him stays a possible F2. Left in F: the order cards made clear (Daniel, 2026-12-22: "disorganised, sloppy and unintelligible") and a seat game played through in 3D.
+Walking: Daniel chose follow for now (question 17, "follow is fine for now", 2026-12-22); sending him stays a possible F2. The order cards, rebuilt 2026-12-22 after Daniel found them "disorganised, sloppy and unintelligible": `tools/seat_cards.py` gives each kind of order a Spanish card (a section, a title, one sentence on what it does, the figure or choice set as a sentence, the facts read from the engine's note, the risk in red), in six sections (Tu taller; Dinero y deudas; Gremio, abastos y obras; Cabildo y Gobernador; Favores y honra; En la sombra). The engine's help lines stay as the model reads them; the order sent is still the engine's own example with the person's figure in it. A choice lists only what the order takes (the candidates for a vote, never the Governor for a denunciation), a motion's yes and no are one card, a price change shows the price it leaves, and the scribe's check uses the cards' words. `tests/view/test_seat_cards.py` fails if a note stops being read. Left in F: a seat game played through in 3D.
 
 ### When the isometric view is retired
 

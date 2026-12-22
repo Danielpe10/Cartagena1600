@@ -33,7 +33,19 @@
   .dk-card b { display: block; font-size: 15px; } .dk-card small { display: block; color: #5b4a33; font-size: 12px; margin-top: 4px; line-height: 1.35; }
   .dk-card input, .dk-card select, #deskBox input, #deskBox select { font: 14px Georgia, serif; padding: 3px 5px; border: 1px solid #a58c5f;
              border-radius: 4px; background: #fffaf0; color: #2a1c12; }
-  .dk-card input[type=number] { width: 70px; }
+  .dk-card input[type=number], .dk-ord input[type=number] { width: 78px; }
+  .dk-grp { margin: 4px 0 12px; } .dk-grp h4 { margin: 10px 0 6px; font-size: 12px; letter-spacing: 1.5px; color: #8a6a3a; font-weight: 700; border-bottom: 1px dotted #c9b48a; padding-bottom: 3px; }
+  .dk-ords { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+  .dk-ord { background: #fbf3df; border: 2px solid #c9b48a; border-radius: 8px; padding: 9px 12px 10px; cursor: pointer; display: flex; flex-direction: column; gap: 5px; }
+  .dk-ord:hover { border-color: #6b4a24; }
+  .dk-ord.on { border-color: #1f6b3a; background: #e3f1dc; box-shadow: inset 0 0 0 1px #1f6b3a; }
+  .dk-ord-h { display: flex; align-items: baseline; gap: 8px; } .dk-ord-h b { font-size: 15px; flex: 1; }
+  .dk-tick { font-size: 12px; color: #8a6a3a; white-space: nowrap; } .dk-ord.on .dk-tick { color: #1f6b3a; font-weight: 700; }
+  .dk-what { font-size: 13px; color: #3a2a1a; line-height: 1.35; }
+  .dk-set { font-size: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .dk-set select { max-width: 100%; } .dk-prev { color: #1f6b3a; font-size: 13px; }
+  .dk-facts { font-size: 12px; color: #6b5a40; line-height: 1.4; } .dk-risk { font-size: 12px; color: #a12a2a; line-height: 1.4; }
+  #dkPicked { margin: -2px 0 4px; }
   .dk-btn { background: #6b4a24; color: #fbf3df; border: 0; border-radius: 6px; padding: 6px 12px; font: 700 13px Georgia, serif; cursor: pointer; margin: 6px 6px 0 0; }
   .dk-btn.alt { background: #fbf3df; color: #6b4a24; border: 1px solid #6b4a24; } .dk-btn.on { background: #1f6b3a; color: #fff; border-color: #1f6b3a; }
   .dk-btn.bad.on { background: #a12a2a; border-color: #a12a2a; }
@@ -69,7 +81,7 @@
   let answers = {};                // offer id -> 'accept' | 'reject'
   let written = [];                // plain-word letters
   let warned = false;
-  let edits = {};                  // card index -> {num, house}: what the person typed on a card
+  let edits = {};                  // card id -> {num, house}: what the person typed on a card
   let letterMsg = '';
 
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -77,22 +89,21 @@
   const lettersOut = () => Object.entries(answers).map(([id, a]) => a + ' ' + id).concat(written);
   const payload = () => ({ orders: [...picked.values()], letters: lettersOut() });
 
-  function orderOf(i) {
+  function orderOf(i) {               // the engine's own example, with the person's number and choice put in it
     const c = st.cards[i], o = JSON.parse(JSON.stringify(c.order));
+    const put = (path, v) => { let t = o; for (const k of path.slice(0, -1)) t = t[k]; t[path[path.length - 1]] = v; };
     const num = box.querySelector('[data-num="' + i + '"]'), sel = box.querySelector('[data-house="' + i + '"]');
-    if (num && c.number) { (o.petition || o)[c.number] = Number(num.value); }
-    if (sel) { for (const k in o) if (typeof o[k] === 'string' && o[k][0] === '<') o[k] = sel.value; if ('house' in o) o.house = sel.value; }
+    if (num && c.field) put(c.field.path, Number(num.value));
+    if (sel && c.choose) put(c.choose.path, sel.value);
     return o;
   }
-
-  function unit(c) {
-    const k = c.number, v = c.verb;
-    if (k === 'pct' || k === 'rate') return '%';
-    if (k === 'floor') return 'pesos, precio mínimo';
-    if (k === 'amount') return 'pesos';
-    if (k === 'n') return v === 'HIRE' || v === 'FIRE' ? 'brazos' : 'piezas';
-    return 'piezas';
+  function preview(i) {               // "quedaría en 28,03 pesos" under a price change
+    const c = st.cards[i], el = box.querySelector('[data-prev="' + i + '"]'), num = box.querySelector('[data-num="' + i + '"]');
+    if (!el || !num || !c.preview) return;
+    const v = c.preview.base * (1 + Number(num.value) / 100);
+    el.textContent = isFinite(v) ? '→ ' + c.preview.say.replace('{}', v.toLocaleString('es', { maximumFractionDigits: 2 })) : '';
   }
+
   const KIND = {
     say: ['lo que le dices', false], gremio: ['precio mínimo del gremio, en pesos', true], spy: ['(no hace falta escribir nada; cuesta 40 pesos)', false],
     marry: ['dote que pides, en pesos', true], marrytheirs: ['dote que ofreces, en pesos', true],
@@ -151,14 +162,21 @@
     for (const n of st.news) h += '<p class="dk-line">✉ <b>' + esc(n.from) + '</b>' + (n.who ? ' <span class="dk-dim">(' + esc(n.who) + ')</span>' : '') +
       (n.outcome ? ' ' + esc(n.outcome) : ' escribe: <i>«' + esc(n.words) + '»</i>') + '</p>';
 
-    h += '<h3>ÓRDENES DE LA CASA (hasta ' + st.max_orders + ')</h3><div class="dk-row">' + st.cards.map((c, i) => {
-      const inner = c.order.petition || c.order;
-      return '<div class="dk-card pick' + (picked.has(i) ? ' on' : '') + '" data-card="' + i + '"><b>' + esc(c.title) +
-        (c.order.good ? ' · ' + esc(c.order.good) : '') + (c.order.where ? ' · ' + esc(c.order.where) : '') + '</b>' +
-        (c.number ? '<input type="number" step="any" data-num="' + i + '" value="' + esc((edits[i] || {}).num != null ? edits[i].num : inner[c.number]) + '"> ' + esc(unit(c)) : '') +
-        (c.needs_house ? '<div class="dk-line">a <select data-house="' + i + '">' + houseOptions + '</select></div>' : '') +
-        '<small>' + esc(c.note) + '</small></div>';
-    }).join('') + '</div>';
+    h += '<h3>ÓRDENES DE LA CASA · elige hasta ' + st.max_orders + '</h3>';
+    let grp = null;
+    st.cards.forEach((c, i) => {
+      if (c.group !== grp) { h += (grp === null ? '' : '</div></div>') + '<div class="dk-grp"><h4>' + esc(c.group_name.toUpperCase()) + '</h4><div class="dk-ords">'; grp = c.group; }
+      const e = edits[c.id] || {}, f = c.field, ch = c.choose;
+      h += '<div class="dk-ord' + (picked.has(i) ? ' on' : '') + '" data-card="' + i + '"><div class="dk-ord-h"><b>' + esc(c.title) + '</b><span class="dk-tick">' + (picked.has(i) ? '✓ elegida' : 'elegir') + '</span></div>' +
+        (c.what ? '<div class="dk-what">' + esc(c.what) + '</div>' : '') +
+        (f ? '<div class="dk-set">' + esc(f.before) + ' <input type="number" data-num="' + i + '" step="' + (f.step || 'any') + '"' + (f.min != null ? ' min="' + f.min + '"' : '') + (f.max != null ? ' max="' + f.max + '"' : '') +
+          ' value="' + esc(e.num != null ? e.num : f.value) + '"> ' + esc(f.after) + (c.preview ? ' <span class="dk-prev" data-prev="' + i + '"></span>' : '') + '</div>' : '') +
+        (ch ? '<div class="dk-set">' + (ch.label ? esc(ch.label) + ' ' : '') + '<select data-house="' + i + '">' + ch.options.map(o => '<option value="' + esc(o.value) + '"' +
+          ((e.house != null ? e.house : ch.value) === o.value ? ' selected' : '') + '>' + esc(o.label) + '</option>').join('') + '</select></div>' : '') +
+        (c.facts.length ? '<div class="dk-facts">' + c.facts.map(esc).join(' · ') + '</div>' : '') +
+        c.risk.map(r => '<div class="dk-risk">⚠ ' + esc(r) + '</div>').join('') + '</div>';
+    });
+    if (grp !== null) h += '</div></div>';
 
     h += '<h3>ESCRIBIR UNA CARTA (hasta ' + st.max_letters + ', contando las respuestas)</h3><div class="dk-card">' +
       'A <select id="dkTo">' + houseOptions + '</select> ' +
@@ -185,8 +203,7 @@
       '<button class="dk-btn alt" id="dkSkip" title="La casa sigue con sus órdenes. Se detiene si llega una carta o pasa algo.">Pasar vueltas</button></span></div>';
     box.innerHTML = h;
     for (const id in keep) { const el = box.querySelector('#' + id); if (el) el.value = keep[id]; }
-    st.cards.forEach((c, i) => { const sel = box.querySelector('[data-house="' + i + '"]'); if (!sel) return;
-      const want = (edits[i] || {}).house || c.order.house; if (want && [...sel.options].some(o => o.value === want)) sel.value = want; });
+    st.cards.forEach((c, i) => preview(i));
     kindHint();
     count();
   }
@@ -233,13 +250,14 @@
       const i = Number(card.dataset.card);
       if (picked.has(i)) picked.delete(i); else if (picked.size < st.max_orders) picked.set(i, orderOf(i));
       else { const el = box.querySelector('#deskCount'); el.textContent = 'Solo ' + st.max_orders + ' órdenes por vuelta: quita una para elegir otra.'; el.style.color = '#a12a2a'; return; }
-      card.classList.toggle('on', picked.has(i)); warned = false; count();
+      card.classList.toggle('on', picked.has(i)); card.querySelector('.dk-tick').textContent = picked.has(i) ? '✓ elegida' : 'elegir'; warned = false; count();
     }
   });
+  box.addEventListener('input', e => { if (e.target.dataset.num != null) preview(Number(e.target.dataset.num)); });
   box.addEventListener('change', e => {
     if (e.target.id === 'dkKind') { letterMsg = ''; kindHint(); return; }
     const i = e.target.dataset.num != null ? e.target.dataset.num : e.target.dataset.house;
-    if (i != null) { edits[i] = edits[i] || {}; if (e.target.dataset.num != null) edits[i].num = e.target.value; else edits[i].house = e.target.value; }
+    if (i != null) { const id = st.cards[i].id; edits[id] = edits[id] || {}; if (e.target.dataset.num != null) edits[id].num = e.target.value; else edits[id].house = e.target.value; }
     if (i != null && picked.has(Number(i))) { picked.set(Number(i), orderOf(Number(i))); warned = false; }
   });
 
@@ -250,6 +268,12 @@
     await refresh(true);
   }
 
+  function said(i) {                  // "Precio de la ropa · -20 %", "Hacer un regalo · 40 pesos · a Minas del Chocó"
+    const c = st.cards[i], num = box.querySelector('[data-num="' + i + '"]'), sel = box.querySelector('[data-house="' + i + '"]');
+    return [c.title].concat(num && c.field ? [num.value + ' ' + c.field.after] : [], sel && c.choose ? [(c.choose.label ? c.choose.label + ' ' : '') + sel.options[sel.selectedIndex].text] : []).join(' · ');
+  }
+  const plain = t => String(t || '').replace(/(\d)\.(\d)/g, '$1,$2').replace(/ PoE\b/g, ' pesos');
+
   async function seal() {
     if (st.decided) { await runTurn(); return; }     // sealed already (a reload, a failed step): run the turn
     const out = box.querySelector('#deskSteward'), b = box.querySelector('#dkSeal');
@@ -259,8 +283,9 @@
     if (!warned && (body.orders.length || body.letters.length)) {
       const p = await post('/api/seat/preview', body);
       if (p.error) { out.innerHTML = '<p class="dk-line" style="color:#a12a2a">' + esc(p.error) + '</p>'; b.disabled = false; return; }
-      out.innerHTML = '<h3>TU ESCRIBANO DICE</h3>' + p.results.map(r => '<div class="dk-card ' + (r.ok ? 'on' : 'no') + '" style="margin-bottom:6px"><b>' +
-        esc(r.text) + '</b><small>' + (r.ok ? 'pasará: ' : 'SERÁ RECHAZADA: ') + esc(r.message) + '</small></div>').join('');
+      const mine = [...picked.keys()];               // the scribe answers the orders in the order they were given, then the letters
+      out.innerHTML = '<h3>TU ESCRIBANO DICE</h3>' + p.results.map((r, k) => '<div class="dk-card ' + (r.ok ? 'on' : 'no') + '" style="margin-bottom:6px"><b>' +
+        esc(k < mine.length ? said(mine[k]) : r.text) + '</b><small>' + (r.ok ? 'pasará: ' : 'SERÁ RECHAZADA: ') + esc(plain(r.message)) + '</small></div>').join('');
       warned = true; b.textContent = 'Enviar y pasar la vuelta'; b.disabled = false; return;
     }
     const d = await post('/api/seat/decide', body);
