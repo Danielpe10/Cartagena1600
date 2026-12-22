@@ -2232,6 +2232,9 @@ BRIEFING_MAX_RECORDS: int = 3   # other lines of one kind: contraband landings, 
                                 # Cabildo motions and tasas, goods held by the Crown, inquiries after its books,
                                 # daughters married out; the Governor's goods held, by house
 BRIEFING_DEALINGS_PUBLIC: int = 1   # lines of "Who you deal with" that candidates and movers may take from the recent (relations.lines_for)
+BRIEFING_DEALINGS_COUNTS_CHARS: int = 340   # characters of one dealings line's counts; the counts past it are named, not counted
+                                # ("also: gifts, defaults"). Live lines reach 324 (the bake-offs of 14 December); QA 2026-12-22, PR 92 r4
+BRIEFING_DEALINGS_LAST_CHARS: int = 120    # characters of the last event a dealings line tells (live up to ~95); cut with "..."
 BRIEFING_MAX_NAMES:   int = 6   # names in one line: Cabildo candidates, kin, children; the Governor's donors and waiting list
 BRIEFING_MAX_GREMIO_NAMES: int = 3   # names in each of the guild tab's lists (members, breaches, a motion's
                                 # supporters), the rest counted; a motion's ayes and nays are counted (A30, 2026-12-21)
