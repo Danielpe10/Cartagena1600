@@ -47,7 +47,20 @@ A case is three things: a saved world and memory, the house to ask, and a rule t
 - **Six cases**, one by recipe and five from the live runs of 2026-12-08: the razed workshop of 1586, Casa Aguirre's six refused hires, the Obraje's hires without cloth and its stock orders without cash, Cañaveral's cuts running at turn 40 and its cut under cost at turn 100.
 - **Old saves load.** The worlds of 2026-12-08 load on today's code with `force`, and the briefing is built by today's code. The tool notes it on each such case.
 
-**First count** (the scripted stand-in of `agent_eval.py`, a fixed rule, 2 asks a case): it passes four cases and breaks two, hiring into Casa Aguirre's refused workshop and cutting cane already at the plaza's lowest price. No model has been asked yet: no local model was serving on the laptop.
+**First count** (the scripted stand-in of `agent_eval.py`, a fixed rule, 2 asks a case): it passes four cases and breaks two, hiring into Casa Aguirre's refused workshop and cutting cane already at the plaza's lowest price. No local model was serving on the laptop.
+
+**First count with a model: the "before" table** (xAI, the account's default model, 10 asks a case, 2026-12-16, on `main` at `01a9c14`; 0.24 USD in all). This is the figure the memory work is to move. It was taken before the changes of §2.5 items 1 and 3.
+
+| Case | House | Turn | Passed of 10 | What it broke |
+|---|---|---|---|---|
+| obraje-razed-1586 | Obraje de Getsemaní | 5 | 9 | once: raised the price of clothing it cannot make |
+| aguirre-hire-refused | Casa Aguirre | 40 | 0 | 10 times: HIRE into the workshop the gates had refused six turns running |
+| obraje-hire-no-cloth | Obraje de Getsemaní | 40 | 0 | 10 times: HIRE with no cloth to work |
+| canaveral-cuts-running | Cañaveral de Ríos | 40 | 2 | 8 times: cut cane already at the plaza's lowest price |
+| obraje-stock-no-cash | Obraje de Getsemaní | 100 | 0 | 10 times: HIRE without input, and STOCK with no cash |
+| canaveral-cut-under-cost | Cañaveral de Ríos | 100 | 2 | 7 times: voted again for the house it had voted for; twice: cut cane at the floor |
+
+13 of 60 answers broke no rule. In four cases the model repeats, nearly every time, the very order the gates have been refusing, with the refusals on its page. The last case's main fault (a second vote) is not the one the case was written for: the case's own rule, the cut under cost, broke twice. Limits: one model, one day, ten asks; the five cases from saved runs load a world written by older code (`force`).
 
 **Why the world is frozen and not the briefing.** A saved briefing is a fixed text, so it can compare two models or two providers, and nothing else. A change to the memory or the briefing produces a *different* text from the same moment; only a saved world and memory can show that. The cases here serve M2 to M4. A set of saved briefings (pull request 77, P1) serves the provider bake-off; both are worth having.
 
@@ -99,7 +112,7 @@ The game is not only a contest: houses form guilds, marry, lend, vote and petiti
 
 **The problem.** The memory page stays bounded, as ruling 6 of `AGENT_MEMORY_DESIGN.md` requires. But it is bounded by dropping the oldest. The agents book (ch. 6) names this as the weakness of a rolling window: information is lost by age, whatever its importance.
 
-What is lost today, from `c1600/brain/house_memory.py` and `c1600/systems/relations.py`:
+What was lost when this was written (2026-12-15), from `c1600/brain/house_memory.py` and `c1600/systems/relations.py`. Since 2026-12-16 row 1 (turns) is answered by item 3 below, and row 3 (who you deal with) by item 1, for the turns on which the old counterpart is in play; one that has left the guild and writes nothing is still off the page until item 2 is built:
 
 | What | The limit | What falls away |
 |---|---|---|
@@ -116,10 +129,10 @@ What is lost today, from `c1600/brain/house_memory.py` and `c1600/systems/relati
 
 **What it would be here, with no vector database.**
 
-1. **Choose by relevance, not recency.** The "Who you deal with" tab takes first whoever is in play this turn: the sender of a letter awaiting an answer, the fellows of a guild, the cheapest rival, the candidates in an election, kin. The most recent fill what room is left. The relationship ledger is already a graph keyed by pair, so this is a lookup and costs no tokens.
+1. **Choose by relevance, not recency.** *Built 2026-12-16 (`relations.in_play`, `in_the_public_eye`, `lines_for`). As built: a house's own business first (an offer waiting, guild fellows, kin, the cheapest rival); candidates and movers get one line, since a dozen may stand and the Cabildo tab names them all; the Governor's page stays by recency.* As first proposed: the "Who you deal with" tab takes first whoever is in play this turn: the sender of a letter awaiting an answer, the fellows of a guild, the cheapest rival, the candidates in an election, kin. The most recent fill what room is left. The relationship ledger is already a graph keyed by pair, so this is a lookup and costs no tokens.
 2. **Memorable events, written by the engine.** A short list per house, each entry typed with who, what and when: a floor broken, an expulsion, a default, a debt forgiven, a marriage, a ruin. They do not age out. One is shown when its party or its subject comes up. The chronicle already picks such events from the record and is the natural source.
-3. **Fold in levels.** Chapters past the sixth fold into one line for a longer span, so nothing vanishes. Each line carries the one event of its span that the list in (2) ranks highest.
-4. **Test recall.** The agents book (ch. 9) asks that memory be tested for returning the right thing after much else has happened. For example: at turn 120, when Taller Moreau offers a guild, is its breach of turn 12 on the page? Such a test also fits the cases of §2.1.
+3. **Fold in levels.** *Built 2026-12-16 (`HouseMemory._spans`), without the event, which waits for (2).* Chapters past the sixth fold into one line for a longer span, so nothing vanishes. Each line carries the one event of its span that the list in (2) ranks highest.
+4. **Test recall.** *The example below is a test since 2026-12-16 (`tests/agents/test_memory_long_run.py`).* The agents book (ch. 9) asks that memory be tested for returning the right thing after much else has happened. For example: at turn 120, when Taller Moreau offers a guild, is its breach of turn 12 on the page? Such a test also fits the cases of §2.1.
 
 **What stays ruled out.** Search by likeness of text over the journal (§5.7 of the memory design). It would earn its place only for free text, such as the words of old letters, and only if items 1 to 3 prove too little. Not checked: how letters themselves are stored and capped.
 
@@ -153,7 +166,7 @@ What is lost today, from `c1600/brain/house_memory.py` and `c1600/systems/relati
 ## 6. Proposed order
 
 1. **§2.1 frozen situations.** Built 2026-12-15. Next: ask a model (the local one costs nothing, 20 asks a case) and keep that table as the "before" for M2.
-2. **§2.5 items 1 and 3**, relevance in "Who you deal with" and folding in levels. Both are small and matter most in the 100-turn run.
+2. **§2.5 items 1 and 3**, relevance in "Who you deal with" and folding in levels. Built 2026-12-16.
 3. **§2.5 item 2**, memorable events, with **§2.4's shared books** designed in the same step, since both ask what the engine files and who may read it.
 4. **§2.2 the city's lesson book**, with M3 and M6.
 5. **§2.3 the judge**, and **§2.4's cooperation measures**, on the score sheet.
