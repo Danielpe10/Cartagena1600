@@ -3806,11 +3806,17 @@ def _cabildo_open(sim: Any, name: str, agent: Any, out: dict, add) -> None:
     if name not in book.candidates and book.holds(book.next_election(turn + 1)):
         dear = ["{} (plaza {:.1f}, usual {:.1f})".format(g, _market_price(sim, g), BASE_PRICES[g]) for g in uses if BASE_PRICES.get(g)]
         add("STAND", '{"verb":"STAND"}', "for the Cabildo, election turn {}".format(book.next_election(turn + 1)) + (
+            "; your head wants an office: a seat is won by standing" if _want(sim, name)[0] == "oficio" else "") + (
             "" if name in book.seats else "; a seat may move a price cap{}".format(" on what you buy: " + ", ".join(dear[:2]) if dear else "")))
     others = [c for c in book.candidates if c != book.ballots.get(name)]
     if others:
         out["houses"] = sorted(set(out["houses"]) | set(book.candidates))
-        add("VOTE", '{{"verb":"VOTE","house":"{}"}}'.format(others[0]), "one vote; candidates: {}".format(", ".join(book.candidates)))   # every one: a house votes on its ties, not on Honra (QA 2026-12-21, F2)
+        # The example is not a choice made for the house (the audit of 2026-12-21: a model copies it; standing
+        # houses voted for the first candidate named). A house that stands is shown its own name.
+        mine = name in book.candidates and book.ballots.get(name) != name
+        add("VOTE", '{{"verb":"VOTE","house":"{}"}}'.format(name if mine else "<a candidate>"),
+            ("one vote; you stand, and a vote for yourself counts; " if mine else "one vote; ")
+            + "candidates: {}".format(", ".join(book.candidates)))   # every one: a house votes on its ties, not on Honra (QA 2026-12-21, F2)
     if name not in book.seats:
         return
     for m in book.open_motions():
