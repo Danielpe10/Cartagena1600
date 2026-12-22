@@ -269,12 +269,12 @@ def lines_for(pol: dict, name: str, turn: int) -> List[str]:
     owe, owe_more = capped(big(l for l in pol.get("loans") or [] if l["borrower"] == name), config.BRIEFING_MAX_DEBTS)
     lent, lent_more = capped(big(l for l in pol.get("loans") or [] if l["lender"] == name), config.BRIEFING_MAX_DEBTS)
     for l in owe:
-        L.append("  You owe {} {:.0f} (#{}; {:.0%} a turn on the principal still owed{}).".format(
+        L.append("  You owe {} {:.0f} (#{}; {:.0%} a turn{}).".format(
             _who(l["lender"]), l["balance"], l["id"], l["rate"],
             "" if l["due"] is None else ("; OVERDUE since turn {}".format(l["due"]) if turn > l["due"] else "; due turn {}".format(l["due"]))))
     L += more_line(owe_more, "debts you owe (smaller)")
     for l in lent:
-        L.append("  {} owes you {:.0f} (#{}; {:.0%} a turn on the principal still owed{}).".format(
+        L.append("  {} owes you {:.0f} (#{}; {:.0%} a turn{}).".format(
             l["borrower"], l["balance"], l["id"], l["rate"],
             "" if l["due"] is None else ("; OVERDUE since turn {}: you may DEMAND it".format(l["due"]) if turn > l["due"] else "; due turn {}".format(l["due"]))))
     L += more_line(lent_more, "debts owed to you (smaller)")
@@ -306,7 +306,8 @@ def lines_for(pol: dict, name: str, turn: int) -> List[str]:
     if held:
         L.append("  The Crown holds goods taken from you: " + names(["{} {:.0f}".format(g, q) for g, q in sorted(held.items(), key=lambda kv: -kv[1])],
                                                                     config.BRIEFING_MAX_RECORDS) + " (a PARDON returns them).")
-    return (["Debts, favours and the Governor's court (only what concerns you):"] + L) if L else []
+    return (["Debts, favours and the Governor's court (only what concerns you; interest is a share a turn of the principal still owed):"]
+            + L) if L else []
 
 
 def governor_lines(pol: dict, turn: int) -> List[str]:

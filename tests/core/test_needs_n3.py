@@ -62,11 +62,11 @@ def test_a_shortage_of_the_good_most_of_the_food_came_from_bites_hardest(town):
     tot = sum(mix.values())
     mix = {g: s / tot for g, s in mix.items()}
     without = lambda gone: {g: s for g, s in mix.items() if g != gone}        # noqa: E731
-    _buy(town, "poor", "basic_food", without("bread"))                         # bread carried 0.56
-    no_bread = _fill(town, "poor", "basic_food")
-    _buy(town, "poor", "basic_food", without("grain"))                         # grain 0.08
-    no_grain = _fill(town, "poor", "basic_food")
-    assert no_bread < 0.5 < 0.9 < no_grain
+    _buy(town, "poor", "basic_food", without("maize"))                         # maize carries 0.81 (E80; bread 0.56 before)
+    no_maize = _fill(town, "poor", "basic_food")
+    _buy(town, "poor", "basic_food", without("fresh_fish"))                    # fresh fish 0.04
+    no_fish = _fill(town, "poor", "basic_food")
+    assert no_maize < 0.5 < 0.9 < no_fish
 
 
 def test_a_good_counts_by_its_weight_in_the_need(town):

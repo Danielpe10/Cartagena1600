@@ -96,6 +96,8 @@ def test_two_runs_in_one_second_never_share_a_folder(out):
     sim = _sim()
     a, b = _rec(sim, out), _rec(sim, out)
     assert a.folder != b.folder and os.path.isdir(a.folder) and os.path.isdir(b.folder)
+    a.finish("test over")             # a recorder never finished keeps its books.sqlite open (QA 2026-12-21, F5)
+    b.finish("test over")
 
 
 def test_the_game_page_end_run_is_a_checkpoint_and_turns_stop_at_max(out, monkeypatch):
