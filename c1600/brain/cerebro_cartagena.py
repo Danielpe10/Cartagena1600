@@ -905,8 +905,6 @@ def politics_news(tl: dict, name: str) -> List[str]:
             out.append("the Cabildo has carried a motion that awaits your veto or consent")
         if any(e.get("kind") == "gift" and e.get("to") == GOVERNOR for e in pol.get("events") or []):
             out.append("you have received a gift")
-        if any(e.get("kind") == "licence_asked" for e in pol.get("events") or []):
-            out.append("a house asks you for a new business's licence")       # his to grant or refuse (E83)
         return out
     for l in pol.get("loans") or []:
         if l.get("borrower") == name and l.get("due") is not None and l["due"] in (turn, turn + 1):

@@ -138,10 +138,12 @@ def test_the_rate_gate_holds_an_answer():
 def test_unanswered_the_rule_decides_on_favour(favoured):
     e, _ = _world()
     a = _house(e)
+    if favoured:                                                      # the favour it asks with (after QA F1)
+        _favour(e, a.name)
     assert aa.apply_order(e, a.name, FOUND, e.turn)["applied"]
     req = e.politics.open_request(a.name)
-    if favoured:
-        _favour(e, a.name)
+    if not favoured:
+        _favour(e, a.name)                                            # given after asking: the rule does not count it
     assert aa.licence_requests_step(e, req["decide_by"] - 1) == 0 and req["status"] == "open"
     assert aa.licence_requests_step(e, req["decide_by"]) == 1
     assert req["by"] == "rule" and req["status"] == ("granted" if favoured else "refused")
@@ -257,3 +259,98 @@ def test_the_players_own_trade_needs_no_request():
 def test_under_the_rule_governor_the_player_builds_at_once():
     e, p = _world(model=False, player="comerciante")
     assert not e.player_licence_asks(_player_key(p)) and not e.player_licence()["by_request"]
+
+
+# ---------------------------------------------------------------- QA 2026-12-22 (the Governor's say): F1, F2, F3
+
+def test_unanswered_the_rule_reads_the_favour_the_house_stood_at_when_it_asked():
+    e, _ = _world()
+    a = _house(e)
+    need = float(P._cfg("GOV_RULE_FAVOUR_LICENCE"))
+    _favour(e, a.name, need + 1)                                      # just enough, as the rule houses give
+    assert aa.apply_order(e, a.name, FOUND, e.turn)["applied"]
+    req = e.politics.open_request(a.name)
+    assert req["favour"] >= need and e.politics.favour(a.name, req["decide_by"]) < need     # it fades while it waits
+    aa.licence_requests_step(e, req["decide_by"])
+    assert req["status"] == "granted" and req["by"] == "rule"
+
+
+def test_a_rule_house_with_a_request_waiting_neither_gives_nor_asks_again(monkeypatch):
+    e, _ = _world()
+    monkeypatch.setattr(config, "RULE_FOUND_ON", True)
+    a = _house(e)
+    assert aa.apply_order(e, a.name, FOUND, e.turn)["applied"]
+    gifts = len(e.politics.gifts)
+    monkeypatch.setattr(aa, "_found", lambda *x, **k: (_ for _ in ()).throw(AssertionError("asked again")))
+    for t in range(e.turn, e.turn + 3):
+        aa.rule_house_founds(e, t)
+    assert not [g for g in e.politics.gifts[gifts:] if g["from"] == a.name]
+
+
+def test_with_a_model_governor_a_house_without_favour_sees_found_and_no_favour_line():
+    e, _ = _world()
+    a = _house(e)
+    text = "\n".join(aa.orders_open(e, a.name)["help"])
+    assert "needs the Governor's favour" not in text and '"FOUND"' in text
+    e.governor_is_agent = False
+    assert "needs the Governor's favour" in "\n".join(aa.orders_open(e, a.name)["help"])
+
+
+def test_his_briefing_names_at_most_three_houses_with_a_cause():
+    e, _ = _world()
+    for c in [a for a in e.agents if isinstance(a, Casa) and not a.bankrupt and a.buildings][:5]:
+        aa._convict(e, c, [{"good": "cloth", "qty": 0, "cost": 1.0, "status": "hidden"}], e.turn)
+    text = "\n".join(aa.orders_open(e, aa.GOVERNOR)["help"])
+    lines = [ln for ln in text.splitlines() if "convicted of contraband" in ln]
+    assert len(lines) == config.GOV_BRIEF_CAUSES, text
+
+
+def test_a_grant_passes_the_one_new_building_gate_again(monkeypatch):
+    e, _ = _world()
+    a = _house(e)
+    assert aa.apply_order(e, a.name, FOUND, e.turn)["applied"]
+    req, gold = e.politics.open_request(a.name), a.gold
+    monkeypatch.setattr(config, "FOUND_MAX_OPEN", 0)                  # as if another new building were under way
+    assert _gov(e, verb="GRANT", house=a.name, licence="request")["applied"]
+    assert req["status"] == "failed" and a.gold == gold and not e.obras.pending_new(a)
+
+
+def test_a_grant_to_a_broken_house_fails():
+    e, _ = _world()
+    a = _house(e)
+    assert aa.apply_order(e, a.name, FOUND, e.turn)["applied"]
+    req, gold, chest = e.politics.open_request(a.name), a.gold, e.governor.treasury
+    a.bankrupt = True
+    assert _gov(e, verb="GRANT", house=a.name, licence="request")["applied"]
+    assert req["status"] == "failed" and "ya no está" in req["note"] and a.gold == gold and e.governor.treasury == chest
+
+
+def test_deny_answers_the_house_it_names_and_no_other():
+    e, _ = _world()
+    houses = [a for a in e.agents if isinstance(a, Casa) and not a.bankrupt and a.buildings
+              and all((obras.kind_of(b), getattr(b.chain, "name", None)) != ("workshop", "grain") for b in a.buildings)][:2]
+    for a in houses:
+        a.gold += 4000.0
+        assert aa.apply_order(e, a.name, FOUND, e.turn)["applied"]
+    assert _gov(e, verb="DENY", house=houses[1].name, licence="request")["applied"]
+    assert e.politics.open_request(houses[0].name)["status"] == "open" and e.politics.open_request(houses[1].name) is None
+
+
+def test_switched_off_the_governor_cannot_answer_a_request(monkeypatch):
+    e, _ = _world()
+    a = _house(e)
+    assert aa.apply_order(e, a.name, FOUND, e.turn)["applied"]
+    monkeypatch.setattr(config, "LICENCE_REQUESTS_ON", False)
+    for v in ("GRANT", "DENY"):
+        assert _gov(e, verb=v, house=a.name, licence="request")["gate"] == "legality"
+
+
+def test_a_favoured_player_still_cannot_build_around_the_request():
+    e, p = _world(player="comerciante")
+    p.gold = 6000.0
+    _favour(e, p.name, 500.0)                                         # the favour gate alone would let it pass
+    with pytest.raises(ValueError, match="model Governor decides"):
+        p.add_player_building(e, _player_key(p), operating_budget=100)
+    e.player_request_licence(_player_key(p), 100)
+    with pytest.raises(ValueError, match="one at a time"):
+        e.player_request_licence(_player_key(p), 100)

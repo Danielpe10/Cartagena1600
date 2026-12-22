@@ -3219,7 +3219,7 @@ def _answer_request(sim: Any, act: dict, turn: int, grant: bool) -> Tuple[bool, 
 def licence_requests_step(sim: Any, turn: int) -> int:
     """Each turn, with the Governor's docket: a licence request he has left unanswered LICENCE_REQUEST_TURNS turns, or
     any while the office is held by the rule, is decided by the rule: granted at GOV_RULE_FAVOUR_LICENCE favour,
-    refused below (E83). Returns the requests decided."""
+    refused below, on the favour the house stood at when it asked (E83; after QA 2026-12-22, F1). Returns the requests decided."""
     from c1600.systems import politics as _p
     book = _sim_politics(sim)
     if book is None:
@@ -3228,7 +3228,8 @@ def licence_requests_step(sim: Any, turn: int) -> int:
     for r in book.open_requests():
         if model and turn < r["decide_by"]:
             continue
-        _decide_request(sim, r, turn, book.favour(r["house"], turn) >= float(_p._cfg("GOV_RULE_FAVOUR_LICENCE")), "rule")
+        stood = r.get("favour", book.favour(r["house"], turn))      # the favour when it asked (Daniel, after QA F1)
+        _decide_request(sim, r, turn, stood >= float(_p._cfg("GOV_RULE_FAVOUR_LICENCE")), "rule")
         n += 1
     return n
 
@@ -4378,7 +4379,8 @@ def rule_house_founds(sim: Any, turn: int) -> int:
     if book is None or pol is None or market is None:
         return 0
     n_t = int(config.RULE_FOUND_TURNS)
-    recent = {g["what"] for g in pol.grants if not g["revoked"] and turn - g["turn"] < int(config.RULE_FOUND_COOLDOWN)}
+    recent = {g["what"] for g in pol.grants if not g["revoked"] and turn - g["turn"] < int(config.RULE_FOUND_COOLDOWN)} \
+        | {"negocio: " + str(r["what"].get("place")) for r in pol.open_requests()}      # asked of a model Governor (E83)
     rising = {(w["target"], w["chain"]) for w in book.works if w["kind"] == "new"}     # being built: prices cannot see them yet
     dear = []
     for place in sorted(_PLACE_CHAIN):
@@ -4399,6 +4401,7 @@ def rule_house_founds(sim: Any, turn: int) -> int:
         best = None
         for a in getattr(sim, "agents", None) or []:
             if not isinstance(a, Casa) or getattr(a, "bankrupt", False) or a.name in PERSISTENT_HOUSES \
+                    or pol.open_request(a.name) is not None \
                     or not (a.buildings or (pol is not None and pol.crown_emptied(a.name))) or any(getattr(b, "is_player_owned", False) for b in a.buildings) \
                     or getattr(a, "open_works", None) or book.pending_new(a) \
                     or any((obras.kind_of(b), getattr(getattr(b, "chain", None), "name", None)) == (kind, chain_name) for b in a.buildings):

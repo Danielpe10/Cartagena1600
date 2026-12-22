@@ -294,8 +294,10 @@ class PoliticsBook:
         return self.__dict__.setdefault("licence_requests", {})    # a book saved before has none
 
     def request(self, turn: int, house: str, what: dict, fee: float, text: str) -> dict:
-        """A house (or the player) asks the Governor for a new business's licence. `what` is what the grant will build."""
+        """A house (or the player) asks the Governor for a new business's licence. `what` is what the grant will build;
+        the favour it stands at now is what the rule reads if he leaves it unanswered (QA 2026-12-22, F1)."""
         r = {"id": self._id(), "house": house, "what": dict(what), "fee": round(float(fee), 2), "text": text,
+             "favour": round(self.favour(house, turn), 2),
              "filed": int(turn), "decide_by": int(turn) + int(config.LICENCE_REQUEST_TURNS), "status": "open"}
         self._requests()[r["id"]] = r
         self._ev(turn, "licence_asked", house=house, id=r["id"], text=text, fee=r["fee"])
@@ -312,7 +314,7 @@ class PoliticsBook:
         r.update(status=outcome, answered=int(turn), by=by, note=note)
         self._ev(turn, "licence_" + outcome, house=r["house"], id=r["id"], text=r["text"], by=by, note=note)
         done = [x for x in self._requests().values() if x["status"] != "open"]
-        for x in sorted(done, key=lambda x: x["id"])[:-30]:      # keep the last 30 answered
+        for x in sorted(done, key=lambda x: x["id"])[:-int(config.LICENCE_REQUESTS_KEPT)]:
             self._requests().pop(x["id"], None)
 
     def impound(self, turn: int, house: str, goods: Dict[str, float], cash: float, why: str) -> None:

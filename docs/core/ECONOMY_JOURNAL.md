@@ -1780,10 +1780,10 @@ The other starts, six seeds, 150 turns, off against on as built:
 **Change.**
 - **The request.** While a model holds the office (`agent_actions._model_licences`: `config.LICENCE_REQUESTS_ON` and no rule-driven Governor), FOUND files a licence request in the politics book (`PoliticsBook.request`) instead of founding. It passes every other gate when filed (the trade of this era, the house's standing, one new building and one request at a time, the means for the fee and the work's first turn), asks no favour, and pays nothing yet (Daniel, 2026-12-22: "Requests on his docket").
 - **His answer.** `GRANT <house> request` runs FOUND again through its gates, the favour excepted, and the fee and the work are paid then. A house that has spent its cash meanwhile is answered `failed`, and nothing moves. `DENY <house> request` refuses it; a DENY without `request` still answers a petition. Each answer is one of his acts a turn (`GOV_ACTS_PER_TURN`). In the JSON form the field `licence` takes `request`.
-- **The rule's answer.** A request he has not answered within `LICENCE_REQUEST_TURNS` (4) turns, and every open request once the rule holds the office again, is decided by the rule: granted at favour 60, refused below (`licence_requests_step`, each turn beside the rule Governor's docket).
+- **The rule's answer.** A request he has not answered within `LICENCE_REQUEST_TURNS` (4) turns, and every open request once the rule holds the office again, is decided by the rule (`licence_requests_step`, each turn beside the rule Governor's docket). It grants at favour 60 and refuses below, reading the favour the house stood at when it asked: gifts fade while a request waits (Daniel, after QA F1: "Favour at filing"). A rule-driven house with a request waiting neither gives nor asks again, and no other rule house asks for the same trade meanwhile.
 - **The player too** (Daniel: "Player too"). A building off the archetype's own trade files the same request (`SimEngine.player_request_licence`; `POST /api/player/building` answers `pending`), and the grant builds it (`player_build_granted`). The Construir page shows the request and the last answer. Under the rule-driven Governor nothing changes.
-- **His briefing** lists at most `GOV_BRIEF_REQUESTS` (3) requests, each with its fee, the house's favour and the turn the rule decides, and at most `GOV_BRIEF_CAUSES` (3) houses he may revoke from, with the cause and the building the Crown would take (Daniel: "Yes, capped"). A request wakes him (`politics_news`); a refusal or a failed grant wakes the house.
-- **A house's briefing does not grow:** a pending request takes the place of its FOUND lines, and with a model Governor the favour line is not shown (he may grant without it). The FOUND line's text is unchanged.
+- **His briefing** lists at most `GOV_BRIEF_REQUESTS` (3) requests, each with its fee, the house's favour and the turn the rule decides, and at most `GOV_BRIEF_CAUSES` (3) houses he may revoke from, with the cause and the building the Crown would take (Daniel: "Yes, capped"). A request waits for his own turn and does not wake him (Daniel, after QA F7: "Wait for his turn"); a refusal or a failed grant wakes the house (`politics_news`).
+- **A house's briefing:** a pending request takes the place of its FOUND lines. With a model Governor the favour line is not shown (he may grant without it), so a house with the cash and no favour sees up to two FOUND lines where it saw one favour line, about 45 tokens more (QA F5). The worst case is unchanged: 9,863 of 10,000 (QA), since the bound already carries its FOUND lines. The Governor's own briefing measures about 5,510, and about 310 more past both caps.
 - `config.LICENCE_REQUESTS_ON = False`: FOUND passes on favour whoever the Governor is, as before.
 
 **Evidence.**
@@ -1804,3 +1804,38 @@ The other starts, six seeds, 150 turns, off against on as built:
   - the player: the request, no going around it, the grant, the archetype's own trade, under the rule.
 - `tests/agents/test_governor_say_wake.py`: the wake lines. `tests/view/test_player_gates.py`: the build route under a model Governor.
 - The golden run does not move (no model Governor in rule runs).
+
+**Measured** (after QA's round; a model Governor who never answers, 60 turns, rule-driven houses' foundings against the rule Governor's):
+
+| World | Silent model Governor | Rule Governor |
+|---|---|---|
+| cartagena_1600, seed 1700 | 2 (2 granted) | 3 |
+| cartagena_1600, seed 42 | 3 (3 granted) | 5 |
+| default, seed 1700 | 3 (3 granted) | 6 |
+| default, seed 42 | 7 (7 granted, 1 waiting) | 5 |
+
+Before the fixes it was 0 against 3 (seed 1700) and 0 against 5 (default, seed 42): every request refused, a gift every turn. Now every request is granted and no gift is repeated. Fewer foundings in 60 turns, because each waits 4 turns and its trade is held meanwhile.
+
+**Review.** c16-qa, `docs/archive/reviews/2026-12/2026-12-22_c16-qa_governor-say.md`: RED. Money held through every kind of grant; a save with a request open replays the same; nothing is filed, granted or left open twice. What it found, and what was done:
+- **F1, RED.** The rule read the favour at the turn it decided, and gifts fade (half-life 8 turns): every rule house's request was refused, so with a silent model Governor no house founded. Put to Daniel: the favour at filing. Built.
+- **F2.** A rule house with a request waiting gave a gift and asked again every turn. It now waits, and the trade it asked for is held from other rule houses as a recent founding is.
+- **F3.** 6 of 16 defects put back passed the tests. Nine tests added:
+  - the favour line;
+  - the causes' cap;
+  - the one-new-building gate at grant;
+  - a broken house;
+  - DENY's house;
+  - the switch off for an answer;
+  - the favoured player and the player's second request;
+  - the favour at filing;
+  - the waiting rule house.
+- **F4.** Two numbers moved into config: `LICENCE_REQUESTS_KEPT` (30), `PLAYER_ANSWERS_SHOWN` (3).
+- **F5.** The claim that a house's briefing does not grow corrected (above).
+- **F6.** E38's row no longer opens "Ruled, not yet built".
+- **F7.** A request woke him: 19 calls against 15 in a 40-turn cast run. Put to Daniel: it waits for his turn. Built.
+- **F8, outside this change.** `tests/view/test_seat_cards.py` fails alone or in reverse order: it leans on an earlier file loading the Spanish names. Left for its own session.
+- `SimEngine.player_request_licence` now refuses a second open request itself.
+
+**Decision.** Daniel, 2026-12-22: "Requests on his docket", "Player too", "Yes, capped"; after QA, "Favour at filing" and "Wait for his turn". All the recommended options.
+
+**Open.** The estanco (not in the first build, E38). A live model Governor answering requests has not been run (it costs a model's calls).

@@ -987,6 +987,8 @@ class SimEngine:
         spec = BUILDING_CATALOGUE[catalogue_key]
         material = _agua.material(chain_name)
         fee = self.player.licence_due(catalogue_key, material)
+        if self.politics.open_request(self.player.name) is not None:
+            raise ValueError("A licence request already waits for the Governor: one at a time.")
         return self.politics.request(self.turn, self.player.name,
                                      {"catalogue_key": catalogue_key, "chain": chain_name, "stage": stage,
                                       "budget": float(operating_budget), "material": material, "place": spec["label"]},
@@ -1012,7 +1014,7 @@ class SimEngine:
                                    and self._model_licences()),                              # a model Governor decides (E83)
                 "request": dict(self.politics.open_request(p.name) or {}) or None if p is not None else None,
                 "answered": [dict(r) for r in self.politics._requests().values()
-                             if p is not None and r["house"] == p.name and r["status"] != "open"][-3:]}
+                             if p is not None and r["house"] == p.name and r["status"] != "open"][-int(config.PLAYER_ANSWERS_SHOWN):]}
 
     def player_work_abandoned(self, house, events: list) -> float:
         """A player's new building whose work was abandoned (obras.py) is wound up: the
