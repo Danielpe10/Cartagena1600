@@ -28,6 +28,7 @@ A new document goes in its area's folder; a page with a date in its name goes in
 | Work on faith, the Holy Office, bondage and resistance | `core/SOCIETY_FAITH_INQUISITION.md` |
 | Know what the agents cost and how to cut it | `agents/TOKEN_ECONOMY.md` |
 | Run a local model, or pick the next one to try | `agents/LOCAL_MODELS.md` (Qwen4's server setup, what it measured, Western models that fit the laptop) |
+| Know where the model houses lose to the rules, stage by stage, and what to fix first | `agents/AGENT_LOOP_AUDIT.md` (audit 2026-12-21; eight fixes proposed, none built) |
 | Work on what an agent remembers and how it holds a purpose | `agents/AGENT_MEMORY_DESIGN.md` (steps M0 and M1 built 2026-12-08; M2 to M4 not) |
 | Know which pull requests are open, what waits for Daniel and where the MVP stands | `archive/STATUS_2026-12-13.md` |
 | Know what a full live game looks like today and where the MVP stands | `archive/RUN_REVIEW_2026-12-08.md` (two live runs reviewed by cause against rule-only runs; the nine boxes) |
@@ -64,6 +65,7 @@ A new document goes in its area's folder; a page with a date in its name goes in
 | `core/INTEL_AND_LIES.md` | Design (B10) | Built and wired (2026-12-02) |
 | `core/POLITICS_DESIGN.md` | Politics, favour, Cabildo, debt: review of what exists, verbs, gates, phases, tests | P1-P5 built and committed 2026-12-02; jail and P3 follow-ups later |
 | `core/SOCIETY_FAITH_INQUISITION.md` | Workplans S0-S6: nación, limpieza de sangre, the Holy Office, Portuguese networks, Church and piety, bondage and resistance (settles B9) | Proposal 2026-12-02; step 1 built (S0, F1-F3, F6); S1 built and landed on `main` 2026-12-06 (§10); decisions in §8 |
+| `agents/AGENT_LOOP_AUDIT.md` | The agent loop audited stage by stage (reading, coherence, decision, gates, feedback, waking, letters) against the bake-off records, a reading test and a coherence check; the five behaviours that lose to the rules and eight fixes ranked | Audit 2026-12-21; fixes proposed, none built |
 | `agents/AGENT_MEMORY_DESIGN.md` | Proposal: the agent's memory, second version (undertakings, blockers, outcomes by order, lessons by relevance), with measures and steps M0-M4 | Design 2026-12-08, ruled (A22). M0 (the measures) and M1 (orders and outcomes on the page) are built; M2 (undertakings and blockers; its price-bound part built, A27), M3 (lessons by relevance) and M4 are not |
 | `archive/RUN_REVIEW_2026-12-08.md` | Review of the two live runs of 2026-12-08 (40 and 100 turns, cast of eight) by cause, with rule-only controls; what it points to; the MVP's nine boxes | A dated review; not kept current |
 | `archive/STATUS_2026-12-13.md` | Pull requests #45 to #68 consolidated: what merged, what is open and in what order to merge it, stale branches; ruling A27's three items; the MVP's nine boxes on 2026-12-13 | A dated status page; not kept current |
