@@ -97,6 +97,12 @@ def mix(cls: str, need: str, market: Any = None, allowed: Optional[set] = None,
     good's share moved by its price against base and by whether the class could get it lately."""
     goods = goods_of(need, allowed)
     prior = config.NEEDS_MIX.get(cls, {}).get(need, {})
+    for staple, instead in getattr(config, "STAPLES_ONLY_WHERE_MADE", {}).items():
+        if staple not in goods and instead in goods and prior.get(staple, 0.0) > 0:
+            # A staple no one here makes: its share goes to the one good it stood beside (Daniel, 2026-12-22:
+            # "To maize alone"), so the frontier's poor eat as they did before casabe.
+            prior = dict(prior)
+            prior[instead] = prior.get(instead, 0.0) + prior[staple]
     named = [prior[g] for g in goods if prior.get(g, 0.0) > 0]
     new = sum(named) / len(named) if named else 1.0          # a good of a later era
     out = {}

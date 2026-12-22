@@ -161,18 +161,23 @@ def test_a_world_where_no_one_makes_casabe_asks_none_and_eats_maize():
     assert encomienda.staples_absent(c) == {"casabe"}               # read anew: the maker gone and no towns
 
 
-def test_the_council_s_poor_table_is_what_the_poor_buy():
-    """Daniel, 2026-12-21: "The needs' poor mix" (finding 2): maize in; wheat out."""
+def test_the_council_s_poor_table_is_what_the_poor_buy_in_that_world():
+    """Daniel, 2026-12-21: "The needs' poor mix" (round 1, finding 2): maize in, wheat out; 2026-12-22: "What the
+    poor buy in that world" (round 2, finding 3): rum and cigars where they exist, casabe only where it is made."""
     from c1600.orders import agent_actions as aa
-    table = aa._poor_table()
-    assert {"maize", "casabe", "salted_fish", "cloth"} <= table
-    assert not {"bread", "flour", "grain"} & table
     e = _engine()
+    table = aa._poor_table(e)
+    assert {"maize", "casabe", "salted_fish", "cloth"} <= table
+    assert not {"bread", "flour", "grain", "rum", "cigars"} & table          # 1600: no rum nor cigars yet
+    d = SimEngine(seed=1700, verbose=False, scenario="default")
+    assert {"rum", "cigars", "casabe"} <= aa._poor_table(d)
+    f = SimEngine(seed=1700, verbose=False, scenario="frontier")
+    assert "casabe" not in aa._poor_table(f) and "maize" in aa._poor_table(f)
     for _ in range(3):
         e.run_turn()
     from c1600.sim.resources import BASE_PRICES
     e.log[-1]["market"]["flour"] = BASE_PRICES["flour"] * 2.0
-    assert not aa._abasto(e, "flour", BASE_PRICES["flour"] * 1.1)    # no stake, no agreement to cap Sevilla's flour
+    assert not aa._abasto(e, "flour", BASE_PRICES["flour"] * 1.1)    # not the poor's: this rule does not agree to it
     e.log[-1]["market"]["maize"] = BASE_PRICES["maize"] * 2.0
     assert aa._abasto(e, "maize", BASE_PRICES["maize"] * 1.1)
 
@@ -187,3 +192,82 @@ def test_an_encomendero_who_sells_tribute_casabe_has_a_stake_in_its_price():
     assert "casabe" in holder.tribute_stock and not aa._makes(holder, "casabe") and aa._sells(holder, "casabe")
     m = {"kind": "TASA", "by": "Tejar de Turbaco", "args": {"good": "casabe", "amount": 7.0}}
     assert aa._rule_aye(e, holder.name, m, e.turn) is False
+
+
+# ── QA round 2 (2026-12-21/22) ──────────────────────────────────────────────────
+
+def test_no_cap_on_wheat_under_what_it_lands_at():
+    """Daniel, 2026-12-22: "Refuse it" (finding 1): the bakery's flour cap carried 8 to 0 on the mover's record and
+    name, under what Sevilla's flour lands at; the gate now refuses it, whoever moves it."""
+    from c1600.orders import agent_actions as aa
+    from c1600.systems import trigo
+    e = _engine()
+    for _ in range(2):
+        e.run_turn()
+    mover = "Panadería La Hogaza"
+    aa.PERSISTENT_HOUSES = {mover}
+    try:
+        e.cabildo.seats = {mover: "regidor"}
+        for good in ("flour", "grain"):
+            landed = trigo.import_price(e, good)[0]
+            ok, msg = aa.apply(e, mover, "TASA {} {:.2f}".format(good, landed - 0.5), e.turn)
+            assert not ok and "llega de Sevilla" in msg and aa.last_decision["gate"] == "rate"
+        landed = trigo.import_price(e, "flour")[0]
+        hi = aa._price_bounds("flour")[1]
+        if landed + 0.1 < hi:
+            ok, msg = aa.apply(e, mover, "TASA flour {:.2f}".format(landed + 0.1), e.turn)
+            assert "llega de Sevilla" not in msg
+    finally:
+        aa.PERSISTENT_HOUSES = set()
+
+
+def test_where_no_one_makes_casabe_its_share_goes_to_maize_alone():
+    """Daniel, 2026-12-22: "To maize alone" (finding 5): the frontier's poor eat as before casabe."""
+    from c1600.systems import needs
+    f = SimEngine(seed=1700, verbose=False, scenario="frontier")
+    shares = needs.mix("poor", "basic_food", None, needs.allowed_of(f.town))
+    mix = config.NEEDS_MIX["poor"]["basic_food"]
+    assert shares["maize"] == pytest.approx(mix["maize"] + mix["casabe"])
+    assert shares["salted_fish"] == pytest.approx(mix["salted_fish"]) and "casabe" not in shares
+
+
+def test_the_engine_reads_anew_each_turn_who_makes_casabe():
+    """Finding 4: the maker's works are gone and no town brings casabe: that same turn the poor ask none (the
+    engine reads it at step 4b, before the town's demand)."""
+    e = _engine()
+    e.run_turn()
+    assert not e.town.staples_absent and e.town._last_demand.get("casabe", 0.0) > 0
+    next(a for a in e.agents if a.name == MAKER).buildings = []
+    e.encomiendas = []
+    e.run_turn()
+    assert e.town.staples_absent == {"casabe"} and e.town._last_demand.get("casabe", 0.0) == 0.0
+
+
+def test_the_indian_towns_alone_keep_casabe_on_the_table(monkeypatch):
+    """Finding 4: with the maker gone, the towns that pay or bring casabe keep it a good; without casabe in their
+    tables, it is gone."""
+    e = _engine()
+    next(a for a in e.agents if a.name == MAKER).bankrupt = True
+    e.encomiendas = encomienda.found(e)
+    assert encomienda.staples_absent(e) == frozenset()
+    monkeypatch.setitem(config.ENCOMIENDA_TASA, "casabe", 0.0)
+    monkeypatch.setitem(config.ENCOMIENDA_SURPLUS, "casabe", 0.0)
+    assert encomienda.staples_absent(e) == {"casabe"}
+
+
+def test_an_encomendero_with_tribute_casabe_never_moves_the_brake_on_it():
+    """Finding 4: _sells at the brake's mover: the most honoured councillor who sells tribute casabe stands aside."""
+    from c1600.orders import agent_actions as aa
+    from c1600.sim.resources import BASE_PRICES
+    e = _engine()
+    for _ in range(3):
+        e.run_turn()
+    holder, others = "Rancho del Norte", ["Tejar de Turbaco", "Hacienda San Marcos"]
+    assert "casabe" in next(a for a in e.agents if a.name == holder).tribute_stock
+    e.cabildo.seats = {h: cabildo.OFFICES[i] for i, h in enumerate([holder] + others)}
+    e.laurels.deeds[holder]["marriage"] = 3                                  # the most honoured: he would move first
+    e.cabildo.motions.clear()
+    e.log[-1]["market"]["casabe"] = BASE_PRICES["casabe"] * cabildo._cfg("CABILDO_ABASTO_TRIGGER") * 1.1
+    aa.cabildo_step(e, e.turn)
+    (m,) = [m for m in e.cabildo.motions.values() if m["kind"] == "TASA" and m["args"]["good"] == "casabe"]
+    assert m["by"] != holder and m["by"] in others

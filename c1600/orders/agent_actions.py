@@ -3374,6 +3374,13 @@ def _cabildo(sim: Any, agent: Any, name: str, act: dict, turn: int, label) -> Tu
         if not lo <= act["amount"] <= hi:
             act["_gate"] = "rate"
             return False, "la tasa debe estar entre {:.1f} y {:.1f}".format(lo, hi)
+        from c1600.systems import trigo as _trigo
+        landed = _trigo.usual_price(sim, good, 0.0)          # wheat: what Sevilla's fleet lands it at; other goods 0
+        if act["amount"] < landed - 0.005:
+            # Daniel, 2026-12-22 (E80, S3, QA round 2): no cap on wheat under what it lands at, or the fleet's
+            # shippers would sell at a loss while it held (the bakery's flour cap carried 8 to 0 on seed 42).
+            act["_gate"] = "rate"
+            return False, "{} llega de Sevilla a {:.2f}: no se tasa por debajo".format(label(good), landed)
         held = book.tasas.get(good)
         if held is not None and act["amount"] > held + 0.005:
             act["_gate"] = "rate"
@@ -3551,11 +3558,15 @@ def _peak_price(sim: Any, good: str) -> float:
     return max(seen) if seen else BASE_PRICES[good]
 
 
-def _poor_table() -> set:
-    """The goods the poor buy: every good with a share in one of their needs (config.NEEDS_MIX["poor"]). Daniel,
-    2026-12-21 (E80, S3): "The needs' poor mix"; the old demand table's row (STRATA_BASE_DEMAND) before, which
-    still named wheat bread, flour and grain and never maize or casabe."""
-    return {g for need in config.NEEDS_MIX.get("poor", {}).values() for g, s in need.items() if s > 0}
+def _poor_table(sim: Any) -> set:
+    """The goods the poor buy in this world: every good with a share in one of their needs as the needs give it
+    here (needs.mix over the world's goods: rum and cigars where they exist, no casabe where none is made).
+    Daniel, 2026-12-21 (E80, S3): "The needs' poor mix"; 2026-12-22: "What the poor buy in that world". The old
+    demand table's row (STRATA_BASE_DEMAND) before, which still named wheat bread, flour and grain and never maize
+    or casabe."""
+    from c1600.systems import needs as _needs
+    allowed = _needs.allowed_of(sim.town)
+    return {g for n in _needs.needs_of("poor") for g, s in _needs.mix("poor", n, None, allowed).items() if s > 0}
 
 
 def _abasto(sim: Any, good: str, cap: float) -> bool:
@@ -3565,7 +3576,7 @@ def _abasto(sim: Any, good: str, cap: float) -> bool:
     one in force: he agrees to keep what holds the price, never to lift it."""
     from c1600.systems import cabildo as _c
     base = BASE_PRICES.get(good, 0.0)
-    if not (base and good in _poor_table() and base <= cap < _price_bounds(good)[1] - 0.005):
+    if not (base and good in _poor_table(sim) and base <= cap < _price_bounds(good)[1] - 0.005):
         return False                                  # under the usual price, or at the plaza's own ceiling: no cap at all
     held = (getattr(getattr(sim, "cabildo", None), "tasas", None) or {}).get(good)
     price = _market_price(sim, good)
