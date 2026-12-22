@@ -186,11 +186,12 @@ def _cut(text: str, room: int) -> str:
     return text[:max(0, room - 3)].rsplit(" ", 1)[0].rstrip(" ,;(") + "..."
 
 
-# The counts a line writes as "<word>: you N, it M". Loans made and defaults come right after the offers: the offers
-# part is never longer than about 110 characters, so these two are always counted, never only named, however full the
-# line (Daniel, 2026-12-22). The rest come last, in this order.
-_CREDIT = (("lent", "loans made"), ("defaulted", "defaults"))
-_WORDS = (("gave_gift", "gifts"), ("repaid", "debts repaid"), ("forgave", "debts forgiven"),
+# The counts a line writes as "<word>: you N, it M". Loans made, debts repaid and defaults come right after the
+# offers, in that order (a loan, then how it ended): the offers part is never longer than about 110 characters, so
+# these three are always counted, never only named, however full the line (Daniel, 2026-12-22, twice: loans and
+# defaults, then debts repaid). The rest come last, in this order.
+_CREDIT = (("lent", "loans made"), ("repaid", "debts repaid"), ("defaulted", "defaults"))
+_WORDS = (("gave_gift", "gifts"), ("forgave", "debts forgiven"),
           ("demanded", "debts demanded before the Governor"), ("denounced", "denunciations"),
           ("accused_falsely", "false denunciations"), ("voted_for", "Cabildo votes for the other"))
 
