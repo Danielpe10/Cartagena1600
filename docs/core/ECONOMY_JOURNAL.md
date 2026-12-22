@@ -1728,3 +1728,33 @@ The other starts, six seeds, 150 turns, off against on as built:
 **Decision.** Daniel, 2026-12-22 (E83): the player's licence first; fee and favour, with a gift; the archetype's goods licensed. For the next step: a revoked building is auctioned by the Crown, and revoked for cause only.
 
 **Open.** Revocation (next); a model Governor's own say on licences; the hacendado's, artesano's and pescador's descriptions still say they "start with" a building, which they do not. Older than this change (QA F10): the engine accepts a rum distillery that the player's gate refuses on era; the route passes the gate first.
+
+## 2026-12-22 — Revocation for cause: a building to the Crown's remate (E38, E83; branch `licence-revoke`)
+
+**Question.** The second of the licence pieces (E83). Daniel, 2026-12-09: the Governor can revoke a licence, and the building then passes to the Crown. Daniel, 2026-12-22: the Crown auctions it, and the Governor revokes for cause only (a conviction, a fine unpaid, a debt to the Crown). Before this, REVOKE took a house's old trade, industry or farm licence at the Governor's will, and no building could be taken.
+
+**Measured first.** Three rule runs, 150 turns, the 1586 start (seeds 1700, 42, 9): 6 to 9 fines to the Crown a run, every one paid in the turn it was laid; no conviction (rule houses do not smuggle). The only debts to the Crown are fines: the FINE order, a conviction for contraband, a false denunciation, the wall's default. So a cause stands mostly for model houses and under a model Governor.
+
+**Change.**
+- **The cause** (`PoliticsBook.cause`): a conviction for contraband within `REVOKE_CONVICTION_TURNS` (8, two years) not yet answered, or a fine to the Crown unpaid `REVOKE_DEBT_TURNS` (6) turns past its due turn. The book now keeps its convictions (`convicted`, from `agent_actions._convict`); a book saved before has none. REVOKE without a cause is refused (gate "standing"), for the old licences too (Daniel, 2026-12-22: "Cause for both"). Each revocation answers its cause: it spends the oldest open conviction.
+- **REVOKE <house> building** (`licence: "building"` in the JSON form; `edificio` in the text form; never GRANT). The Crown takes a farm, mill or workshop of the house: not a cistern, not pledged to the convent, no work open on it, not a ruin, not a player's. It takes the smallest whose appraisal covers what the house owes the Crown, or else its largest; with nothing owed (a conviction alone), its smallest (`agent_actions._crown_pick`). Every fine the house owes the Crown is cleared then, status `comiso` (Daniel, 2026-12-22: "Crown keeps all").
+- **The Crown's remate.** The building leaves its house and is cried at the convent's remates (`censos.CensoBook.cry_for_crown`; a remate's `seller` is now the convent or the Crown). It has the same floor (two thirds of its appraisal), turns, bids, second cries and rule bidders as a building the convent seizes. The whole price goes to the Real Caja; the old house gets nothing. A house's briefing lists it as "Real Hacienda's remate", inside the same cap as the convent's (`CENSO_OFFER_MAX`), so the briefing's worst case does not grow. The run's report counts the Crown's buildings and their price apart from the convent's.
+- **The rule-driven Governor** revokes one building a turn from a house whose fine has stood unpaid 6 turns (Daniel, 2026-12-22: "Fine unpaid N turns"). A conviction he answers with the fine, as before.
+- **Mine, not ruled.** A debt is a cause only after 6 turns for a model Governor too, not at once: otherwise he could fine a house at will and take its building the same turn.
+- `config.CROWN_REVOKE_ON = False` gives back the old REVOKE, at his will and with no building.
+
+**Evidence.**
+- `tests/core/test_crown_revoke.py`, 17 tests:
+  - no cause, no revocation;
+  - a conviction answers one revocation, and only for 8 turns;
+  - a fine is a cause only once it has stood 6 turns;
+  - which building the Crown takes, for 0, 400 and 600 owed;
+  - the building goes to the Crown's remate, and the fines are cleared;
+  - a bid wins, the whole price reaches the Real Caja, nothing goes back, and no money goes unexplained;
+  - no pledged building and no cistern is taken;
+  - the rule-driven Governor revokes at 6 turns and not at 5, and not for a conviction;
+  - the switch off;
+  - GRANT takes no building;
+  - the briefing names the Crown;
+  - a book saved before.
+- `tests/core/test_politics.py`'s test of the Governor's acts pins the switch off: it revokes with no cause.

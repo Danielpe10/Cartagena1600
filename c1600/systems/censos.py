@@ -23,6 +23,10 @@ at auction).
   between equal bids). The convent keeps the principal and the interest owed; the rest goes back to the old owner.
   Unsold, the building stands idle in the convent's hands and is cried again after CENSO_RECRY_TURNS, the floor lowered.
   Sold under what was owed, the fund bears the loss.
+- **The Crown's remates (E83).** A building the Governor revokes for cause (agent_actions, REVOKE <house> building;
+  config.CROWN_REVOKE_ON) is cried here too, its seller the Crown (cry_for_crown): the same floor, turns, bids and
+  second cries. The whole price goes to the Real Caja (the Governor's treasury; Daniel, 2026-12-22: the Crown keeps
+  all); unsold, the building stands idle in the Crown's hands and is cried again.
 
 State and rules only, like abasto.py. Orders reach it through agent_actions (CENSO, REDIMIR, BID), and the rule-driven
 houses' orders are given there too (agent_actions.rule_house_censos, censo_turn), so every house passes the same gates.
@@ -37,6 +41,9 @@ from c1600.systems import obras
 PLEDGE_KINDS = ("farm", "mill", "workshop")
 REMATE = "remate-"                 # a remate's word in a BID: remate-3
 PENNY = 0.005                      # arrears under half a centavo are no arrears (rounding)
+CROWN = "crown"                    # a remate's seller when the Governor revoked the building (E83); else the convent
+_CROWN_ES = {"El": "La Real Hacienda", "el": "la Real Hacienda", "al": "a la Real Hacienda", "del": "de la Real Hacienda",
+             "": "Real Hacienda"}
 
 
 def on(sim: Any = None) -> bool:
@@ -52,6 +59,11 @@ def lender(article: str = "el") -> str:
     """The convent's name with an article: el / al / del Convento ..., or bare ("")."""
     name = str(getattr(config, "CENSO_LENDER", "Convento"))
     return "{} {}".format(article, name) if article else name
+
+
+def seller(r: dict, article: str = "el") -> str:
+    """Who cries this remate, with an article (as lender): the convent, or the Crown for a revoked building."""
+    return _CROWN_ES[article] if r.get("seller") == CROWN else lender(article)
 
 
 def appraisal(b: Any) -> float:
@@ -114,7 +126,7 @@ class CensoBook:
     @staticmethod
     def _blank() -> dict:
         return {"lent": 0.0, "interest": 0.0, "clergy": 0.0, "works": 0.0, "redeemed": 0.0, "seized": 0,
-                "sold": 0.0, "to_owners": 0.0, "loss": 0.0}
+                "sold": 0.0, "to_owners": 0.0, "loss": 0.0, "crown_taken": 0, "crown_sold": 0.0}
 
     def _id(self) -> int:
         i = self.next_id
@@ -266,8 +278,8 @@ class CensoBook:
             r["bids"][name] = {"price": price, "turn": int(turn), "seq": self.seq}
         top = self.top_bid(r) if not dry else None
         lead = "" if top is None else (": va primera" if top[0] == name else ": la mejor es {:.0f}".format(top[1]["price"]))
-        return True, "puja {:.0f} por {} en el remate del {} (cierra en la vuelta {}){}".format(
-            price, obras.place_art(r["building"], "el"), lender(""), r["closes"], lead)
+        return True, "puja {:.0f} por {} en el remate {} (cierra en la vuelta {}){}".format(
+            price, obras.place_art(r["building"], "el"), seller(r, "del"), r["closes"], lead)
 
     # ------------------------------------------------------------------ the turn: interest, arrears, seizure
     def collect(self, sim: Any, turn: int, held: bool = False) -> List[Any]:
@@ -324,6 +336,29 @@ class CensoBook:
             house=c["house"], id=c["id"], remate=rid, place=c["place"], why=why)
         return True
 
+    # ------------------------------------------------------------------ the Crown's remates (E83)
+    def cry_for_crown(self, sim: Any, house: Any, b: Any, turn: int, why: str) -> dict:
+        """A building the Governor revoked for cause leaves its house and the Crown cries it here, from the convent's
+        floor (CENSO_REMATE_FLOOR_SHARE of its appraisal), for CENSO_REMATE_TURNS turns. `why`: conviction or debt."""
+        b.workers = 0
+        b.player_worker_target, b.player_price_targets, b.player_input_orders = None, {}, {}
+        b.owner = None
+        house.buildings.remove(b)
+        rid = self._id()
+        a = appraisal(b)
+        floor = round(max(float(config.CENSO_BID_STEP), a * float(config.CENSO_REMATE_FLOOR_SHARE)), 2)
+        place = obras.place_of(b)
+        self.remates[rid] = {"id": rid, "censo": None, "seller": CROWN, "why": why, "building": b, "place": place,
+                             "kind": obras.kind_of(b), "material": obras.material_of(b), "condition": obras.condition_of(b),
+                             "from": house.name, "principal": 0.0, "arrears": 0.0, "appraisal": a, "floor": floor,
+                             "opened": int(turn), "closes": int(turn) + int(config.CENSO_REMATE_TURNS), "cries": 1,
+                             "bids": {}, "status": "open", "next_cry": None}
+        self.this_turn["crown_taken"] += 1
+        self._ev(turn, "comiso", "{} pierde {} por {}: la Real Hacienda {} saca a remate (remate-{}, postura {:.0f}).".format(
+            house.name, obras.place_art(b, "el"), "contrabando" if why == "conviction" else "multas sin pagar",
+            "la" if obras.place_fem(b) else "lo", rid, floor), house=house.name, remate=rid, place=place, why=why)
+        return self.remates[rid]
+
     # ------------------------------------------------------------------ the turn: remates close and are cried
     def step(self, sim: Any, turn: int) -> List[Any]:
         """Each turn, in the credit step before the convent collects: remates due close (the highest bid that can still
@@ -345,19 +380,24 @@ class CensoBook:
                 low = round(r["appraisal"] * float(config.CENSO_REMATE_FLOOR_MIN), 2)
                 r["floor"] = round(max(low, r["floor"] * float(config.CENSO_REMATE_FLOOR_STEP)), 2)
                 self._ev(turn, "remate_desierto", "Nadie puja por {} que fue de {}: {} {} guarda y {} pregona otra vez en la vuelta {}.".format(
-                    obras.place_art(r["building"], "el"), r["from"], lender("el"), *(["la" if obras.place_fem(r["building"]) else "lo"] * 2),
+                    obras.place_art(r["building"], "el"), r["from"], seller(r, "el"), *(["la" if obras.place_fem(r["building"]) else "lo"] * 2),
                     r["next_cry"]), remate=r["id"], place=r["place"])
         for r in sorted(self.remates.values(), key=lambda r: r["id"]):
             if r["status"] == "idle" and r["next_cry"] is not None and turn >= r["next_cry"]:
                 r.update(status="open", opened=int(turn), closes=int(turn) + int(config.CENSO_REMATE_TURNS),
                          cries=r["cries"] + 1, bids={}, next_cry=None)
                 self._ev(turn, "remate", "{} pregona de nuevo {} que fue de {} (remate-{}, postura {:.0f}).".format(
-                    lender("El"), obras.place_art(r["building"], "el"), r["from"], r["id"], r["floor"]), remate=r["id"], place=r["place"])
+                    seller(r, "El"), obras.place_art(r["building"], "el"), r["from"], r["id"], r["floor"]), remate=r["id"], place=r["place"])
         return sold
 
     def _sell(self, sim: Any, r: dict, buyer: Any, price: float, turn: int) -> None:
         price = round(float(price), 2)
         buyer.gold -= price
+        if r.get("seller") == CROWN:                  # a revoked building: the Crown keeps the whole price (E83)
+            sim.governor.treasury += price
+            self.this_turn["crown_sold"] = round(self.this_turn["crown_sold"] + price, 2)
+            self._hand_over(r, buyer, price, turn, 0.0)
+            return
         to_principal = min(price, float(r["principal"]))
         self.fund = round(self.fund + to_principal, 2)
         rest = round(price - to_principal, 2)
@@ -374,6 +414,10 @@ class CensoBook:
         loss = round(max(0.0, float(r["principal"]) - to_principal), 2)
         self.this_turn["loss"] = round(self.this_turn["loss"] + loss, 2)
         self.this_turn["sold"] = round(self.this_turn["sold"] + price, 2)
+        self._hand_over(r, buyer, price, turn, surplus)
+
+    def _hand_over(self, r: dict, buyer: Any, price: float, turn: int, surplus: float) -> None:
+        """The building sold at a remate joins its buyer's house, which holds its licence from now."""
         b = r["building"]
         b.player_worker_target, b.player_price_targets, b.player_input_orders = None, {}, {}
         b.workers = 0
@@ -398,7 +442,7 @@ class CensoBook:
                "censos": {str(c["id"]): {"house": c["house"], "place": c["place"], "principal": c["principal"],
                                          "arrears": c["arrears"], "arrears_turns": c["arrears_turns"]}
                           for c in self.open_censos()},
-               "remates": [{"id": r["id"], "place": r["place"], "from": r["from"], "floor": r["floor"],
+               "remates": [{"id": r["id"], "place": r["place"], "from": r["from"], "floor": r["floor"], "seller": r.get("seller", "convent"),
                             "closes": r["closes"], "status": r["status"], "bids": len(r["bids"]),
                             "next_cry": r["next_cry"]}
                            for r in sorted(self.remates.values(), key=lambda r: r["id"]) if r["status"] != "sold"],
@@ -495,6 +539,9 @@ def report_lines(log: List[dict]) -> List[str]:
                t["lent"], t["redeemed"], t["interest"], t["clergy"], t["works"]),
            "    Seized {:.0f}; sold at remate for {:.0f} ({:.0f} back to old owners); the fund lost {:.0f}".format(
                t["seized"], t["sold"], t["to_owners"], t["loss"])]
+    if t.get("crown_taken"):
+        out.append("    The Crown (E83): {:.0f} buildings revoked for cause; sold at remate for {:.0f}, all to the Real Caja".format(
+            t["crown_taken"], t.get("crown_sold", 0.0)))
     if r["censos"]:
         out.append("    Open censos:")
         out += ["      {:<24} {:<16} principal {:>6.0f}  unpaid {:>6.0f}".format(

@@ -65,6 +65,7 @@ class PoliticsBook:
         self.impounded: Dict[str, Dict[str, float]] = {}   # goods the Crown holds, by house taken from
         self.acts: Dict[int, int] = {}              # Governor's acts by turn (rate gate)
         self.contraband: List[dict] = []            # landings off the books; known only to the smuggler until found
+        self.convictions: List[dict] = []           # {"turn", "house", "spent"}: a cause for one revocation (E83)
         self.events: List[dict] = []                # since the last snapshot
 
     # ---- ids and events
@@ -135,7 +136,7 @@ class PoliticsBook:
                      amount=round(amount, 2), how=how, balance=loan["balance"], loan_kind=loan["kind"])
 
     def close(self, loan: dict, turn: int, status: str, why: str = "") -> None:
-        """status: written_off (bankruptcy), forgiven (creditor), pardoned (Crown)."""
+        """status: written_off (bankruptcy), forgiven (creditor), pardoned (Crown), comiso (a building revoked for it, E83)."""
         if loan["status"] != "open":
             return
         loan["status"] = status
@@ -218,6 +219,41 @@ class PoliticsBook:
         self.grants.append({"turn": turn, "house": house, "what": what, "revoked": revoked, "why": why})
         self.grants = self.grants[-100:]
         self._ev(turn, "revoked" if revoked else "granted", house=house, what=what, why=why)
+
+    # ---- revocation for cause (E38, E83; config.CROWN_REVOKE_ON)
+    def _convictions(self) -> List[dict]:
+        return self.__dict__.setdefault("convictions", [])          # a book saved before E83 has none
+
+    def convicted(self, turn: int, house: str) -> None:
+        self._convictions().append({"turn": int(turn), "house": house, "spent": False})
+
+    def open_convictions(self, house: str, turn: int) -> List[dict]:
+        """Convictions of this house within REVOKE_CONVICTION_TURNS turns not yet answered by a revocation."""
+        reach = int(config.REVOKE_CONVICTION_TURNS)
+        return [c for c in self._convictions() if c["house"] == house and not c["spent"] and turn - c["turn"] <= reach]
+
+    def crown_overdue(self, house: str, turn: int) -> List[dict]:
+        """Fines this house owes the Crown, unpaid REVOKE_DEBT_TURNS turns or more past their due turn."""
+        wait = int(config.REVOKE_DEBT_TURNS)
+        return [l for l in self.owed_by(house, CROWN) if l["balance"] > 1.0 and turn - int(l["due"] if l["due"] is not None else l["issued"]) >= wait]
+
+    def cause(self, house: str, turn: int) -> Optional[str]:
+        """Why the Governor may revoke from this house now: "conviction", "debt" or None."""
+        if self.open_convictions(house, turn):
+            return "conviction"
+        return "debt" if self.crown_overdue(house, turn) else None
+
+    def answer_cause(self, house: str, turn: int, building: bool) -> List[dict]:
+        """A revocation answers its cause: the oldest open conviction is spent; a building taken also clears every
+        fine the house owes the Crown (the Crown keeps the building's whole price: Daniel, 2026-12-22). Returns the
+        fines cleared."""
+        open_c = self.open_convictions(house, turn)
+        if open_c:
+            open_c[0]["spent"] = True
+        cleared = self.owed_by(house, CROWN) if building else []
+        for l in cleared:
+            self.close(l, turn, "comiso", "edificio revocado")
+        return cleared
 
     def impound(self, turn: int, house: str, goods: Dict[str, float], cash: float, why: str) -> None:
         held = self.impounded.setdefault(house, {})

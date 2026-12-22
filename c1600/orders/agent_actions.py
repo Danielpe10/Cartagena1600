@@ -112,8 +112,11 @@ VERBS: Dict[str, dict] = {
     "FORGIVE": {"args": "<debtor>", "standing": "that house owes you", "limit": "", "es": "perdona una deuda"},
     "GRANT":   {"who": "governor", "args": "<house> <trade|industry|farm>", "standing": "the Governor; the house lacks that licence",
                 "limit": "GOV_ACTS_PER_TURN acts a turn", "es": "concede una licencia"},
-    "REVOKE":  {"who": "governor", "args": "<house> <trade|industry|farm>", "standing": "the Governor; the house holds that licence",
-                "limit": "GOV_ACTS_PER_TURN acts a turn", "es": "retira una licencia"},
+    "REVOKE":  {"who": "governor", "args": "<house> <trade|industry|farm|building>",
+                "standing": "the Governor; the house holds that licence, or a building the Crown may take; a cause (E83): a "
+                            "conviction within REVOKE_CONVICTION_TURNS turns, or a fine unpaid REVOKE_DEBT_TURNS turns",
+                "limit": "GOV_ACTS_PER_TURN acts a turn; one revocation a conviction; a building goes to the Crown's remate",
+                "es": "retira una licencia o un edificio"},
     "SEIZE":   {"who": "governor", "args": "<house> <pesos>", "standing": "the Governor; for a creditor, the case is before him this turn",
                 "limit": "GOV_FINE_MAX for the Crown; cash first, then goods at the market price", "es": "embarga caja y géneros"},
     "FINE":    {"who": "governor", "args": "<house> <pesos>", "standing": "the Governor",
@@ -465,8 +468,11 @@ def parse_action(text: str, good_aliases: Optional[Dict[str, str]] = None) -> Op
     if verb in ("DEMAND", "FORGIVE", "PARDON", "DISMISS"):
         return {"verb": verb, "house": rest.strip(" .\"'")} if rest.strip() else None
     if verb in ("GRANT", "REVOKE"):
-        lm = re.match(r"^(.+?)\s+(trade|industry|farm)\s*$", rest, flags=re.I)
-        return {"verb": verb, "house": lm.group(1).strip(" .\"'"), "licence": lm.group(2).lower()} if lm else None
+        lm = re.match(r"^(.+?)\s+(trade|industry|farm|building|edificio)\s*$", rest, flags=re.I)
+        lic = {"edificio": "building"}.get(lm.group(2).lower(), lm.group(2).lower()) if lm else None
+        if lm is None or (verb == "GRANT" and lic == "building"):      # a building is founded (FOUND), not granted
+            return None
+        return {"verb": verb, "house": lm.group(1).strip(" .\"'"), "licence": lic}
     if verb in ("PETITION", "RESOLVE"):
         ask = parse_action(rest, good_aliases)
         return {"verb": verb, "ask": ask} if ask and ask["verb"] in ("TAX", "TARIFF", "SPEND") else None
@@ -1691,7 +1697,8 @@ def order_from_json(o: Any, good_aliases: Optional[Dict[str, str]] = None) -> Tu
         return (None, err) if err else ({"verb": verb, "house": str(o["house"]).strip()}, "")
     if verb in ("GRANT", "REVOKE"):
         lic = str(o.get("licence") or "").lower().strip()
-        err = need(str(o.get("house") or "").strip(), "house") or need(lic in ("trade", "industry", "farm"), "licence")
+        err = need(str(o.get("house") or "").strip(), "house") or \
+            need(lic in ("trade", "industry", "farm") or (verb == "REVOKE" and lic == "building"), "licence")
         return (None, err) if err else ({"verb": verb, "house": str(o["house"]).strip(), "licence": lic}, "")
     if verb in ("PETITION", "RESOLVE"):
         ask, why = order_from_json(o.get("petition"), good_aliases)
@@ -2079,7 +2086,7 @@ def decision_schema(sim: Any, name: str, moods: List[str], good_aliases: Optiona
         order["properties"]["price"] = opt("number")
         order["required"] += ["obra", "price"]
     if name == GOVERNOR and any(v in o["verbs"] for v in ("GRANT", "REVOKE")):
-        order["properties"]["licence"] = enum(["trade", "industry", "farm"])
+        order["properties"]["licence"] = enum(["trade", "industry", "farm"] + (["building"] if _revoke_buildings(sim) else []))
         order["required"].append("licence")
     mo = messages_open(sim, name)
     kinds = ["SAY"] + (["ACCEPT", "REJECT"] if mo["refs"] else []) + (["OFFER"] if name != GOVERNOR else []) + (["SPY"] if mo.get("spy") else [])
@@ -3015,6 +3022,13 @@ def _gov_politics(sim: Any, act: dict, turn: int) -> Tuple[bool, str]:
         act["_gate"] = "rate"
         return False, "ya dio {} órdenes de gracia o castigo esta vuelta".format(_p._cfg("GOV_ACTS_PER_TURN"))
     heard = book.heard(turn, getattr(getattr(sim, "petitions", None), "open", None))
+    cause = book.cause(house, turn) if v == "REVOKE" and _revoke_for_cause() else None
+    if v == "REVOKE" and _revoke_for_cause() and cause is None:
+        act["_gate"] = "standing"
+        return False, "{} no tiene causa: ni condena de contrabando en {} vueltas ni multa sin pagar de {} vueltas".format(
+            house, int(config.REVOKE_CONVICTION_TURNS), int(config.REVOKE_DEBT_TURNS))
+    if v == "REVOKE" and act["licence"] == "building":
+        return _revoke_building(sim, book, agent, house, act, turn, cause)
     if v in ("GRANT", "REVOKE"):
         lic = act["licence"]
         held = getattr(agent, "licenses", None)
@@ -3026,7 +3040,9 @@ def _gov_politics(sim: Any, act: dict, turn: int) -> Tuple[bool, str]:
             return False, "{} {} tiene {}".format(house, "ya" if v == "GRANT" else "no", _p.LICENCE_ES[lic])
         if not _DRY:
             (held.add if v == "GRANT" else held.discard)(lic)
-            book.grant(turn, house, lic, revoked=(v == "REVOKE"))
+            book.grant(turn, house, lic, revoked=(v == "REVOKE"), why=_CAUSE_ES.get(cause, ""))
+            if cause is not None:
+                book.answer_cause(house, turn, building=False)
             book.act(turn)
         return True, "{} a {} {}".format("concede" if v == "GRANT" else "retira", house, _p.LICENCE_ES[lic])
     if v == "DISMISS":
@@ -3122,6 +3138,66 @@ def _gov_politics(sim: Any, act: dict, turn: int) -> Tuple[bool, str]:
     book.act(turn)
     return True, "embarga a {} {:.0f} para la Corona (caja {:.0f}{})".format(
         house, got, cash, "".join(", {} {:.0f}".format(g, q) for g, q in goods.items()))
+
+
+_CAUSE_ES = {"conviction": "condena de contrabando", "debt": "multas sin pagar"}
+
+
+def _revoke_for_cause() -> bool:
+    """E83: REVOKE needs a cause (config.CROWN_REVOKE_ON); off, the old licences at the Governor's will, as before."""
+    return bool(getattr(config, "CROWN_REVOKE_ON", False))
+
+
+def _revoke_buildings(sim: Any) -> bool:
+    """A building may be revoked: the switch, and the remates (censos.py) to cry it at."""
+    from c1600.systems import censos
+    return _revoke_for_cause() and censos.on(sim) and getattr(sim, "censos", None) is not None
+
+
+def _crown_pick(sim: Any, agent: Any) -> Any:
+    """The building the Crown takes from a house (E83): a farm, mill or workshop of its own (not a cistern, not
+    pledged to the convent, no work open on it, not a ruin, not a player's); the smallest that covers what the
+    house owes the Crown, else its largest; with nothing owed (a conviction), the smallest. None if it has none."""
+    from c1600.systems import agua, censos, obras
+    from c1600.systems import politics as _p
+    cb = getattr(sim, "censos", None)
+    fit = [b for b in _npc_buildings(agent)
+           if obras.kind_of(b) in censos.PLEDGE_KINDS and not agua.is_cistern(b) and obras.condition_of(b) != "razed"
+           and obras.open_work(b) is None and (cb is None or cb.on_building(b) is None) and censos.appraisal(b) > 0]
+    if not fit:
+        return None
+    owed = sum(l["balance"] for l in sim.politics.owed_by(agent.name, _p.CROWN))
+    key = lambda b: (censos.appraisal(b), obras.place_of(b))
+    cover = [b for b in fit if censos.appraisal(b) >= owed]
+    return min(cover, key=key) if cover else max(fit, key=key)
+
+
+def _revoke_building(sim: Any, book: Any, agent: Any, house: str, act: dict, turn: int, cause: str) -> Tuple[bool, str]:
+    """REVOKE <house> building (E83): the building _crown_pick names leaves the house and the Crown cries it at a
+    remate; the cause is answered (a conviction spent) and the house's fines to the Crown are cleared."""
+    from c1600.systems import censos, obras
+    if not _revoke_buildings(sim):
+        act["_gate"] = "legality"
+        return False, "no hay remate de la Corona en esta partida"
+    b = _crown_pick(sim, agent)
+    if b is None:
+        act["_gate"] = "standing"
+        return False, "{} no tiene edificio que la Corona pueda tomar (hacienda, molino u obraje suyo, sin censo ni obras)".format(house)
+    place = obras.place_of(b)
+    act["place"] = place
+    if _DRY:
+        return True, "retiraría a {} {} por {}: pasaría a la Real Hacienda, que {} sacaría a remate".format(
+            house, obras.place_art(b, "el"), _CAUSE_ES[cause], "la" if obras.place_fem(b) else "lo")
+    cleared = book.answer_cause(house, turn, building=True)
+    r = sim.censos.cry_for_crown(sim, agent, b, turn, cause)
+    _drop_orders(b)
+    book.grant(turn, house, "edificio: " + place, revoked=True, why=_CAUSE_ES[cause])
+    agent._active_loans = book.view(house)
+    book.act(turn)
+    return True, "retira a {} {} por {}{}: la Real Hacienda {} saca a remate (remate-{}, postura {:.0f})".format(
+        house, obras.place_art(b, "el"), _CAUSE_ES[cause],
+        "" if not cleared else " y le da por pagados {:.0f} pesos de multas".format(sum(l["balance"] for l in cleared)),
+        "la" if obras.place_fem(b) else "lo", r["id"], r["floor"])
 
 
 def _rule_governor_active(sim: Any) -> bool:
@@ -3224,6 +3300,15 @@ def rule_governor(sim: Any, turn: int) -> int:
             else:
                 ok, _m = apply(sim, GOVERNOR, "SEIZE {} {:.2f}".format(it["against"], it["amount"]), turn)
             n += 1 if ok else 0
+    if _revoke_buildings(sim):                    # a fine unpaid REVOKE_DEBT_TURNS turns: a building to the Crown (E83)
+        for a in sorted(getattr(sim, "agents", []) or [], key=lambda x: x.name):
+            if a.name == GOVERNOR or getattr(a, "bankrupt", False) or not book.crown_overdue(a.name, turn) \
+                    or _crown_pick(sim, a) is None:
+                continue
+            ok, _m = apply(sim, GOVERNOR, "REVOKE {} building".format(a.name), turn)
+            if ok:
+                n += 1
+                break                                 # one a turn
     granted = {(g["house"], g["what"]) for g in book.grants}
     for a in sorted(getattr(sim, "agents", []) or [], key=lambda x: (-book.favour(x.name, turn), x.name)):
         f = book.favour(a.name, turn)
@@ -3306,7 +3391,10 @@ def _gov_open(sim: Any, out: dict, add) -> None:
     names |= {a.name for a in sorted(live, key=lambda a: -float(a.gold))[:6]}
     out["houses"] = sorted(n for n in names if n != GOVERNOR)
     add("GRANT", '{"verb":"GRANT","house":"<house>","licence":"trade"}', "gives a licence (trade, industry, farm): a new business for that house")
-    add("REVOKE", '{"verb":"REVOKE","house":"<house>","licence":"trade"}', "takes one away")
+    add("REVOKE", '{"verb":"REVOKE","house":"<house>","licence":"trade"}',
+        "takes one away{}".format(", or a building to the Crown's remate (licence building); only with cause: a "
+                                  "conviction or a fine unpaid {} turns".format(int(config.REVOKE_DEBT_TURNS))
+                                  if _revoke_buildings(sim) else ""))
     add("FINE", '{"verb":"FINE","house":"<house>","amount":100}', "to the treasury; at most {:g}; what it cannot pay it owes the Crown".format(_p._cfg("GOV_FINE_MAX")))
     add("SEIZE", '{"verb":"SEIZE","house":"<house>","amount":100}', "with no case before you: cash to the treasury, goods held for the Crown")
     if book.impounded or any(l["lender"] == _p.CROWN for l in book.open_loans()):
@@ -3925,6 +4013,7 @@ def _convict(sim: Any, agent: Any, records: List[dict], turn: int, by: str = "")
         book.impound(turn, agent.name, goods, 0.0, "contrabando")
     _crown_fine(sim, agent, round(sum(r["cost"] for r in records) * _p._cfg("SMUGGLE_FINE_MULT"), 2), turn)
     book._ev(turn, "convicted", house=agent.name, by=by, landings=len(records))
+    book.convicted(turn, agent.name)                  # a cause for one revocation (E83)
 
 
 def _smuggle(sim: Any, agent: Any, name: str, act: dict, turn: int, label) -> Tuple[bool, str]:
@@ -4405,7 +4494,8 @@ def _fiel_open(sim: Any, name: str, agent: Any, blds: List[Any], out: dict, add)
 
 
 def _remate_open(sim: Any, name: str, agent: Any, out: dict, add) -> None:
-    """BID for the convent's remates this house can pay for, CENSO_OFFER_MAX at most."""
+    """BID for the remates (the convent's, and the Crown's of a revoked building: E83) this house can pay for,
+    CENSO_OFFER_MAX at most."""
     from c1600.systems import censos, obras
     cb = getattr(sim, "censos", None)
     if cb is None or not censos.on(sim) or not hasattr(agent, "add_building") \
@@ -4422,7 +4512,7 @@ def _remate_open(sim: Any, name: str, agent: Any, out: dict, add) -> None:
             continue
         add("BID", '{{"verb":"BID","obra":"remate-{}","price":{:.0f}}}'.format(r["id"], least),
             "{}'s remate of the {} that was {}'s ({}, {}): floor {:.0f}{}{}; highest bid wins, turn {}".format(
-                censos.lender(""), r["place"], r["from"], obras.MATERIAL_ES.get(r["material"], r["material"]),
+                censos.seller(r, ""), r["place"], r["from"], obras.MATERIAL_ES.get(r["material"], r["material"]),
                 r["condition"], r["floor"], "" if top is None else ", best bid {:.0f}".format(top[1]["price"]),
                 "" if mine is None else ", yours {:.0f}".format(mine["price"]), r["closes"]))
         out["obras"].append("remate-{}".format(r["id"]))

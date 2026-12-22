@@ -31,8 +31,8 @@
    "log.cabildo.leaves": 4132,
    "log.cabildo.chars": 70267,
    "log.censos.abs": 120000.0,
-   "log.censos.leaves": 560,
-   "log.censos.chars": 5120,
+   "log.censos.leaves": 640,
+   "log.censos.chars": 5960,
    "log.chronicle.abs": 0.0,
    "log.chronicle.leaves": 200,
    "log.chronicle.chars": 15638,
@@ -150,8 +150,8 @@
    "log.cabildo.leaves": 4134,
    "log.cabildo.chars": 70624,
    "log.censos.abs": 120000.0,
-   "log.censos.leaves": 560,
-   "log.censos.chars": 5120,
+   "log.censos.leaves": 640,
+   "log.censos.chars": 5960,
    "log.chronicle.abs": 0.0,
    "log.chronicle.leaves": 179,
    "log.chronicle.chars": 13768,
@@ -271,8 +271,8 @@
    "log.cabildo.leaves": 2936,
    "log.cabildo.chars": 50230,
    "log.censos.abs": 90000.0,
-   "log.censos.leaves": 420,
-   "log.censos.chars": 3840,
+   "log.censos.leaves": 480,
+   "log.censos.chars": 4470,
    "log.chronicle.abs": 0.0,
    "log.chronicle.leaves": 135,
    "log.chronicle.chars": 10721,
@@ -431,6 +431,7 @@
   "E80 S3 merged with main's #169 (A31 candidacy): the scripted run's council and relations move as on main; the rule run as S3",
   "Holy Week halts work, not eating (E81): food is bought in full in Holy Week; Sevilla's grain order 25 -> 18 (E80, the river not built)",
   "Holy Week's event text says food still sells (E81, QA F3): the log's event characters only",
-  "E82: rule houses found new works (RULE_FOUND_ON on, as built); FOUND refuses trades not yet made in the era"
+  "E82: rule houses found new works (RULE_FOUND_ON on, as built); FOUND refuses trades not yet made in the era",
+  "E83 revocation: each turn's convent figures carry the Crown's two counts (crown_taken, crown_sold); no figure moved"
  ]
 }
