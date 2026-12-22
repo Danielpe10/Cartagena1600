@@ -85,16 +85,16 @@ def offer(sim: Any) -> List[Any]:
     posted = []
     for g in GOODS:
         q = float(store.get(g, 0.0))
-        if q < 0.01:
+        if q < config.SEA_WHEAT_MIN_LOT:
             continue
         price, tariff = import_price(sim, g)
         mine = min(q, max(0.0, float(asked.get(g, 0.0))))
         for qty, only in ((mine, True), (q - mine, False)):
-            if qty < 0.01:
+            if qty < config.SEA_WHEAT_MIN_LOT:
                 continue
             market.post_import_sell_order(-1, g, qty, price, tariff)
             order = market.sell_orders[-1]
-            order.households_only = only
+            order.households_only, order.to_works = only, not only
             posted.append(order)
     sim._sea_wheat_orders = posted
     return posted

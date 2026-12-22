@@ -32,12 +32,14 @@ GOOD = "maize"
 
 
 def found(sim: Any) -> List[dict]:
-    """The towns of config.ENCOMIENDAS, for a world in which maize is a good; a holder missing from the
-    roster leaves its town to the Crown."""
+    """The towns of config.ENCOMIENDAS, for a world in which maize is a good and at least one of their holders
+    is in the roster; a holder missing from it leaves its town to the Crown."""
     allowed = getattr(sim, "goods_allowed", None)
     if not getattr(config, "ENCOMIENDA_ON", False) or (allowed is not None and GOOD not in allowed):
         return []
     names = {a.name for a in sim.agents}
+    if not any(row["holder"] in names for row in config.ENCOMIENDAS):
+        return []                                    # a world without the city's landed houses (the frontier aldea): no towns
     out = []
     for row in config.ENCOMIENDAS:
         holder = row["holder"] if row["holder"] in names else config.ENCOMIENDA_CROWN
@@ -99,10 +101,10 @@ def _ask(market: Any, good: str, offered: float, sold: float) -> float:
     base x PRICE_FLOOR_MULT nor over the chain's ceiling (Farm.decide_pricing, simplified)."""
     base = BASE_PRICES.get(good, 1.0)
     mkt = market.get_price(good)
-    if offered > 0 and sold < 0.5 * offered:
+    if offered > 0 and sold < float(config.ENCOMIENDA_UNSOLD_SHARE) * offered:
         ask = mkt * (1.0 - float(config.ENCOMIENDA_ASK_CUT))
     else:
-        ask = base + 0.5 * max(0.0, mkt - base)
+        ask = base + float(config.ENCOMIENDA_ASK_TOWARD_MARKET) * max(0.0, mkt - base)
     return max(base * float(config.PRICE_FLOOR_MULT), min(ask, base * float(config.PRICE_CEIL_MAIZE)))
 
 
@@ -116,7 +118,7 @@ def sell_surplus(sim: Any) -> float:
     last, offered = sale.get("order"), float(sale.get("offered", 0.0))
     sold = offered - max(0.0, float(last.quantity)) if last is not None else offered
     sim._towns_sale = {}
-    if q < 0.5:
+    if q < config.ENCOMIENDA_MIN_LOT:
         return 0.0
     order = OrderEntry(agent_id=None, resource=GOOD, quantity=q, ask_price=_ask(sim.market, GOOD, offered, sold),
                        is_import=False, paid_to="campo")
@@ -151,7 +153,7 @@ def sell_tribute(agent: Any, market: Any) -> None:
     for g in list(book):
         left = book[g] - min(float(sold.get(g, 0.0)), float(posted.get(g, 0.0)))
         q = min(left, agent.inventory.get(g, 0.0))
-        if q < 0.5:
+        if q < config.ENCOMIENDA_MIN_LOT:
             book[g] = max(0.0, q)
             continue
         book[g] = q

@@ -16,7 +16,7 @@ from c1600.systems.market import OrderEntry
 
 @pytest.fixture(scope="module")
 def run():
-    """Twenty turns of the default city, every turn's log kept."""
+    """Twenty turns of the cartagena_1600 scenario (its 1600 start), every turn's log kept."""
     e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
     logs = [e.run_turn() for _ in range(20)]
     return e, logs
@@ -33,8 +33,11 @@ def test_the_towns_are_held_by_the_houses_named_and_a_missing_holder_leaves_his_
     towns = encomienda.found(e)
     assert [t["town"] for t in towns] == [r["town"] for r in config.ENCOMIENDAS]
     assert {t["holder"] for t in towns} == {r["holder"] for r in config.ENCOMIENDAS}
-    monkeypatch.setattr(config, "ENCOMIENDAS", ({"town": "X", "holder": "Casa Que No Existe", "people": 10},))
+    monkeypatch.setattr(config, "ENCOMIENDAS", ({"town": "X", "holder": "Casa Que No Existe", "people": 10},
+                                                 {"town": "Y", "holder": "Rancho del Norte", "people": 10}))
     assert encomienda.found(e)[0]["holder"] == config.ENCOMIENDA_CROWN
+    monkeypatch.setattr(config, "ENCOMIENDAS", ({"town": "X", "holder": "Casa Que No Existe", "people": 10},))
+    assert encomienda.found(e) == []                                   # none of the city's landed houses: no towns
     monkeypatch.setattr(config, "ENCOMIENDA_ON", False)
     assert encomienda.found(e) == []
 
@@ -170,7 +173,7 @@ def test_the_works_wholesale_matching_never_takes_the_households_part():
     m.buy_orders = []
     m.post_buy_order(mill.id, mill.name, "grain", 30.0, 2.5)
     assert m._fill_raw_agent_trades(e.agents, {a.id: a for a in e.agents}, e.town, 1) == []
-    m.sell_orders = [OrderEntry(-1, "grain", 40.0, 1.5, is_import=True, tariff_rate=0.10)]
+    m.sell_orders = [OrderEntry(-1, "grain", 40.0, 1.5, is_import=True, tariff_rate=0.10, to_works=True)]
     m.buy_orders = []
     m.post_buy_order(mill.id, mill.name, "grain", 30.0, 2.5)
     ledger.use(ledger.Ledger()); ledger.CURRENT.begin_turn()
@@ -210,3 +213,91 @@ def test_in_a_run_the_mill_works_wheat_from_the_ships(run):
     assert any(r.resource == "grain" and r.seller == "IMPORT" and r.buyer == "Molino del Río" for r in e.market.trade_log)
     assert any(ev.get("name") == "TRIGO" for L in logs for ev in L["events"])          # a fleet came in
     assert e.town.endowment.get("grain", 0.0) == 0.0
+
+
+# ── QA round 1 (2026-12-21, finding 6): what no test caught ─────────────────────
+
+def test_the_governor_s_stimulus_buys_maize_into_the_reserve_as_the_crown_s():
+    e = _engine()
+    g, t = e.governor, e.town
+    g.treasury = 10_000.0
+    t.endowment["maize"] = 0.0
+    ledger.use(ledger.Ledger()); ledger.CURRENT.begin_turn()
+    cost = g._stimulus_food(t, e.market, [])
+    q = config.GOV_STIMULUS_MAIZE_MAX                                     # the budget buys more than the cap
+    assert t.endowment["maize"] == pytest.approx(q) and t.crown_held("maize") == pytest.approx(q)
+    assert cost == pytest.approx(q * e.market.last_price["maize"]) and g.treasury == pytest.approx(10_000.0 - cost)
+    assert ledger.CURRENT.net_outside == pytest.approx(-cost)            # paid to the countryside
+    assert t.endowment.get("grain", 0.0) == 0.0 and t.endowment.get("bread", 0.0) == 0.0
+
+
+def test_the_tribute_book_comes_down_by_what_was_sold_and_no_more_than_was_offered():
+    house = SimpleNamespace(id=7, inventory={"maize": 100.0}, tribute_stock={"maize": 100.0}, sold_last_turn={})
+    posted = []
+    m = SimpleNamespace(get_price=lambda g: 1.0, post_sell_order=lambda *a: posted.append(a))
+    encomienda.sell_tribute(house, m)
+    assert posted[-1][2] == pytest.approx(100.0)
+    house.sold_last_turn = {"maize": 60.0}
+    house.inventory["maize"] = 40.0 + 30.0                                # 60 sold, 30 more paid in
+    house.tribute_stock["maize"] += 30.0
+    encomienda.sell_tribute(house, m)
+    assert house.tribute_stock["maize"] == pytest.approx(70.0) and posted[-1][2] == pytest.approx(70.0)
+    house.sold_last_turn = {"maize": 500.0}                               # it sold its own maize too: the book loses only what was offered
+    encomienda.sell_tribute(house, m)
+    assert house.tribute_stock["maize"] == pytest.approx(0.0)
+
+
+def _farm_of(e, good):
+    return next(b for a in e.agents for b in getattr(a, "buildings", [])
+                if getattr(getattr(b, "chain", None), "raw", "") == good and hasattr(b, "land"))
+
+
+def test_a_milpa_grows_past_other_farms_sooner_and_at_base_price():
+    e = _engine()
+    milpa, cotton = _farm_of(e, "maize"), _farm_of(e, "raw_cotton")
+    for f in (milpa, cotton):
+        f.land, f._grow_lock = config.LAND_MAX_FIELDS, 0
+        f.owner.gold = 10_000.0
+        f.inventory[f.chain.raw] = 0.0
+        e.market.last_price[f.chain.raw] = BASE_PRICES[f.chain.raw] * 1.05   # over base, under 1.15 of it
+    milpa.decide_planting(e.market); cotton.decide_planting(e.market)
+    assert milpa.land == config.LAND_MAX_FIELDS + 1 and cotton.land == config.LAND_MAX_FIELDS
+    assert milpa._grow_lock == config.FARMER_COMMIT_TURNS_BY_GOOD["maize"] < cotton._grow_lock == config.FARMER_COMMIT_TURNS
+    milpa.land, milpa._grow_lock = config.LAND_MAX_FIELDS_BY_GOOD["maize"], 0
+    milpa.decide_planting(e.market)
+    assert milpa.land == config.LAND_MAX_FIELDS_BY_GOOD["maize"]         # its own ceiling holds
+
+
+def test_a_miller_on_the_council_does_not_ask_a_cap_on_wheat_at_what_it_lands_at(tmp_path):
+    from c1600.orders import agent_actions as aa
+    from c1600.systems import cabildo
+    aa.DECISIONS_FILE = str(tmp_path / "decisions.jsonl")
+    aa.PERSISTENT_HOUSES = set()
+    try:
+        e = _engine()
+        for _ in range(3):
+            e.run_turn()
+        e.cabildo.motions.clear()
+        e.cabildo.seats = {"Molino del Río": cabildo.OFFICES[0]}
+        e.log[-1]["market"].update(BASE_PRICES)
+        landed = trigo.import_price(e, "grain")[0]
+        assert landed > BASE_PRICES["grain"] * cabildo._cfg("CABILDO_RULE_TASA_TRIGGER")   # dear against its home price
+        e.log[-1]["market"]["grain"] = landed
+        aa.cabildo_step(e, e.turn)
+        assert not [m for m in e.cabildo.motions.values() if m["kind"] == "TASA"]
+        e.log[-1]["market"]["grain"] = landed * cabildo._cfg("CABILDO_RULE_TASA_TRIGGER") * 1.05   # dear against what it lands at
+        aa.cabildo_step(e, e.turn)
+        (m,) = [m for m in e.cabildo.motions.values() if m["kind"] == "TASA"]
+        assert m["args"]["good"] == "grain" and m["by"] == "Molino del Río"
+    finally:
+        aa.PERSISTENT_HOUSES = set()
+
+
+def test_only_the_fleet_s_wheat_past_the_households_part_sells_to_a_works_in_the_wholesale_stage():
+    e = _engine()
+    mill = next(a for a in e.agents if a.name == "Molino del Río")
+    m = e.market
+    m.sell_orders = [OrderEntry(-1, "grain", 40.0, 1.5, is_import=True)]           # a foreign cargo not of the fleet's order
+    m.buy_orders = []
+    m.post_buy_order(mill.id, mill.name, "grain", 30.0, 2.5)
+    assert m._fill_raw_agent_trades(e.agents, {a.id: a for a in e.agents}, e.town, 1) == []

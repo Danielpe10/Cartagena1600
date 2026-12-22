@@ -821,25 +821,7 @@ class Governor:
 
         # ── Stimulus food redistribution (Phase A) ───────────────────────
         if self.ratchet_mode == "stimulus" and hasattr(town, 'endowment') and market is not None:
-            food_budget = self.treasury * config.GOV_STIMULUS_FOOD_BUDGET
-            # E80 (Daniel, 2026-12-21, "All become maize"): the poor's staple is maize, so the stimulus
-            # gives maize; before, grain (at most 25) and bread (at most 12).
-            maize_price = market.last_price.get('maize', 1.0)
-            maize_add = min(food_budget / max(0.01, maize_price), config.GOV_STIMULUS_MAIZE_MAX)
-            town.endowment['maize'] = town.endowment.get('maize', 0.0) + maize_add
-            if hasattr(town, "add_crown_stock"):          # bought with treasury money: sold for the treasury
-                town.add_crown_stock('maize', maize_add)
-            # Charge what the food cost. The quantity above is capped, so the
-            # full budget would buy at most so much food.
-            food_budget = min(food_budget, maize_add * maize_price)
-            food_budget = min(food_budget, self.treasury)
-            self.treasury -= food_budget
-            ledger.outside(ledger.CAMPO, -food_budget, "stimulus food")
-            actions.append(
-                f"Subsidio alimentario (estímulo): "
-                f"+{maize_add:.1f} maíz. "
-                f"Gasto: -{food_budget:.1f} PoE."
-            )
+            self._stimulus_food(town, market, actions)
 
         # ── Housing: pay maintenance for standing structures ──────────
         if self.built_structures:
@@ -1027,6 +1009,29 @@ class Governor:
     # ------------------------------------------------------------------
     # Effective piracy risk helper (for world.py / merchant queries)
     # ------------------------------------------------------------------
+
+    def _stimulus_food(self, town, market, actions: List[str]) -> float:
+        """In stimulus mode the treasury buys food from the countryside into the town's reserve, as the Crown's
+        stock. E80 (Daniel, 2026-12-21, "All become maize"): the poor's staple is maize, so it buys maize, at
+        most GOV_STIMULUS_MAIZE_MAX; before, grain (at most 25) and bread (at most 12). Returns what it cost."""
+        food_budget = self.treasury * config.GOV_STIMULUS_FOOD_BUDGET
+        maize_price = market.last_price.get('maize', 1.0)
+        maize_add = min(food_budget / max(0.01, maize_price), config.GOV_STIMULUS_MAIZE_MAX)
+        town.endowment['maize'] = town.endowment.get('maize', 0.0) + maize_add
+        if hasattr(town, "add_crown_stock"):          # bought with treasury money: sold for the treasury
+            town.add_crown_stock('maize', maize_add)
+        # Charge what the food cost. The quantity above is capped, so the
+        # full budget would buy at most so much food.
+        food_budget = min(food_budget, maize_add * maize_price)
+        food_budget = min(food_budget, self.treasury)
+        self.treasury -= food_budget
+        ledger.outside(ledger.CAMPO, -food_budget, "stimulus food")
+        actions.append(
+            f"Subsidio alimentario (estímulo): "
+            f"+{maize_add:.1f} maíz. "
+            f"Gasto: -{food_budget:.1f} PoE."
+        )
+        return food_budget
 
     def _housing_wear(self, town, actions: List[str]) -> None:
         """The dwellings' repairs (E72): HOUSING_WEAR_RATE of the stock's build materials a turn, from

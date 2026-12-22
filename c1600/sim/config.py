@@ -258,6 +258,9 @@ ENCOMIENDA_DOCTRINA:    float = 2.0     # the doctrinero's stipend a turn for ea
 ENCOMIENDA_FEVER_LOSS:  float = 0.03    # share of a town's people lost each turn a fever is abroad
 ENCOMIENDA_RECOVER:     float = 0.05    # share of what it lost that a town regains each turn: about 0.9 of its people at the fevers of a usual run
 ENCOMIENDA_ASK_CUT:     float = 0.10    # a holder left with most of its tribute unsold asks this much under the market next turn
+ENCOMIENDA_UNSOLD_SHARE: float = 0.5   # "most of it unsold": it sold less than this share of what it offered
+ENCOMIENDA_ASK_TOWARD_MARKET: float = 0.5   # having sold, it asks base plus this share of the market's premium over base
+ENCOMIENDA_MIN_LOT:     float = 0.5     # less maize than this is not taken to market
 # Maize farms may hold more fields than other farms: the milpas fill what the towns cannot (E80).
 LAND_MAX_FIELDS_BY_GOOD: dict = {"maize": 88}
 
@@ -266,8 +269,9 @@ LAND_MAX_FIELDS_BY_GOOD: dict = {"maize": 88}
 # the usual town (DEMAND_SCALE_POP), for SEA_WHEAT_TURNS turns, times the middle's and the high's people
 # against their usual number. Sold to the households first. The amounts are the builder's first guess.
 SEA_WHEAT_ON:        bool  = True
-SEA_WHEAT_PER_TURN:  dict  = {"grain": 25, "flour": 20}
+SEA_WHEAT_PER_TURN:  dict  = {"grain": 25, "flour": 5}   # sized to what sold: flour landed in 2026-12-21 runs mostly spoiled (QA), the mill makes it cheaper from grain
 SEA_WHEAT_TURNS:     int   = 6       # about the gap between fleets: one a year (4 turns) in two of three years
+SEA_WHEAT_MIN_LOT:   float = 0.01    # less than this in store is not offered
 FARMER_COMMIT_TURNS_BY_GOOD: dict = {"maize": 2}   # a milpa is cut and burned in a season, not cleared over years
 LAND_INVEST_THRESHOLD_BY_GOOD: dict = {"maize": 1.0}   # the tribute holds maize near base: a milpa grows while it sells at base
 TOWN_FLOUR_REGEN:           int   = 0     # no flour from the countryside: it comes by sea (E80, S2; trigo.py). 1 before

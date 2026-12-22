@@ -322,7 +322,9 @@ def test_rule_houses_answer_offers_and_offers_lapse():
         assert aa.apply_order(e, a, {"verb": "OFFER", "to": b, "terms": {"verb": "GREMIO", "good": "clothing", "floor": 30}}, e.turn)["applied"]
         for _ in range(config.MSG_OFFER_TTL + 1):
             log = e.run_turn()
-        assert not e.messages.open                                      # a cast house that never answers: it lapses
+        # a cast house that never answers: it lapses (the offer made here; a rule house may write it a letter of its own
+        # meanwhile, which the seed's draws decide)
+        assert not [m for m in e.messages.open.values() if m["from"] == a and m["to"] == b]
     finally:
         aa.PERSISTENT_HOUSES = set()
 
@@ -406,10 +408,6 @@ def test_every_house_is_a_family_that_ages_dies_and_is_succeeded():
 def test_marriage_by_letter_moves_the_dowry_and_makes_kin_and_can_pass_a_house_to_the_son_in_law():
     e, aa, a, b = _clothing_sim()
     P = e.people
-    for h in (a, b):                     # a clean kin book: which rule houses marry by themselves moves with the seed's draws
-        for k in list(P.kin.get(h, [])):
-            P.kin[k] = [x for x in P.kin.get(k, []) if x != h]
-        P.kin[h] = []
     A, B = P.households[a], P.households[b]
     for h, sex, nm in ((A, "m", "Diego"), (B, "f", "Leonor")):            # a son of age in one house, a daughter in the other
         h["members"] = [p for p in h["members"] if p["role"] != "child"]

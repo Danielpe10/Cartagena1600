@@ -411,8 +411,6 @@ def test_the_council_moves_a_cap_on_dear_bread_and_renews_it_while_it_binds(worl
 
     e.log[-1]["market"]["bread"] = base * (at + brake) / 2          # dear, not past the brake: nobody moves
     e.log[-1]["market"]["cloth"] = BASE_PRICES["cloth"] * 2.0       # cloth is the trades' business, not the abasto's
-    e.log[-1]["market"]["flour"] = BASE_PRICES["flour"]             # the baker's own input at its usual price: flour comes by sea
-                                                                    # at 1.54 times base since E80, and his own motion would come first
     aa.cabildo_step(e, e.turn)
     assert not bread() and not any(m["args"].get("good") == "cloth" and m["by"] in others for m in e.cabildo.motions.values())
 

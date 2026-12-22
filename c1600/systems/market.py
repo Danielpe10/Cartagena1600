@@ -48,6 +48,9 @@ class OrderEntry:
     paid_to:    Optional[str] = None
     # For the households alone: the works' wholesale matching (Stage 1.5) does not see it (trigo.py, E80).
     households_only: bool = False
+    # A foreign cargo the works may buy in Stage 1.5: the fleet's wheat, past the households' part (trigo.py, E80).
+    # Any other foreign cargo (the galera's, the Governor's, a failed importer's) is for the households alone.
+    to_works: bool = False
 
 
 @dataclass
@@ -850,14 +853,13 @@ class Market:
                 seller = participant_registry.get(offer.agent_id)
                 # A foreign shipper's cargo (the fleet's wheat, trigo.py) sells to the works too: paid as
                 # in Stage 2, the customs to the Crown and the rest out of the city (E80).
-                foreign = seller is None and offer.is_import and offer.agent_id == -1
+                foreign = seller is None and offer.is_import and offer.agent_id == -1 and offer.to_works
                 if seller is None and not foreign:
                     continue
 
                 remaining_offer = offer.quantity
                 price    = self._clamp_price(resource, offer.ask_price)
-                tax_rate = _alcabala_rate(seller, resource) if seller is not None else \
-                    config.PRODUCT_ALCABALA.get(resource, config.ALCABALA_ORDINARIA)
+                tax_rate = _alcabala_rate(seller, resource)   # no house (the fleet's shippers): the player's rate, else the good's at today's rate
                 tie_price, tie_offer, tie_total = None, 0.0, 0.0
 
                 for bid in list(active_bids):
