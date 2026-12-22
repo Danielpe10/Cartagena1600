@@ -84,6 +84,7 @@
   let edits = {};                  // card id -> {num, house}: what the person typed on a card
   let letterMsg = '';
 
+  const plain = t => String(t || '').replace(/(\d)\.(\d)/g, '$1,$2').replace(/ PoE\b/g, ' pesos');   // the engine's figures, as the desk writes them
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(r => r.json());
   const lettersOut = () => Object.entries(answers).map(([id, a]) => a + ' ' + id).concat(written);
@@ -149,7 +150,8 @@
     let h = '<div id="deskHead"><h2>' + esc(st.house) + '</h2><span class="sub">vuelta ' + st.turn + ' de ' + st.end_turn + ' · caja ' + fmt(st.gold) + ' pesos · partida guardada</span><span class="x" id="deskClose">ver la ciudad ✕</span></div>';
 
     h += ledgerStrip();
-    if (st.last) h += '<p class="dk-line dk-dim">La vuelta pasada: ' + esc(st.last.action) + ' → ' + esc(st.last.result) + '</p>';
+    if (st.last) h += '<p class="dk-line dk-dim">La vuelta pasada: ' + (st.last.words ? (st.last.words.length ? esc(st.last.words.join('; ')) : 'sin órdenes') + ' → ' + esc(plain(st.last.result))
+      : esc(st.last.action) + ' → ' + esc(st.last.result)) + '</p>';   // a save from before the cards' words keeps the engine's
     for (const s of st.said || []) h += '<p class="dk-line dk-dim">En la plaza, ' + esc(s.name) + ': «' + esc(s.voice) + '»</p>';
 
     h += '<h3>CARTAS QUE ESPERAN RESPUESTA</h3>';
@@ -272,7 +274,6 @@
     const c = st.cards[i], num = box.querySelector('[data-num="' + i + '"]'), sel = box.querySelector('[data-house="' + i + '"]');
     return [c.title].concat(num && c.field ? [num.value + ' ' + c.field.after] : [], sel && c.choose ? [(c.choose.label ? c.choose.label + ' ' : '') + sel.options[sel.selectedIndex].text] : []).join(' · ');
   }
-  const plain = t => String(t || '').replace(/(\d)\.(\d)/g, '$1,$2').replace(/ PoE\b/g, ' pesos');
 
   async function seal() {
     if (st.decided) { await runTurn(); return; }     // sealed already (a reload, a failed step): run the turn

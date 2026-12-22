@@ -1342,10 +1342,10 @@
       },
       "REVOKE": {
         "who": "governor",
-        "args": "<house> <trade|industry|farm>",
-        "standing": "the Governor; the house holds that licence",
-        "limit": "GOV_ACTS_PER_TURN acts a turn",
-        "es": "retira una licencia"
+        "args": "<house> <trade|industry|farm|building>",
+        "standing": "the Governor; the house holds that licence, or a building the Crown may take; a cause (E83): a conviction within REVOKE_CONVICTION_TURNS turns, or a fine unpaid REVOKE_DEBT_TURNS turns",
+        "limit": "GOV_ACTS_PER_TURN acts a turn; one revocation a conviction; a building goes to the Crown's remate",
+        "es": "retira una licencia o un edificio"
       },
       "SEIZE": {
         "who": "governor",

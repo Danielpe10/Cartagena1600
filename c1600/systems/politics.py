@@ -19,6 +19,13 @@ CROWN = "La Real Hacienda"          # creditor of fines; receiver of seizures ma
 GOVERNOR = "El Gobernador"
 LICENCES = ("trade", "industry", "farm")
 LICENCE_ES = {"trade": "licencia de comercio", "industry": "licencia de obraje", "farm": "licencia de labranza"}
+BUILDING = "edificio: "             # a grant's `what` for a building revoked to the Crown (E83): "edificio: algodonal"
+
+
+def _what(what: str) -> str:
+    """A grant's subject for a briefing: a licence's name, or a revoked building's."""
+    return "building, the {} (to the Crown)".format(what[len(BUILDING):]) if str(what).startswith(BUILDING) \
+        else LICENCE_ES.get(what, what)
 
 DEFAULTS = {
     "LOAN_MIN": 10.0,                   # smallest loan that may be offered
@@ -65,6 +72,7 @@ class PoliticsBook:
         self.impounded: Dict[str, Dict[str, float]] = {}   # goods the Crown holds, by house taken from
         self.acts: Dict[int, int] = {}              # Governor's acts by turn (rate gate)
         self.contraband: List[dict] = []            # landings off the books; known only to the smuggler until found
+        self.convictions: List[dict] = []           # {"turn", "house", "spent"}: a cause for one revocation (E83)
         self.events: List[dict] = []                # since the last snapshot
 
     # ---- ids and events
@@ -135,7 +143,7 @@ class PoliticsBook:
                      amount=round(amount, 2), how=how, balance=loan["balance"], loan_kind=loan["kind"])
 
     def close(self, loan: dict, turn: int, status: str, why: str = "") -> None:
-        """status: written_off (bankruptcy), forgiven (creditor), pardoned (Crown)."""
+        """status: written_off (bankruptcy), forgiven (creditor), pardoned (Crown), comiso (a building revoked for it, E83)."""
         if loan["status"] != "open":
             return
         loan["status"] = status
@@ -219,6 +227,68 @@ class PoliticsBook:
         self.grants = self.grants[-100:]
         self._ev(turn, "revoked" if revoked else "granted", house=house, what=what, why=why)
 
+    # ---- revocation for cause (E38, E83; config.CROWN_REVOKE_ON)
+    def _convictions(self) -> List[dict]:
+        return self.__dict__.setdefault("convictions", [])          # a book saved before E83 has none
+
+    def convicted(self, turn: int, house: str) -> None:
+        self._convictions().append({"turn": int(turn), "house": house, "spent": False})
+
+    def open_convictions(self, house: str, turn: int) -> List[dict]:
+        """Convictions of this house within REVOKE_CONVICTION_TURNS turns not yet answered by a revocation."""
+        reach = int(config.REVOKE_CONVICTION_TURNS)
+        return [c for c in self._convictions() if c["house"] == house and not c["spent"] and turn - c["turn"] <= reach]
+
+    def crown_overdue(self, house: str, turn: int) -> List[dict]:
+        """Fines this house owes the Crown, unpaid REVOKE_DEBT_TURNS turns or more past their due turn."""
+        wait = int(config.REVOKE_DEBT_TURNS)
+        return [l for l in self.owed_by(house, CROWN) if l["balance"] > 1.0 and turn - int(l["due"] if l["due"] is not None else l["issued"]) >= wait]
+
+    def _debt_answered(self) -> Dict[str, int]:
+        return self.__dict__.setdefault("debt_answered", {})       # house -> turn of its last revocation for debt
+
+    def _crown_took(self) -> Dict[str, int]:
+        return self.__dict__.setdefault("crown_took", {})          # house -> buildings the Crown has taken from it
+
+    def crown_emptied(self, house: str) -> bool:
+        """The Crown has taken a building from this house: with none left it may still found and bid (Daniel, 2026-12-22)."""
+        return self._crown_took().get(house, 0) > 0
+
+    def cause(self, house: str, turn: int) -> Optional[str]:
+        """Why the Governor may revoke from this house now: "conviction", "debt" or None. A debt allows one revocation
+        every REVOKE_DEBT_TURNS turns while it stays unpaid (Daniel, 2026-12-22)."""
+        if self.open_convictions(house, turn):
+            return "conviction"
+        last = self._debt_answered().get(house)
+        if last is not None and turn - last < int(config.REVOKE_DEBT_TURNS):
+            return None
+        return "debt" if self.crown_overdue(house, turn) else None
+
+    def answer_cause(self, house: str, turn: int, building: bool, value: float = 0.0) -> float:
+        """A revocation answers its cause: the oldest open conviction is spent, or else the debt's clock starts again.
+        A building taken also clears the house's fines to the Crown, the oldest first, up to the building's
+        appraisal `value`; the rest stays owed (Daniel, 2026-12-22). Returns the pesos of fines cleared."""
+        open_c = self.open_convictions(house, turn)
+        if open_c:
+            open_c[0]["spent"] = True
+        elif self.crown_overdue(house, turn):
+            self._debt_answered()[house] = int(turn)
+        if not building:
+            return 0.0
+        took = self._crown_took()
+        took[house] = took.get(house, 0) + 1
+        left, cleared = round(float(value), 2), 0.0
+        for l in self.owed_by(house, CROWN):
+            if left <= 0.005:
+                break
+            part = round(min(left, l["balance"]), 2)
+            if part >= l["balance"] - 0.005:
+                self.close(l, turn, "comiso", "edificio revocado")
+            else:
+                self.pay(l, part, turn, how="comiso")
+            left, cleared = round(left - part, 2), round(cleared + part, 2)
+        return cleared
+
     def impound(self, turn: int, house: str, goods: Dict[str, float], cash: float, why: str) -> None:
         held = self.impounded.setdefault(house, {})
         for g, q in goods.items():
@@ -300,7 +370,7 @@ def lines_for(pol: dict, name: str, turn: int) -> List[str]:
         L.append("  Gifts you received (12 turns): " + "; ".join("{} {:.0f} (turn {})".format(g["from"], g["amount"], g["turn"]) for g in got[-4:]) + ".")
     grants, grants_more = capped(list(reversed([g for g in pol.get("grants") or [] if g["house"] == name])), config.BRIEFING_MAX_RECORDS)
     for g in grants:
-        L.append("  Turn {}: the Governor {} your {}.".format(g["turn"], "REVOKED" if g["revoked"] else "granted", LICENCE_ES.get(g["what"], g["what"])))
+        L.append("  Turn {}: the Governor {} your {}.".format(g["turn"], "REVOKED" if g["revoked"] else "granted", _what(g["what"])))
     L += more_line(grants_more, "earlier grants and revocations")
     held = (pol.get("impounded") or {}).get(name)
     if held:
@@ -404,7 +474,10 @@ def chronicle_lines(events: Optional[List[dict]]) -> List[str]:
         elif k == "granted":
             out.append("El Gobernador concede a {} {}.".format(e["house"], LICENCE_ES.get(e["what"], e["what"])))
         elif k == "revoked":
-            out.append("El Gobernador retira a {} su {}.".format(e["house"], LICENCE_ES.get(e["what"], e["what"])))
+            what = str(e["what"])
+            out.append("El Gobernador retira a {} su {}, que pasa a la Real Hacienda.".format(e["house"], what[len(BUILDING):])
+                       if what.startswith(BUILDING) else
+                       "El Gobernador retira a {} su {}.".format(e["house"], LICENCE_ES.get(what, what)))
     return out
 
 

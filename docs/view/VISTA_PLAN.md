@@ -276,7 +276,18 @@ A new seat game now starts in 1586, after Drake's fire (Act I, `--start 1600` fo
 the start it was saved with, and a save from before counts as 1600. `tests/view/test_seat.py` plays both pages' routes and
 a 1586 game to its end and on from its save.
 
-Walking: Daniel chose follow for now (question 17, "follow is fine for now", 2026-12-22); sending him stays a possible F2. The order cards, rebuilt 2026-12-22 after Daniel found them "disorganised, sloppy and unintelligible": `tools/seat_cards.py` gives each kind of order a Spanish card (a section, a title, one sentence on what it does, the figure or choice set as a sentence, the facts read from the engine's note, the risk in red), in six sections (Tu taller; Dinero y deudas; Gremio, abastos y obras; Cabildo y Gobernador; Favores y honra; En la sombra). The engine's help lines stay as the model reads them; the order sent is still the engine's own example with the person's figure in it. A choice lists only what the order takes (the candidates for a vote, never the Governor for a denunciation), a motion's yes and no are one card, a price change shows the price it leaves, and the scribe's check uses the cards' words. `tests/view/test_seat_cards.py` fails if a note stops being read. Left in F: a seat game played through in 3D.
+Walking: Daniel chose follow for now (question 17, "follow is fine for now", 2026-12-22); sending him stays a possible F2. The order cards, rebuilt 2026-12-22 after Daniel found them "disorganised, sloppy and unintelligible": `tools/seat_cards.py` gives each kind of order a Spanish card (a section, a title, one sentence on what it does, the figure or choice set as a sentence, the facts read from the engine's note, the risk in red), in six sections (Tu taller; Dinero y deudas; Gremio, abastos y obras; Cabildo y Gobernador; Favores y honra; En la sombra). The engine's help lines stay as the model reads them; the order sent is still the engine's own example with the person's figure in it. A choice lists only what the order takes (the candidates for a vote, never the Governor for a denunciation), a motion's yes and no are one card, a price change shows the price it leaves, and the scribe's check uses the cards' words. `tests/view/test_seat_cards.py` fails if a note stops being read.
+
+**A seat game played through in 3D, 2026-12-22.** A browser (Chrome on the graphics chip) played a new 1586 game as Casa
+Aguirre on `/play3d` from turn 1 to the end of Act I: each turn it answered letters, chose up to three cards with its own
+figures (149 orders of 18 kinds over the act), checked them with the scribe and sealed. 96 turns in 18 minutes, the end
+screen reached ("Casa laureada", the laurel of Sombra; second in Caudal), no page error. Frame time at every eighth turn:
+16.7 ms median, the 95th percentile at most 50 ms (once, turn 88) and mostly 17; the page's memory 56 to 146 MB, with no
+climb. The scribe refused 5 of the 149 before they were sent, all of them orders the engine's help offered: hands for a
+workshop with no cloth (twice), a guild floor equal to the one standing (twice), a wall bid above the house's own. Those
+are the engine's offers (`c1600/orders/agent_actions.py`, core), left as they are here. The desk's line for the last turn
+now gives the orders in the cards' words too (`seat_cards.said`). F is done; sending the head of house (question 17) stays
+a possible F2.
 
 ### When the isometric view is retired
 

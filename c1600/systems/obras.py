@@ -360,7 +360,7 @@ class WorksBook:
         fee = float((getattr(b, "licence", None) or {}).get("fee", 0.0)) if w["kind"] == "new" else 0.0
         events.append(_event("work_abandoned", w, "{} abandona {} de {}: {} ({:.0f} pesos perdidos).".format(
             w["owner"], what, MATERIAL_ES[w["material"]],
-            {"bankrupt": "la casa quebró", "late": "pasó el plazo del remate"}.get(why, "{} sin avanzar".format(turns_es(config.WORKS_STALL_TURNS))),
+            {"bankrupt": "la casa quebró", "late": "pasó el plazo del remate", "comiso": "la Real Hacienda tomó el edificio"}.get(why, "{} sin avanzar".format(turns_es(config.WORKS_STALL_TURNS))),
             w["paid"] + fee)) | {"why": why} | ({"licence_fee": fee} if fee else {}))
 
     def _finish(self, w: dict, events: List[dict]) -> None:

@@ -386,6 +386,38 @@ def card(example: Dict[str, Any], note: str, others: List[str]) -> Dict[str, Any
     return c
 
 
+def _key(order: Dict[str, Any]) -> str:
+    return "{}:{}".format(order.get("verb"), json.dumps({k: v for k, v in order.items() if k in ("good", "where", "house", "obra", "n")}, sort_keys=True))
+
+
+def said(order: Dict[str, Any], help_lines: Optional[List[str]]) -> str:
+    """An order sent, in the cards' words: "Precio de la ropa · -10 %", "Hacer un regalo · 40 pesos · a Minas del Chocó"."""
+    v = order.get("verb")
+    deck = cards(help_lines, [])
+    look = dict(order, verb="AYE") if v == "NAY" else order              # a motion's no is on its AYE card
+    c = next((c for c in deck if c["id"] == _key(look)), None) or next((c for c in deck if c["verb"] == look["verb"]), None)
+    if c is None:
+        return str(v)
+    out = [c["title"]]
+    f, ch = c["field"], c["choose"]
+    if f:
+        val = order
+        for k in f["path"]:
+            val = (val or {}).get(k) if isinstance(val, dict) else None
+        if val is not None:
+            out.append("{} {}".format(num(val), f["after"]))
+    if ch:
+        val = order
+        for k in ch["path"]:
+            val = (val or {}).get(k) if isinstance(val, dict) else None
+        lab = next((o["label"] for o in ch["options"] if o["value"] == val), val)
+        if lab and ch["path"] != ["verb"]:
+            out.append((ch["label"] + " " if ch["label"] else "") + str(lab))
+        elif ch["path"] == ["verb"]:
+            out.append(lab)
+    return " · ".join(out)
+
+
 def cards(help_lines: Optional[List[str]], others: List[str]) -> List[Dict[str, Any]]:
     """The orders open to the house, each as a card; AYE and NAY on one motion make one card."""
     out: List[Dict[str, Any]] = []
@@ -405,7 +437,7 @@ def cards(help_lines: Optional[List[str]], others: List[str]) -> List[Dict[str, 
     rank = {k: i for i, (k, _) in enumerate(GROUPS)}
     names = dict(GROUPS)
     for i, c in enumerate(out):
-        c["id"] = "{}:{}".format(c["verb"], json.dumps({k: v for k, v in c["order"].items() if k in ("good", "where", "house", "obra", "n")}, sort_keys=True))
+        c["id"] = _key(c["order"])
         c["_i"] = i
         c["group_name"] = names.get(c["group"], c["group"])
     out.sort(key=lambda c: (rank.get(c["group"], 99), c["_i"]))

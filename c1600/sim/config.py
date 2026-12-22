@@ -679,6 +679,19 @@ LICENCE_FEE_MULT: float = 1.0     # "the same as building the business" (Daniel,
 # archetype's goods are licensed). The player gives gifts to win favour (POST /api/player/gift). False: the player
 # pays only the work, as before.
 PLAYER_LICENCE_ON: bool = True
+# Revocation for cause (E38, E83; Daniel, 2026-12-22). The Governor's REVOKE takes a licence (trade, industry, farm) or
+# a building only from a house with a cause: a conviction for contraband within REVOKE_CONVICTION_TURNS turns (each
+# conviction answers one revocation), or a fine owed to the Crown and unpaid REVOKE_DEBT_TURNS turns past its due turn.
+# A revoked building (a farm, mill or workshop: not a cistern, not pledged to the convent, no work open on it, not a
+# ruin, not a player's; the smallest that covers what the house owes the Crown, else its largest) passes to the Crown,
+# which cries it at a remate (censos.py: the convent's floor, turns, bids and second cries; censos must be on). The
+# Crown keeps the whole price, and the house's fines to the Crown are cleared when the building is taken (Daniel,
+# 2026-12-22: "Crown keeps all"). The rule-driven Governor revokes, one building a turn, from a house whose fine has
+# stood unpaid REVOKE_DEBT_TURNS turns; a conviction he answers with the fine, as before. False: REVOKE takes the old
+# licences at his will and no building, as before.
+CROWN_REVOKE_ON:         bool = True
+REVOKE_CONVICTION_TURNS: int  = 8     # two years (TURNS_PER_YEAR 4)
+REVOKE_DEBT_TURNS:       int  = 6     # Daniel, 2026-12-22 ("Fine unpaid N turns")
 FOUND_MAX_OPEN:   int   = 1       # new buildings a house may have under way at once
 FOUND_OFFER_MAX:  int   = 2       # FOUND lines a house's briefing lists at most (the briefing's budget: QA 2026-12-10, finding 1)
 # Rule-driven houses found too (ruling A3: every verb an agent has, the house rule has), through the same
