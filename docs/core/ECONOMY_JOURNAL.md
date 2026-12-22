@@ -1318,7 +1318,10 @@ The substitution chain (`SUBSTITUTES`, `SUBST_*`) decided nothing with the needs
 - The default roster (`--scenario default --start 1600 --turns 150`, `eval_econ_staples-capacity-default.md` against `eval_econ_n6-default-rule.md`): basic food met for the poor 0.570 to 0.643; failures at the end 2.83 to 2.67; contentment 0.657 to 0.659; the town ends at 21,309 against 23,628 on these six seeds.
 - On 24 seeds (QA; 1700, 42, 7, 11, 99, 123, 1-6, 8-10, 12-20): the poor's basic food 0.579 to 0.709 at the 1586 start and 0.575 to 0.634 on the default roster; failures 0.25 to 0.25 and 2.54 to 2.38. The town is smaller on both: the default roster ends 886 lower (22,519 against 23,405; 580 ± 264 lower over turns 100-150, on 17 seeds of 24), the 1586 start 818 lower (351 ± 229 over turns 100-200, on 15 of 24). The six seeds overstate the default roster's gap (2,319) and hide the 1586 start's.
 - What carries the loss (QA, 24 seeds, default roster): the new line, not the ceiling. The 80 hands with the old flat line are +125 ± 137 people against `main`; the line alone against the full change is −70 ± 151. A line for the staple works only is no better (−597 ± 267 on the default roster, failures 2.88; −1,413 ± 279 at the 1586 start), so the line holds for every works.
-- Why the town is smaller: not traced. The town grows only when housed (unhoused on about 100 turns of 150 on the default roster). Over 24 seeds the Governor builds the same housing on both (6,538 places on `main`, 6,525 on the branch); the gap is in the slum term driven by his sanitation spending (`SimEngine._slums_and_sickness`: +11,259 on `main`, +10,192 on the branch). On the branch his spending is above 25 on fewer turns (107 to 100.5 on the default roster, 143 to 130 at the 1586 start), and the customs fall (2,232 to 1,216 and 3,553 to 950 over the run) as bread and flour made here replace bread from the ships. A first reading of mine, on seed 1700 alone, put it on brick for new houses: it holds for that seed only.
+- Why the town is smaller (QA's 24 seeds; traced after the merge, `docs/archive/reviews/2026-12/2026-12-21_c16-tracer_sanitation-after-e79.md`). The town grows only when housed (unhoused on about 100 turns of 150 on the default roster). Over 24 seeds the Governor builds the same housing on both (6,538 places on `main`, 6,525 on the branch); the gap is in the slum term driven by his sanitation spending (`SimEngine._slums_and_sickness`: +11,259 on `main`, +10,192 on the branch). On the branch his spending is above 25 on fewer turns (107 to 100.5 on the default roster, 143 to 130 at the 1586 start), and the customs fall (2,232 to 1,216 and 3,553 to 950 over the run) as bread and flour made here replace bread from the ships. A first reading of mine, on seed 1700 alone, put it on brick for new houses: it holds for that seed only.
+  - The trace: the slum term adds housing for 1% of the town on any turn the Governor's sanitation is above 25 while the town is full, and is 60 to 65% of all new housing. His sanitation is above 25 only in his "investment" mode, while the treasury holds at least 1.5 turns of his last 4 turns' spending (`governor.py`, the chest ratio), and the treasury sits within 0.15 of that line on about 40% of turns. The housing he builds falls with it, sized by the same multiplier. Across 96 runs the turns above 25 go with the final population (correlation 0.85, about 119 people a turn).
+  - The customs drop is bread only (about 415 loaves from the ships to 45, seed 1700, default roster) and about 1% of the Crown's income. On 24 other seeds, removing the customs from `main` costs about as many people as E79 does (−340 against −381, each about one standard error), and giving 7 pesos a turn back to the branch's chest wins them back (+435). Any few pesos a turn in the chest move the town as much: one seed swings by up to 2,700 people.
+  - So the smaller town comes from a rule that ties growth to the Crown's chest at a sharp line, not from bread. Daniel, 2026-12-21: "Leave it, write it down"; the rule is revisited with the health design, where sanitation and sickness belong.
 - The one failure on the 1586 start: La Compañía Sevillana, a merchant of raw cotton, cane and cacao, fails at turn 134 on seed 123. On `main` it is at 165 pesos at turn 130, selling nothing for turns at a time, and recovers.
 - The golden run: contentment 0.748 to 0.768, households' money 10,728 to 9,926, the houses' 96,464 to 102,641; updated with the reason.
 
@@ -1333,6 +1336,127 @@ The substitution chain (`SUBSTITUTES`, `SUBST_*`) decided nothing with the needs
 - The staples' prices carry no shortage: bread stays at about half its base while sold out (tracer note, finding 3). Daniel: left for now.
 - The works whose buyers come in bursts (E77).
 - Idle money: the houses' share rises to 0.953. Rule founding is still off (item 4's third part).
-- The smaller town: trace the Governor's sanitation spending into the slum term, and the customs, `main` against the branch (QA's next step).
+- The town's growth hangs on the Governor's chest at the 1.5 line (above); left as it is, for the health design (Daniel, 2026-12-21).
+- Grain: probed after the merge (six seeds, 1586 start; the probe set `LAND_MAX_FIELDS` 44 and `FARMER_COMMIT_TURNS` 3 for every farm and cistern). The town fills to 25,000 on every seed, contentment 0.652 to 0.674, basic needs met 0.768 to 0.804, no house fails, but the poor's basic food does not rise (0.724 to 0.714). The mill buys about 93% of the grain sold (121 of 130 a turn, turns 151-200, seed 1700). Daniel, 2026-12-21: grain left as it is; staples by sea next.
 - A works' room grows when its shelf is empty because it made nothing (QA F6): the frontier bakery's room reaches 41 to 80 with 2 to 6 hands. The room feeds the mill's bodega threshold, the agents' `HIRE` bound and the "hands ÷ room" figure.
 - Older than this change: a mill or workshop never invests in capital, because `_maybe_invest` waits for a sold-out streak of 2 and `decide_hiring` sets the streak back to 0 on every expansion, so `in_demand` is never true either (QA F7); a room that starts above the ceiling is cut to it (Casa del Caribe's molasses works, 90 to 40 on turn 4; F8).
+
+### 2026-12-21 — Staples by sea: maize from the encomiendas, wheat by Sevilla's fleet (E80, S1 and S2; branch `staples-maize`)
+
+**Question.** Daniel, 2026-12-21: "grain and flour should only arrive by trade and not locally, ie these were brought from spain or upriver ... move these items to elites basket, while creating local grown food staples". The scope is `docs/core/STAPLES_DESIGN.md`. S1 (maize) and S2 (wheat by trade) were built together, as he asked ("Ship S1 and S2 together").
+
+**Change.** What was built, and the numbers that are the builder's first guesses, are in `STAPLES_DESIGN.md` §8. In short:
+
+- **Maize** is a good, grown by the Milpa de Turbaco (the Granja de Trigo before). The poor eat it for 0.81 of their basic food and no wheat; the middle and the high eat it beside their wheat. The countryside's backstop, the poor's plots and the Governor's stimulus food give maize.
+- **Four Indian towns** pay a tasa in maize to three landed houses and the Crown, sell their own maize in the city (spent there, half as the poor's pay and half as the middle's), and shrink with fever and recover (`c1600/systems/encomienda.py`, `ENCOMIENDA_ON`).
+- **No wheat is grown or gathered.** Sevilla's standing order of grain and flour lands with each fleet, is offered to the households first, and the rest goes to the mill and the bakery (`c1600/systems/trigo.py`, `SEA_WHEAT_ON`).
+
+**Evidence.**
+
+- The command: `python tools/econ_scorecard.py --label staples-by-sea --write` (six seeds, 1586 start, 200 turns), and with `--scenario default --start 1600 --turns 150` for the default roster.
+- Before: `eval_econ_staples-capacity.md` and `-default.md`, which are `main` since E79. After: `eval_econ_staples-by-sea.md` and `-default.md`.
+
+| Measure | 1586 start, `main` | 1586 start, branch | Default roster, `main` | Default roster, branch |
+|---|---|---|---|---|
+| Unexplained money, worst turn | 0.0 | 0.0 | 0.0 | 0.0 |
+| Houses failed at turn 100 / at the end | 0.00 / 0.17 | 0.17 / 0.67 | 1.17 / 2.67 | 1.17 / 3.17 |
+| Contentment from turn 50 | 0.652 | 0.655 | 0.659 | 0.687 |
+| Poor / middle / high | 0.620 / 0.750 / 0.575 | 0.629 / 0.855 / 0.534 | 0.638 / 0.684 / 0.646 | 0.650 / 0.742 / 0.663 |
+| Basic food met, poor / middle / high | 0.724 / 0.764 / 0.710 | 0.743 / 0.786 / 0.752 | 0.643 / 0.631 / 0.608 | 0.748 / 0.723 / 0.694 |
+| Basic needs met over the people | 0.768 | 0.793 | 0.750 | 0.793 |
+| Households' spending ÷ what they asked | 0.387 | 0.328 | 0.409 | 0.474 |
+| Hands at work ÷ room | 0.296 | 0.304 | 0.183 | 0.136 |
+| Houses' share of the money | 0.953 | 0.887 | 0.964 | 0.962 |
+| Population at the end | 24,624 | 22,678 | 21,309 | 20,520 |
+
+On 24 seeds at the 1586 start (1700, 42, 7, 11, 99, 123, 1-6, 8-10, 12-20; `main` and branch on the same seeds):
+
+| Measure | `main` | Branch |
+|---|---|---|
+| Poor's basic food | 0.709 | 0.746 |
+| Contentment | 0.649 | 0.654 |
+| Population at the end | 23,977 | 22,327 |
+| Failures at the end | 0.25 (6 in 24 runs) | 0.71 (17) |
+| Houses' share of the money | 0.936 | 0.892 |
+
+**Who fails.**
+
+- **1586 start, 24 seeds:** the extra failures are trading houses (La Casa Flamenca, La Compañía Sevillana, El Armador Criollo, El Contrabandista, Casa de los Genoveses), and Dulcería de Ibarra on two seeds.
+- **Default roster:** Botica de Extractos fails on 3 of 6 seeds on both `main` and the branch. The extra failures are La Casa Flamenca (+2), Casa Cubillana (+1) and Secadero de Quina Mora (+1), with La Compañía Sevillana one fewer (QA, round 2).
+- **Neither the mill, the bakery nor the milpa fails.**
+- **No cause is traced.** On seed 1700 La Casa Flamenca carried the city's bread out on `main`, so "they no longer carry bread from the ships" is not it (QA F5).
+
+How the numbers were found (probes on seed 1700, and six seeds where marked). They were run while the code was being built, before QA's rounds, and are not measured again on the final code; QA, re-running the money-home probe at 2098fd0, got 18,552 where the list says 18,175:
+
+- **The tasa alone, sized to the city of 1586** (0.2 a tributary a turn, 1,500 tributaries): the poor's basic food fell to 0.591 and the town to 18,986 (six seeds, with wheat by sea). On `main` the poor ate wheat bread at 0.58 of its base price. Maize sold at about base, because the milpa prices as any farm and does not ask under base. The poor's mix follows price (`NEEDS_SPLIT_POWER`), so part of their ask went to salted fish, which ran short. Only more maize, cheap enough, brought them back: at a tasa of 1.0 the poor ate 0.704 and the town reached 22,370.
+- **The towns' own maize, money taken home:** the poor at 0.647, the town at 18,175. About 420 pesos a turn left the city.
+- **Spent in the city:** to the middle, the town reached 21,486 (poor 0.649, middle's contentment 0.873); to the poor, 24,024 (poor 0.788); half and half, 21,700 (poor 0.756). Daniel chose half and half. These probes ran with the first standing order, before QA's round.
+- **The milpa:** its expansion line at 1.15 of base was never reached once the tribute held maize near base, and lowering the line under 1.0 changed nothing. Its yield (6, 9 and 12 a field) moved the poor 0.587, 0.607 and 0.620 on seed 1700.
+- **The standing order:** first 25 grain and 20 flour a turn. 20% of the flour sold and 49% spoiled in store (QA), as the mill makes flour from imported grain more cheaply than flour lands. At 5 flour, about three quarters sells (seed 1700, 1586 start).
+
+**Why the town is smaller** (QA, 24 seeds, 1586 start). It is E79's mechanism. The Governor spends in investment mode on 124.5 turns on `main` and 106.9 on the branch (−17.6 ± 4.4). Across the 48 runs those turns track the final town (correlation 0.91, about 105 people a turn): some 1,850 people, against a gap of about 1,650 (QA, round 2, on the final code; round 1 measured −23.9 on the first).
+
+Which flow pushes his chest under its line is not traced. Ruled out or measured so far:
+
+- **Not the alcabala on food:** bread is exempt on `main` too, so maize does not take a tax away. The first version of this entry said it did.
+- **Not the doctrina:** set to 0, the town moves +130 ± 395.
+- **Small amounts:** the chest loses about 2.7 a turn of bread customs, and about 87 pesos a turn leave the city for the fleet's wheat (seed 1700).
+- **What falls:** wages, profits and exports.
+
+**Tests.**
+
+- `tests/core/test_staples_by_sea.py`, the towns:
+  - the towns and their holders, and none in a world without the holders;
+  - the tasa in kind, on the book, with the doctrina paid;
+  - the Crown's granary never overfilled;
+  - fever and recovery;
+  - a failed holder's towns to the Crown;
+  - pricing down when unsold;
+  - the tribute book coming down by what sold;
+  - the takings split as ruled;
+  - the milpa growing past other farms, sooner and at base price;
+  - the stimulus buying maize as the Crown's.
+- The same file, the fleet's wheat:
+  - the cargo's size, one cargo a fleet and one at the start;
+  - the households' part kept from the works' wholesale matching, and only the fleet's open part sold there;
+  - a foreign cargo sold to a works with the customs to the Crown and the rest out of the city;
+  - the store kept less spoilage;
+  - the council judging wheat against its landed price, both in `trigo` and through a seated miller;
+  - in a run: maize from the towns and the holders, the mill working wheat from the ships, and no peso unexplained.
+- Four older tests named the poor's bread; they now name maize, with the same claims (`test_needs.py`, `test_needs_n3.py`). The offer-elasticity test named bread, which on seed 1700 no longer shows the curve in eight turns (the bakery's little stock sells out at either slope; QA); it now reads cured meat (`test_needs_other.py`).
+- Four depended on which house a seed's draws kill or which councillor's input happens to be dear on turn 3, and now set those apart:
+  - no deaths in the two memory tests (`test_memory_persistence.py`, `test_brain.py`);
+  - a calm market for the tax motion (`test_cabildo.py`);
+  - the lapse test checks the offer it made, not every letter (`test_sim.py`).
+- The golden run is updated with the reason.
+
+**Review.** `docs/archive/reviews/2026-12/2026-12-21_c16-qa_staples-by-sea.md`, round 1 RED. Each finding and what was done:
+
+- **F1, two more tests hung on the seed's draws:** set apart as above.
+- **F2, the works could buy any foreign cargo in the wholesale stage:** only the fleet's open part now (`OrderEntry.to_works`).
+- **F3, that sale paid the alcabala at a fixed rate:** now the market's rule.
+- **F4, the false tax explanation:** corrected above.
+- **F5, the failures:** described above.
+- **F6, untested parts:** four tests added.
+- **F7, two test edits not needed:** reverted.
+- **F8, numbers outside config:** moved to `config.py`.
+- **F9, a dangling pointer on the design page:** fixed.
+- **F10, the frontier's four Crown towns:** no towns without the holders.
+- **F11, a docstring:** fixed.
+
+Round 2, AMBER (`2026-12-21_c16-qa_staples-by-sea-r2.md`): the fixes held, the money balanced on 48 runs and every other start, a save and load matched. What it found, and what was done:
+
+- **R2-1, a sale with no house paid one alcabala in the works' stage and another in the households':** a player's per-good rate was read in the first and not the second. One rule now serves both (`market._no_house_rate`): the good's rate at the Governor's level, as the households' stage always had it.
+- **R2-2, two fixes no test caught undone:** the tribute-book test and a new alcabala test now fail with either fix taken out.
+- **R2-3, figures measured before round 1:** corrected above.
+- **R2-4, the scorecards' commit stamp:** written again from the committed code.
+
+**Decision.** Daniel's, in session: "Encomenderos, local houses"; "Ship S1 and S2 together"; "A few landed houses + the Crown"; "Fixed towns, milpas fill the gap"; "Towns shrink and recover"; "Towns also sell surplus"; "Half poor, half middle".
+
+**Open.**
+
+- **The town is smaller:** about 1,650 people at the 1586 start on 24 seeds, through the Governor's chest (above), and the flow that does it is not traced.
+- **More houses fail:** 17 in 24 runs against 6 at the 1586 start, mostly trading houses; not traced.
+- **The order is sized for the 1586 city:** on the default roster only 31% of the fleet's grain sells (seed 1700, 200 turns; 4,153 left in store), against 75% at the 1586 start (QA, round 2). Whether to size it by roster is Daniel's to say.
+- **A council cap on flour or grain** under the landed price would make Sevilla's shippers sell at a loss (`STAPLES_DESIGN.md` §8).
+- **S3, S4 and the river:** casabe and the bread brake's move (S3); the words, the art, the brain's lines and the 1586 stores (S4); the river after Sevilla.

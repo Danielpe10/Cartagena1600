@@ -142,6 +142,16 @@
         "made_locally_from": 1600,
         "crown_buys": false
       },
+      "maize": {
+        "label_es": "Maíz",
+        "spoken_es": "maíz",
+        "base_price": 1.0,
+        "chain": "maize",
+        "stage": "raw",
+        "era_from": 1600,
+        "made_locally_from": 1600,
+        "crown_buys": false
+      },
       "flour": {
         "label_es": "Harina",
         "spoken_es": "harina",
@@ -568,6 +578,13 @@
         "intermediate": "water",
         "finished": "water",
         "era_from": 1600
+      },
+      "maize": {
+        "label_es": "Maíz",
+        "raw": "maize",
+        "intermediate": "maize",
+        "finished": "maize",
+        "era_from": 1600
       }
     }
   },
@@ -699,6 +716,14 @@
         "chain": "water",
         "makes": "water",
         "name_es": "aljibe",
+        "era_from": 1600,
+        "wages_go_to": "poor"
+      },
+      "farm:maize": {
+        "building_type": "farm",
+        "chain": "maize",
+        "makes": "maize",
+        "name_es": "milpa",
         "era_from": 1600,
         "wages_go_to": "poor"
       },
@@ -1732,6 +1757,10 @@
           "world"
         ]
       },
+      "sea_wheat": {
+        "set_in": "engine._market_clears",
+        "from": []
+      },
       "tariff_revenue": {
         "set_in": "engine._snapshots",
         "from": [
@@ -2065,16 +2094,16 @@
       "brain -> run": 1,
       "brain -> world": 9,
       "orders -> foundations": 6,
-      "orders -> world": 20,
+      "orders -> world": 21,
       "run -> foundations": 7,
       "run -> orders": 2,
-      "run -> world": 42,
+      "run -> world": 44,
       "view -> brain": 2,
       "view -> foundations": 14,
       "view -> orders": 3,
       "view -> run": 2,
       "view -> world": 5,
-      "world -> foundations": 75,
+      "world -> foundations": 80,
       "world -> orders": 2
     },
     "packages": {
@@ -2355,6 +2384,11 @@
           "layer": "world",
           "about": "c1600/systems/character.py -- who the head of a house is: two traits and one want (docs/world/GAME_CONCEPT.md, sections 15 and 17)."
         },
+        "c1600.systems.encomienda": {
+          "file": "c1600/systems/encomienda.py",
+          "layer": "world",
+          "about": "c1600/systems/encomienda.py -- the encomiendas: the Indian towns' maize tribute (ruling E80; docs/core/STAPLES_DESIGN.md §8)."
+        },
         "c1600.systems.fiel": {
           "file": "c1600/systems/fiel.py",
           "layer": "world",
@@ -2464,6 +2498,11 @@
           "file": "c1600/systems/trade_policy.py",
           "layer": "world",
           "about": "c1600/systems/trade_policy.py  --  Cartagena | Trade Policy & Player Directives"
+        },
+        "c1600.systems.trigo": {
+          "file": "c1600/systems/trigo.py",
+          "layer": "world",
+          "about": "c1600/systems/trigo.py -- wheat by sea: Sevilla's standing order with each fleet (ruling E80, step S2;"
         },
         "c1600.systems.world": {
           "file": "c1600/systems/world.py",

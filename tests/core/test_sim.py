@@ -322,7 +322,9 @@ def test_rule_houses_answer_offers_and_offers_lapse():
         assert aa.apply_order(e, a, {"verb": "OFFER", "to": b, "terms": {"verb": "GREMIO", "good": "clothing", "floor": 30}}, e.turn)["applied"]
         for _ in range(config.MSG_OFFER_TTL + 1):
             log = e.run_turn()
-        assert not e.messages.open                                      # a cast house that never answers: it lapses
+        # a cast house that never answers: it lapses (the offer made here; a rule house may write it a letter of its own
+        # meanwhile, which the seed's draws decide)
+        assert not [m for m in e.messages.open.values() if m["from"] == a and m["to"] == b]
     finally:
         aa.PERSISTENT_HOUSES = set()
 
