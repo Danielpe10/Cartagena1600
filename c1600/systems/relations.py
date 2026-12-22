@@ -21,7 +21,7 @@ KEEP_EVENTS = 6
 # events age out (KEEP_EVENTS); a mark does not: who, what, on what subject, first and last turn, how often. Written to
 # the turn log for any reader (the agent loop's books, A31); the single-pass page does not show them (A31 (1), Daniel,
 # 2026-12-22: the engine half only).
-MEMORABLE = ("was_expelled", "broke_floor", "defaulted", "accused_falsely", "denounced", "failed_to_keep", "told_false",
+MEMORABLE = ("ruined", "was_expelled", "broke_floor", "defaulted", "accused_falsely", "denounced", "failed_to_keep", "told_false",
              "forgave", "married_into", "left_guild")
 
 
@@ -124,6 +124,12 @@ class RelationBook:
                 self._count(GOVERNOR, house, {"granted": "granted", "granted in part": "granted_in_part", "denied": "denied"}[kind],
                             turn, "{} la petición ({})".format({"granted": "concedió", "granted in part": "concedió en parte",
                                                                 "denied": "denegó"}[kind], e.get("text", "")))
+        # ---- a ruin, last: it marks every pair the ruined house is in, those its letters of this turn made included
+        for e in tl.get("events") or []:
+            if e.get("name") == "BANKRUPTCY" and e.get("house"):
+                for p in list(self.pairs.values()):
+                    if e["house"] in (p["a"], p["b"]):
+                        self._count(e["house"], p["b"] if p["a"] == e["house"] else p["a"], "ruined", turn, "quebró")
 
     def absorb_people(self, tl: dict) -> None:
         for e in (tl.get("people") or {}).get("events") or []:

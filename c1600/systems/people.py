@@ -57,6 +57,38 @@ class PeopleBook:
         self.year = 0
         self.characters: Dict[str, dict] = {}        # house -> its head's two traits and want (character.py); public
         self.wants: Dict[str, list] = {}             # person key -> the want drawn for that person, once
+        self.book: Dict[str, dict] = {}              # house -> what the family's book holds on it (book_of)
+
+    def book_of(self, house: str) -> dict:
+        """The family's book on one house: its marriages (with whom, the dowry, whether it took the bride or gave
+        her), its heads' successions and its probanzas, the latest config.BOOK_MAX_ENTRIES of each, and its births
+        and deaths counted. It keeps what the household's snapshot forgets: the dead, the heads before, the
+        matches made (ruling A29 (3): after the guild and the Cabildo, the family)."""
+        if "book" not in self.__dict__:          # a world saved before the book was kept
+            self.book = {}
+        return self.book.setdefault(house, {})
+
+    def _write_book(self, e: dict, turn: int) -> None:
+        keep = int(config.BOOK_MAX_ENTRIES)
+        def entry(house: str, key: str, row: dict) -> None:
+            b = self.book_of(house)
+            b[key] = (b.get(key, []) + [row])[-keep:]
+        def count(house: str, key: str) -> None:
+            b = self.book_of(house)
+            b[key] = b.get(key, 0) + 1
+        k, house = e.get("kind"), e.get("house")
+        if not house:
+            return
+        if k == "marriage":
+            entry(house, "marriages", {"turn": turn, "with": e.get("other"), "dowry": e.get("dowry"), "side": "took"})
+            if e.get("other"):
+                entry(e["other"], "marriages", {"turn": turn, "with": house, "dowry": e.get("dowry"), "side": "gave"})
+        elif k == "succession":
+            entry(house, "successions", {"turn": turn, "text": e.get("text", "")})
+        elif k in ("probanza_start", "probanza", "probanza_exposed"):
+            entry(house, "probanzas", {"turn": turn, "kind": k, "text": e.get("text", "")})
+        elif k in ("birth", "death"):
+            count(house, k + "s")
 
     # ----------------------------------------------------------------- making people
     def _person(self, sex: str, age: int, surname: str, role: str) -> dict:
@@ -292,8 +324,10 @@ class PeopleBook:
                     h["members"].append(baby)
                     self._event(turn, "birth", house, "nace {} {} en la casa {}".format(baby["name"], baby["surname"], house))
 
-    def snapshot(self) -> dict:
+    def snapshot(self, turn: Optional[int] = None) -> dict:
         ev, self.events = self.events, []
+        for e in ev:                                 # the book takes the turn's events, stamped with the log's turn
+            self._write_book(e, e.get("turn", 0) if turn is None else int(turn))
         out = {}
         for house, h in self.households.items():
             p = self.head(house)
@@ -314,7 +348,9 @@ class PeopleBook:
                           # private: read only by this house's own briefing (never shown to another house)
                           "private": {"linaje": self.linaje(house), "secreto": bool(h.get("secreto")),
                                       "forged": bool((h.get("probanza") or {}).get("forged"))}}
-        return {"year": self.year, "households": out, "events": ev}
+        return {"year": self.year, "households": out, "events": ev,
+                "books": {h: {k: [dict(r) for r in v] if isinstance(v, list) else v for k, v in b.items()}
+                          for h, b in self.__dict__.get("book", {}).items() if b}}
 
 
 def household_lines(people: dict, name: str) -> List[str]:
