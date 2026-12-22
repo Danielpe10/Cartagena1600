@@ -294,6 +294,8 @@ from c1600 import ROOT as _ROOT
 # C1600_DECISIONS_FILE moves the record (the tests set it, so a child process or a reload keeps it out of logs/).
 DECISIONS_FILE = os.environ.get("C1600_DECISIONS_FILE") or os.path.join(_ROOT, "logs", "decisions.jsonl")
 _DRY = False            # True while preview() runs: gates decide, nothing is recorded
+_ON_COPY = False        # True while project() carries a house's orders out on a copy of the city: they act there,
+                        # as they would in the city, and nothing is recorded (QA 2026-12-21, loop-tools F2)
 MAX_ORDERS = 3          # orders one decision may carry
 
 
@@ -313,7 +315,7 @@ DECISION_LISTENERS: List[Callable[[Any, dict], None]] = []
 def _decide(sim: Any, name: str, turn: int, text: str, order: Optional[dict],
             passed: bool, gate: str, message: str) -> Tuple[bool, str]:
     """Record one decision (design doc, section 9) and return apply()'s answer."""
-    if _DRY:
+    if _DRY or _ON_COPY:
         return passed, message
     global STATE_VERSION
     if passed and not (order and order.get("verb") == "HOLD" and message == "mantiene sus órdenes"):
@@ -2502,7 +2504,7 @@ def _main_good(agent: Any) -> Tuple[Optional[str], Optional[Any]]:
     return None, None
 
 
-_PROJ: Dict[str, Any] = {"key": None, "blob": None, "base": None}    # one city state: its snapshot and its baseline
+_PROJ: Dict[str, Any] = {"key": None, "blob": None, "base": None, "short": {}}    # one city state: its snapshot and its baseline
 _POOL: Dict[str, Any] = {"pool": None, "n": 0}
 
 
@@ -2564,7 +2566,7 @@ def _snapshot(sim: Any, horizon: int) -> Optional[bytes]:
             blob = None
         finally:
             sim.log = full
-        _PROJ.update(key=key, blob=blob, base=None)
+        _PROJ.update(key=key, blob=blob, base=None, short={})
     return _PROJ["blob"]
 
 
@@ -2723,9 +2725,6 @@ def options(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = None,
     return L
 
 
-PROJECT_MAX_TURNS = 3       # the agent loop's `project` tool looks at most this far ahead (AGENT_LOOP_DESIGN.md §5)
-
-
 def _house_worth(agent: Any, prices: Dict[str, float]) -> float:
     """Worth as the score sheet counts it (tools/agent_trial.worth): cash, and stock at AGENT_WORTH_STOCK_FACTOR."""
     return float(agent.gold) + float(config.AGENT_WORTH_STOCK_FACTOR) * sum(
@@ -2759,40 +2758,58 @@ def project(sim: Any, name: str, orders: List[Any], turns: int = OPTIONS_HORIZON
     that buys input is not ranked as money lost (the loop audit, fix 3). With `rivals_follow`, the other makers of a
     good answer a PRICE order in kind. The real city is untouched and nothing is recorded: the copies run dry, as the
     options table's do, and share its "change nothing" run for the same state."""
-    global _DRY
+    global _DRY, _ON_COPY, PERSISTENT_HOUSES
     from c1600.sim import ledger as _ledger
     from c1600.systems import market as _market
     import random
     agent = _find_agent(sim, name)
     if agent is None or getattr(agent, "bankrupt", False):
         return {"error": "no such house in play"}
-    turns = max(1, min(PROJECT_MAX_TURNS, int(turns or OPTIONS_HORIZON)))
-    orders = list(orders or [])[:max_orders()]
+    try:
+        turns = max(1, min(int(config.AGENT_PROJECT_MAX_TURNS), int(turns or OPTIONS_HORIZON)))
+    except (TypeError, ValueError):
+        return {"error": "turns must be a whole number"}
+    orders = list(orders or [])[:max_orders()] if isinstance(orders, (list, tuple)) else []
     goods = sorted({g for g in (_output_good(b) for b in _npc_buildings(agent)) if g}
-                   | {str(o.get("good")) for o in orders if isinstance(o, dict) and o.get("good") in BASE_PRICES})
+                   | {o["good"] for o in orders if isinstance(o, dict) and isinstance(o.get("good"), str)
+                      and o["good"] in BASE_PRICES})
     now = dict(BASE_PRICES)
     now.update(getattr(getattr(sim, "market", None), "last_price", None) or {})
     cash0, worth0 = float(agent.gold), _house_worth(agent, now)
     saved = (dict(_overrides), _ledger.CURRENT, _market._effective_alcabala_ordinaria, dict(_market._player_alcabala_rates),
-             dict(last_decision), _DRY)
+             dict(last_decision), _DRY, _ON_COPY, set(PERSISTENT_HOUSES))
     out: Dict[str, Any] = {"turns": turns, "orders": [], "refused": []}
+    seed = 7919 * int(getattr(sim, "seed", 0) or 0) + int(sim.turn)
+
+    def change_nothing() -> dict:
+        clone = _clone(sim, OPTIONS_HORIZON)
+        clone.verbose = False
+        clone.rng = random.Random(seed)
+        cash = {a.name: float(a.gold) for a in clone.agents}                # before the turns run (F1)
+        return {"tls": [clone.run_turn() for _ in range(turns)], "clone": clone, "cash0": cash}
+
     try:
         _DRY = True
-        _snapshot(sim, turns)
-        if _PROJ["base"] is None:                # the "change nothing" run, once for this state (shared with options)
-            clone = _clone(sim, turns)
-            clone.verbose = False
-            clone.rng = random.Random(7919 * int(getattr(sim, "seed", 0) or 0) + int(sim.turn))
-            _PROJ["base"] = {"tls": [clone.run_turn() for _ in range(turns)], "clone": clone,
-                             "cash0": {a.name: float(a.gold) for a in clone.agents}}
-        base = _PROJ["base"]
+        _snapshot(sim, OPTIONS_HORIZON)          # the options table's state: a shorter look does not throw it away (F7)
+        if turns == OPTIONS_HORIZON:             # the "change nothing" run, once for this state (shared with options)
+            if _PROJ["base"] is None:
+                _PROJ["base"] = change_nothing()
+            base = _PROJ["base"]
+        else:
+            short = _PROJ.setdefault("short", {})
+            if turns not in short:
+                short[turns] = change_nothing()
+            base = short[turns]
         px = dict(BASE_PRICES)
         px.update(base["clone"].market.last_price)
         out["change_nothing"] = _measure_house(base["tls"], _find_agent(base["clone"], name), name, goods, cash0, worth0, px)
-        clone = _clone(sim, turns)
+        clone = _clone(sim, OPTIONS_HORIZON)
         clone.verbose = False
-        clone.rng = random.Random(7919 * int(getattr(clone, "seed", 0) or 0) + int(clone.turn))   # as the base run
+        clone.rng = random.Random(seed)          # as the base run
         me = _find_agent(clone, name)
+        _ledger.use(clone.ledger)                # the orders act on the copy's own books and counters, never the city's
+        clone._use_counters()
+        _DRY, _ON_COPY = False, True             # carried out, not only checked: a GIFT costs its pesos (F2)
         for o in orders:
             act, why = order_from_json(o, good_aliases)
             if act is None:
@@ -2811,6 +2828,7 @@ def project(sim: Any, name: str, orders: List[Any], turns: int = OPTIONS_HORIZON
                             rb.player_price_targets[good] = round(max(lo_, min(hi_, cur * (1 + act["pct"] / 100.0))), 2)
             ok, msg = _apply_act(clone, name, text, act, clone.turn, good_aliases)
             (out["orders"] if ok else out["refused"]).append({"order": text, "answer": msg} if ok else {"order": text, "why": msg})
+        _DRY, _ON_COPY = True, False             # the turns that follow run as the base run's did
         tls = [clone.run_turn() for _ in range(turns)]
         px = dict(BASE_PRICES)
         px.update(clone.market.last_price)
@@ -2825,7 +2843,7 @@ def project(sim: Any, name: str, orders: List[Any], turns: int = OPTIONS_HORIZON
         _market._effective_alcabala_ordinaria = saved[2]
         _market._player_alcabala_rates = saved[3]
         last_decision.clear(); last_decision.update(saved[4])
-        _DRY = saved[5]
+        _DRY, _ON_COPY, PERSISTENT_HOUSES = saved[5], saved[6], saved[7]
     return out
 
 
