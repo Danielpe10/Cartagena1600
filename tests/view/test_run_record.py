@@ -282,3 +282,19 @@ def test_the_record_keeps_the_plays_books_and_closes_them_at_the_end(out):
         db.close()
     meta = json.load(open(os.path.join(folder, "run.json"), encoding="utf-8"))
     assert "books.sqlite" in meta["files"] and not any(e.startswith("books.sqlite") for e in meta["errors"])
+
+
+def test_each_save_marks_the_books(out, monkeypatch):
+    """The recorder marks the store at each save, by the file saved, so a world loaded from it can get its books."""
+    import sqlite3
+    from c1600.sim import config
+    monkeypatch.setattr(config, "RECORD_SAVE_EVERY", 2)
+    sim = _sim()
+    rec = _rec(sim, out)
+    for _ in range(2):
+        rec.turn(sim.run_turn())
+    rec.finish("test over")
+    db = sqlite3.connect(os.path.join(rec.folder, "books.sqlite"))
+    keys = {k for (k,) in db.execute("SELECT key FROM meta WHERE key LIKE 'saved:%'")}
+    db.close()
+    assert keys == {"saved:2:world_latest.sav", "saved:2:world_final.sav"}

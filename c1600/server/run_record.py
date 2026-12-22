@@ -192,7 +192,7 @@ class RunRecorder:
             if t and every and t % every == 0:
                 self._try("world_latest.sav", lambda p: self.sim.save(p))
                 if getattr(self, "books", None) is not None:
-                    self.books.mark(t)          # a world loaded from this save gets back these books (Books.open_for)
+                    self.books.mark(t, "world_latest.sav")   # a world loaded from it gets these books back (open_for)
                 self._try("memory.json", self._memory)
 
     # -- at the end --------------------------------------------------------------------------------------------
@@ -262,7 +262,7 @@ class RunRecorder:
             self._try("run_report.md", self._run_report)
         self._try("world_final.sav", lambda p: sim.save(p))
         if getattr(self, "books", None) is not None:
-            self.books.mark(int(getattr(sim, "turn", 0) or 0))
+            self.books.mark(int(getattr(sim, "turn", 0) or 0), "world_final.sav")
         self._try("memory.json", self._memory)
         if final and getattr(self, "books", None) is not None:
             if self.books.failed:
