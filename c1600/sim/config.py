@@ -50,6 +50,7 @@ ALCABALA_EXEMPT_FIRST_SALE: bool  = True   # CottonFarmer's harvest sale is tax-
 PRODUCT_ALCABALA: dict = {
     # Staples — exempt; géneros de primera necesidad (historical 1600 practice)
     "grain":         0.00,
+    "maize":         0.00,   # E80: the poor's staple, exempt as the others
     "bread":         0.00,
     "flour":         0.00,
     # Domestic manufactures — slight subsidy vs ordinaria (0.04)
@@ -147,6 +148,7 @@ PRICE_CEIL_SUGAR_CANE:     float = 2.00   # same ratio as cotton
 PRICE_CEIL_MOLASSES:       float = 2.80   # 2.80 × 10.0 = 28.0 PoE
 PRICE_CEIL_RUM:            float = 3.20   # 3.20 × 28.0 = 89.6 PoE — premium export
 PRICE_CEIL_GRAIN:          float = 2.50
+PRICE_CEIL_MAIZE:          float = 2.50   # as grain (E80)
 PRICE_CEIL_FLOUR:          float = 3.00   # 3.00 × 5.0  = 15.0 PoE
 PRICE_CEIL_BREAD:          float = 3.50   # 3.50 × 14.0 = 49.0 PoE
 PRICE_CEIL_LIVESTOCK:      float = 2.50
@@ -178,7 +180,7 @@ PRICE_NUDGE_SENSITIVITY:   float = 0.15
 PRICE_NUDGE_CAP:           float = 0.15
 PRICE_NUDGE_SENSITIVITY_FOOD:  float = 0.20
 PRICE_NUDGE_FOOD_GOODS: frozenset = frozenset({
-    'grain', 'flour', 'bread', 'fresh_fish', 'salted_fish',
+    'grain', 'maize', 'flour', 'bread', 'fresh_fish', 'salted_fish',
     'livestock', 'cured_meat', 'sausages', 'smoked_fish',
     'water',
 })
@@ -187,7 +189,7 @@ PRICE_NUDGE_FOOD_GOODS: frozenset = frozenset({
 # WHOLESALE_GOODS: raw + intermediate goods traded between businesses (Mercado Mayor)
 WHOLESALE_GOODS: frozenset = frozenset({
     # Raw materials
-    'raw_cotton', 'grain', 'timber_log', 'clay', 'piedra', 'livestock',
+    'raw_cotton', 'grain', 'maize', 'timber_log', 'clay', 'piedra', 'livestock',
     'tobacco_leaf', 'cacao_beans', 'sugar_cane', 'fresh_fish',
     'raw_indigo', 'quinine_bark', 'iron_ore', 'gold_dust',
     # Intermediates
@@ -206,7 +208,7 @@ RETAIL_GOODS: frozenset = frozenset({
 
 # DUAL_GOODS: appear in BOTH markets — households buy these directly
 DUAL_GOODS: frozenset = frozenset({
-    'grain', 'flour', 'fresh_fish', 'salted_fish', 'cut_timber', 'fired_brick',
+    'grain', 'maize', 'flour', 'fresh_fish', 'salted_fish', 'cut_timber', 'fired_brick',
 })
 
 # Wholesale alcabala discount (B2B trades taxed at half the normal consumer rate)
@@ -230,8 +232,45 @@ TOWN_TOBACCO_REGEN:         int   = 10    # NO frontier producer → keep full i
 TOWN_CURED_TOBACCO_REGEN:   int   = 2     # NO frontier producer → keep buffer
 TOWN_CACAO_REGEN:           int   = 8     # NO frontier producer → keep full inflow
 TOWN_CACAO_PASTE_REGEN:     int   = 2     # NO frontier producer → keep buffer
-TOWN_GRAIN_REGEN:           int   = 4     # frontier: Granja Comunal covers this; thin backstop
-TOWN_FLOUR_REGEN:           int   = 1     # frontier: Molino de Harina handles this
+TOWN_GRAIN_REGEN:           int   = 0     # no wheat from the countryside: it comes by sea (E80, S2; trigo.py). 4 before
+TOWN_MAIZE_REGEN:           int   = 4     # E80: the Indian towns' maize, a backstop as grain's was
+GOV_STIMULUS_MAIZE_MAX:     float = 50.0  # E80: the most maize the Governor's stimulus buys a turn (grain 25 and bread 12 before)
+
+# ── The encomiendas (E80; c1600/systems/encomienda.py; docs/core/STAPLES_DESIGN.md §8) ──
+# The towns round the city paid their tribute in maize to the Spaniards who held them (LORE_1586.md §7).
+# Daniel, 2026-12-21: a few landed houses and the Crown hold them; a fixed tasa sized to the city of 1586,
+# milpas fill the gap as it grows; the towns shrink with sickness and recover. The towns after Turbaco, the
+# holders and the sizes are the builder's first guesses.
+ENCOMIENDA_ON:          bool  = True
+ENCOMIENDA_CROWN:       str   = "Corona"   # the holder of the Crown's towns
+ENCOMIENDAS: tuple = (
+    {"town": "Turbaco",  "holder": "Hacienda San Marcos", "people": 500},
+    {"town": "Turbana",  "holder": "Rancho del Norte",    "people": 400},
+    {"town": "Mahates",  "holder": "Cañaveral de Ríos",   "people": 350},
+    {"town": "Bayunca",  "holder": ENCOMIENDA_CROWN,        "people": 250},
+)
+ENCOMIENDA_TASA_MAIZE:  float = 0.20    # maize a turn per tributary: 300 a turn in all, about the 1586 city's ask
+ENCOMIENDA_SURPLUS_MAIZE: float = 0.80  # the towns' own maize brought to the city a turn per tributary, beyond the tasa
+                                        # (Daniel, 2026-12-21: "Towns also sell surplus"; 1.0 a tributary in all)
+ENCOMIENDA_TOWNS_SPEND: dict = {"poor": 0.5, "middle": 0.5}   # where the towns' takings go: a class's share is spent in the
+                                        # city (its pay: hucksters and porters, pulperos); "campo": taken home, out of the city
+ENCOMIENDA_DOCTRINA:    float = 2.0     # the doctrinero's stipend a turn for each town, from its holder
+ENCOMIENDA_FEVER_LOSS:  float = 0.03    # share of a town's people lost each turn a fever is abroad
+ENCOMIENDA_RECOVER:     float = 0.05    # share of what it lost that a town regains each turn: about 0.9 of its people at the fevers of a usual run
+ENCOMIENDA_ASK_CUT:     float = 0.10    # a holder left with most of its tribute unsold asks this much under the market next turn
+# Maize farms may hold more fields than other farms: the milpas fill what the towns cannot (E80).
+LAND_MAX_FIELDS_BY_GOOD: dict = {"maize": 88}
+
+# ── Wheat by sea (E80, step S2; c1600/systems/trigo.py; docs/core/STAPLES_DESIGN.md §4, §7.1) ──
+# Each fleet from Sevilla brings a standing order of grain and flour, sized to the town: so much a turn at
+# the usual town (DEMAND_SCALE_POP), for SEA_WHEAT_TURNS turns, times the middle's and the high's people
+# against their usual number. Sold to the households first. The amounts are the builder's first guess.
+SEA_WHEAT_ON:        bool  = True
+SEA_WHEAT_PER_TURN:  dict  = {"grain": 25, "flour": 20}
+SEA_WHEAT_TURNS:     int   = 6       # about the gap between fleets: one a year (4 turns) in two of three years
+FARMER_COMMIT_TURNS_BY_GOOD: dict = {"maize": 2}   # a milpa is cut and burned in a season, not cleared over years
+LAND_INVEST_THRESHOLD_BY_GOOD: dict = {"maize": 1.0}   # the tribute holds maize near base: a milpa grows while it sells at base
+TOWN_FLOUR_REGEN:           int   = 0     # no flour from the countryside: it comes by sea (E80, S2; trigo.py). 1 before
 TOWN_LIVESTOCK_REGEN:       int   = 2     # frontier: Rancho del Comienzo covers this
 TOWN_CURED_MEAT_REGEN:      int   = 1     # frontier: Carnicería handles this
 TOWN_FRESH_FISH_REGEN:      int   = 3     # frontier: Pesquera covers this; thin backstop
@@ -334,6 +373,7 @@ WATER_DEMAND_FLOOR:         float = 0.60  # the least the town asks, as a share 
 OFFER_ELASTICITY: dict = {
     "water":         DEMAND_ELASTICITY_WATER,
     "grain":         -0.10,   # very inelastic: people must eat
+    "maize":         -0.10,   # E80: as grain
     "fresh_fish":    -0.20,
     "livestock":     -0.15,
     "bread":         -0.25,
@@ -470,7 +510,7 @@ CROWN_GOLD_BUDGET_PER_TURN: float = 500.0   # PoE; keeps gold from dwarfing othe
 # 2026-12-21: "keep the old order"): in 1586 and 1600 molasses then cured tobacco, in 1650, 1780 and the
 # blended roster cured tobacco then molasses (by name). A fixed order moved the default roster (QA, round 1).
 NEEDS_FILL_ORDER: tuple = (
-    "water", "grain", "fresh_fish", "livestock", "bread", "salted_fish", "flour", "cured_meat",
+    "water", "maize", "grain", "fresh_fish", "livestock", "bread", "salted_fish", "flour", "cured_meat",
     "sausages", "smoked_fish", "cloth", "clothing", "rum", "cigars", "chocolate", "fine_linen",
     "wine_cask", "paper_bundle", "indigo_dye", "quina_extract",
 )
@@ -493,7 +533,7 @@ NEEDS_OTHER: dict = {
 # already holds what each good is worth to it. They are for N3 (how much of a need a good meets).
 NEEDS: dict = {
     "water":           {"goods": {"water": 1.0}, "elasticity": DEMAND_ELASTICITY_WATER},   # first: people must drink (agua.py)
-    "basic_food":      {"goods": {"grain": 1.0, "flour": 1.0, "bread": 0.9, "fresh_fish": 1.0, "salted_fish": 1.0,
+    "basic_food":      {"goods": {"maize": 1.0, "grain": 1.0, "flour": 1.0, "bread": 0.9, "fresh_fish": 1.0, "salted_fish": 1.0,
                                   "cured_meat": 0.8, "livestock": 0.8}, "elasticity": -0.20},
     "good_food":       {"goods": {"bread": 1.0, "smoked_fish": 1.0, "sausages": 1.0, "cured_meat": 1.0}, "elasticity": -0.65},
     "simple_clothing": {"goods": {"cloth": 1.0, "clothing": 0.8}, "elasticity": -1.05},
@@ -520,14 +560,15 @@ NEEDS_AMOUNT: dict = {
 NEEDS_MIX: dict = {
     "poor": {
         "water": {"water": 1.0},
-        "basic_food": {"grain": 0.078, "fresh_fish": 0.133, "livestock": 0.033, "bread": 0.556, "salted_fish": 0.144, "flour": 0.055, "cured_meat": 0.0},
+        # E80: wheat (grain, bread, flour: 0.078 + 0.556 + 0.055 before) is the better tables' food; the poor eat maize.
+        "basic_food": {"maize": 0.81, "grain": 0.0, "fresh_fish": 0.042, "livestock": 0.011, "bread": 0.0, "salted_fish": 0.137, "flour": 0.0, "cured_meat": 0.0},
         "simple_clothing": {"cloth": 0.154, "clothing": 0.846},
         "drink": {"wine_cask": 0.0, "molasses": 1.0},
         "tobacco": {"cured_tobacco": 1.0},
     },
     "middle": {
         "water": {"water": 1.0},
-        "basic_food": {"grain": 0.034, "fresh_fish": 0.104, "livestock": 0.0, "bread": 0.318, "salted_fish": 0.137, "flour": 0.304, "cured_meat": 0.102},
+        "basic_food": {"maize": 0.20, "grain": 0.034, "fresh_fish": 0.104, "livestock": 0.0, "bread": 0.318, "salted_fish": 0.137, "flour": 0.304, "cured_meat": 0.102},   # maize: E80, a first guess
         "good_food": {"bread": 0.193, "cured_meat": 0.062, "sausages": 0.364, "smoked_fish": 0.381},
         "simple_clothing": {"cloth": 0.253, "clothing": 0.747},
         "fine_clothing": {"clothing": 1.0, "fine_linen": 0.0},
@@ -536,7 +577,7 @@ NEEDS_MIX: dict = {
     },
     "high": {
         "water": {"water": 1.0},
-        "basic_food": {"grain": 0.039, "fresh_fish": 0.08, "livestock": 0.0, "bread": 0.381, "salted_fish": 0.125, "flour": 0.269, "cured_meat": 0.105},
+        "basic_food": {"maize": 0.05, "grain": 0.039, "fresh_fish": 0.08, "livestock": 0.0, "bread": 0.381, "salted_fish": 0.125, "flour": 0.269, "cured_meat": 0.105},   # maize: E80, a first guess
         "good_food": {"bread": 0.15, "cured_meat": 0.041, "sausages": 0.269, "smoked_fish": 0.539},
         "fine_clothing": {"clothing": 0.327, "fine_linen": 0.673},
         "drink": {"wine_cask": 0.926, "molasses": 0.074},
@@ -629,7 +670,7 @@ RULE_FOUND_GIFT_MARGIN: float = 1.0   # pesos a rule house gives above what the 
 # 1.5 was the best of 1.5 / 2.0 / 3.0 on six seeds (review §5): more than that did not feed the
 # city better (grain stays the limit) and grew it less.
 STAPLE_LABOUR_MULT: dict = {
-    "grain": 1.5, "fresh_fish": 1.5, "flour": 1.5, "bread": 1.5, "salted_fish": 1.5,
+    "grain": 1.5, "maize": 1.5, "fresh_fish": 1.5, "flour": 1.5, "bread": 1.5, "salted_fish": 1.5,
 }
 
 # ── Governor spending ratchet constants ──────────────────────────────────────
@@ -1559,16 +1600,16 @@ CROWN_ENDOWMENT_SCALES_DOWN: bool = True   # a town smaller than DEMAND_SCALE_PO
 # the poor stratum maintains some monetary purchasing power for market goods.
 #
 # Old behaviour (removed): SUBSISTENCE_INCOME_RATE = 0.30 → 481 PoE/turn at T61
-# New behaviour: each own-account person produces SUBSISTENCE_GRAIN_RATE grain and
+# New behaviour: each own-account person produces SUBSISTENCE_MAIZE_RATE maize (grain before E80) and
 # SUBSISTENCE_FISH_RATE fish (informal gathering / subsistence farming), plus
 # SUBSISTENCE_INCOME_FLOOR PoE (keeps circular flow alive at a low level).
 #
 # With 1,604 on their own account:
-#   grain  ≈ 1,604 × 0.004 = 6.4 units/turn  (≈ 19% of bread demand gap)
+#   maize  ≈ 1,604 × 0.004 = 6.4 units/turn  (grain before E80)
 #   fish   ≈ 1,604 × 0.003 = 4.8 units/turn  (direct supply)
 #   PoE    ≈ 1,604 × 0.05  = 80 PoE/turn     (vs. 481 before — −83% inflation pressure)
 SUBSISTENCE_INCOME_FLOOR:   float = 0.05  # PoE per own-account person per turn (residual)
-SUBSISTENCE_GRAIN_RATE:     float = 0.004 # grain units per own-account person per turn
+SUBSISTENCE_MAIZE_RATE:     float = 0.004 # maize per own-account person per turn: their plots grow maize (E80; grain before)
 SUBSISTENCE_FISH_RATE:      float = 0.003 # fresh_fish units per own-account person per turn
 SUBSISTENCE_LIVESTOCK_RATE: float = 0.002 # livestock units per own-account person per turn (husbandry)
 SUBSISTENCE_SUGARCANE_RATE: float = 0.002 # sugar_cane units per own-account person per turn (small plots)

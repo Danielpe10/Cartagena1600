@@ -406,6 +406,10 @@ def test_every_house_is_a_family_that_ages_dies_and_is_succeeded():
 def test_marriage_by_letter_moves_the_dowry_and_makes_kin_and_can_pass_a_house_to_the_son_in_law():
     e, aa, a, b = _clothing_sim()
     P = e.people
+    for h in (a, b):                     # a clean kin book: which rule houses marry by themselves moves with the seed's draws
+        for k in list(P.kin.get(h, [])):
+            P.kin[k] = [x for x in P.kin.get(k, []) if x != h]
+        P.kin[h] = []
     A, B = P.households[a], P.households[b]
     for h, sex, nm in ((A, "m", "Diego"), (B, "f", "Leonor")):            # a son of age in one house, a daughter in the other
         h["members"] = [p for p in h["members"] if p["role"] != "child"]

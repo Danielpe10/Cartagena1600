@@ -386,6 +386,8 @@ def test_by_rule_the_most_honoured_councillor_moves_a_cut_when_the_alcabala_is_h
     e.cabildo.seats = {h: cabildo.OFFICES[i] for i, h in enumerate(rule + [courtier])}
     e.laurels.deeds[rule[2]]["marriage"] = 1                           # not the first by name: his Honra makes him the mover
     e.laurels.deeds[courtier]["marriage"] = 2                          # more honoured still, but he courts the Governor
+    from c1600.sim.resources import BASE_PRICES
+    e.log[-1]["market"].update(BASE_PRICES)          # a calm plaza: no councillor's own input is dear, the tax alone is at issue
     e.governor.tax_rate = cabildo._cfg("CABILDO_RULE_TAX_TRIGGER") - 0.01
     aa.cabildo_step(e, 6)
     assert not [m for m in e.cabildo.open_motions() if m["kind"] == "RESOLVE"]         # below the trigger: nobody moves
@@ -409,6 +411,8 @@ def test_the_council_moves_a_cap_on_dear_bread_and_renews_it_while_it_binds(worl
 
     e.log[-1]["market"]["bread"] = base * (at + brake) / 2          # dear, not past the brake: nobody moves
     e.log[-1]["market"]["cloth"] = BASE_PRICES["cloth"] * 2.0       # cloth is the trades' business, not the abasto's
+    e.log[-1]["market"]["flour"] = BASE_PRICES["flour"]             # the baker's own input at its usual price: flour comes by sea
+                                                                    # at 1.54 times base since E80, and his own motion would come first
     aa.cabildo_step(e, e.turn)
     assert not bread() and not any(m["args"].get("good") == "cloth" and m["by"] in others for m in e.cabildo.motions.values())
 
