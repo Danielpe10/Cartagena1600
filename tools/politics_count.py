@@ -2,6 +2,8 @@
 """tools/politics_count.py -- what the houses and the Governor did with the politics, in the last run.
 
 Reads logs/decisions.jsonl (every order through the gates, rule-driven and model-driven alike).
+A candidacy that lasts (A31) is declared again at each canvass without an order, so STAND counts the
+decisions to stand, not the candidacies; the turn log's cabildo "lasting" lists those.
 The last run is everything after the turn number last went back to 1. Counts, per house, each
 political verb tried, how many passed and which gate refused the rest; then the run's totals.
 
@@ -13,7 +15,7 @@ import argparse, collections, json, os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 POLITICS = ["OFFER:LOAN", "OFFER:BORROW", "GIFT", "REPAY", "DEMAND", "FORGIVE", "SMUGGLE", "DENOUNCE",
-            "STAND", "VOTE", "TASA", "BREAK", "NOMINATE", "AYE", "NAY", "PETITION", "SPY", "OFFER:INTEL", "OFFER:MARRY",
+            "STAND", "WITHDRAW", "VOTE", "TASA", "BREAK", "NOMINATE", "AYE", "NAY", "PETITION", "SPY", "OFFER:INTEL", "OFFER:MARRY",
             "GRANT", "REVOKE", "SEIZE", "FINE", "PARDON", "DISMISS", "INQUIRE", "VETO", "DENY"]
 
 

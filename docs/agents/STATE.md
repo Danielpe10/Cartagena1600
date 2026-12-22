@@ -64,7 +64,7 @@ Read in `c1600/brain/cerebro_cartagena.py` and `c1600/orders/agent_actions.py`. 
 | Piece | State | Document |
 |---|---|---|
 | Typed orders | JSON orders through the same executors; text orders still accepted; schema narrowed to what this house may order now | `docs/agents/AGENT_ARCHITECTURE_REVIEW.md` §7 |
-| Verbs | 51 entries in `agent_actions.VERBS` today (house, Governor, Cabildo, guild, debt, intel, works, abasto and Fiel Ejecutor verbs) | `docs/agents/AGENT_SYSTEM_DESIGN.md` §4 |
+| Verbs | 52 entries in `agent_actions.VERBS` today (house, Governor, Cabildo, guild, debt, intel, works, abasto and Fiel Ejecutor verbs) | `docs/agents/AGENT_SYSTEM_DESIGN.md` §4 |
 | Letters | OFFER, ACCEPT, REJECT, SAY between agents, up to 2 a decision; terms checked when offered and when accepted (`c1600/systems/messages.py`) | `docs/agents/AGENT_ARCHITECTURE_REVIEW.md` §8 |
 | Options table | Candidate moves played three turns ahead on a copy of the city; houses only | `docs/agents/AGENTS_AND_WORLD.md` §9 (session 24) |
 | Lesson check | A lesson carries a WHEN/DO tag and is counted against the house's books; the Governor's are not checked | `docs/agents/AGENTS_AND_WORLD.md` §9 (session 25) |
