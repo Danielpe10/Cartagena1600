@@ -14,7 +14,9 @@ docs/agents/AGENT_LOOP_DESIGN.md §5 (ruled A31). A `Desk` is what one house can
 The read tools answer from the play's books (c1600/brain/books.py) up to the turn the house was woken on. The two
 that look ahead go through the hooks the host wires (agent_actions.wire: on_preview, on_project): the brain still has
 no way into the simulation but its hooks. No tool returns another house's cash, worth, stock, hands or ledgers
-(ruling A31, 5); the model never writes SQL (A31, 3). Every call answers a JSON-able dict and never raises: a bad
+(ruling A31, 5); the model never writes SQL (A31, 3). An order that reaches another house (an OFFER, an ACCEPT, a
+GIFT...) makes the gates or the copy's play consult that house's books, so its yes or no is a probe: each one costs a
+look of the decision's (A32). The host sets `probe_room` to the looks left; a call that would go past it is refused. Every call answers a JSON-able dict and never raises: a bad
 argument comes back as {"error": ...}, which the model reads and may correct. Standard library only."""
 from typing import Any, Callable, Dict, List, Optional
 
@@ -27,6 +29,8 @@ GOOD_FIGURES = ("made", "sold", "stock", "price")
 _HOUSE_COLUMN = {"cash": "cash", "worth": "worth", "hands": "hands", "takings": "revenue", "costs": "cost",
                  "mando": "mando", "honra": "honra", "sombra": "sombra"}
 _GOOD_COLUMN = {"made": "made", "sold": "sold", "stock": "stock", "price": "ask"}
+_PROBE_NOTE = ("Each order that reaches another house (an offer, an answer to a letter, a gift, a vote...) costs one of "
+               "your looks.")
 
 
 def _num(v: Any) -> Any:
@@ -41,6 +45,33 @@ class Desk:
         self.house, self.turn, self.books = house, int(turn), books
         self.on_preview, self.on_project = on_preview, on_project
         self.order_schema = order_schema or {"type": "object"}
+        self.probe_room: Optional[int] = None       # looks left for probes; None: no limit (the loop sets it, A32)
+        self.probes = 0                              # probes answered in this decision
+
+    def probes_in(self, orders: List[Any]) -> int:
+        """How many of these orders reach another house: an answer to a letter (ACCEPT, REJECT), or an order whose
+        `to` or `house` names a house other than this one (the Governor is an office, not a house's books)."""
+        from c1600.orders.agent_actions import GOVERNOR, as_order, order_from_json
+        n = 0
+        for o in orders:
+            act, _ = order_from_json(as_order(o))
+            if act is None:                          # refused for its shape: no gate reads anyone's books
+                continue
+            other = _plain(act.get("to") or act.get("house") or "")
+            if act["verb"] in ("ACCEPT", "REJECT") or (other and other not in (_plain(self.house), _plain(GOVERNOR))):
+                n += 1
+        return n
+
+    def _probe(self, orders: List[Any]) -> Optional[dict]:
+        """Spend the probes these orders cost, or say why not (nothing is spent then)."""
+        n = self.probes_in(orders)
+        if n and self.probe_room is not None and n > self.probe_room:
+            return {"error": "these orders reach {} other house{}: each costs a look, and you have {} left. Ask about "
+                             "fewer, or decide".format(n, "" if n == 1 else "s", self.probe_room)}
+        if self.probe_room is not None:
+            self.probe_room -= n
+        self.probes += n
+        return None
 
     # -- what the model is told -----------------------------------------------------------------------------------
     def _goods(self) -> List[str]:
@@ -79,12 +110,12 @@ class Desk:
         if self.on_preview:
             tools.append(("check", "What the gates would do with these orders now: passed, trimmed or refused, and why. "
                                    "Nothing is carried out. An ACCEPT is checked on its terms: the deal can still "
-                                   "fall through when it is carried out.", {"orders": orders}, ["orders"]))
+                                   "fall through when it is carried out. " + _PROBE_NOTE, {"orders": orders}, ["orders"]))
         if self.on_project:
             most = int(config.AGENT_PROJECT_MAX_TURNS)
             tools.append(("project", "These orders carried out on a copy of the city and played up to {} turns ahead, "
                                      "every other house keeping its orders, against changing nothing: cash, worth, hands, "
-                                     "and by good made, sold, takings and unsold. A reckoning, not a promise.".format(most),
+                                     "and by good made, sold, takings and unsold. A reckoning, not a promise. ".format(most) + _PROBE_NOTE,
                           {"orders": dict(orders, minItems=0), "turns": {"type": "integer", "minimum": 1, "maximum": most},
                            "rivals_follow": {"type": "boolean", "description": "the other makers answer a PRICE in kind"}},
                           ["orders"]))
@@ -223,12 +254,16 @@ class Desk:
     def check(self, orders: List[Any]) -> dict:
         if not isinstance(orders, list) or not orders:
             return {"error": "orders must be a list of one to {} orders".format(_max_orders())}
+        refused = self._probe(orders[:_max_orders()])
+        if refused:
+            return refused
         try:
             seen = self.on_preview(self.house, orders[:_max_orders()], self.turn)
         except Exception as e:
             return {"error": "the check failed: {}".format(str(e)[:160])}
-        return {"results": [{"order": r.get("text"), "passed": bool(r.get("applied")), "answer": r.get("message")}
-                            for r in seen or []]}
+        out = {"results": [{"order": r.get("text"), "passed": bool(r.get("applied")), "answer": r.get("message")}
+                           for r in seen or []]}
+        return dict(out, looks_spent_on_other_houses=self.probes_in(orders[:_max_orders()]))
 
     def project(self, orders: List[Any], turns: Optional[int] = None, rivals_follow: bool = False) -> dict:
         if not isinstance(orders, list):
@@ -238,7 +273,17 @@ class Desk:
             return {"error": "turns must be a whole number, at least 1 (at most {} are played)".format(most)}
         if not isinstance(rivals_follow, bool):                 # "no" is not true (QA round 2, F)
             return {"error": "rivals_follow must be true or false"}
-        return self.on_project(self.house, orders[:_max_orders()], min(most, turns or most), rivals_follow)
+        refused = self._probe(orders[:_max_orders()])
+        if refused:
+            return refused
+        out = self.on_project(self.house, orders[:_max_orders()], min(most, turns or most), rivals_follow)
+        n = self.probes_in(orders[:_max_orders()])
+        return dict(out, looks_spent_on_other_houses=n) if n and isinstance(out, dict) else out
+
+
+def _plain(name: Any) -> str:
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFD", str(name or "")) if unicodedata.category(c) != "Mn").lower().strip()
 
 
 def _max_orders() -> int:

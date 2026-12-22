@@ -2319,7 +2319,7 @@ def _execute_terms(sim: Any, offer: dict, turn: int, label) -> Tuple[bool, str]:
     qty, price = float(t["qty"]), float(t["price"])
     have = float(seller.inventory.get(good, 0.0) or 0.0)
     if have < qty:
-        return False, "{} sólo tiene {:.0f} de {}".format(seller.name, have, label(good))
+        return False, "{} no tiene {:g} de {}".format(seller.name, qty, label(good))   # not how much it has: a rival's stock is private (A32)
     cost = qty * price
     if cost > max(0.0, buyer.gold) * config.MSG_DEAL_MAX_CASH_FRACTION:
         return False, "{} no tiene caja para {:.0f} pesos".format(buyer.name, cost)

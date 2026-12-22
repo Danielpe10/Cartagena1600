@@ -269,3 +269,43 @@ def test_house_hides_an_answer_given_after_the_desk_s_turn(play):
         assert (e.turn - 1, "") in seen and (e.turn - 1, "rejected") in seen and (e.turn - 1, "accepted") not in seen
     finally:
         b.db.execute("DELETE FROM letters WHERE id IN (99001, 99002)")
+
+
+def test_an_order_that_reaches_another_house_costs_a_look(play):
+    """Each order in check or project that reaches another house is a probe and costs a look; a call that would go
+    past the looks left is refused whole and spends nothing (ruling A32: QA round 3's search for a rival's cash or
+    stock is bounded by the decision's looks)."""
+    d = _desk(play)
+    rival = "Obraje de Getsemaní"
+    borrow = lambda n: {"verb": "OFFER", "to": rival, "terms": {"verb": "BORROW", "amount": n, "rate": 5, "turns": 3}}
+    assert d.probes_in([borrow(100), {"verb": "PRICE", "good": "clothing", "pct": -5}]) == 1
+    assert d.probes_in([{"verb": "GIFT", "house": "el gobernador", "amount": 50}]) == 0     # an office, not a house
+    assert d.probes_in([{"verb": "GIFT", "house": "obraje de getsemani", "amount": 50}]) == 1  # however it is spelt
+    assert d.probes_in([{"verb": "ACCEPT", "ref": 7}, {"verb": "SPY", "to": rival}, {"verb": "VOTE", "house": A}]) == 2
+    assert d.probes_in([{"verb": "OFFER"}]) == 0                                              # refused for its shape
+    d.probe_room = 4
+    for n in (800, 400, 200, 100):                     # QA's search: halve the loan until the gate says yes
+        got = d.call("check", {"orders": [borrow(n)]})
+        assert "results" in got and got["looks_spent_on_other_houses"] == 1
+    assert d.probe_room == 0 and d.probes == 4
+    refused = d.call("check", {"orders": [borrow(50)]})
+    assert "error" in refused and "look" in refused["error"]
+    assert "error" in d.call("project", {"orders": [borrow(50)], "turns": 1})
+    assert "results" in d.call("check", {"orders": [{"verb": "PRICE", "good": "clothing", "pct": -5}]})   # its own side is free
+    assert d.probes == 4
+    unbounded = _desk(play)                            # a host without the loop sets no room: nothing is refused
+    assert "results" in unbounded.call("check", {"orders": [borrow(50)] * 3}) and unbounded.probes == 3
+
+
+def test_a_refused_deal_does_not_tell_the_other_house_s_stock(play):
+    """A deal refused for want of goods says it was not enough, not how much the seller has (A32: a rival's stock is
+    private, as its cash is; round 2's "Hacienda San Marcos sólo tiene 121 de raw cotton")."""
+    e = play[0]
+    seller, good, have = next((a, g, q) for a in e.agents if a.name != A
+                              for b in aa._npc_buildings(a) for g in [aa._output_good(b)]
+                              if g and (a.inventory.get(g) or 0) >= 2 for q in [a.inventory[g]])
+    qty = round(have) + 1000
+    offer = {"from": seller.name, "to": A, "terms": {"verb": "SELL", "good": good, "qty": qty, "price": float(e.market.last_price[good])}}
+    ok, why = aa._execute_terms(e, offer, e.turn, lambda g: g.replace("_", " "))
+    assert not ok and str(qty) in why, why
+    assert "{:.0f}".format(have) not in why.replace(str(qty), ""), why
