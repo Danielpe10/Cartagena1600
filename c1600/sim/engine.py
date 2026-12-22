@@ -65,11 +65,13 @@ from c1600.systems import obras as _obras
 from c1600.systems import muralla as _muralla
 from c1600.systems import abasto as _abasto
 from c1600.systems import censos as _censos
+from c1600.systems import encomienda as _encomienda
+from c1600.systems import trigo as _trigo
 from c1600.systems import fiel as _fiel
 from c1600.systems import agua as _agua
 from c1600.systems import rescate as _rescate
 from c1600.systems import prologo as _prologo
-from c1600.sim.resources import BASE_PRICES, RECIPES, TEXTILES_CHAIN, SPIRITS_CHAIN, TOBACCO_CHAIN, CACAO_CHAIN, GRAIN_CHAIN, MEAT_CHAIN, FISH_CHAIN, INDIGO_CHAIN, QUINA_CHAIN, GOLD_CHAIN, IRON_CHAIN, TIMBER_CHAIN, BRICK_CHAIN, STONE_CHAIN, TILE_CHAIN, WATER_CHAIN, building_inputs
+from c1600.sim.resources import BASE_PRICES, RECIPES, TEXTILES_CHAIN, SPIRITS_CHAIN, TOBACCO_CHAIN, CACAO_CHAIN, GRAIN_CHAIN, MEAT_CHAIN, FISH_CHAIN, INDIGO_CHAIN, QUINA_CHAIN, GOLD_CHAIN, IRON_CHAIN, TIMBER_CHAIN, BRICK_CHAIN, STONE_CHAIN, TILE_CHAIN, WATER_CHAIN, MAIZE_CHAIN, building_inputs
 from c1600.sim.events import draw_event, calendar_events, aggregate_mods, apply_penalties, tick_durations, handle_import_arrival
 from c1600.systems.town import Town
 from c1600.systems.market import Market, set_alcabala_rate as _set_alcabala_rate, set_alcabala_rates as _set_alcabala_rates
@@ -106,6 +108,7 @@ _SC  = SPIRITS_CHAIN
 _TBC = TOBACCO_CHAIN
 _CC  = CACAO_CHAIN
 _GC  = GRAIN_CHAIN
+_MZ  = MAIZE_CHAIN   # E80: the poor's staple, grown here
 _MC  = MEAT_CHAIN
 _FC  = FISH_CHAIN
 _IC  = INDIGO_CHAIN
@@ -140,7 +143,7 @@ _FRONTIER_ROSTER = [
     ("Sastrería del Puerto",   "Cautious Merchant",  "finisher",  _TC),  # clothing workshop
     # ── Grain → Bread chain (complete 3-stage) ────────────────────────────
     # Satisfies: poor (bread, grain) + middle (flour)
-    ("Granja Comunal",         "Pequeño Agricultor", "primary",   _GC),  # grain farm
+    ("Granja Comunal",         "Pequeño Agricultor", "primary",   _MZ),  # maize farm (E80; a grain farm before)
     ("Molino de Harina",       "Efficient Producer", "processor", _GC),  # flour mill
     ("Panadería La Aurora",    "Cautious Merchant",  "finisher",  _GC),  # bakery
     # ── Fish chain (complete 3-stage) ─────────────────────────────────────
@@ -200,7 +203,7 @@ _DEFAULT_ROSTER = [
     ("Confitería Porras",      "Smuggler",              "finisher",  _CC),
 
     # ── Round 4: Grain Chain (1 of each) ──────────────────────────────────
-    ("Granja de Trigo",        "Pequeño Agricultor",    "primary",   _GC),
+    ("Milpa de Turbaco",       "Pequeño Agricultor",    "primary",   _MZ),   # E80: maize (the Granja de Trigo before)
     ("Molino del Río",         "Efficient Producer",    "processor", _GC),
     ("Panadería La Hogaza",    "Cautious Merchant",     "finisher",  _GC),
 
@@ -2200,6 +2203,10 @@ class SimEngine:
             for _g in self.town.endowment:
                 if _g not in self.goods_allowed:
                     self.town.endowment[_g] = 0.0
+        # ── 4b. The encomiendas' maize tribute (E80; encomienda.py): founded on the first turn ──
+        if not hasattr(self, "encomiendas"):
+            self.encomiendas = _encomienda.found(self)
+        self.encomienda_paid = _encomienda.tribute(self, t)
 
         # ── 5. Labour pool ─────────────────────────────────────────────
         # Governor sanitation spending boosts base labour pool before events.
@@ -2275,14 +2282,19 @@ class SimEngine:
         # own inventory.  They have no production buildings, so decide_turn()
         # doesn't call post_sell_orders for them.  Post sell orders here at
         # import_sell_price so their stock flows to consumers each turn.
+        for agent in solvent_casas:                                  # an encomendero's towns' maize (E80)
+            if getattr(agent, "tribute_stock", None):
+                _encomienda.sell_tribute(agent, self.market)
         for agent in solvent_casas:
             if not agent.bodegas_owned:
                 continue
             _bodega_mod.sell_seized(agent, self.market)              # a defaulting tenant's goods (E69)
             tariff_none = 0.0
             seized = getattr(agent, "seized_stock", None) or {}
+            tribute = getattr(agent, "tribute_stock", None) or {}
             for good, qty in list(agent.inventory.items()):
                 qty -= seized.get(good, 0.0)          # the seized goods are offered by sell_seized (E69); its own stock here
+                qty -= tribute.get(good, 0.0)         # and its towns' tribute by sell_tribute (E80)
                 if qty < 0.1:
                     continue
                 fob = config.FOB_PRICES.get(good)
@@ -2313,6 +2325,14 @@ class SimEngine:
         import_delivery_msgs = self._deliver_pending_imports(t)
         for msg in import_delivery_msgs:
             turn_log["events"].append({"name": "IMPORT", "description": msg})
+        # ── 9c'. The fleet's wheat (E80, trigo.py): its cargo lands with it, offered to the households first ──
+        from c1600.sim import events as _ev
+        landed = _trigo.land(self, _ev.fleet_in_port(self.active_events))
+        if landed:
+            turn_log["events"].append({"name": "TRIGO", "description": "La flota trae el pedido de Sevilla: "
+                                       + ", ".join(f"{q:.0f} {g}" for g, q in sorted(landed.items())) + "."})
+        _trigo.offer(self)
+        _encomienda.sell_surplus(self)                        # the Indian towns' own maize (E80)
 
     def _bodega_paper_needed(self) -> None:
         """Step 9d: each bodega's paper for its clerks, set before the market so the bodegas' demand counts it."""
@@ -2365,6 +2385,9 @@ class SimEngine:
             turn        = t,
             demand_mult = mods["demand_mult"],
         )
+        _trigo.settle(self)                                   # the fleet's wheat unsold stays in its store (E80)
+        if getattr(self, "sea_wheat", None):
+            turn_log["sea_wheat"] = _trigo.snapshot(self)
         turn_log["trades"] = [
             {
                 "resource": tr.resource,

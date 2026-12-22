@@ -91,6 +91,8 @@ RESOURCES: list = [
     "chocolate",      # Stage-3: pressed chocolate tablet — Finisher → Town / Merchant
     # ── Grain Food chain ───────────────────────────────────────────────────
     "grain",          # Stage-1: harvested wheat/corn — PrimaryProducer → Processor
+    # ── Maize (E80): grown here, eaten as it comes; the poor's staple ───────
+    "maize",          # Stage-1: maize — farm → Town (MAIZE_CHAIN, one stage)
     "flour",          # Stage-2: ground from grain — Processor → Finisher
     "bread",          # Stage-3: baked from flour — Finisher → Town / Merchant
     # ── Meat Food chain ────────────────────────────────────────────────────
@@ -163,6 +165,7 @@ BASE_PRICES: dict = {
     "chocolate":     50.0,  # luxury tablet; 2 paste → 1 chocolate (margin 24/3 = 8.0/w, luxury OK)
     # ── Grain Food chain ────────────────────────────────────────────────────
     "grain":       1.0,   # staple crop, low base value
+    "maize":       1.0,   # E80: the poor's staple; the fanega of maize of E12 (UNITS_AND_TIME.md)
     "flour":       5.0,   # 1 grain → 1 flour, 1 worker (was 2:1 @ 3 PoE; 0.5/w → 4.0/w)
     "bread":      14.0,   # 2 flour → 1 bread, 1 worker (was 8 PoE / 2 workers; 1.0/w → 4.0/w)
     # ── Meat Food chain ─────────────────────────────────────────────────────
@@ -436,6 +439,7 @@ RECIPES: dict = {
 RAW_MATERIALS: list = [
     "raw_cotton", "sugar_cane", "tobacco_leaf", "cacao_beans",
     "grain", "livestock", "fresh_fish",
+    "maize",
     "raw_indigo", "quinine_bark", "gold_dust",
     "iron_ore",
     "timber_log", "clay",                   # construction material raws
@@ -451,6 +455,7 @@ TOWN_SUPPLIES: list = [
     "tobacco_leaf", "cured_tobacco",
     "cacao_beans", "cacao_paste",
     "grain", "flour",
+    "maize",
     "livestock", "cured_meat",
     "fresh_fish", "salted_fish",
     # ── New chain raws flow in from Magdalena endowment ───────────────────
@@ -518,6 +523,7 @@ RETAIL_GOODS: list = [
     "flour", "cured_meat", "salted_fish",
     # ── Food chain Stage-1 (raw goods bought directly by households) ─────
     "grain", "livestock", "fresh_fish",
+    "maize",
     # ── Imported goods ───────────────────────────────────────────────────
     "fine_linen", "wine_cask", "paper_bundle",
     # ── City water (bought first: config.WATER_ON) ───────────────────────
@@ -531,6 +537,7 @@ WHOLESALE_GOODS: list = ["cloth", "molasses", "cured_tobacco", "cacao_paste", "f
 FARM_OUTPUTS: list = [
     "raw_cotton", "sugar_cane", "tobacco_leaf", "cacao_beans",
     "grain", "livestock", "fresh_fish",
+    "maize",
     "raw_indigo", "quinine_bark", "gold_dust",
     "iron_ore",
     "timber_log", "clay",    # construction raw materials
@@ -556,6 +563,7 @@ TRADEABLE_GOODS: list = [
     "grain",
     "flour",
     "bread",
+    "maize",
     "livestock",
     "cured_meat",
     "sausages",
@@ -667,6 +675,26 @@ GRAIN_CHAIN = CommodityChain(
     faction_primary  = "hacendados",
     yield_per_field  = 1.5,  # grain is a high-yield crop
     price_ceil_mult  = 3.00, # food can have higher ceilings
+)
+
+# Maize (E80, docs/core/STAPLES_DESIGN.md, step S1): grown here and eaten as it comes, the poor's staple;
+# one stage, as water's (intermediate and finished name the same good). It takes the numbers grain
+# carried as the fanega of maize of E12: price 1.0, 1.5 a field.
+MAIZE_CHAIN = CommodityChain(
+    name             = "maize",
+    label            = "Maíz",
+    raw              = "maize",
+    intermediate     = "maize",
+    finished         = "maize",
+    conversion_s2    = 1,                  # unused
+    workers_s2       = 0,
+    conversion_s3    = 1,                  # unused
+    workers_s3       = 0,
+    slave_intensity  = 0.10,
+    faction_primary  = "hacendados",
+    yield_per_field  = 9.0,                # maize yields many times what wheat does; the poor's food need is
+                                           # a value at base prices, and maize at 1.0 must carry what bread at 14 did
+    price_ceil_mult  = 2.50,
 )
 
 MEAT_CHAIN = CommodityChain(
@@ -865,6 +893,7 @@ CHAINS: list = [
     TIMBER_CHAIN, BRICK_CHAIN,
     STONE_CHAIN, TILE_CHAIN,
     WATER_CHAIN,
+    MAIZE_CHAIN,
 ]
 
 # Dict lookup by chain.name — used by engine.add_player_building()
@@ -892,6 +921,7 @@ PLACE_ES: dict = {
     ("farm", "stone"):    ("cantera", True),        ("mill", "stone"):    ("calera", True),
     ("farm", "tile"):     ("barrero", False),       ("mill", "tile"):     ("tejar", False),
     ("farm", "water"):    ("aljibe", False),
+    ("farm", "maize"):    ("milpa", False),
 }
 
 
@@ -914,6 +944,7 @@ RESOURCE_DECAY_RATES: dict = {
     "cacao_beans":   0.005,  # dried pods, relatively stable
     "raw_cotton":    0.003,  # cleaned fibre, durable bale
     "grain":         0.010,  # susceptible to mold and pests
+    "maize":         0.010,  # as grain
     "livestock":     0.005,  # animals can die from disease/predators
     "fresh_fish":    0.080,  # extremely perishable without preservation
     "water":         0.010,  # a covered cistern loses little (evaporation, seepage)
@@ -964,6 +995,7 @@ RESOURCE_STORAGE_VALUE_RATE: dict = {
     "cacao_beans":   0.012,
     "raw_cotton":    0.008,  # bulky bales, minimal special care
     "grain":         0.010,
+    "maize":         0.010,
     "livestock":     0.020,  # require pens and feed
     "fresh_fish":    0.025,
     "molasses":      0.012,  # requires sealed hardwood barrels
@@ -1032,7 +1064,7 @@ ERAS: tuple = (1600, 1650, 1780)
 
 GOOD_ERA_FROM: dict = {
     # provisions
-    "grain": 1600, "flour": 1600, "bread": 1600,
+    "grain": 1600, "flour": 1600, "bread": 1600, "maize": 1600,
     "livestock": 1600, "cured_meat": 1600, "sausages": 1600,
     "water": 1600,
     "fresh_fish": 1600, "salted_fish": 1600, "smoked_fish": 1600,

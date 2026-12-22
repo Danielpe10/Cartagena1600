@@ -78,15 +78,17 @@ def test_the_stand_ins_follow_the_era_as_the_old_table_did():
 
 
 def test_the_market_reads_the_offer_elasticity(monkeypatch):
-    """A dearer offer sells less of a good as OFFER_ELASTICITY says: a flat curve buys more bread than a steep one."""
-    def bread_bought(e_):
-        monkeypatch.setitem(config.OFFER_ELASTICITY, "bread", e_)
+    """A dearer offer sells less of a good as OFFER_ELASTICITY says: a flat curve buys more cured meat than a steep one.
+    It named bread until E80 (2026-12-21), when bread became the middle's and the high's only and stopped showing
+    the curve in eight turns (seed 1700: 99.5 bought at 0 against 101.2 at -8; on main, 123 against 85)."""
+    def bought(e_):
+        monkeypatch.setitem(config.OFFER_ELASTICITY, "cured_meat", e_)
         e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
         got = 0.0
         for _ in range(8):
-            got += sum(t["qty"] for t in e.run_turn()["trades"] if t["resource"] == "bread" and t["buyer"] == "TOWN")
+            got += sum(t["qty"] for t in e.run_turn()["trades"] if t["resource"] == "cured_meat" and t["buyer"] == "TOWN")
         return got
-    assert bread_bought(0.0) > bread_bought(-8.0)
+    assert bought(0.0) > bought(-8.0)
 
 
 class _Prices:
