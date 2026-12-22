@@ -31,7 +31,7 @@ Do not edit any file. Do not soften a finding because it looks hard to fix.
 
 ### B. Ground and roads
 - B1. Streets, blocks, fields, plaza and water are each clearly a different surface.
-- B2. Roads between the fields are dirt. Streets in town are paved. No brown plank strips in town.
+- B2. Roads between the fields are dirt. Streets in town are earth too (Daniel, 2026-12-21: "dirt is good"). No brown plank strips in town.
 - B3. No stray strips or patches of the wrong surface (e.g. a paved band cutting through a field).
 - B4. The wall has no gaps (the harbour mouth on the west side is intended).
 - B5. Outside the wall: sea to the north and west, land to the south and east. The coast is uneven, never a

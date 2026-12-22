@@ -1,4 +1,5 @@
-"""The 3D view's concept picture (docs/VISTA_3D_PLAN.md, stage 0, gate 1).
+"""The 3D view's concept pictures (docs/view/VISTA_PLAN.md, gate 1): the city ('concept', approved 2026-12-15) and one
+per part still to be drawn from approved art (plan B1, B2), named after the command: 'people' is 'concept_people'.
 
     python tools/voxel/concept.py status
     python tools/voxel/concept.py emit                  # the SJinn request, compiled from studio/voxels.json
@@ -6,6 +7,8 @@
     python tools/voxel/concept.py record <task> <url>   # a result came back; spend goes to the art ledger
     python tools/voxel/concept.py approve               # only after Daniel's yes
     python tools/voxel/concept.py reject --why "..."
+    python tools/voxel/concept.py people emit           # the same steps for another picture: people (plan B1);
+                                                        # landmarks, harbour, poor (plan B2); rooms (plan D)
 
 Same rules as tools/art/art.py: a request is compiled, never written by hand; one result out at a time; spend is
 written to art_raw/ledger.json (git-ignored), never to a published file; approval only on Daniel's word.
@@ -41,13 +44,22 @@ def save(d):
 def request(c):
     if not (c.get("reference") or {}).get("url"):
         die("the reference image has no link yet: upload it, then `concept.py reference <url>`.")
-    return {"model": c["model"], "prompt": " ".join(c["lines"]), "image_urls": [c["reference"]["url"]],
+    return {"model": c["model"], "prompt": " ".join(c["lines"]), "image_urls": [c["reference"]["url"]] + list(c.get("style_urls") or []),
             "aspect_ratio": c["aspect_ratio"], "resolution": c["resolution"]}
+
+
+PARTS = ("people", "maria", "landmarks", "harbour", "poor", "rooms", "rooms_food", "rooms_works", "halls", "animals", "trades")   # the other pictures, each its own entry in voxels.json
 
 
 def main(args):
     d = load()
-    c = d["concept"]
+    part = args[0] if args and args[0] in PARTS else None
+    if part:
+        args = args[1:]
+    key = "concept_" + part if part else "concept"
+    if key not in d:
+        die("no " + key + " in studio/voxels.json.")
+    c = d[key]
     cmd = args[0] if args else "status"
     if cmd == "status":
         print(json.dumps({k: c.get(k) for k in ("task", "url", "recorded", "approved")}, indent=2))
@@ -68,16 +80,17 @@ def main(args):
         c.update({"task": args[1], "url": args[2], "recorded": today(), "approved": None})
         save(d)
         ledger = art.load_ledger()
-        ledger.append({"at": today(), "stage": "vista3d-concept", "credits": c["credits"]})
+        ledger.append({"at": today(), "stage": "vista3d-" + key.replace("_", "-"), "credits": c["credits"]})
         art.save_ledger(ledger)
-        print("recorded concept ->", args[1])
+        print("recorded", key, "->", args[1])
     elif cmd == "approve":
         if not c.get("url"):
             die("nothing to approve.")
         c["approved"] = today()
-        d["approved"] = today()
+        if not part:
+            d["approved"] = today()                                   # the kit's parent: the city picture alone
         save(d)
-        print("concept approved", today())
+        print(key, "approved", today())
     elif cmd == "reject":
         why = " ".join(args[args.index("--why") + 1:]) if "--why" in args else ""
         if not why:

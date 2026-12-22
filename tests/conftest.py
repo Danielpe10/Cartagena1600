@@ -27,6 +27,13 @@ def _session_logs(tmp_path_factory):
 
 
 @pytest.fixture(autouse=True)
+def _no_persona_setting_from_outside(monkeypatch):
+    """A CEREBRO_PERSONA left in the shell or in .env must not change what the tests see (QA 2026-12-16,
+    plain-persona finding 2). A test that wants the setting sets it itself."""
+    monkeypatch.delenv("CEREBRO_PERSONA", raising=False)
+
+
+@pytest.fixture(autouse=True)
 def _logs_out_of_the_tree(_session_logs, monkeypatch):
     from c1600.orders import agent_actions
     monkeypatch.setattr(agent_actions, "DECISIONS_FILE", str(_session_logs / "decisions.jsonl"))

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-c1600/systems/character.py -- who the head of a house is: two traits and one want (docs/GAME_CONCEPT.md, sections 15 and 17).
+c1600/systems/character.py -- who the head of a house is: two traits and one want (docs/world/GAME_CONCEPT.md, sections 15 and 17).
 
 Each head has two traits and one want, drawn from the seed, the house and the head's name, so a new head
 after a death is a new person. The want is what the head weighs beside the house's worth (Daniel,

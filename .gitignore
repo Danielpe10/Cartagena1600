@@ -13,6 +13,14 @@ qa_out/
 scriptoutputs/*
 !scriptoutputs/eval_*.json
 !scriptoutputs/eval_*.md
+# one bake-off folder stays in the tree because a test reads its score sheet; the rest are records
+# (docs/project/PARTITION_PLAN.md, phase 4b; ruling C16) and are kept in the sibling repository Cartagena1600-records
+!scriptoutputs/bakeoff_20261214/
+scriptoutputs/bakeoff_*/*.log
+# the run records: prompts, answers and the world each turn are large, and the machine record names programs
+scriptoutputs/bakeoff_*/*_record*/**/journal.jsonl.gz
+scriptoutputs/bakeoff_*/*_record*/**/turns.jsonl.gz
+scriptoutputs/bakeoff_*/*_record*/machine.jsonl
 static/music/_to_delete/
 studio/maps/*.grid.json
 static/_to_delete/
@@ -21,3 +29,8 @@ runs/saves/
 _crew_scratch/
 runs/_test_seat/
 *.world.*.tmp
+
+# records (docs/project/PARTITION_PLAN.md, phase 4b; ruling C16): screenshots and art previews are kept in the sibling repository
+# Cartagena1600-records, at these same paths. A tool may still write here; the file is then copied there and pushed.
+docs/shots/
+docs/archive/claude-outputs/

@@ -103,8 +103,8 @@ def from_params(
       price_aggression : high β (impatient) → undercuts rivals
                          1.0 - β × 0.90    →  [0.10, 1.00]
 
-      target_inventory : low β (patient) → stockpiles before selling
-                         int(5 + (1-β) × 20)  →  [5, 25]
+      target_inventory : low β (patient) → keeps more back when it sells
+                         int(1 + (1-β) × 4)  →  [1, 5]
 
       max_workers      : high α → more investment in labour
                          int(4 + α × 8)   →  [4, 12]

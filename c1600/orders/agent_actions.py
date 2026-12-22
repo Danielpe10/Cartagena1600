@@ -26,7 +26,7 @@ Grammar (one per speaker):
                               the first live model read BUY 12 as "buy 12 more" and
                               starved its own workshop, so the verb was renamed.
 
-Every order passes the gates in docs/AGENT_SYSTEM_DESIGN.md section 5 (shape,
+Every order passes the gates in docs/agents/AGENT_SYSTEM_DESIGN.md section 5 (shape,
 standing, legality, means, rate).  The verb table VERBS below is the single
 definition: the parser, the ontology and the prompt are built from it.  Each
 decision is appended to logs/decisions.jsonl.
@@ -131,7 +131,8 @@ VERBS: Dict[str, dict] = {
     "PROBANZA": {"args": "[pesos to the witnesses]", "standing": "your house has no proof under way",
                  "limit": "PROBANZA_COST pesos; read in PROBANZA_TURNS turns; PROBANZA_BRIBE_MIN or more to the witnesses buys a clean proof, which can be found out",
                  "es": "manda hacer probanza de limpieza de sangre"},
-    "STAND":   {"args": "", "standing": "any live house", "limit": "once per election", "es": "se presenta a la elección del Cabildo"},
+    "STAND":   {"args": "", "standing": "any live house", "limit": "once; it lasts, election after election, until WITHDRAW (A31)", "es": "se presenta a la elección del Cabildo"},
+    "WITHDRAW": {"args": "", "standing": "the house stands, or its candidacy lasts", "limit": "-", "es": "retira su candidatura al Cabildo"},
     "VOTE":    {"args": "<candidate>", "standing": "the candidate stands for the next election", "limit": "one vote per house",
                 "es": "vota en la elección del Cabildo"},
     "TASA":    {"args": "<good> <price cap>", "standing": "holds a seat in the Cabildo", "limit": "one open motion per councillor; within the price bounds",
@@ -147,7 +148,7 @@ VERBS: Dict[str, dict] = {
     "NAY":     {"args": "<motion id>", "standing": "holds a seat; the motion is open", "limit": "", "es": "vota no a una moción"},
     "VETO":    {"who": "governor", "args": "<motion id>", "standing": "the Governor; the Cabildo carried that motion", "limit": "",
                 "es": "veta un acuerdo del Cabildo"},
-    # Works (obras.py; docs/REBUILDING_SYSTEM.md (branch art-ashes) §5). Same gates for agents and rule-driven houses.
+    # Works (obras.py; docs/core/REBUILDING_SYSTEM.md (branch art-ashes) §5). Same gates for agents and rule-driven houses.
     "REBUILD": {"args": "<building> <thatch|timber|stone>",
                 "standing": "owns that building; it is not already sound in that material",
                 "limit": "one work per building; the first turn's materials and labour affordable; materials bought on the market, labour paid each turn",
@@ -155,14 +156,19 @@ VERBS: Dict[str, dict] = {
     "REPAIR":  {"args": "<building>", "standing": "owns that building and it is damaged",
                 "limit": "one work per building; the first turn affordable; REPAIR_SHARE of the cost, REPAIR_TURNS turns",
                 "es": "repara un edificio dañado"},
-    # Public works by auction (muralla.py; docs/CONSTRUCTION_ECONOMY_REVIEW.md (branch art-ashes) §5a, remate). Same gates for
+    # Public works by auction (muralla.py; docs/core/CONSTRUCTION_ECONOMY_REVIEW.md (branch art-ashes) §5a, remate). Same gates for
     # agents, rule-driven houses and a player's building house; the Governor cries, he does not bid.
+    # The same verb bids for the Cabildo's abasto of a staple (abasto.py; ruling E44): <obra> is the staple, <price> a unit.
     "BID":     {"args": "<obra> <price>",
-                "standing": "a live house holding the MURALLA_BID_LICENCE licence; no stretch of the wall already in its charge",
-                "limit": "a stretch is cried; at most its ceiling, at least MURALLA_BID_FLOOR_SHARE of it; cash MURALLA_BID_MIN_CASH "
-                         "and MURALLA_BID_CASH_SHARE of the bid; a second bid only lower; the lowest bid wins when the auction closes",
-                "es": "puja en el remate de una obra pública"},
-    # A new business, by licence (ruling E38; docs/ECONOMY_REVIEW_2026-12-09.md §8). Same gate for every house.
+                "standing": "the wall: a live house holding the MURALLA_BID_LICENCE licence, no stretch already in its charge; "
+                            "an abasto: a house that makes the staple, not barred for having failed its duty; "
+                            "a building the convent seized (remate-n): a live house that runs its own buildings",
+                "limit": "the wall: a stretch is cried; at most its ceiling, at least MURALLA_BID_FLOOR_SHARE of it; cash MURALLA_BID_MIN_CASH "
+                         "and MURALLA_BID_CASH_SHARE of the bid. An abasto: its auction is cried; between its floor and ceiling "
+                         "(ABASTO_GOODS). A second bid only lower; the lowest bid wins when the auction closes. "
+                         "A seized building: at least its floor, the cash in hand; a second bid only higher; the highest bid wins",
+                "es": "puja en el remate de una obra pública, del abasto de la ciudad o de un edificio embargado"},
+    # A new business, by licence (ruling E38; docs/archive/ECONOMY_REVIEW_2026-12-09.md §8). Same gate for every house.
     "FOUND":   {"args": "<the new building's own name: panadería, telar, labranza...> [thatch|timber|stone]",
                 "standing": "a live house with buildings of its own; a trade of this era",
                 "limit": "the Governor's favour at GOV_RULE_FAVOUR_LICENCE or more (gifts); the licence costs LICENCE_FEE_MULT x the "
@@ -170,12 +176,37 @@ VERBS: Dict[str, dict] = {
                          "the work's first turn; FOUND_MAX_OPEN new building under way per house; the building is a work and "
                          "serves when it is done",
                 "es": "funda un negocio nuevo con licencia del Gobernador"},
+    # Censos: the convent lends against a building (censos.py; rulings E41, E52). A seized building is sold by BID.
+    "CENSO":   {"args": "<building> <pesos>",
+                "standing": "owns that building: a farm, mill or workshop, not a cistern, not in ruins, no work open on it, not already pledged",
+                "limit": "at least CENSO_MIN and at most CENSO_MAX_SHARE of the building's appraisal, as the convent's fund allows; "
+                         "none while interest on another censo is unpaid; interest CENSO_RATE a turn without end and no due date; "
+                         "CENSO_ARREARS_TURNS turns of interest unpaid, or a quiebra, and the convent takes the building and sells it at auction",
+                "es": "toma dinero a censo del convento sobre un edificio"},
+    "REDIMIR": {"args": "<building under censo>", "standing": "that building is pledged to the convent",
+                "limit": "pays the principal and any interest owed, at once",
+                "es": "redime un censo: paga el principal y libra el edificio"},
+    # The Fiel Ejecutor (fiel.py; rulings E54-E57)
+    "OVERCHARGE": {"args": "<good>", "standing": "sells that good; it is under the Cabildo's tasa, or you hold its abasto",
+                   "limit": "FIEL_OVERCHARGE_TURNS turns: the plaza no longer holds your ask to the cap, and you sell after "
+                            "the cheaper offers, at your ask. A breach: caught by the Fiel Ejecutor, the fine is "
+                            "FIEL_FINE_MULT times what you took over the cap",
+                   "es": "vende sobre la tasa o la postura del abasto"},
+    "INSPECT":    {"args": "<house>", "standing": "you are the Fiel Ejecutor next turn (the regidores take it in turn)",
+                   "limit": "one house a turn, not your own; you read its sales of goods under a tasa or an abasto that "
+                            "turn, and a sale over the cap is fined",
+                   "es": "inspecciona las ventas de una casa como fiel ejecutor"},
+    "BRIBE":      {"args": "<pesos>", "standing": "the Fiel Ejecutor caught you and the fine is not yet collected",
+                   "limit": "one offer an acta, no more than your cash; he may take it (no fine, the pesos are his) or "
+                            "refuse it (the fine stands); either way it is in the record",
+                   "es": "ofrece dinero al fiel ejecutor para que rompa el acta"},
 }
+FIEL_VERBS = ("OVERCHARGE", "INSPECT", "BRIBE")
 WORKS_VERBS = ("REBUILD", "REPAIR")
 _MATERIAL_WORDS = {"thatch": "thatch", "paja": "thatch", "bahareque": "thatch",
                    "timber": "timber", "madera": "timber", "wood": "timber",
                    "stone": "stone", "piedra": "stone", "cal y canto": "stone", "calicanto": "stone"}
-CABILDO_VERBS = ("STAND", "VOTE", "TASA", "BREAK", "NOMINATE", "RESOLVE", "AYE", "NAY")
+CABILDO_VERBS = ("STAND", "WITHDRAW", "VOTE", "TASA", "BREAK", "NOMINATE", "RESOLVE", "AYE", "NAY")
 CABILDO = "El Cabildo"                  # the city as a petitioner before the Governor (a carried RESOLVE)
 HOUSE_POLITICS = ("GIFT", "REPAY", "DEMAND", "FORGIVE", "DENOUNCE")
 GOV_POLITICS = ("GRANT", "REVOKE", "SEIZE", "FINE", "PARDON", "DISMISS", "INQUIRE")
@@ -354,8 +385,8 @@ def parse_action(text: str, good_aliases: Optional[Dict[str, str]] = None) -> Op
             return {"verb": "SAY", "to": parts[0], "words": "|".join(parts[1:]).strip()} if len(parts) >= 2 else None
         terms = _parse_terms(parts[1], good_aliases) if len(parts) >= 2 else None
         return {"verb": "OFFER", "to": parts[0], "terms": terms, "words": "|".join(parts[2:]).strip()} if terms else None
-    if verb == "STAND":
-        return {"verb": "STAND"}
+    if verb in ("STAND", "WITHDRAW"):
+        return {"verb": verb}
     if verb in WORKS_VERBS:
         # Exactly: REPAIR <building>  |  REBUILD <building> <material>  (REBUILD mill stone, REPAIR taller,
         # REBUILD taller cal y canto). A leftover word, a second building or material: not an order.
@@ -374,11 +405,34 @@ def parse_action(text: str, good_aliases: Optional[Dict[str, str]] = None) -> Op
             return None
         return {"verb": "FOUND", "place": found[1], "material": _MATERIAL_WORDS[words[1]] if len(words) == 2 else None}
     if verb == "BID":
-        # Exactly: BID <obra> <price>  (BID muralla 420, BID lienzo 400 pesos)
+        # Exactly: BID <obra> <price>  (BID muralla 420, BID lienzo 400 pesos, BID remate-3 240)
         from c1600.systems import muralla
+        from c1600.systems import abasto
+        from c1600.systems import censos
         bm = re.match(r"^(\S+)\s+(\d+(?:\.\d+)?)\s*(?:PoE|pesos)?$", rest, flags=re.I)
-        obra = muralla.OBRA_WORDS.get(bm.group(1).lower()) if bm else None
+        obra = (muralla.OBRA_WORDS.get(bm.group(1).lower()) or abasto.word(bm.group(1)) or censos.word(bm.group(1))) if bm else None
         return {"verb": "BID", "obra": obra, "price": float(bm.group(2))} if obra and float(bm.group(2)) > 0 else None
+    if verb == "CENSO":
+        # Exactly: CENSO <building> <pesos>  (CENSO telar 150, CENSO molino de harina 120 pesos)
+        bm = re.match(r"^(.+?)\s+(\d+(?:\.\d+)?)\s*(?:PoE|pesos)?$", rest.strip(), flags=re.I)
+        words = _works_words(bm.group(1)) if bm else []
+        found = _place_word(words[0]) if len(words) == 1 else None
+        return dict({"verb": "CENSO", "amount": float(bm.group(2))}, **_where(found)) if found and float(bm.group(2)) > 0 else None
+    if verb == "REDIMIR":
+        # Exactly: REDIMIR <building under censo>  (REDIMIR telar)
+        words = _works_words(rest)
+        found = _place_word(words[0]) if len(words) == 1 else None
+        return dict({"verb": "REDIMIR"}, **_where(found)) if found else None
+    if verb == "OVERCHARGE":
+        # Exactly: OVERCHARGE <good>  (OVERCHARGE bread, OVERCHARGE carne)
+        good = _resolve_good(rest.strip(" .\"'"), good_aliases or {}) if rest.strip() else None
+        return {"verb": "OVERCHARGE", "good": good} if good else None
+    if verb == "INSPECT":
+        return {"verb": "INSPECT", "house": rest.strip(" .\"'")} if rest.strip(" .\"'") else None
+    if verb == "BRIBE":
+        # Exactly: BRIBE <pesos> [pesos]
+        bm = re.match(r"^(\d+(?:\.\d+)?)\s*(?:PoE|pesos)?$", rest.strip(), flags=re.I)
+        return {"verb": "BRIBE", "amount": float(bm.group(1))} if bm and float(bm.group(1)) > 0 else None
     if verb == "PROBANZA":
         # Exactly: PROBANZA  |  PROBANZA <pesos to the witnesses> [pesos]. A sign, a second number or another word:
         # not an order (QA 2026-12-06: "PROBANZA -150" was read as a bribe of 150).
@@ -840,6 +894,12 @@ def _execute(sim: Any, agent: Any, name: str, act: dict, turn: int,
     if act["verb"] == "FOUND":
         return _found(sim, agent, name, act, turn)
 
+    if act["verb"] in ("CENSO", "REDIMIR"):
+        return _censo(sim, agent, name, buildings, act, turn)
+
+    if act["verb"] in FIEL_VERBS:       # the Fiel Ejecutor (fiel.py): before the building check, an officer may own none
+        return _fiel(sim, agent, name, act, turn, label)
+
     if not buildings:
         return False, "no tiene talleres ni tierras que mandar"
 
@@ -1267,7 +1327,7 @@ def active_count() -> int:
 
 
 # ---------------------------------------------------------------------------
-# Typed orders (docs/AGENT_ARCHITECTURE_REVIEW.md, step 1)
+# Typed orders (docs/agents/AGENT_ARCHITECTURE_REVIEW.md, step 1)
 # A decision carries up to MAX_ORDERS orders as JSON objects. What an agent may
 # write is narrowed to what it can do now (orders_open / decision_schema); every
 # order still passes the same gates through _apply_act.
@@ -1317,8 +1377,8 @@ def order_text(act: dict) -> str:
         return "{} {}".format(v, act["house"])
     if v in ("GRANT", "REVOKE"):
         return "{} {} {}".format(v, act["house"], act["licence"])
-    if v == "STAND":
-        return "STAND"
+    if v in ("STAND", "WITHDRAW"):
+        return v
     if v == "PROBANZA":
         return "PROBANZA" + (" {:g}".format(act["amount"]) if act.get("amount") else "")
     if v == "SMUGGLE":
@@ -1331,6 +1391,16 @@ def order_text(act: dict) -> str:
         return "FOUND {}{}".format(act["place"], " " + act["material"] if act.get("material") else "")
     if v == "BID":
         return "BID {} {:g}".format(act["obra"], act["price"])
+    if v == "CENSO":
+        return "CENSO {} {:g}".format(act.get("place") or act["where"], act["amount"])
+    if v == "REDIMIR":
+        return "REDIMIR {}".format(act.get("place") or act["where"])
+    if v == "OVERCHARGE":
+        return "OVERCHARGE {}".format(act["good"])
+    if v == "INSPECT":
+        return "INSPECT {}".format(act["house"])
+    if v == "BRIBE":
+        return "BRIBE {:g}".format(act["amount"])
     if v in ("DENOUNCE", "INQUIRE"):
         return "{} {}".format(v, act["house"])
     if v in ("VOTE", "NOMINATE"):
@@ -1544,8 +1614,8 @@ def order_from_json(o: Any, good_aliases: Optional[Dict[str, str]] = None) -> Tu
         else:
             return None, "OFFER necesita terms: GREMIO good floor, SELL/BUY good qty price, MARRY son_of dowry, LOAN/BORROW amount rate turns, o INTEL about fact value price"
         return dict({"verb": "OFFER", "to": to, "terms": terms, "words": str(o.get("words") or "")}, **({"claims": claims} if claims else {})), ""
-    if verb == "STAND":
-        return {"verb": "STAND"}, ""
+    if verb in ("STAND", "WITHDRAW"):
+        return {"verb": verb}, ""
     if verb == "PROBANZA":
         if o.get("amount") is None:               # no sum: an honest proof, nothing to the witnesses
             return {"verb": "PROBANZA", "amount": 0.0}, ""
@@ -1576,9 +1646,28 @@ def order_from_json(o: Any, good_aliases: Optional[Dict[str, str]] = None) -> Tu
         return {"verb": "FOUND", "place": found[1], "material": _MATERIAL_WORDS[raw_mat] if raw_mat else None}, ""
     if verb == "BID":
         from c1600.systems import muralla
-        obra = muralla.OBRA_WORDS.get(str(o.get("obra") or "").lower().strip())
+        from c1600.systems import abasto
+        from c1600.systems import censos
+        obra = muralla.OBRA_WORDS.get(str(o.get("obra") or "").lower().strip()) or abasto.word(o.get("obra")) or censos.word(o.get("obra"))
         err = need(obra, "obra") or need(num("price") is not None and num("price") > 0, "price")
         return (None, err) if err else ({"verb": "BID", "obra": obra, "price": num("price")}, "")
+    if verb in ("CENSO", "REDIMIR"):
+        found = _place_word(o.get("where"))
+        if not found:
+            return None, "{} necesita where: el edificio, como lo nombra su tabla".format(verb)
+        if verb == "REDIMIR":
+            return dict({"verb": "REDIMIR"}, **_where(found)), ""
+        err = need(num("amount") is not None and num("amount") > 0, "amount")
+        return (None, err) if err else (dict({"verb": "CENSO", "amount": num("amount")}, **_where(found)), "")
+    if verb == "OVERCHARGE":
+        err = need(good, "good")
+        return (None, err) if err else ({"verb": "OVERCHARGE", "good": good}, "")
+    if verb == "INSPECT":
+        err = need(str(o.get("house") or "").strip(), "house")
+        return (None, err) if err else ({"verb": "INSPECT", "house": str(o["house"]).strip()}, "")
+    if verb == "BRIBE":
+        err = need(num("amount") is not None and num("amount") > 0, "amount")
+        return (None, err) if err else ({"verb": "BRIBE", "amount": num("amount")}, "")
     if verb in ("DENOUNCE", "INQUIRE"):
         err = need(str(o.get("house") or "").strip(), "house")
         return (None, err) if err else ({"verb": verb, "house": str(o["house"]).strip()}, "")
@@ -1638,7 +1727,11 @@ def _effect(sim: Any, name: str, act: dict, label) -> str:
     if v == "FOUND" and act.get("fee") is not None:
         return "{:.0f} pesos de licencia".format(act["fee"])
     if v == "BID":
-        return "{:.0f} pesos".format(act["price"])
+        return "{:g} pesos".format(round(act["price"], 2))
+    if v == "CENSO":
+        return "{:.0f} pesos".format(act["amount"])
+    if v == "REDIMIR" and act.get("paid") is not None:
+        return "{:.0f} pesos".format(act["paid"])
     return ""
 
 
@@ -1656,7 +1749,7 @@ def apply_order(sim: Any, name: str, order: Any, turn: int,
     gate = "passed" if ok else (last_decision.get("gate", "standing") if not _DRY else "refused")
     out = {"applied": ok, "message": msg, "text": text, "gate": gate, "effect": _effect(sim, name, act, label) if ok else ""}
     if not ok and act.get("_lack"):
-        out["lack"] = act["_lack"]               # what the gate found wanting, typed (docs/AGENT_MEMORY_DESIGN.md, 5.2)
+        out["lack"] = act["_lack"]               # what the gate found wanting, typed (docs/agents/AGENT_MEMORY_DESIGN.md, 5.2)
     return out
 
 
@@ -1824,6 +1917,8 @@ def orders_open(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = No
             add("FIRE", '{{"verb":"FIRE","n":2,"where":"{}"}}'.format(idle["name"]), "any of your buildings")
         _works_open(sim, agent, blds, out, add)
         _found_open(sim, name, agent, blds, out, add)
+        _censo_open(sim, name, agent, blds, out, add)
+    _fiel_open(sim, name, agent, blds, out, add)
     for g in inputs:
         add("STOCK", '{{"verb":"STOCK","good":"{}","level":40,"max_price":9}}'.format(g),
             "level ALWAYS kept in store (not a purchase); now {:.0f}; \"auto\":true = house rule".format(
@@ -1846,8 +1941,16 @@ def orders_open(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = No
     _cabildo_open(sim, name, agent, out, add)
     from c1600.systems import muralla
     bid = muralla.bid_line(sim, agent, name)
+    out["obras"] = []
     if bid:
         add("BID", *bid)
+        out["obras"].append("muralla")
+    from c1600.systems import abasto
+    for example, note in abasto.bid_lines(sim, name, lambda g: _makes(agent, g)):
+        add("BID", example, note)
+        out["obras"].append(json.loads(example)["obra"])
+    _remate_open(sim, name, agent, out, add)
+    H.extend(abasto.contract_lines(sim, name))
     pet = getattr(sim, "petitions", None)
     if pet is not None and name not in pet.open:
         out["lines"] = list(_SPEND_ATTR)
@@ -1946,7 +2049,7 @@ def messages_open(sim: Any, name: str) -> dict:
     for m in mine[-cap:] if cap else []:          # the newest, as the letters list them: the briefing has a bound
         out["refs"].append(m["id"])
         H.append('  {{"kind":"ACCEPT","ref":{0}}} or {{"kind":"REJECT","ref":{0}}}   answers #{0} from {1}: {2}'.format(
-            m["id"], m["from"], m["terms_text"]))
+            m["id"], m["from"], m["terms_text"]))     # the terms here too: the letters are the turn's snapshot, the book may have more since (QA 2026-12-21, F1)
     H.append("  Offers lapse after {} turns; at most {} open at once and {} messages a turn.".format(
         config.MSG_OFFER_TTL, config.MSG_MAX_OPEN_OFFERS, config.MSG_MAX_PER_TURN))
     return out
@@ -1971,8 +2074,8 @@ def decision_schema(sim: Any, name: str, moods: List[str], good_aliases: Optiona
                             "material": enum(o.get("materials") or [])},
              "required": ["verb", "good", "pct", "n", "where", "level", "max_price", "floor", "rate", "line", "amount",
                           "house", "auto", "petition", "material"]}
-    if "BID" in o["verbs"]:                     # only while a stretch of the wall is cried
-        order["properties"]["obra"] = enum(["muralla"])
+    if "BID" in o["verbs"]:                     # only while a stretch of the wall or an abasto is cried
+        order["properties"]["obra"] = enum(o.get("obras") or ["muralla"])
         order["properties"]["price"] = opt("number")
         order["required"] += ["obra", "price"]
     if name == GOVERNOR and any(v in o["verbs"] for v in ("GRANT", "REVOKE")):
@@ -2067,8 +2170,26 @@ def _makes(agent: Any, good: str) -> bool:
     return any(_output_good(b) == good for b in (getattr(agent, "buildings", None) or []))
 
 
+def _sells(agent: Any, good: str) -> bool:
+    """A stake in a good's price at the council: it makes the good, or takes it as an encomienda's tribute and sells
+    it (encomienda.py; QA, 2026-12-21: the encomenderos selling tribute casabe moved and voted the brake on it)."""
+    return _makes(agent, good) or good in (getattr(agent, "tribute_stock", None) or {})
+
+
 def _terms_gate(sim: Any, frm: str, to: str, t: dict, label) -> Tuple[Optional[str], str]:
     """(failing gate or None, reason). Checked when an offer is made and again when it is accepted."""
+    if t["verb"] == "BRIBE":                            # the Fiel Ejecutor's acta (fiel.py, E57)
+        from c1600.systems import fiel
+        fb = fiel.book(sim) if fiel.on(sim) else None
+        a = fb.acta(t.get("acta")) if fb is not None else None
+        if a is None or a["status"] != "open" or a["house"] != frm or a["officer"] != to:
+            return "standing", "esa acta ya no está abierta"
+        if not (_alive(sim, frm) and _alive(sim, to)):     # a house broken since the offer (QA 2026-12-18, F1)
+            return "standing", "{} ya no está en pie".format(frm if not _alive(sim, frm) else to)
+        payer = _find_agent(sim, frm)
+        if payer is None or float(payer.gold) < float(t["amount"]):
+            return "means", "{} ya no tiene {:.0f} pesos".format(frm, float(t["amount"]))
+        return None, ""
     if t["verb"] == "MARRY":
         book = getattr(sim, "people", None)
         if book is None or GOVERNOR in (frm, to):
@@ -2149,6 +2270,10 @@ def _execute_terms(sim: Any, offer: dict, turn: int, label) -> Tuple[bool, str]:
     gate, why = _terms_gate(sim, frm, to, t, label)
     if gate:
         return False, why
+    if t["verb"] == "BRIBE":
+        from c1600.systems import fiel
+        fb = fiel.book(sim)
+        return True, fb.bribe_taken(sim, fb.acta(t["acta"]), turn)
     if t["verb"] == "MARRY":
         groom_house = t["son_of"]
         bride_house = to if groom_house == frm else frm
@@ -2193,8 +2318,11 @@ def _execute_terms(sim: Any, offer: dict, turn: int, label) -> Tuple[bool, str]:
     cost = qty * price
     if cost > max(0.0, buyer.gold) * config.MSG_DEAL_MAX_CASH_FRACTION:
         return False, "{} no tiene caja para {:.0f} pesos".format(buyer.name, cost)
-    tax = round(cost * float(getattr(sim.governor, "tax_rate", 0.0)), 2)      # the alcabala on a private sale
+    from c1600.systems import agua as _agua
+    tax = round(cost * float(getattr(sim.governor, "tax_rate", 0.0)), 2) if _agua.taxed(good) else 0.0   # the alcabala on a private sale; none on water (E50)
     seller.inventory[good] = have - qty
+    from c1600.buildings.base import note_out
+    note_out(seller, good, qty)                   # left its store, not by a market sale (Building.sell_cap)
     buyer.inventory[good] = float(buyer.inventory.get(good, 0.0) or 0.0) + qty
     buyer.gold -= cost
     seller.gold += cost - tax
@@ -2224,6 +2352,12 @@ def _message(sim: Any, name: str, act: dict, turn: int, label) -> Tuple[bool, st
             return (gate is None), (why or "aceptaría #{}: {}".format(act["ref"], offer["terms_text"]))
         if v == "REJECT":
             book.close(act["ref"], "rejected", turn)
+            if (offer.get("terms") or {}).get("verb") == "BRIBE":       # the fine stands (fiel.py, E57)
+                from c1600.systems import fiel
+                fb = fiel.book(sim) if fiel.on(sim) else None
+                a = fb.acta(offer["terms"]["acta"]) if fb is not None else None
+                if a is not None and a.get("bribe") and a["bribe"]["answer"] is None:
+                    fb.bribe_refused(a, turn)
             return True, "rechaza la oferta de {} ({})".format(offer["from"], offer["terms_text"])
         ok, msg = _execute_terms(sim, offer, turn, label)
         book.close(act["ref"], "accepted" if ok else "failed", turn, msg)
@@ -2281,6 +2415,14 @@ def rule_house_answers(sim: Any, turn: int) -> int:
         k = 1.0 + config.MSG_RULE_HONRA_STEP * _honra(sim, offer["from"])
         if t["verb"] == "INTEL":                      # rule-driven houses neither buy nor sell reports
             apply(sim, to, "REJECT {}".format(offer["id"]), turn)
+            n += 1
+            continue
+        if t["verb"] == "BRIBE":                      # a rule-driven Fiel Ejecutor, by his head's traits (fiel.py, E57)
+            from c1600.systems import fiel
+            fb = fiel.book(sim) if fiel.on(sim) else None
+            a = fb.acta(t["acta"]) if fb is not None else None
+            yes = a is not None and fiel.would_take(sim, to) and float(t["amount"]) >= float(a["fine"]) * float(config.FIEL_RULE_TAKE_SHARE)
+            apply(sim, to, "{} {}".format("ACCEPT" if yes else "REJECT", offer["id"]), turn)
             n += 1
             continue
         if t["verb"] in ("LOAN", "BORROW"):
@@ -2342,7 +2484,7 @@ def partners(sim: Any, name: str) -> Dict[str, List[str]]:
 
 
 # ---------------------------------------------------------------------------
-# Options table (docs/AGENTS_AND_WORLD.md, A2)
+# Options table (docs/agents/AGENTS_AND_WORLD.md, A2)
 # Before a house decides, the engine plays a few candidate moves forward on a copy of
 # the city and reports what each would bring. Facts to compare, not advice.
 # ---------------------------------------------------------------------------
@@ -2671,7 +2813,7 @@ def rule_house_marriages(sim: Any, turn: int) -> int:
 
 
 # ---------------------------------------------------------------------------
-# Debts, gifts and the Governor's court (politics.py; docs/POLITICS_DESIGN.md)
+# Debts, gifts and the Governor's court (politics.py; docs/core/POLITICS_DESIGN.md)
 # ---------------------------------------------------------------------------
 
 def _sim_politics(sim: Any):
@@ -2727,6 +2869,8 @@ def _take(sim: Any, debtor: Any, value: float, to: Optional[Any]) -> Tuple[float
         if q <= 0:
             continue
         inv[good] = have - q
+        from c1600.buildings.base import note_out
+        note_out(debtor, good, q)                 # left its store, not by a sale (Building.sell_cap)
         if to is not None:
             to.inventory[good] = float(to.inventory.get(good, 0.0) or 0.0) + q
         goods[good] = goods.get(good, 0.0) + q
@@ -3172,7 +3316,7 @@ def _gov_open(sim: Any, out: dict, add) -> None:
 
 
 # ---------------------------------------------------------------------------
-# The Cabildo (cabildo.py; docs/POLITICS_DESIGN.md, P3)
+# The Cabildo (cabildo.py; docs/core/POLITICS_DESIGN.md, P3)
 # ---------------------------------------------------------------------------
 
 def _cabildo(sim: Any, agent: Any, name: str, act: dict, turn: int, label) -> Tuple[bool, str]:
@@ -3185,12 +3329,21 @@ def _cabildo(sim: Any, agent: Any, name: str, act: dict, turn: int, label) -> Tu
         if not book.holds(book.next_election(turn)):
             act["_gate"] = "legality"
             return False, "no hay elección del Cabildo por delante"
-        if name in book.candidates:
+        if name in book.candidates or book.stands_lasting(name):
             act["_gate"] = "rate"
-            return False, "ya se presenta a la elección"
+            return False, "ya se presenta a la elección: su candidatura sigue hasta que la retire"
+        lasting = not _rule_house(sim, name)          # a rule house decides again at each canvass (A31)
         if not _DRY:
-            book.stand(name, turn)
-        return True, "se presenta a la elección del Cabildo (vuelta {})".format(book.next_election(turn))
+            book.stand(name, turn, lasting=lasting)
+        return True, "se presenta a la elección del Cabildo (vuelta {}){}".format(
+            book.next_election(turn), "; sigue presentándose hasta que la retire" if lasting else "")
+    if v == "WITHDRAW":
+        if name not in book.candidates and not book.stands_lasting(name):
+            act["_gate"] = "standing"
+            return False, "no se presenta a la elección"
+        if not _DRY:
+            book.withdraw(name, turn)
+        return True, "retira su candidatura al Cabildo"
     if v == "VOTE":
         cand = _canon(sim, act.get("house", ""))
         if cand is None or cand not in book.candidates:
@@ -3231,6 +3384,13 @@ def _cabildo(sim: Any, agent: Any, name: str, act: dict, turn: int, label) -> Tu
         if not lo <= act["amount"] <= hi:
             act["_gate"] = "rate"
             return False, "la tasa debe estar entre {:.1f} y {:.1f}".format(lo, hi)
+        from c1600.systems import trigo as _trigo
+        landed = _trigo.usual_price(sim, good, 0.0)          # wheat: what Sevilla's fleet lands it at; other goods 0
+        if act["amount"] < landed - 0.005:
+            # Daniel, 2026-12-22 (E80, S3, QA round 2): no cap on wheat under what it lands at, or the fleet's
+            # shippers would sell at a loss while it held (the bakery's flour cap carried 8 to 0 on seed 42).
+            act["_gate"] = "rate"
+            return False, "{} llega de Sevilla a {:.2f}: no se tasa por debajo".format(label(good), landed)
         held = book.tasas.get(good)
         if held is not None and act["amount"] > held + 0.005:
             act["_gate"] = "rate"
@@ -3408,14 +3568,25 @@ def _peak_price(sim: Any, good: str) -> float:
     return max(seen) if seen else BASE_PRICES[good]
 
 
+def _poor_table(sim: Any) -> set:
+    """The goods the poor buy in this world: every good with a share in one of their needs as the needs give it
+    here (needs.mix over the world's goods: rum and cigars where they exist, no casabe where none is made).
+    Daniel, 2026-12-21 (E80, S3): "The needs' poor mix"; 2026-12-22: "What the poor buy in that world". The old
+    demand table's row (STRATA_BASE_DEMAND) before, which still named wheat bread, flour and grain and never maize
+    or casabe."""
+    from c1600.systems import needs as _needs
+    allowed = _needs.allowed_of(sim.town)
+    return {g for n in _needs.needs_of("poor") for g, s in _needs.mix("poor", n, None, allowed).items() if s > 0}
+
+
 def _abasto(sim: Any, good: str, cap: float) -> bool:
     """A cap on a staple of the poor's table that the plaza sells dear, set no lower than its usual price: the
-    council's own business (the posturas of 1586, docs/LORE_1586.md), so a councillor with no stake in it agrees.
+    council's own business (the posturas of 1586, docs/world/LORE_1586.md), so a councillor with no stake in it agrees.
     A staple already under a tasa counts as dear while the plaza sells it at the cap, for a cap no higher than the
     one in force: he agrees to keep what holds the price, never to lift it."""
     from c1600.systems import cabildo as _c
     base = BASE_PRICES.get(good, 0.0)
-    if not (base and good in config.STRATA_BASE_DEMAND.get("poor", {}) and base <= cap < _price_bounds(good)[1] - 0.005):
+    if not (base and good in _poor_table(sim) and base <= cap < _price_bounds(good)[1] - 0.005):
         return False                                  # under the usual price, or at the plaza's own ceiling: no cap at all
     held = (getattr(getattr(sim, "cabildo", None), "tasas", None) or {}).get(good)
     price = _market_price(sim, good)
@@ -3459,6 +3630,7 @@ def cabildo_step(sim: Any, turn: int) -> int:
             book.enacted(m, turn, _enact(sim, m, turn))
         n += 1
     if book.canvass_open(turn) and not book.canvassed(turn):
+        book.redeclare(turn, {h for h in alive if not _rule_house(sim, h)})   # candidacies that last (A31) stand again, before the rule houses declare
         # Rule-driven houses declare ahead of the vote, so the names are public while a house may still vote for
         # them or court them: first the heads who want an office (character.py), then the richest, up to
         # CABILDO_RULE_STAND_TOP. Counted among rule houses: a cast house's wealth takes no place.
@@ -3510,7 +3682,8 @@ def cabildo_step(sim: Any, turn: int) -> int:
                 continue
             a = _find_agent(sim, h)
             for good in sorted({g for g in (_input_good(b) for b in _npc_buildings(a)) if g}):
-                base = BASE_PRICES.get(good, 0.0)
+                from c1600.systems import trigo as _trigo
+                base = _trigo.usual_price(sim, good, BASE_PRICES.get(good, 0.0))   # wheat: its landed price (E80)
                 tried = any(m["by"] == h and m["kind"] == "TASA" and m["args"]["good"] == good and turn - m["filed"] < int(_c._cfg("CABILDO_TERM"))
                             for m in book.motions.values())
                 if base and not tried and good not in book.tasas and _market_price(sim, good) > base * _c._cfg("CABILDO_RULE_TASA_TRIGGER"):
@@ -3558,7 +3731,7 @@ def cabildo_step(sim: Any, turn: int) -> int:
             tried = any(m["kind"] == "TASA" and m["args"]["good"] == good and _rule_house(sim, m["by"]) and m["status"] != "lapsed"
                         and turn - m["filed"] < int(_c._cfg("CABILDO_TERM")) for m in book.motions.values())
             for h in sorted(book.seats, key=lambda x: (-_honra(sim, x), x)):
-                if tried or not _rule_house(sim, h) or _makes(_find_agent(sim, h), good):
+                if tried or not _rule_house(sim, h) or _sells(_find_agent(sim, h), good):
                     continue
                 ok, _m = apply(sim, h, "TASA {} {:.2f}".format(good, cap), turn)
                 n += 1 if ok else 0
@@ -3567,10 +3740,43 @@ def cabildo_step(sim: Any, turn: int) -> int:
     return n
 
 
+def abasto_turn(sim: Any, turn: int, turn_log: dict) -> int:
+    """Each turn, before the market: the abasto's contracts end, its auctions close and are cried (abasto.py),
+    and the rule-driven makers of a cried staple bid, through the same verb and gates, once an auction: the
+    good's recent price less ABASTO_RULE_UNDERCUT (for a staple with a dry season's price, so that the year's
+    mean of the two comes to that; E60), not under the floor. A rule maker bids only if it already
+    sells the town the duty, and none bids while that price is over the ceiling."""
+    from c1600.systems import abasto
+    from c1600.houses.casa import Casa
+    book = abasto.book(sim)
+    sim.market.abasto = book
+    book.step(sim, turn, turn_log.setdefault("events", []))
+    n = 0
+    for good, a in sorted(book.auctions.items()):
+        recent = float(sim.market.recent_avg_price(good, int(config.ABASTO_CRY_TURNS) * 2) or BASE_PRICES[good])
+        # The bid is the rains price; with a dry season's price too (E60) the year's mean comes to the plaza's less
+        # the undercut
+        bid = recent * (1.0 - float(config.ABASTO_RULE_UNDERCUT)) / abasto.year_mult(good)
+        if bid > a["ceiling"]:                       # the plaza pays more than the postura: no rule house binds itself
+            continue
+        price = round(max(a["floor"], bid), 2)
+        owed = abasto.duty(sim, good)
+        for h in sorted(sim.agents, key=lambda x: x.name):
+            if not isinstance(h, Casa) or h.bankrupt or not _rule_house(sim, h.name) or h.name in a["bids"]:
+                continue
+            if not _npc_buildings(h) or not _makes(h, good) or book.barred_for(good, h.name, turn) is not None:
+                continue
+            if book.supplied_by(good, h.name) < owed:   # it does not sell the town the duty now: it would be fined
+                continue
+            ok, _m = apply(sim, h.name, "BID {} {:.2f}".format(good, price), turn)
+            n += int(bool(ok))
+    return n
+
+
 def _rule_aye(sim: Any, voter: str, m: dict, turn: int) -> bool:
     a, args = _find_agent(sim, voter), m["args"]
     if m["kind"] == "TASA":
-        if _makes(a, args["good"]):
+        if _sells(a, args["good"]):
             return False
         if _uses(a, args["good"]) or _abasto(sim, args["good"], float(args["amount"])):
             return True
@@ -3633,14 +3839,22 @@ def _cabildo_open(sim: Any, name: str, agent: Any, out: dict, add) -> None:
         return
     turn = getattr(sim, "turn", 0)
     uses = sorted(_trade(agent)[1])
-    if name not in book.candidates and book.holds(book.next_election(turn + 1)):
+    if name in book.candidates or book.stands_lasting(name):
+        add("WITHDRAW", '{"verb":"WITHDRAW"}', "ends your candidacy for the Cabildo, for this election and those to come")
+    elif book.holds(book.next_election(turn + 1)):
         dear = ["{} (plaza {:.1f}, usual {:.1f})".format(g, _market_price(sim, g), BASE_PRICES[g]) for g in uses if BASE_PRICES.get(g)]
-        add("STAND", '{"verb":"STAND"}', "for the Cabildo, election turn {}".format(book.next_election(turn + 1)) + (
+        add("STAND", '{"verb":"STAND"}', "for the Cabildo, election turn {}; it lasts until you WITHDRAW".format(book.next_election(turn + 1)) + (
+            "; your head wants an office: no seat without standing" if _want(sim, name)[0] == "oficio" else "") + (
             "" if name in book.seats else "; a seat may move a price cap{}".format(" on what you buy: " + ", ".join(dear[:2]) if dear else "")))
     others = [c for c in book.candidates if c != book.ballots.get(name)]
     if others:
         out["houses"] = sorted(set(out["houses"]) | set(book.candidates))
-        add("VOTE", '{{"verb":"VOTE","house":"{}"}}'.format(others[0]), "one vote; candidates: {}".format(", ".join(book.candidates)))
+        # The example is not a choice made for the house (the audit of 2026-12-21: a model copies it; standing
+        # houses voted for the first candidate named). A house that stands is shown its own name.
+        mine = name in book.candidates and book.ballots.get(name) != name
+        add("VOTE", '{{"verb":"VOTE","house":"{}"}}'.format(name if mine else "<a candidate>"),
+            ("one vote; you stand, and a vote for yourself counts; " if mine else "one vote; ")
+            + "candidates: {}".format(", ".join(book.candidates)))   # every one: a house votes on its ties, not on Honra (QA 2026-12-21, F2)
     if name not in book.seats:
         return
     for m in book.open_motions():
@@ -3672,7 +3886,7 @@ def _cabildo_open(sim: Any, name: str, agent: Any, out: dict, add) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Contraband and denunciation (politics.py; docs/POLITICS_DESIGN.md, P4)
+# Contraband and denunciation (politics.py; docs/core/POLITICS_DESIGN.md, P4)
 # ---------------------------------------------------------------------------
 
 def _crown_fine(sim: Any, agent: Any, amount: float, turn: int) -> float:
@@ -3758,7 +3972,17 @@ def _smuggle(sim: Any, agent: Any, name: str, act: dict, turn: int, label) -> Tu
 # ---------------------------------------------------------------------------
 
 def _bid(sim: Any, agent: Any, name: str, act: dict, turn: int) -> Tuple[bool, str]:
-    """BID <obra> <price> through the gates (muralla.Muralla.bid): standing, legality, means, rate."""
+    """BID <obra> <price> through the gates (muralla.Muralla.bid, or abasto.AbastoBook.bid for a staple):
+    standing, legality, means, rate."""
+    from c1600.systems import abasto, censos
+    if act["obra"] in abasto.table(sim):
+        return abasto.book(sim).bid(sim, agent, name, act, turn, _DRY, _makes(agent, act["obra"]))
+    if censos.word(act["obra"]):
+        cb = censos.book(sim) if censos.on(sim) else None
+        if cb is None:
+            act["_gate"] = "legality"
+            return False, "no hay censos en esta partida"
+        return cb.bid(sim, agent, name, act, turn, _DRY)
     m = getattr(sim, "muralla", None)
     if m is None or not config.MURALLA_ENABLED:
         act["_gate"] = "legality"
@@ -3767,7 +3991,7 @@ def _bid(sim: Any, agent: Any, name: str, act: dict, turn: int) -> Tuple[bool, s
 
 
 # ---------------------------------------------------------------------------
-# A new business by licence: FOUND (ruling E38; docs/ECONOMY_REVIEW_2026-12-09.md §8; docs/ECONOMY_JOURNAL.md)
+# A new business by licence: FOUND (ruling E38; docs/archive/ECONOMY_REVIEW_2026-12-09.md §8; docs/core/ECONOMY_JOURNAL.md)
 # ---------------------------------------------------------------------------
 
 def _found_what(sim: Any, place: str) -> Optional[Tuple[str, Any, str]]:
@@ -3780,6 +4004,9 @@ def _found_what(sim: Any, place: str) -> Optional[Tuple[str, Any, str]]:
     good = getattr(chain, _OUTPUT_ATTR[stage], None)
     allowed = getattr(sim, "goods_allowed", None)
     if not good or (allowed is not None and good not in allowed):
+        return None
+    from c1600.systems import agua as _agua
+    if not _agua.good_on(good):                       # water while WATER_ON is off: no cistern (QA 2026-12-17, F3)
         return None
     return stage, chain, good
 
@@ -3797,7 +4024,7 @@ def _found(sim: Any, agent: Any, name: str, act: dict, turn: int) -> Tuple[bool,
     way), means (the licence and the work's first turn). The licence is paid at once to the Real Caja (the
     Governor's treasury: the money stays in the city) and is not returned if the work is abandoned. The
     building is a work (obras.py): it serves when its materials are bought and its turns are done."""
-    from c1600.systems import obras, politics as _p
+    from c1600.systems import agua as _agua, obras, politics as _p
     book, pol = getattr(sim, "obras", None), _sim_politics(sim)
     if not config.LICENCES_ON or book is None or pol is None:
         act["_gate"] = "legality"
@@ -3807,6 +4034,10 @@ def _found(sim: Any, agent: Any, name: str, act: dict, turn: int) -> Tuple[bool,
         act["_gate"] = "legality"
         return False, "no hay tal negocio en esta época: {}".format(act["place"])
     kind, chain, good = what
+    if good == _agua.GOOD and any(_agua.is_cistern(b) for b in list(getattr(agent, "buildings", []) or [])
+                                  + [w.get("_building") for w in book.pending_new(agent)]):
+        act["_gate"] = "rate"                         # one cistern a house: it holds one stock (QA round 2, F14)
+        return False, "ya tiene un aljibe: uno por casa; agrándelo vendiendo el agua cara"
     if not isinstance(getattr(agent, "licenses", None), set) or not hasattr(agent, "add_building") or not _npc_buildings(agent):
         act["_gate"] = "standing"
         return False, "solo una casa con obrajes o tierras propias funda un negocio"
@@ -3817,7 +4048,7 @@ def _found(sim: Any, agent: Any, name: str, act: dict, turn: int) -> Tuple[bool,
     if has_f < need_f:
         act["_gate"] = "legality"
         return False, "el Gobernador no da licencia a quien no tiene en su gracia: su favor es {:.0f} y pide {:.0f} (regalos: GIFT)".format(has_f, need_f)
-    mat = act.get("material") or config.BUILD_NEW_MATERIAL
+    mat = _agua.material(good, act.get("material"))          # a cistern in stone (E50)
     p = obras.plan(kind, mat, "new")
     fee = licence_fee(kind, mat)
     price = lambda g: _market_price(sim, g)
@@ -3832,7 +4063,8 @@ def _found(sim: Any, agent: Any, name: str, act: dict, turn: int) -> Tuple[bool,
         from c1600.buildings.mill import Mill
         from c1600.buildings.workshop import Workshop
         if kind == "farm":
-            new = Farm(chain=chain, land=sim.rng.randint(config.FARMER_LAND_MIN, config.FARMER_LAND_MAX), rng=sim.rng)
+            from c1600.buildings.aljibe import make_farm
+            new = make_farm(chain, sim.rng.randint(config.FARMER_LAND_MIN, config.FARMER_LAND_MAX), rng=sim.rng)
         else:
             new = (Mill if kind == "mill" else Workshop)(chain=chain)
         new.licence = {"turn": int(turn), "fee": fee, "house": name}     # the building's own licence (E38)
@@ -3856,8 +4088,8 @@ def _found_open(sim: Any, name: str, agent: Any, blds: List[Any], out: dict, add
     if not config.LICENCES_ON or book is None or pol is None or not isinstance(getattr(agent, "licenses", None), set) \
             or len(book.pending_new(agent)) >= int(config.FOUND_MAX_OPEN):
         return
+    from c1600.systems import agua as _agua
     turn = int(getattr(sim, "turn", 0) or 0)
-    mat = config.BUILD_NEW_MATERIAL
     price = lambda g: _market_price(sim, g)
     gold = float(agent.gold)
     keep = obras.running_cost(agent) * int(config.RULE_WORKS_CASH_TURNS)
@@ -3869,19 +4101,20 @@ def _found_open(sim: Any, name: str, agent: Any, blds: List[Any], out: dict, add
         what = _found_what(sim, place)
         if what is None or (kind, chain_name) in have:
             continue
+        mat = _agua.material(what[2])                      # what FOUND will charge: a cistern in stone (E50)
         p = obras.plan(kind, mat, "new")
         if gold < licence_fee(kind, mat) + obras.cost(p, price) + keep:
             continue
         base = float(BASE_PRICES.get(what[2], 0.0) or 0.0)
         dear = price(what[2]) / base if base > 0 else 0.0
-        cands.append((chain_name not in mine, -dear, place, kind, p, what[2], dear))
+        cands.append((chain_name not in mine, -dear, place, kind, p, what[2], dear, mat))
     if not cands:
         return
     need_f, has_f = float(_p._cfg("GOV_RULE_FAVOUR_LICENCE")), pol.favour(name, turn)
     if has_f < need_f:
         out["help"].append("  FOUND (a new business) needs the Governor's favour: yours {:.0f}, he asks {:.0f} (GIFT).".format(has_f, need_f))
         return
-    for _own, _d, place, kind, p, good, dear in sorted(cands)[:int(config.FOUND_OFFER_MAX)]:
+    for _own, _d, place, kind, p, good, dear, mat in sorted(cands)[:int(config.FOUND_OFFER_MAX)]:
         add("FOUND", '{{"verb":"FOUND","where":"{}"}}'.format(place),
             "new {}, makes {} ({:.1f}x base): licence {:.0f} + work ~{:.0f}/{}t".format(
                 kind, good.replace("_", " "), dear, licence_fee(kind, mat), obras.cost(p, price), p["turns"]))
@@ -3911,11 +4144,12 @@ def rule_house_founds(sim: Any, turn: int) -> int:
             continue
         ratio = sum(hist) / len(hist) / base
         if ratio >= float(config.RULE_FOUND_PRICE_MULT):
-            dear.append((-ratio, place, what[0], what[1].name))
-    mat = config.BUILD_NEW_MATERIAL
+            dear.append((-ratio, place, what[0], what[1].name, what[2]))
+    from c1600.systems import agua as _agua
     price = lambda g: _market_price(sim, g)
     need_f = float(_p._cfg("GOV_RULE_FAVOUR_LICENCE"))
-    for _r, place, kind, chain_name in sorted(dear):
+    for _r, place, kind, chain_name, good in sorted(dear):
+        mat = _agua.material(good)                          # what FOUND will charge: a cistern in stone (E50)
         cost = licence_fee(kind, mat) + obras.cost(obras.plan(kind, mat, "new"), price)
         best = None
         for a in getattr(sim, "agents", None) or []:
@@ -3942,7 +4176,339 @@ def rule_house_founds(sim: Any, turn: int) -> int:
     return 0
 
 
-# Works: REBUILD and REPAIR (obras.py; docs/REBUILDING_SYSTEM.md (branch art-ashes) §5)
+# Censos: the convent lends against a building (censos.py; docs/core/PLAN_FLEET_WATER_ABASTO_CENSOS.md §5; rulings E41, E52)
+# ---------------------------------------------------------------------------
+
+def _censo(sim: Any, agent: Any, name: str, buildings: List[Any], act: dict, turn: int) -> Tuple[bool, str]:
+    """CENSO <building> <pesos> | REDIMIR <building>, through the gates (censos.CensoBook.take, redeem): legality
+    (censos are on), standing (a house that runs its own buildings; owns that building; for REDIMIR, it is pledged),
+    rate (no new censo while interest is unpaid), means (the building's appraisal, the convent's fund, the cash)."""
+    from c1600.systems import censos, obras
+    cb = censos.book(sim) if censos.on(sim) else None
+    if cb is None:
+        act["_gate"] = "legality"
+        return False, "no hay censos en esta partida"
+    if not isinstance(getattr(agent, "licenses", None), set) or not hasattr(agent, "add_building"):
+        act["_gate"] = "standing"
+        return False, "sólo una casa con edificios propios toma o redime un censo"
+    kind = act["where"]
+    mine = _of_place([b for b in buildings if obras.kind_of(b) == kind], act)
+    if not mine:
+        act["_gate"] = "standing"
+        return False, "la casa no tiene {}".format(act.get("place") or obras.KIND_ES.get(kind, kind))
+    if act["verb"] == "REDIMIR":
+        c = next((cb.on_building(b) for b in mine if cb.on_building(b) is not None), None)
+        if c is None:
+            act["_gate"] = "standing"
+            return False, "su {} no está dada en censo".format(obras.place_of(mine[0]))
+        return cb.redeem(sim, agent, name, c, act, turn, _DRY)
+    free = [b for b in mine if cb.on_building(b) is None and censos.unfit(b) is None]
+    b = max(free, key=censos.appraisal) if free else mine[0]
+    return cb.take(sim, agent, name, b, act, turn, _DRY)
+
+
+# The Fiel Ejecutor: OVERCHARGE, INSPECT, BRIBE (fiel.py; rulings E54-E57)
+# ---------------------------------------------------------------------------
+
+def _fiel(sim: Any, agent: Any, name: str, act: dict, turn: int, label) -> Tuple[bool, str]:
+    """OVERCHARGE <good> | INSPECT <house> | BRIBE <pesos>, through the gates: legality (the office is on); standing
+    (OVERCHARGE: the house sells that good and it has a cap for it; INSPECT: it is the officer of the next turn, and
+    names another live house; BRIBE: it has an acta open and its officer lives); rate (one INSPECT a turn, one BRIBE an
+    acta); means (BRIBE: no more than its cash). An order given now is for the next turn's market."""
+    from c1600.systems import fiel
+    fb = fiel.book(sim) if fiel.on(sim) else None
+    if fb is None:
+        act["_gate"] = "legality"
+        return False, "no hay fiel ejecutor en esta partida"
+    v = act["verb"]
+    if v == "OVERCHARGE":
+        good = act["good"]
+        if not any(_output_good(b) == good for b in _npc_buildings(agent)):
+            act["_gate"] = "standing"
+            return False, "la casa no vende {}".format(label(good))
+        cap = fiel.cap_of(sim, name, good, int(turn) + 1)   # the cap of the turn the order is for (a season's price, E60)
+        if cap is None:
+            act["_gate"] = "standing"
+            return False, "{} no tiene tasa ni es su abasto: no hay tope que pasar".format(label(good))
+        until = int(turn) + int(config.FIEL_OVERCHARGE_TURNS)
+        if not _DRY:
+            fb.ask_over(name, good, until)
+        return True, "vende {} sobre su tope de {:.2f} hasta la vuelta {}; si el fiel ejecutor lo halla, multa de {:g} veces lo cobrado de más".format(
+            label(good), cap, until, float(config.FIEL_FINE_MULT))
+    if v == "INSPECT":
+        nxt = int(turn) + 1
+        if fiel.officer(sim, nxt) != name:
+            act["_gate"] = "standing"
+            return False, "el fiel ejecutor de la vuelta {} es {}".format(nxt, fiel.officer(sim, nxt) or "nadie: no hay regidores")
+        house = _canon(sim, act.get("house", ""))
+        if house is None or not _alive(sim, house) or house == name or house == GOVERNOR:
+            act["_gate"] = "standing"
+            return False, "casa desconocida o no inspeccionable: {}".format(act.get("house"))
+        prior = fb.orders.get(nxt)
+        if prior is not None and prior[0] == name:
+            act["_gate"] = "rate"
+            return False, "ya nombró a {} para la vuelta {}".format(prior[1], nxt)
+        act["house"] = house
+        if not _DRY:
+            fb.inspect_order(nxt, name, house)
+        return True, "inspeccionará las ventas de {} en la vuelta {}".format(house, nxt)
+    # BRIBE
+    open_ = fb.open_actas(name)
+    if not open_:
+        act["_gate"] = "standing"
+        return False, "el fiel ejecutor no le ha levantado acta"
+    a = open_[-1]
+    if a.get("bribe"):
+        act["_gate"] = "rate"
+        return False, "ya ofreció {:.0f} pesos por el acta #{}".format(a["bribe"]["amount"], a["id"])
+    if not _alive(sim, a["officer"]):
+        act["_gate"] = "standing"
+        return False, "el fiel ejecutor {} ya no está".format(a["officer"])
+    amount = float(act["amount"])
+    if amount > float(agent.gold):
+        act["_gate"] = "means"
+        return False, "no tiene {:.0f} pesos".format(amount)
+    book = getattr(sim, "messages", None)
+    if book is None:
+        act["_gate"] = "legality"
+        return False, "no hay correo en esta partida"
+    if _DRY:
+        return True, "ofrecería {:.0f} pesos a {} por el acta #{} (multa de {:.0f})".format(amount, a["officer"], a["id"], a["fine"])
+    m = book.post(turn, "OFFER", name, a["officer"], {"verb": "BRIBE", "acta": a["id"], "amount": round(amount, 2)},
+                  words="Por el acta #{}: que quede entre nosotros.".format(a["id"]))
+    fb.bribe_offered(a, amount, m["id"], turn)
+    return True, "ofrece {:.0f} pesos a {} para que rompa el acta #{} (#{})".format(amount, a["officer"], a["id"], m["id"])
+
+
+def fiel_turn(sim: Any, turn: int) -> int:
+    """Rule-driven houses before the Fiel Ejecutor, through the same gates (after the market, in the credit step): a
+    head who would cheat (fiel.would_cheat) overcharges a capped good it sells when the plaza went short of it this turn
+    by FIEL_RULE_SHORT of what the town asked or more (OVERCHARGE), and, caught, offers the officer
+    FIEL_RULE_BRIBE_SHARE of the fine, as much as its cash allows (BRIBE). Returns the orders that passed."""
+    from c1600.systems import fiel
+    from c1600.houses.casa import Casa
+    fb = fiel.book(sim) if fiel.on(sim) else None
+    if fb is None:
+        return 0
+    n = 0
+    short = getattr(fb, "short", None) or {}
+    for a in sorted(getattr(sim, "agents", None) or [], key=lambda x: x.name):
+        if not isinstance(a, Casa) or not _rule_house(sim, a.name) or not fiel.would_cheat(sim, a.name):
+            continue
+        acta = (fb.open_actas(a.name) or [None])[-1]       # BRIBE goes to the newest acta: sized on it (QA 2026-12-18, F5)
+        if acta is not None and not acta.get("bribe"):
+            amount = float(int(min(float(a.gold), acta["fine"] * float(config.FIEL_RULE_BRIBE_SHARE))))
+            if amount >= 1.0:
+                n += int(bool(apply(sim, a.name, "BRIBE {:.0f}".format(amount), turn)[0]))
+        for good in fiel.capped(sim, a.name):
+            if short.get(good, 0.0) >= float(config.FIEL_RULE_SHORT) \
+                    and int((fb.overcharge.get(a.name) or {}).get(good, -1)) <= int(turn) \
+                    and any(_output_good(b) == good for b in _npc_buildings(a)):
+                n += int(bool(apply(sim, a.name, "OVERCHARGE {}".format(good), turn)[0]))
+    return n
+
+
+def _censo_open(sim: Any, name: str, agent: Any, blds: List[Any], out: dict, add) -> None:
+    """What the house owes the convent; REDIMIR for a censo it can pay off now; CENSO on its best unpledged building,
+    up to what the convent gives on it (none while interest is unpaid)."""
+    from c1600.systems import censos, obras
+    cb = getattr(sim, "censos", None)
+    if cb is None or not censos.on(sim) or not isinstance(getattr(agent, "licenses", None), set):
+        return
+    for c in censos.shown(cb, name):                 # each censo shown once: as its REDIMIR when the house can pay it off
+        if float(agent.gold) >= cb.owed(c):
+            add("REDIMIR", '{{"verb":"REDIMIR","where":"{}"}}'.format(c["place"]),
+                "{}; {:.0f} redeems it".format(censos.censo_text(c), cb.owed(c)))
+            out["where"] = sorted(set(out["where"]) | {c["place"]})
+        else:
+            out["help"].append("  " + censos.censo_text(c) + ".")
+    out["help"].extend(censos.rest_lines(cb, name))
+    if any(c["arrears"] > 0.005 for c in cb.of(name)):
+        return
+    free = [b for b in blds if cb.on_building(b) is None and censos.unfit(b) is None]
+    if not free:
+        return
+    b = max(free, key=censos.appraisal)
+    top = float(int(cb.most_on(b)))
+    if top < float(config.CENSO_MIN):
+        return
+    place = obras.place_of(b)
+    add("CENSO", '{{"verb":"CENSO","where":"{}","amount":{:.0f}}}'.format(place, top),
+        "borrows from {} on your {}: up to {:.0f}, {:.2%} a year ({:.1f} a turn), no due date; {} turns unpaid and it is "
+        "seized and sold".format("the " + censos.lender(""), place, top, float(config.CENSO_RATE) * int(config.TURNS_PER_YEAR),
+                                                       top * float(config.CENSO_RATE), int(config.CENSO_ARREARS_TURNS)))
+    out["where"] = sorted(set(out["where"]) | {place})
+
+
+def _fiel_open(sim: Any, name: str, agent: Any, blds: List[Any], out: dict, add) -> None:
+    """The Fiel Ejecutor in a house's briefing (fiel.py, E54-E57): an acta open against it, with BRIBE while none is
+    offered; OVERCHARGE for a capped good it sells; INSPECT when it is the officer next turn, with the sellers of capped
+    goods by what they sold this turn (FIEL_BRIEF_MAX of them)."""
+    from c1600.systems import fiel
+    fb = fiel.book(sim) if fiel.on(sim) else None
+    if fb is None:
+        return
+    turn = int(getattr(sim, "turn", 0) or 0)
+    mult = float(config.FIEL_FINE_MULT)
+    actas = fb.open_actas(name)
+    if actas:                                   # a bribe goes to the newest acta (BRIBE); the older ones counted in its line
+        a = actas[-1]
+        text = "acta #{} by fiel {}: fine {:.0f} due turn {}".format(a["id"], a["officer"], a["fine"], a["due"])
+        if len(actas) > 1:
+            text += ", +{} more ({:.0f})".format(len(actas) - 1, sum(x["fine"] for x in actas[:-1]))
+        if a.get("bribe"):
+            out["help"].append("  {}; you offered him {:.0f}.".format(text[0].upper() + text[1:], a["bribe"]["amount"]))
+        else:
+            add("BRIBE", '{{"verb":"BRIBE","amount":{:.0f}}}'.format(max(1.0, a["fine"] * float(config.FIEL_RULE_BRIBE_SHARE))), text + "; offer him pesos")
+    caps, asking = [], []
+    for g in sorted({_output_good(b) for b in blds if _output_good(b)}):
+        cap = fiel.cap_of(sim, name, g, turn + 1)      # the cap of the turn the order is for (a season's price, E60)
+        if cap is None:
+            continue
+        until = int((fb.overcharge.get(name) or {}).get(g, -1))
+        (asking if until > turn else caps).append((g, cap, until))
+    if asking:
+        out["help"].append("  You ask over the cap on {}.".format(", ".join("{} until turn {}".format(g, u) for g, _c, u in asking)))
+    if caps:
+        add("OVERCHARGE", '{{"verb":"OVERCHARGE","good":"{}"}}'.format(caps[0][0]),
+            "ask over the cap {} turns ({}); sold last, fined {:g}x if caught".format(
+                int(config.FIEL_OVERCHARGE_TURNS), ", ".join("{} {:g}".format(g, round(c, 2)) for g, c, _u in caps[:int(config.FIEL_BRIEF_MAX)]), mult))
+    if fiel.officer(sim, turn + 1) != name:
+        return
+    sold: Dict[str, float] = {}
+    for t in ((getattr(sim, "log", None) or [{}])[-1].get("trades") or []):
+        if t["seller"] != name and t["buyer"] != "FLOTA" and _alive(sim, t["seller"]) and fiel.cap_of(sim, t["seller"], t["resource"]) is not None:
+            sold[t["seller"]] = sold.get(t["seller"], 0.0) + float(t["qty"])
+    top = sorted(sold.items(), key=lambda kv: (-kv[1], kv[0]))[:max(1, int(config.FIEL_BRIEF_MAX))]
+    if not top:
+        return
+    out["houses"] = sorted(set(out["houses"]) | {h for h, _q in top})
+    add("INSPECT", '{{"verb":"INSPECT","house":"{}"}}'.format(top[0][0]),
+        "Fiel Ejecutor next turn: over the cap fined {:g}x, Honra to you. Sold this turn: {}".format(
+            mult, ", ".join("{} {:.0f}".format(h, q) for h, q in top)))
+
+
+def _remate_open(sim: Any, name: str, agent: Any, out: dict, add) -> None:
+    """BID for the convent's remates this house can pay for, CENSO_OFFER_MAX at most."""
+    from c1600.systems import censos, obras
+    cb = getattr(sim, "censos", None)
+    if cb is None or not censos.on(sim) or not hasattr(agent, "add_building") \
+            or any(getattr(b, "is_player_owned", False) for b in getattr(agent, "buildings", None) or []):
+        return
+    shown = 0
+    for r in cb.open_remates():
+        if shown >= int(config.CENSO_OFFER_MAX):
+            break
+        top = cb.top_bid(r)
+        mine = r["bids"].get(name)
+        least = float(int(r["floor"] + 0.999)) if top is None else top[1]["price"] + float(config.CENSO_BID_STEP)
+        if (top is not None and top[0] == name) or float(agent.gold) < least:
+            continue
+        add("BID", '{{"verb":"BID","obra":"remate-{}","price":{:.0f}}}'.format(r["id"], least),
+            "{}'s remate of the {} that was {}'s ({}, {}): floor {:.0f}{}{}; highest bid wins, turn {}".format(
+                censos.lender(""), r["place"], r["from"], obras.MATERIAL_ES.get(r["material"], r["material"]),
+                r["condition"], r["floor"], "" if top is None else ", best bid {:.0f}".format(top[1]["price"]),
+                "" if mine is None else ", yours {:.0f}".format(mine["price"]), r["closes"]))
+        out["obras"].append("remate-{}".format(r["id"]))
+        shown += 1
+
+
+def _drop_orders(b: Any) -> None:
+    """A building that left its house (seized, or sold at a remate) keeps no standing order of its old owner."""
+    for key in [k for k in _overrides if k[0] == id(b)]:
+        _overrides.pop(key, None)
+
+
+def censo_collect(sim: Any, turn: int) -> List[str]:
+    """The convent's turn, in the credit step (engine._credit_step), before the debts of a broken house are settled:
+    the remates due close and the unsold are cried again (censos.CensoBook.step); the convent collects its interest and
+    seizes what is a year behind or whose house has failed (collect), and cries it; the rule-driven houses take and
+    redeem censos (rule_house_censos) and bid at a remate no one has bid for (censo_turn). Returns the step's lines."""
+    from c1600.systems import censos
+    cb = censos.book(sim) if censos.on(sim) else None
+    if cb is None:
+        return []
+    for b in cb.step(sim, turn):
+        _drop_orders(b)
+    for b in cb.collect(sim, turn, held=bool(getattr(sim, "slow_clock_held", False))):
+        _drop_orders(b)
+    rule_house_censos(sim, turn)
+    censo_turn(sim, turn, close=False)
+    return []
+
+
+def censo_turn(sim: Any, turn: int, close: bool = True) -> int:
+    """The remates (censos.py): with `close`, those due close and the unsold are cried again. Then, for each one cried
+    with no bid yet, one rule-driven house bids the floor, through the same verb and gates: of those with the floor and
+    RULE_WORKS_CASH_TURNS of their running costs in hand, the richest that already runs that trade, or else the richest
+    that runs a building of that kind (a farm, a mill, a workshop). Returns the rule bids given."""
+    from c1600.systems import censos, obras
+    from c1600.houses.casa import Casa
+    cb = censos.book(sim) if censos.on(sim) else None
+    if cb is None:
+        return 0
+    for b in (cb.step(sim, turn) if close else []):
+        _drop_orders(b)
+    n = 0
+    for r in cb.open_remates():
+        if r["bids"]:
+            continue
+        trade = (r["kind"], getattr(getattr(r["building"], "chain", None), "name", None))
+        price = float(int(r["floor"] + 0.999))
+        best = None
+        for h in sim.agents:
+            if not isinstance(h, Casa) or h.name == r["from"] or not _rule_house(sim, h.name) or not _npc_buildings(h) \
+                    or any(getattr(x, "is_player_owned", False) for x in h.buildings):
+                continue
+            runs = {(obras.kind_of(x), getattr(getattr(x, "chain", None), "name", None)) for x in h.buildings}
+            if r["kind"] not in {k for k, _c in runs}:
+                continue
+            if float(h.gold) < price + obras.running_cost(h) * int(config.RULE_WORKS_CASH_TURNS):
+                continue
+            rank = (trade in runs, float(h.gold))          # its own trade first, then the richest
+            if best is None or rank > best[0]:
+                best = (rank, h)
+        best = best[1] if best is not None else None
+        if best is not None:
+            ok, _m = apply(sim, best.name, "BID remate-{} {:.0f}".format(r["id"], price), turn)
+            n += int(bool(ok))
+    return n
+
+
+def rule_house_censos(sim: Any, turn: int) -> int:
+    """Rule-driven houses, through the same gates: a house that holds what it owes and CENSO_RULE_REDEEM_KEEP more
+    redeems (REDIMIR); a house under CENSO_RULE_CASH in hand, with fewer than CENSO_RULE_MAX_OPEN censos, whose cash
+    grew over the last CENSO_RULE_INCOME_TURNS turns by at least the censo's interest a turn, takes one on its best
+    unpledged building, as much as the convent gives (CENSO). Returns the orders that passed."""
+    from c1600.systems import censos, obras
+    from c1600.houses.casa import Casa
+    cb = getattr(sim, "censos", None)
+    if cb is None or not censos.on(sim):
+        return 0
+    n = 0
+    for a in sorted(getattr(sim, "agents", None) or [], key=lambda x: x.name):
+        if not isinstance(a, Casa) or not _rule_house(sim, a.name):
+            continue
+        for c in cb.of(a.name):
+            if float(a.gold) >= cb.owed(c) + float(config.CENSO_RULE_REDEEM_KEEP):
+                n += int(bool(apply(sim, a.name, "REDIMIR {}".format(c["place"]), turn)[0]))
+        if float(a.gold) >= float(config.CENSO_RULE_CASH) or len(cb.of(a.name)) >= int(config.CENSO_RULE_MAX_OPEN):
+            continue
+        free = [b for b in _npc_buildings(a) if cb.on_building(b) is None and censos.unfit(b) is None]
+        if not free:
+            continue
+        b = max(free, key=censos.appraisal)
+        amount = float(int(cb.most_on(b)))
+        if amount < float(config.CENSO_MIN):
+            continue
+        hist, n_t = list(getattr(a, "gold_history", None) or []), int(config.CENSO_RULE_INCOME_TURNS)
+        if len(hist) <= n_t or (hist[-1] - hist[-1 - n_t]) / n_t < amount * float(config.CENSO_RATE):
+            continue                                       # it loses money: a censo would only cost it the building
+        n += int(bool(apply(sim, a.name, "CENSO {} {:.0f}".format(obras.place_of(b), amount), turn)[0]))
+    return n
+
+
+# Works: REBUILD and REPAIR (obras.py; docs/core/REBUILDING_SYSTEM.md (branch art-ashes) §5)
 # ---------------------------------------------------------------------------
 
 _COND_ORDER = {"razed": 0, "damaged": 1, "sound": 2}
@@ -3972,10 +4538,12 @@ def _works(sim: Any, agent: Any, name: str, buildings: List[Any], act: dict, tur
             act["_gate"] = "standing"
             return False, "su {} no está {} (en ruinas se reconstruye: REBUILD)".format(pn, obras.agree_b(ref, "dañado"))
     else:
-        cands = [b for b in mine if not (obras.condition_of(b) == "sound" and obras.material_of(b) == act["material"])]
+        from c1600.systems import agua as _agua           # a cistern is rebuilt in stone, whatever is named (E51)
+        cands = [b for b in mine if not (obras.condition_of(b) == "sound"
+                                         and obras.material_of(b) == _agua.rebuild_material(b, act["material"]))]
         if not cands:
             act["_gate"] = "legality"
-            return False, "su {} ya está en pie en {}".format(pn, obras.MATERIAL_ES[act["material"]])
+            return False, "su {} ya está en pie en {}".format(pn, obras.MATERIAL_ES[_agua.rebuild_material(ref, act["material"])])
     free = sorted((b for b in cands if obras.open_work(b) is None), key=lambda b: _COND_ORDER.get(obras.condition_of(b), 3))
     if not free:
         act["_gate"] = "rate"
@@ -3990,6 +4558,9 @@ def _works(sim: Any, agent: Any, name: str, buildings: List[Any], act: dict, tur
     b = free[0]
     pn = act["place"] = obras.place_of(b)
     work = "repair" if act["verb"] == "REPAIR" else "rebuild"
+    if work == "rebuild":
+        from c1600.systems import agua as _agua
+        act["material"] = _agua.rebuild_material(b, act["material"])
     mat = obras.material_of(b) if work == "repair" else act["material"]
     p = obras.plan(kind, mat, work)
     price = lambda g: _market_price(sim, g)
@@ -4014,7 +4585,7 @@ def _works(sim: Any, agent: Any, name: str, buildings: List[Any], act: dict, tur
 
 def _works_open(sim: Any, agent: Any, blds: List[Any], out: dict, add) -> None:
     """The fabric of the house in one line, and the REPAIR / REBUILD orders open, with costs at today's prices."""
-    from c1600.systems import obras
+    from c1600.systems import agua as _agua, obras
     if getattr(sim, "obras", None) is None or not blds:
         return
     price = lambda g: _market_price(sim, g)
@@ -4047,7 +4618,7 @@ def _works_open(sim: Any, agent: Any, blds: List[Any], out: dict, add) -> None:
                 + ("" if not _queue_note(sim, agent, p) else " (" + _queue_note(sim, agent, p) + ")"))
         if cond == "damaged":
             continue                   # repaired, not rebuilt, by the rule; REBUILD stays in the grammar
-        mats = [m for m in obras.MATERIALS if not (cond == "sound" and m == obras.material_of(b))]
+        mats = [m for m in _agua.materials_for(b) if not (cond == "sound" and m == obras.material_of(b))]   # a cistern: stone (E51)
         if cond == "sound":            # an upgrade: offered only to a house that can carry it
             mats = [m for m in mats if obras.MATERIALS.index(m) > obras.MATERIALS.index(obras.material_of(b))
                     and gold >= obras.cost(obras.plan(kind, m), price) + keep]

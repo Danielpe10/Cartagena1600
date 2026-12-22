@@ -1,13 +1,14 @@
 # -*- coding: utf-8 -*-
 """c1600/systems/muralla.py -- the wall by auction (remate): the contracts slice, step D.
 
-Design: docs/CONSTRUCTION_ECONOMY_REVIEW.md (branch art-ashes) §5a (remate, por administración) and
-docs/GAME_CONCEPT.md (branch human-seat) §6 (the wall as a public work); plan:
-docs/HANDOFF_2026-12-04_ashes_and_construction.md (branch art-ashes), "The next build" D.
+Design: docs/core/CONSTRUCTION_ECONOMY_REVIEW.md (branch art-ashes) §5a (remate, por administración) and
+docs/world/GAME_CONCEPT.md (branch human-seat) §6 (the wall as a public work); plan:
+docs/archive/HANDOFF_2026-12-04_ashes_and_construction.md (branch art-ashes), "The next build" D.
 
 The Governor's muralla line is config.MURALLA_STRETCHES stretches (lienzos). Each
 stretch is a work in the book of works (obras.WorksBook, kind "public"): it takes
-MURALLA_STRETCH_MATERIALS (piedra, cal), MURALLA_STRETCH_LABOUR and MURALLA_STRETCH_TURNS.
+MURALLA_STRETCH_MATERIALS (piedra, cal, and since E74 fired brick and cut timber), MURALLA_STRETCH_LABOUR
+and MURALLA_STRETCH_TURNS. A standing stretch is mended by the Crown every MURALLA_REPAIR_EVERY turns (E74).
 
 The remate, each turn (Muralla.step, after the works advance):
   1. The Crown cries the next stretch (pregón) when no auction is open, fewer than
@@ -101,6 +102,14 @@ def stretch_plan(admin: bool = False) -> dict:
             "turns": max(1, int(config.MURALLA_STRETCH_TURNS))}
 
 
+def repair_plan() -> dict:
+    """A stretch's repair (E74): MURALLA_REPAIR_SHARE of its bill por administración, one turn or more."""
+    p = stretch_plan(admin=True)
+    f = float(config.MURALLA_REPAIR_SHARE)
+    return {"materials": {g: max(1, int(q * f + 0.999)) for g, q in p["materials"].items()},
+            "labour": round(p["labour"] * f, 2), "turns": max(1, int(p["turns"] * f + 0.5))}
+
+
 def _price_fn(sim: Any):
     m = getattr(sim, "market", None)
     return (lambda g: float(m.get_price(g))) if m is not None else obras.base_price
@@ -133,6 +142,7 @@ class Muralla:
         self.failed = 0
         self.paid_total = 0.0
         self.crown: Optional[Crown] = None
+        self.repairs: List[dict] = []      # the Crown's repair works on standing stretches (E74)
         self.paid_this_turn = 0.0
         self.barred: Dict[str, int] = {}     # house -> the first turn it may bid again, after a failed contract
 
@@ -231,6 +241,7 @@ class Muralla:
             self._close(sim, turn, events)
         if self.auction is None:
             self._cry(sim, turn, events)
+        self._repairs(sim, turn, events)
         self._crown_buys(sim, turn, events)
         turn_log["muralla"] = self.snapshot()
 
@@ -338,6 +349,47 @@ class Muralla:
         events.append(_event("MURALLA_CRIED", s, "Pregón: la Corona saca a remate el lienzo {} de la muralla, con techo de {:.0f} pesos; se pujará hasta la vuelta {}.".format(
             s["n"], ceiling, self.auction["closes"])) | {"ceiling": ceiling})
 
+    def _repairs(self, sim: Any, turn: int, events: List[dict]) -> None:
+        """A standing stretch wants repair every MURALLA_REPAIR_EVERY turns (E74): a work of the Crown
+        por administración of MURALLA_REPAIR_SHARE of a stretch's bill, on a stand-in for the stretch,
+        so the stretch itself stays standing (and drawn) while it is mended. At most MURALLA_REPAIR_MAX_OPEN
+        at once, the most overdue first, while the treasury holds the repair's cost over MURALLA_TREASURY_FLOOR;
+        a repair struck from the book (stalled) waits MURALLA_REPAIR_RETRY turns before it is cried again (QA F2)."""
+        every = int(getattr(config, "MURALLA_REPAIR_EVERY", 0) or 0)
+        if every <= 0:
+            return
+        if self.crown is None:
+            self.crown = Crown(sim.governor)
+        repairs = self.__dict__.setdefault("repairs", [])         # a wall saved before E74 has none
+        for r in list(repairs):
+            if r["_lienzo"].condition == "sound":
+                repairs.remove(r)
+                r["_stretch"]["mended"] = int(turn)
+                events.append(_event("MURALLA_REPAIRED", r["_stretch"], "Reparado el lienzo {} de la muralla.".format(r["n"])))
+            elif r["_lienzo"].work is None:             # struck from the book (stalled): tried again later
+                repairs.remove(r)
+                r["_stretch"]["repair_after"] = int(turn) + int(config.MURALLA_REPAIR_RETRY)
+                events.append(_event("MURALLA_REPAIR_STALLED", r["_stretch"], "Se para la reparación del lienzo {} de la muralla por falta de materiales.".format(r["n"])))
+        busy = {r["n"] for r in repairs}
+        due = [s for s in self.stretches if s["state"] == "built" and s["n"] not in busy
+               and turn - int(s.get("mended") or s.get("built") or turn) >= every and turn >= int(s.get("repair_after") or 0)]
+        due.sort(key=lambda s: int(s.get("mended") or s.get("built") or turn))
+        p = repair_plan()
+        cost = obras.cost(p, _price_fn(sim))
+        opened = 0
+        for s in due:
+            if len(repairs) >= int(config.MURALLA_REPAIR_MAX_OPEN):
+                break
+            if float(sim.governor.treasury) < cost * (opened + 1) + float(config.MURALLA_TREASURY_FLOOR):
+                break                                     # every repair opened this turn counted (QA round 2, finding 3)
+            opened += 1
+            lz = Lienzo(s["n"])
+            lz.condition = "worn"
+            work = sim.obras.open(self.crown, lz, "public", "stone", turn, mode="administracion", p=p)
+            repairs.append({"n": s["n"], "_lienzo": lz, "_work": work, "_stretch": s, "opened": int(turn)})
+            events.append(_event("MURALLA_REPAIR", s, "El salitre y las lluvias abren el lienzo {} de la muralla: la Corona lo repara (unos {:.0f} pesos).".format(
+                s["n"], cost)))
+
     def _crown_buys(self, sim: Any, turn: int, events: List[dict]) -> None:
         """Materials for the Crown's own works: bought from the houses that hold them, at the
         market price, from the treasury (inside the city), into the Crown's store."""
@@ -365,6 +417,8 @@ class Muralla:
                     continue
                 cost = qty * p
                 agent.inventory[g] = have - qty
+                from c1600.buildings.base import note_out
+                note_out(agent, g, qty)                     # left its store, not by a sale (Building.sell_cap)
                 agent.gold += cost
                 agent.revenue_this_turn = getattr(agent, "revenue_this_turn", 0.0) + cost
                 sim.governor.treasury -= cost
@@ -387,6 +441,7 @@ class Muralla:
                 "by_remate": sum(1 for s in self.stretches if s["state"] == "built" and s["mode"] == "remate"),
                 "by_administracion": sum(1 for s in self.stretches if s["state"] == "built" and s["mode"] == "administracion"),
                 "failed": self.failed, "paid_this_turn": round(self.paid_this_turn, 2),
+                "repairing": len(getattr(self, "repairs", None) or []),
                 "auction": None if a is None else {"stretch": a["n"], "ceiling": a["ceiling"], "closes": a["closes"],
                                                     "bids": len(a["bids"]), "lowest": None if low is None else low[1]["price"]},
                 "stretches": [{"n": s["n"], "state": s["state"], "mode": s["mode"], "builder": s["builder"],

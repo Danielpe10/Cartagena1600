@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""c1600/orders/player_gates.py -- the human player's orders pass the agents' gates (docs/DECISIONS.md, ruling A4).
+"""c1600/orders/player_gates.py -- the human player's orders pass the agents' gates (docs/project/DECISIONS.md, ruling A4).
 
 Daniel, 2026-12-05: "bounds only". The player keeps absolute controls (a price, a head-count, a
 standing order), and each one passes the same checks an agent's order passes, in the same order:
@@ -11,11 +11,12 @@ standing order), and each one passes the same checks an agent's order passes, in
     means     cash for at least one unit of a purchase; the price of a ship; the cargo on hand
 
 A ship, a voyage, a route and every cancel pass here too (Daniel, 2026-12-07, after the trace in
-docs/reviews/2026-12-07_c16-tracer_player-routes-vs-gates.md). A voyage's cargo above the hold is cut to
+docs/archive/reviews/2026-12/2026-12-07_c16-tracer_player-routes-vs-gates.md). A voyage's cargo above the hold is cut to
 the hold; an unknown port is refused, never replaced by a default. A cancel is checked for standing (the
 order is one the player has) and recorded.
 
-A head-count is bounded by the most hands any building may hold (config.MAX_ABSOLUTE_WORKERS), not
+A head-count is bounded by the most hands the player's building may hold (Building.hands_ceiling:
+config.MAX_WORKERS_BY_GOOD for the mill and the bakery, else config.MAX_ABSOLUTE_WORKERS), not
 by today's room: a mill or workshop grows its room by selling out, up to that bound, and a target
 above today's room is kept for when it does (buildings/mill.py, workshop.py). A farm's room does
 not grow under a player's order.
@@ -122,7 +123,8 @@ def workers(sim: Any, player: Any, idx: int, value: Any) -> Verdict:
         return _record(sim, player, text, False, "standing", "edificio {} no encontrado".format(idx))
     blds = getattr(pb.agent, "buildings", []) or []
     room = max([int(getattr(b, "_capacity_top", 0) or 0) for b in blds] or [0])
-    top = int(config.MAX_ABSOLUTE_WORKERS)
+    top = max([int(b.hands_ceiling(building_good(b))) for b in blds if hasattr(b, "hands_ceiling")]
+              or [int(config.MAX_ABSOLUTE_WORKERS)])   # a staple works may hold more (config.MAX_WORKERS_BY_GOOD)
     target = min(int(n), top)
     note = " (recortado de {} al máximo de un edificio, {})".format(int(n), top) if target < int(n) else ""
     if target > room:
@@ -283,7 +285,8 @@ def building(sim: Any, player: Any, btype: str, budget: Any) -> Verdict:
     chain = COMMODITY_CHAINS.get(chain_name)
     key = {"farm": "raw", "primary": "raw", "processor": "intermediate", "finisher": "finished"}.get(stage)
     good = getattr(chain, key, None) if chain is not None and key else None
-    if good is None:
+    from c1600.systems import agua as _agua
+    if good is None or not _agua.good_on(good):          # water while WATER_ON is off (QA 2026-12-17, F3)
         return _record(sim, player, text, False, "shape", "tipo de edificio desconocido: {}".format(btype))
     era = getattr(sim, "era", None)
     if not in_era(producer_era(good), era):

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """tools/econ_scorecard.py -- the economy's acceptance targets, measured: the evidence a change to
-the economy is judged by (docs/ECONOMY_JOURNAL.md; targets from WORKSTREAM_ECONOMY_REVIEW.md §5).
+the economy is judged by (docs/core/ECONOMY_JOURNAL.md; targets from WORKSTREAM_ECONOMY_REVIEW.md §5).
 
     python tools/econ_scorecard.py                              # six seeds, 200 turns, 1586 start, cartagena_1600
     python tools/econ_scorecard.py --label pr58 --write         # also write scriptoutputs/eval_econ_<label>.md (kept in git)
@@ -29,7 +29,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-STAPLES = ("grain", "flour", "bread", "fresh_fish", "salted_fish")
+STAPLES = ("maize", "grain", "flour", "bread", "fresh_fish", "salted_fish")
 CLASSES = ("poor", "middle", "high")
 
 
@@ -51,6 +51,7 @@ def one(seed: int, turns: int, start: str, scenario: str, sets: str = "") -> dic
         pinned = set()
         unexpl = 0.0
         happy, cls = [], {c: [] for c in CLASSES}
+        basic, food = [], {c: [] for c in CLASSES}            # N3: needs met
         asked_val = spent = 0.0
         want = {g: 0.0 for g in STAPLES}
         got = {g: 0.0 for g in STAPLES}
@@ -69,6 +70,11 @@ def one(seed: int, turns: int, start: str, scenario: str, sets: str = "") -> dic
                 happy.append(tw["happiness"])
                 for c in CLASSES:
                     cls[c].append(tw["strata_happiness"][c])
+                if tw.get("basic_met") is not None:
+                    basic.append(tw["basic_met"])
+                    for c in CLASSES:
+                        if "basic_food" in (tw.get("needs_met") or {}).get(c, {}):
+                            food[c].append(tw["needs_met"][c]["basic_food"])
                 asked_val += sum(q * m.get_price(g) for g, q in (e.town._last_demand or {}).items())
                 spent += sum(tw["strata_spent"].values())
             for c in tw["strata_demand"]:
@@ -87,6 +93,8 @@ def one(seed: int, turns: int, start: str, scenario: str, sets: str = "") -> dic
                 "failed_names": sorted(a.name for a in e.agents if getattr(a, "bankrupt", False)),
                 "pinned": sorted(pinned), "contentment": round(st.mean(happy), 3) if happy else None,
                 "class_contentment": {c: round(st.mean(v), 3) for c, v in cls.items() if v},
+                "basic_met": round(st.mean(basic), 3) if basic else None,
+                "food_met": {c: round(st.mean(v), 3) for c, v in food.items() if v},
                 "spent_over_asked": round(spent / asked_val, 3) if asked_val else None,
                 "basket": {g: round(got[g] / want[g], 2) for g in STAPLES if want[g] > 0},
                 "money": round(money), "houses_share": round(in_houses / money, 3) if money else None,
@@ -116,6 +124,10 @@ def table(rows: list, label: str, args) -> str:
     row("Population at the end", "", "pop", "{:.0f}")
     L += ["", "**Contentment by class (turn 50 on):** " + ", ".join(
         "{} {:.3f}".format(c, st.mean(r["class_contentment"][c] for r in rows)) for c in CLASSES),
+        ] + ([] if rows[0].get("basic_met") is None else [
+        "", "**Needs (N3), turn 50 on:** basic needs met over the people {:.3f}; basic food met, poor / middle / high: {}".format(
+            st.mean(r["basic_met"] for r in rows),
+            " / ".join("{:.3f}".format(st.mean(r["food_met"][c] for r in rows if c in r["food_met"])) for c in CLASSES))]) + [
         "", "**Staples' baskets got:** " + ", ".join(
         "{} {:.2f}".format(g, st.mean(r["basket"][g] for r in rows)) for g in STAPLES if g in rows[0]["basket"]),
         "", "**Goods held at a bound:** " + "; ".join("{}: {}".format(r["seed"], ", ".join(r["pinned"]) or "none") for r in rows),

@@ -2,7 +2,8 @@
 """
 c1600/server/spectate.py -- stream-ready spectator view for Cartagena 1600
 =============================================================
-Adds three routes to the play server without touching the game UI:
+Adds the spectator's routes to the play server without touching the game UI (the full list: grep
+`@bp.route` below; /vista3d, voxels, stages, map and thoughts are not drawn here). Among them:
 
     GET  /spectate               full-screen view (static/spectate.html)
     GET  /api/spectate/state     city + agents + thoughts, no side effects
@@ -28,15 +29,17 @@ import os
 import random
 import sys
 import threading
+import weakref
 import zlib
 from collections import deque
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from flask import Blueprint, abort, jsonify, request, send_file, send_from_directory
+from flask import Blueprint, abort, current_app, jsonify, request, send_file, send_from_directory
 
 from c1600.orders import agent_actions
 from c1600.map import city_map
 from c1600.sim import config as cfg
+from c1600.sim import resources
 
 from c1600 import ROOT as _ROOT
 from c1600.brain import cerebro_cartagena as cerebro  # noqa: E402
@@ -49,7 +52,10 @@ _step_lock = threading.Lock()
 on_turn: Optional[Callable[..., None]] = None   # play_server's run recorder: on_turn(turn_log, map_state)
 max_turns: Optional[int] = None                 # play_server --turns: the run ends there
 on_end: Optional[Callable[[str], Any]] = None   # play_server: finish the run's record
+view_record: Optional[Any] = None               # replay.ViewWriter: keeps what the view is told, turn by turn
+replay: Optional[Any] = None                    # replay.Replay: the routes answer from a recorded run, no simulation
 _homes: Dict[str, Tuple[int, int]] = {}
+_sites: "weakref.WeakKeyDictionary[Any, Tuple[int, int]]" = weakref.WeakKeyDictionary()   # building -> where it stands
 _last_fleet_state: Dict[str, str] = {}
 
 Coord = Tuple[int, int]
@@ -227,6 +233,30 @@ def _assign_homes(agents: List[dict]) -> None:
             used.add(pool[idx])
 
 
+def _building_sites(agents: List[dict], sim: Any) -> Dict[str, List[Optional[Coord]]]:
+    """Where each house's buildings stand on the stream's map, in the order of the turn log's `buildings`: the home
+    of the house that held the building when the view first saw it. A building that changes house (sold at a remate,
+    censos.py) keeps its site, so its smoke stays where it stood, not at the buyer's door. Read from the live sim's
+    building objects; a house the sim does not hold as the log does gets no sites (its smoke goes by its home)."""
+    houses = {getattr(h, "name", None): h for h in getattr(sim, "agents", None) or []}
+    out: Dict[str, List[Optional[Coord]]] = {}
+    for a in agents:
+        name = a.get("name")
+        h, logged = houses.get(name), a.get("buildings") or []
+        held = list(getattr(h, "buildings", None) or [])
+        if name not in _homes or len(held) != len(logged) or any(
+                getattr(b, "building_type", None) != d.get("building_type") for b, d in zip(held, logged)):
+            continue
+        sites: List[Optional[Coord]] = []
+        for b in held:
+            try:
+                sites.append(_sites.setdefault(b, _homes[name]))
+            except TypeError:                      # an object that cannot be weakly held: no site of its own
+                sites.append(None)
+        out[name] = sites
+    return out
+
+
 # ---------------------------------------------------------------------------
 # Errands: what did this house do this turn, and where does that take it?
 # ---------------------------------------------------------------------------
@@ -264,6 +294,8 @@ def _errands(tl: dict) -> Dict[str, Tuple[str, Coord, str]]:
                          "negocia en el mercado ({:.0f} PoE)".format(traded[name]))
         elif a.get("agent_type") == "merchant":
             out[name] = ("dock", _pick(_POOLS["dock"], name, turn), "vigila el muelle")
+        elif no_building(a):                                   # its last building seized or sold: not at work (c16-tracer F1)
+            out[name] = ("home", home, "sin edificio: vive de su caja")
         else:
             out[name] = ("work", home, "trabaja en su casa")
     return out
@@ -274,17 +306,84 @@ def _errands(tl: dict) -> Dict[str, Tuple[str, Coord, str]]:
 # ---------------------------------------------------------------------------
 
 # Engine pseudo-parties, as the audience should read them
-_PARTY = {"TOWN": "la ciudad", "MERCADO": "el mercado", "ENDOWMENT": "la subsistencia", "CROWN": "la Corona"}
+_PARTY = {"TOWN": "la ciudad", "MERCADO": "el mercado", "ENDOWMENT": "la subsistencia", "CROWN": "la Corona",
+          "CORONA": "la Corona", "EXTERIOR": "el exterior", "CAMPO": "el campo",    # the ledger's outside accounts (studio QA, 2026-12-17: "CORONA" reached the deals)
+          "IMPORT": "la importación", "STOCK": "su almacén", "FLOTA": "la flota",    # the market's imports, a house's own store (engine, the bodega's paper),
+          "AGUADORES": "los aguadores"}                                               # and the ships' water (agua.py) (c16-qa, 2026-12-19: "IMPORT" reached the deals)
+_GOOD_RE = None
+
+
+def _goods_es(text):
+    """Raw good ids left in a line for viewers (molasses, cut_timber) put in Spanish, and the log's "@" as "a".
+    The ticker and the cards' refused orders carried them (studio QA, 2026-12-17)."""
+    global _GOOD_RE
+    if not isinstance(text, str) or not text:
+        return text
+    import re
+    if _GOOD_RE is None:
+        keys = sorted(cerebro.GOOD_ES, key=len, reverse=True)
+        _GOOD_RE = re.compile(r"\b(del |de )?(" + "|".join(map(re.escape, keys)) + r")\b")
+    # "del tools" would become "del herramientas" (the pirates' line, fleet.py: c16-qa, 2026-12-19): "de" before a good
+    text = _GOOD_RE.sub(lambda m: ("de " if m.group(1) else "") + cerebro.GOOD_ES[m.group(2)], text)
+    return re.sub(r"\s@\s", " a ", text)
+
+
+def _thoughts_es(ts):
+    """The thoughts as the cards show them: a refused order's reason with its goods in Spanish."""
+    return [dict(t, action_result=_goods_es(t.get("action_result"))) if isinstance(t, dict) else t for t in ts]
+
+
+def no_building(a: dict) -> bool:
+    """A house (not a merchant) that holds no building: it is not bankrupt, and it has nothing to work (a censo's
+    building seized, say). c16-tracer 2026-12-17, F1: it read as "trabaja en su casa"."""
+    return a.get("agent_type") != "merchant" and isinstance(a.get("buildings"), list) and not a["buildings"] \
+        and not a.get("bankrupt")
+
+
+TICKER_LINES = 8          # world events a turn shows in the ticker
+TICKER_CHARS = 140        # a line longer than this is cut at a word, with an ellipsis
+
+
+def ticker(events: List[dict], n: int = TICKER_LINES) -> List[str]:
+    """The ticker's lines: n at most, shared out by kind of event (its name and kind) one of each in turn, so one kind
+    of news cannot crowd out the rest; shown in the log's order. c16-tracer 2026-12-17, F2: the first 8 of the log
+    were kept, and the convent's events, written last, seldom reached the ticker."""
+    by: Dict[Any, List[Tuple[int, dict]]] = {}
+    for i, e in enumerate(events):
+        if e.get("name") not in ("CROWN",):
+            by.setdefault((e.get("name"), e.get("kind")), []).append((i, e))
+    pick: List[Tuple[int, dict]] = []
+    k = 0
+    while len(pick) < n and any(k < len(v) for v in by.values()):
+        pick.extend(v[k] for v in by.values() if k < len(v))
+        k += 1
+    return [_event_line(e) for _, e in sorted(pick[:n], key=lambda x: x[0])]
+
+
+def _clip(text: str, n: int = TICKER_CHARS) -> str:
+    """A ticker line at most n characters, cut at a word (c16-tracer F2: "... postura 23" was a cut figure)."""
+    if len(text) <= n:
+        return text
+    return text[:n - 1].rsplit(" ", 1)[0].rstrip(" ,;:(") + "…"
 
 
 def _event_line(e: dict) -> str:
+    """One ticker line for a world event, in Spanish, with no raw good id left in it, cut to the ticker's length
+    after the goods are named (a Spanish name is longer than its id: c16-qa, 2026-12-19)."""
+    line, cut = _event_line_raw(e)
+    line = _goods_es(line)
+    return _clip(line) if cut else line
+
+
+def _event_line_raw(e: dict) -> Tuple[str, bool]:
     """One ticker line for a world event, in Spanish.  The simulation writes its events in English and with raw
-    ids; the wording for viewers lives in studio/world.json ('events'), and what is not there is cleaned up."""
+    ids; the wording for viewers lives in studio/world.json ('events'), and what is not there is cleaned up.
+    Returns the line and whether it is to be cut to the ticker's length (once its goods are in Spanish)."""
     import re
     name, desc = str(e.get("name", "")), str(e.get("description", ""))
     known = (_WORLD.get("events") or {}).get(name)
     if known:
-        return known
+        return known, False
     def qty(m):
         n = float(m.group(1))
         return "{} de {}".format(int(n) if n == int(n) else round(n, 1),
@@ -294,21 +393,21 @@ def _event_line(e: dict) -> str:
     if re.fullmatch(r"[A-Z][A-Z0-9_]+", name):                # a raw event id: the description speaks for itself
         name = ""
     desc = re.sub(r"\s*\[[^\]]*\]", "", desc)                 # developer figures in square brackets
-    desc = re.sub(r"\s*\((?:stock=|llega )[^)]*\)", "", desc)
+    desc = re.sub(r"\s*\((?:stock=|llega |costo )[^)]*\)", "", desc)   # bookkeeping: "(costo ..., llega vuelta ..., spread 36%)" reached the ticker (studio QA)
     grew = re.match(r"Population grew \+?(-?\d+) to ([\d,.]+)", desc)
     if grew:                                                   # the simulation's own English lines
-        return "La ciudad crece: ya son {} vecinos.".format(grew.group(2).replace(",", "."))
+        return "La ciudad crece: ya son {} vecinos.".format(grew.group(2).replace(",", ".")), False
     if desc.startswith("Growth stalled"):
-        return "La ciudad no crece: el contento está bajo."
+        return "La ciudad no crece: el contento está bajo.", False
     desc = re.sub(r",?\s*tasa=[^)\]]*", "", desc)
     for raw, said in (("portobelo/havana", "Portobelo y La Habana"), ("portobelo", "Portobelo"), ("havana", "La Habana"),
-                      ("veracruz", "Veracruz"), ("sevilla", "Sevilla")):          # the fleets' route ids
+                      ("veracruz", "Veracruz"), ("sevilla", "Sevilla"), ("maracaibo", "Maracaibo")):          # the fleets' route ids
         desc = re.sub(r"\b%s\b" % raw, said, desc)
     desc = re.sub(r"^(Retorno flete|Reabastecimiento \(flete\)|Reabastecimiento)\s*:\s*", "", desc)   # the log's own labels
     desc = re.sub(r"\s*\(valor[^)]*\)?.*$", "", desc).rstrip(" ,;")                                     # and its bookkeeping
     if name in ("Importación", "Exportación"):
-        return desc[:140]
-    return "{}: {}".format(name, desc[:140]) if name else desc[:140]
+        return desc, True
+    return ("{}: {}".format(name, desc) if name else desc), True
 
 
 def _empty_state() -> dict:
@@ -326,7 +425,7 @@ def _ashes_state() -> dict:
             "houses_stage": v["houses"], "works_busy": v.get("busy", [])}
 
 
-# Smoke (docs/FX_PLAN.md, stage 2): what is made with a fire, and what the fire looks like.  "dark" is a forge, a
+# Smoke (docs/view/FX_PLAN.md, stage 2): what is made with a fire, and what the fire looks like.  "dark" is a forge, a
 # kiln or a smokehouse; "pale" is a copper boiling (sugar, rum, quina) or an oven.  A good not here makes no smoke.
 _FIRE_GOODS = {
     "molasses": "pale", "rum": "pale", "quina_extract": "pale", "bread": "pale", "cacao_paste": "pale",
@@ -335,15 +434,18 @@ _FIRE_GOODS = {
 }
 
 
-def _smoke(agents: List[dict], market: dict) -> List[dict]:
+def _smoke(agents: List[dict], market: dict, sites: Optional[Dict[str, List[Optional[Coord]]]] = None) -> List[dict]:
     """The houses whose mill or workshop made something over a fire this turn: one entry each, with the good, the
-    kind of smoke and how much (0..1, from the value made: about 10 PoE a faint thread, config.SMOKE_FULL_PLUME_POE a full plume)."""
+    kind of smoke and how much (0..1, from the value made: about 10 PoE a faint thread, config.SMOKE_FULL_PLUME_POE a full plume),
+    and `at`, the tile the building that made it stands on (_building_sites) when it is known; the page looks for a
+    chimney near `at`, or near the house's home without one."""
     out = []
     for a in agents:
         if a.get("bankrupt"):
             continue
-        best, tone, value = None, None, 0.0
-        for b in a.get("buildings") or []:
+        best, tone, value, where = None, None, 0.0, None
+        mine = (sites or {}).get(a.get("name")) or []
+        for i, b in enumerate(a.get("buildings") or []):
             if b.get("building_type") in ("farm", "bodega", "housing"):
                 continue
             for good, qty in (b.get("production_this_turn") or {}).items():
@@ -352,11 +454,14 @@ def _smoke(agents: List[dict], market: dict) -> List[dict]:
                     continue
                 v = float(qty or 0) * float(cerebro._price_of(market, good) or cerebro._BASE.get(good) or cfg.SMOKE_UNPRICED_POE)
                 if v > value:
-                    best, tone, value = good, t, v
+                    best, tone, value, where = good, t, v, (mine[i] if i < len(mine) else None)
         if best and value > 0:
-            out.append({"name": a.get("name"), "good": best, "tone": tone,
-                        "n": round(max(cfg.SMOKE_STRENGTH_FLOOR,
-                                       min(1.0, math.log10(1.0 + value) / math.log10(cfg.SMOKE_FULL_PLUME_POE))), 2)})
+            entry = {"name": a.get("name"), "good": best, "tone": tone,
+                     "n": round(max(cfg.SMOKE_STRENGTH_FLOOR,
+                                    min(1.0, math.log10(1.0 + value) / math.log10(cfg.SMOKE_FULL_PLUME_POE))), 2)}
+            if where is not None:
+                entry["at"] = list(where)
+            out.append(entry)
     return out
 
 
@@ -435,7 +540,7 @@ def _build_state(tl: dict, since: int) -> dict:
     trades = sorted(tl.get("trades") or [],
                     key=lambda t: -float(t.get("qty", 0) or 0) * float(t.get("price", 0) or 0))[:6]
     fleets = tl.get("fleets") or []
-    events = [_event_line(e) for e in (tl.get("events") or []) if e.get("name") not in ("CROWN",)][:8]
+    events = ticker(tl.get("events") or [])
 
     return {
         "turn": tl.get("turn", 0),
@@ -463,11 +568,11 @@ def _build_state(tl: dict, since: int) -> dict:
                    "docked": sum(1 for f in fleets if f.get("state") != "sailing"),
                    "attacked": sum(1 for f in fleets if f.get("attack_log"))},
         "palace": list(city_map.PALACE_COORD),
-        "smoke": _smoke(agents, market),
+        "smoke": _smoke(agents, market, _building_sites(agents, _get_sim())),
         "crowd": _crowd(tl, getattr(_get_sim(), "log", None) or [tl]),
         "weather": _weather(int(tl.get("turn", 0) or 0), getattr(_get_sim(), "seed", None)),
         **_ashes_state(),
-        "thoughts": brain().thoughts_since(since),
+        "thoughts": _thoughts_es(brain().thoughts_since(since)),
         "brain": brain().status(),
     }
 
@@ -485,7 +590,7 @@ def spectate_page():
 
 @bp.route("/vista3d")
 def vista3d_page():
-    """The city in blocks (docs/VISTA_3D_PLAN.md): a second view that reads the same routes as /spectate."""
+    """The city in blocks (docs/view/VISTA_3D_PLAN.md): a second view that reads the same routes as /spectate."""
     resp = send_from_directory(os.path.join(_ROOT, "static"), "vista3d.html")
     resp.headers["Cache-Control"] = "no-store"
     return resp
@@ -499,6 +604,37 @@ def spectate_voxels():
         resp = jsonify(json.load(f))
     resp.headers["Cache-Control"] = "no-store"
     return resp
+
+
+@bp.route("/api/spectate/stages")
+def spectate_stages():
+    """For the 3D view: which drawn family a building takes in each stage of the 1586 layer, as the stage pictures
+    of /spectate do (spectate_stage_sprite): burnt -> the scorched house of its family, in ruins -> the ruin of its
+    family, going up -> its drawn works, else its plain shell. A building with no family is not listed and stays
+    as it is. Read-only; the tables are tools/art/ashes.py's, so the two views cannot drift apart."""
+    try:
+        art = os.path.join(_ROOT, "tools", "art")
+        added = art not in sys.path
+        if added:
+            sys.path.insert(0, art)
+        try:
+            import ashes
+        finally:                                              # the art folder is not left on the server's path (c16-qa, 2026-12-19)
+            if added and art in sys.path:
+                sys.path.remove(art)
+
+        def table(*families):
+            out = {}
+            for fam in families:                              # the first table that names a building wins
+                for family, of in fam.items():
+                    for sid in of:
+                        out.setdefault(sid, family)
+            return out
+        return jsonify({"chamuscada": table(ashes.SCORCHED_OF), "en_ruinas": table(ashes.RUIN_OF),
+                        "en_obra": table(ashes.WORKS_OF, ashes.RUIN_OF)})
+    except Exception as exc:                                  # no art pipeline in this copy: the view draws as before
+        current_app.logger.warning("/api/spectate/stages: no stage tables (%s); the 3D view draws the 1586 layer as before", exc)
+        return jsonify({})
 
 
 # ---------------------------------------------------------------------------
@@ -570,6 +706,7 @@ def use_map(name: str) -> None:
     VISUAL_SCALE, BLOCK_MARGIN = 1, 1
     _load_world(os.path.join(_ROOT, "studio", "maps", name + ".world.json"))
     _homes.clear()
+    _sites.clear()
     _placements_cache = None
     _POOLS = _build_pools()
     MAP_NAME = name
@@ -935,17 +1072,28 @@ def _placements() -> List[dict]:
 
 @bp.route("/api/spectate/map")
 def spectate_map():
+    if replay is not None:
+        data = replay.map()
+    else:
+        with _step_lock:
+            data = _map_data()
+    resp = jsonify(data)
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+def _map_data() -> dict:
+    """The map as the view draws it now. Called with _step_lock held: never the map of a turn half run."""
     placements = _placements()                   # first: on a plan map the wall lays strand under itself
     data = dict(city_map.snapshot())
     data["placements"] = placements
-    with _step_lock:
-        v = _ashes_view()
-        if v is not None:                        # the 1586 layer, driven by the simulation (ashes_view.py)
-            data["placements"] = v["placements"]
-            grid = _driver.tiles(city_map.grid, city_map.plan, _ASHES_WORLD, data["walls"], v)
-            data["tiles"] = [t for row in grid for t in row]
-            for k in ("year", "rev", "ground_rev", "wall_runs", "stretches", "city_wall"):
-                data[k] = v[k]
+    v = _ashes_view()
+    if v is not None:                            # the 1586 layer, driven by the simulation (ashes_view.py)
+        data["placements"] = v["placements"]
+        grid = _driver.tiles(city_map.grid, city_map.plan, _ASHES_WORLD, data["walls"], v)
+        data["tiles"] = [t for row in grid for t in row]
+        for k in ("year", "rev", "ground_rev", "wall_runs", "stretches", "city_wall"):
+            data[k] = v[k]
     data["vs"] = VISUAL_SCALE
     data["people"] = _WORLD.get("people", {})
     data["notables"] = _WORLD.get("notables", [])          # named people of the view (not of the simulation)
@@ -963,9 +1111,7 @@ def spectate_map():
     if _pm:
         data["plaza_mayor"] = [_pm[0] + _plan["offset"][0], _pm[1] + _plan["offset"][1], _pm[2], _pm[3]]
     data["fort_art"] = any(p.get("sprite") == "castillo" for p in data["placements"])
-    resp = jsonify(data)
-    resp.headers["Cache-Control"] = "no-store"
-    return resp
+    return data
 
 
 def _ashes_view() -> Optional[dict]:
@@ -1052,6 +1198,8 @@ def spectate_stage_sprite(sid: str, stage: str):
 def spectate_state():
     sim = _get_sim()
     since = request.args.get("since", 0, type=int)
+    if replay is not None:
+        return jsonify(replay.state(since))
     if sim is None or not sim.log:
         return jsonify(_empty_state())
     with _step_lock:
@@ -1061,24 +1209,231 @@ def spectate_state():
 @bp.route("/api/spectate/thoughts")
 def spectate_thoughts():
     since = request.args.get("since", 0, type=int)
-    return jsonify({"thoughts": brain().thoughts_since(since), "brain": brain().status()})
+    if replay is not None:
+        return jsonify(replay.thoughts(since))
+    return jsonify({"thoughts": _thoughts_es(brain().thoughts_since(since)), "brain": brain().status()})
+
+
+_BUILDING_ES = {"farm": "finca", "mill": "molino", "workshop": "taller", "bodega": "bodega"}
+
+
+def _goods_list(goods: Any) -> List[dict]:
+    """{good: qty} as a list the page can lay out, the most first, each named in Spanish; nothing under half a unit."""
+    out = [{"good": g, "name": cerebro.GOOD_ES.get(g, str(g).replace("_", " ")), "qty": round(float(q or 0), 1)}
+           for g, q in (goods or {}).items() if float(q or 0) >= 0.5]
+    out.sort(key=lambda d: (-d["qty"], d["good"]))
+    return out
+
+
+def _house_room(a: dict, turn: int) -> dict:
+    """One house as the inside of a building shows it (plan D): its cash (a chest), the goods in its own store and in
+    others' bodegas (crates and sacks), and each building it holds with what it made this turn. Read from the turn
+    log's agent and nothing else, so the room shows what the log says (tests/view/test_house_room.py)."""
+    name = a.get("name")
+    rooms = []
+    for b in a.get("buildings") or []:
+        kind = str(b.get("building_type") or "")
+        named = resources.place_es(kind, b.get("chain"))           # the works' own name: telar, trapiche, sastrería...
+        room = {"type": kind, "name": named[0] if named else _BUILDING_ES.get(kind, kind), "chain": b.get("chain"),
+                "workers": int(b.get("workers") or 0), "room_for": int(b.get("capacity_top") or 0),
+                "condition": b.get("condition"), "material": b.get("material"),
+                "made": _goods_list(b.get("production_this_turn"))}
+        if b.get("land"):
+            room["fields"] = int(b.get("land") or 0)
+        chain = resources.COMMODITY_CHAINS.get(str(b.get("chain")))
+        if chain is not None:                                   # what the works takes in and gives out, by its stage of the chain
+            stage = {"farm": (None, chain.raw), "mill": (chain.raw, chain.intermediate),
+                     "workshop": (chain.intermediate, chain.finished)}.get(kind, (None, None))
+            room["uses"], room["makes"] = stage
+        if kind == "bodega":
+            room["capacity"] = round(float(b.get("capacity") or 0), 1)
+            room["used"] = round(float(b.get("capacity_used") or 0), 1)
+            room["dock_workers"] = int(b.get("dock_workers") or 0)        # a bodega's hands are its own (E68)
+            room["clerks"] = int(b.get("clerk_count") or 0)
+            room["tenants"] = [{"name": t, "goods": _goods_list(g)} for t, g in sorted((b.get("tenant_detail") or {}).items())]
+        rooms.append(room)
+    return {
+        "turn": turn, "id": a.get("id"), "name": name, "archetype": str(a.get("archetype") or ""),
+        "kind": cerebro.SPRITE_KIND.get(str(a.get("archetype") or ""), "mercader"),
+        "home": list(_homes[name]) if name in _homes else None,
+        "gold": round(float(a.get("gold") or 0)), "bankrupt": bool(a.get("bankrupt")),
+        "workers": int(a.get("workers") or 0), "fields": int(a.get("land") or 0),
+        "income": round(float(a.get("revenue_this_turn") or 0), 1), "costs": round(float(a.get("cost_this_turn") or 0), 1),
+        "loans": len(a.get("active_loans") or []),
+        "goods": _goods_list(a.get("inventory")), "stored": _goods_list(a.get("stored")),
+        "sold": _goods_list(a.get("sold_last_turn")),
+        "buildings": rooms,
+    }
+
+
+_BUDGET_ES = (("guards", "guardias"), ("patrols", "patrullas"), ("sanitation", "sanidad"), ("housing", "vivienda"),
+              ("escolta", "escolta"))
+_STANDING_ES = {"garrison": "la guarnición pagada", "guard": "la guardia", "contentment": "el contento",
+                "growth": "el crecimiento", "houses": "las casas", "treasury": "el tesoro", "integrity": "la honradez"}
+_OFFICE_RANK = {"alcalde": 0, "regidor": 1}
+
+
+def _rates(rates: Any) -> List[dict]:
+    """{good: rate} as a list, each good named in Spanish, the rate in hundredths; the highest first."""
+    out = [{"good": g, "name": cerebro.GOOD_ES.get(g, str(g).replace("_", " ")), "rate": round(float(r or 0) * 100, 1)}
+           for g, r in (rates or {}).items()]
+    out.sort(key=lambda d: (-d["rate"], d["good"]))
+    return out
+
+
+_HALL_SPRITE = {"cabildo": "cabildo", "gobernador": "casa_gobierno"}
+
+
+def _hall_home(which: str) -> Optional[List[int]]:
+    """Where the hall stands in the city, for the way back out: the middle of its landmark's sprite."""
+    for p in _placements():
+        if p.get("landmark") and str(p.get("sprite", "")).startswith(_HALL_SPRITE[which]):
+            return [int(p["c"] + p.get("w", 1) // 2), int(p["r"] + p.get("d", 1) // 2)]
+    return list(city_map.PALACE_COORD) if which == "gobernador" else None
+
+
+def _hall(tl: dict, which: str) -> dict:
+    """The Cabildo or the Governor's hall as the inside of a building shows it (plan D): read from the turn log's
+    `cabildo`, `governor` and `residencia` and nothing else (tests/view/test_hall_room.py)."""
+    turn = int(tl.get("turn", 0) or 0)
+    if which == "cabildo":
+        c = tl.get("cabildo") or {}
+        seats = [{"house": h, "office": o} for h, o in (c.get("seats") or {}).items()]
+        seats.sort(key=lambda d: (_OFFICE_RANK.get(d["office"], 9), d["house"]))
+        votes = [{"house": h, "votes": int(v or 0)} for h, v in (c.get("last_result") or {}).items()]
+        votes.sort(key=lambda d: (-d["votes"], d["house"]))
+        tasas = [{"good": g, "name": cerebro.GOOD_ES.get(g, str(g).replace("_", " ")),
+                  "cap": round(float((t or {}).get("cap") or 0), 2), "until": (t or {}).get("until")}
+                 for g, t in sorted((c.get("tasas") or {}).items())]
+        arche = {x.get("name"): str(x.get("archetype") or "") for x in tl.get("agents") or []}
+        kinds = {h: cerebro.SPRITE_KIND.get(arche.get(h, ""), "mercader")
+                 for h in [d["house"] for d in seats] + list(c.get("candidates") or [])}
+        return {"turn": turn, "hall": "cabildo", "name": "Cabildo", "seats": seats, "kinds": kinds,
+                "term_from": c.get("term_from"), "next_election": c.get("next_election"),
+                "candidates": sorted(c.get("candidates") or []), "last_result": votes,
+                "motions": len(c.get("motions") or []), "tasas": tasas}
+    g = tl.get("governor") or {}
+    r = tl.get("residencia") or {}
+    st = r.get("standing") or {}
+    d = g.get("directives") or {}
+    return {"turn": turn, "hall": "gobernador", "name": "Palacio del Gobernador",
+            "governor": ((r.get("governor") or {}).get("name")),
+            "treasury": round(float(g.get("treasury") or 0), 1), "tax_rate": round(float(g.get("tax_rate") or 0) * 100, 1),
+            "situado": round(float(g.get("situado_received") or 0), 1),
+            "garrison": round(float(g.get("garrison_spend") or 0), 1),
+            "budget": [{"line": es, "spend": round(float(g.get(k + "_spend") or 0), 1),
+                        "effect": round(float(g.get(k + "_effectiveness") or 0) * 100)} for k, es in _BUDGET_ES],
+            "import_tariffs": _rates(d.get("import_tariffs")), "export_tariffs": _rates(d.get("export_tariffs")),
+            "built": list(g.get("built_structures") or []),
+            "petitions": len((tl.get("petitions") or {}).get("open") or {}),
+            "term": r.get("term"), "turns_left": r.get("turns_left"), "audit_turn": r.get("audit_turn"),
+            "standing": [{"what": _STANDING_ES.get(k, k), "ok": bool(v)} for k, v in (st.get("counts") or {}).items()]}
+
+
+@bp.route("/api/spectate/hall/<which>")
+def spectate_hall(which: str):
+    """The inside of the Cabildo (`cabildo`) or the Governor's hall (`gobernador`), read-only (plan D)."""
+    if which not in ("cabildo", "gobernador"):
+        return jsonify({"error": "No hay sala {}".format(which)}), 404
+    if replay is not None:
+        return jsonify({"error": "Una partida grabada no guarda las salas"}), 404
+    sim = _get_sim()
+    if sim is None or not sim.log:
+        return jsonify({"error": "La partida no ha empezado"}), 503
+    with _step_lock:
+        out = _hall(sim.log[-1], which)
+    out["home"] = _hall_home(which)
+    return jsonify(out)
+
+
+_SAMPLE = {"workers": 20, "capacity_top": 30, "gold": 1500, "uses": 24, "makes": 12, "made": 4}   # a works two-thirds manned
+
+
+def _sample_room(kind: str, chain: str) -> Optional[dict]:
+    """A made-up house of one works, to look at a room no house in the run holds yet (plan D): built by the same
+    _house_room as a real house from a made-up agent, never from the log, and marked `sample`."""
+    c = resources.COMMODITY_CHAINS.get(chain)
+    stage = {"farm": (None, c.raw), "mill": (c.raw, c.intermediate),
+             "workshop": (c.intermediate, c.finished)}.get(kind) if c is not None else None
+    if stage is None:
+        return None
+    uses, makes = stage
+    inv = {g: q for g, q in ((uses, _SAMPLE["uses"]), (makes, _SAMPLE["makes"])) if g}
+    a = {"name": "Muestra", "gold": _SAMPLE["gold"], "inventory": inv,
+         "buildings": [{"building_type": kind, "chain": chain, "workers": _SAMPLE["workers"],
+                        "capacity_top": _SAMPLE["capacity_top"], "production_this_turn": {makes: _SAMPLE["made"]}}]}
+    out = _house_room(a, 0)
+    out["sample"] = True
+    return out
+
+
+@bp.route("/api/spectate/sample/<kind>/<chain>")
+def spectate_sample(kind: str, chain: str):
+    """A works as a room, made up (`_sample_room`): for the view's work on rooms no house holds yet. Not the run."""
+    out = _sample_room(kind, chain)
+    if out is None:
+        return jsonify({"error": "No hay obra {}:{}".format(kind, chain)}), 404
+    return jsonify(out)
+
+
+@bp.route("/api/spectate/house/<hid>")
+def spectate_house(hid: str):
+    """The inside of one house, by its id or its name (read-only; plan D). A recorded run keeps no houses' goods,
+    so it has no rooms to show."""
+    if replay is not None:
+        return jsonify({"error": "Una partida grabada no guarda el interior de las casas"}), 404
+    sim = _get_sim()
+    if sim is None or not sim.log:
+        return jsonify({"error": "La partida no ha empezado"}), 503
+    with _step_lock:
+        tl = sim.log[-1]
+        a = next((x for x in tl.get("agents") or [] if str(x.get("id")) == hid or x.get("name") == hid), None)
+        if a is None:
+            return jsonify({"error": "No hay casa {}".format(hid)}), 404
+        return jsonify(_house_room(a, int(tl.get("turn", 0) or 0)))
+
+
+def flush_view() -> None:
+    """Write the thoughts that arrived since the last recorded turn (the brain answers on its own thread)."""
+    _recording(lambda: view_record.thoughts(_thoughts_es(brain().thoughts_since(view_record.thought_id))))
+
+
+def _recording(write: Callable[[], Any]) -> None:
+    """Do one write to the view's record. The record serves the run and never the other way: a write that
+    fails, for any reason, ends the recording and is said once; the turn is answered as if nothing happened."""
+    global view_record
+    if view_record is None:
+        return
+    try:
+        write()
+    except Exception as e:
+        print("  La vista deja de grabarse: {}: {}".format(type(e).__name__, e))
+        view_record = None
 
 
 @bp.route("/api/spectate/step", methods=["POST"])
 def spectate_step():
+    since = request.args.get("since", 0, type=int)
+    if replay is not None:                       # a recorded run: the next turn of the record
+        answer, status = replay.step(since)
+        return jsonify(answer), status
     sim = _get_sim()
     if sim is None:
         return jsonify({"error": "Simulation not started"}), 503
-    since = request.args.get("since", 0, type=int)
     with _step_lock:
         if max_turns is not None and int(sim.turn or 0) >= max_turns:     # the run is over: --turns reached
+            flush_view()
             if on_end:
                 on_end("turns reached")
             return jsonify({"error": "La partida terminó en el turno {}".format(sim.turn), "ended": True}), 409
+        if view_record is not None and not view_record.has_map:
+            _recording(lambda: view_record.map(int(sim.turn or 0), _map_data()))   # the map the view opened on
         agent_actions.expire(sim, sim.turn)
         tl = sim.run_turn()
         brain().submit(tl)
         state = _build_state(tl, since)
+        _recording(lambda: view_record.frame(state, _map_data))
+        flush_view()
         if on_turn:
             on_turn(tl, {k: state[k] for k in ("year", "wall", "houses_stage") if k in state} or None)
         return jsonify(state)

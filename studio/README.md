@@ -4,7 +4,9 @@ How the watchable city gets made: the art, the map picture and the spectator vie
 
 This file is the source of truth for the studio. Read it at the start of every session. When something is learned that changes how the studio works, write it here in the same session.
 
-Simulation and economy work is a different desk: see `docs/WORKSTREAM_ECONOMY_REVIEW.md`.
+**Screenshots are records (since 2026-12-21).** Every path under `docs/shots/` named below is in the sibling repository `../Cartagena1600-records/`, at that same path, not in this one. Write a new shot to `docs/shots/` as before (git ignores it here), then copy it there and push.
+
+Simulation and economy work is a different desk: see `docs/core/WORKSTREAM_ECONOMY_REVIEW.md`.
 
 ## The parts
 
@@ -18,8 +20,8 @@ Simulation and economy work is a different desk: see `docs/WORKSTREAM_ECONOMY_RE
 | The city as a picture (scale, yards, which sprite goes in which zone, which house lives where) | `studio/world.json` | yes |
 | Raw generated images, sliced sprites, contact sheets | `art_raw/` | no (git-ignored) |
 | Game-ready sprites and their manifest | `static/buildings/`, `static/buildings.json` | yes |
-| Characters (drawn in code for now) | `tools/art/build_characters.py` → `static/characters.png` + `.json` | yes |
-| The view | `static/spectate.html` + `c1600/server/spectate.py` | yes |
+| Characters | Drawn sheets since 2026-12-01 (ruling V1): `static/characters/`, listed in `static/buildings.json`. The first, code-drawn sheet is still made by `tools/art/build_characters.py` → `static/characters.png` + `.json` | yes |
+| The views | `static/spectate.html` (isometric) and `static/vista3d.html` + `static/vista3d/` (the city in blocks, the only view to come: ruling V19), both served by `c1600/server/spectate.py` | yes |
 
 ## Who does what
 
@@ -43,7 +45,7 @@ Simulation and economy work is a different desk: see `docs/WORKSTREAM_ECONOMY_RE
 - **Verify every hand-off.** After committing a changed file to the laptop, check there that the change arrived (`grep` for a new line). A file written and committed within seconds can arrive as its older version.
 - **The spectator view only reads the simulation.** It must not change game state except by asking for the next turn.
 - **No real people's likenesses, no copies of other games' art.** Check SJinn's terms for streaming use before going public.
-- Characters are **code-drawn until Daniel says otherwise**.
+- Characters were **code-drawn until Daniel said otherwise**; he approved character sheets from 2026-12-01 on, so characters are sheets too, through the same gates (ruling V1).
 
 ## Gates (enforced by `art.py`)
 
@@ -88,6 +90,8 @@ cd <Projects>\Cartagena_1600
 python play_server.py --spectate
 ```
 
+To work on the view without running the simulation, play a recorded run: `python play_server.py --replay tests/view/fixtures/view_1586_s1700.jsonl.gz` (twenty turns of the 1586 start), or `--replay logs/runs/<folder>` for any run the spectator view has shown; add `--view vista3d` for the city in blocks. It starts at once, plays the same every time and needs no model. The pages, scripts, sprites, `studio/voxels.json` and `static/buildings.json` are read as they are now; the map's layout is the recorded one, so after a change to `studio/world.json` or to the placements, use a live run (or record again: `python tools/record_view.py`). How it works: `c1600/server/replay.py`.
+
 Python changes (`c1600/server/spectate.py`, `studio/world.json`) need the server **stopped (Ctrl+C) and started again**. The page itself is never cached. If the view looks old, the server is old.
 
 Mouse: drag to move, wheel to zoom. Keys: space pause · → next turn · +/− speed · `c` camera follows speakers · `f` whole city · `0` back to the plaza. URL: `?speed=12&cam=0&panel=0&crowd=90`.
@@ -106,6 +110,8 @@ Mouse: drag to move, wheel to zoom. Keys: space pause · → next turn · +/− 
 **Grok (polish):** given a sliced sprite and asked for a tight magenta backdrop it returns 1408×1408 with a hot-pink backdrop that differs per image (`polish` keys on each image's own border colour). Asked without that, it uses beige and may paint a shadow in: reject those. It keeps the design but can change proportions slightly; footprints are kept from the plain sprite.
 
 ## Known gaps (2026-12-01)
+
+*A record of 2026-12-01; several are closed since (the characters are drawn sheets, V1). Where the views stand today: `docs/view/STATE.md`.*
 
 - 10 sprites cover 160+ plots: heavy repetition. Eight sheets are specified and unspent.
 - Houses are not tied to the building their trading house owns (`world.json` → `house_buildings` is written but not wired).
@@ -788,7 +794,7 @@ sides still reading as a road, no visible quay edge, one prop five times.
 
 ### 2026-12-03 — Act I "Ashes": the city after Drake (proposal and code prototype; not in the view)
 - Daniel: the game starts after Drake's raid (1586): the city in ruins, walls in disrepair, everyone broke; show
-  buildings at stages of neglected, burnt and destroyed, made from the standing art. Brief: `docs/ART_ACT1_ASHES.md`.
+  buildings at stages of neglected, burnt and destroyed, made from the standing art. Brief: `docs/view/ART_ACT1_ASHES.md`.
 - History point raised: there was no stone wall in 1586 (our own `period_note`), so the proposal shows the wall
   rising over the century instead of crumbling. Daniel to decide.
 - `tools/art/ashes.py`: stages derived in code from published sprites, no credits. Contact sheet
@@ -801,7 +807,7 @@ sides still reading as a road, no visible quay edge, one prop five times.
 ### 2026-12-03 — Daniel's decisions on Act I; `ruinas-1` ordered
 - Turn 1 by thirds: one razed, one damaged, one standing. The 1586 ruins are the field works (cask trench at La
   Caleta, El Boquerón, a burnt galley), not a town wall; the stone wall rises over the century.
-- Rebuilding is gameplay ("C"): `docs/REBUILDING_SYSTEM.md` (simulation line). The view infers stages from money until
+- Rebuilding is gameplay ("C"): `docs/core/REBUILDING_SYSTEM.md` (simulation line). The view infers stages from money until
   the system writes `condition` to the log.
 - `ruinas-1` (four burnt shells matching casa_alta, casa_baja, bohio, bodega footprints): spend approved.
   The sheet carries its own `view` line: the shared one says "showing its roof", which would put roofs on shells.
@@ -810,11 +816,11 @@ sides still reading as a road, no visible quay edge, one prop five times.
 - Task `ac7fe964`, recorded; downloaded from this machine directly (the file host answered here). `pack`: four
   PASS, flat backdrop. The warehouse shell came out arched and ochre (closer to `taberna` than the timber `bodega`):
   same footprint, usable for both. Not approved, not published.
-- Construction economy reviewed for the rebuilding system: `docs/CONSTRUCTION_ECONOMY_REVIEW.md`.
+- Construction economy reviewed for the rebuilding system: `docs/core/CONSTRUCTION_ECONOMY_REVIEW.md`.
 
 ### 2026-12-03 — `ruinas-1` approved; `ruinas-2` and `ruinas-3` ordered
 - Daniel approved `ruinas-1`. It covers 37 of 86 building sprites (`ashes.RUIN_OF`); coverage and the buildings that
-  did not exist in 1586 are in `docs/ART_ACT1_ASHES.md` §3a.
+  did not exist in 1586 are in `docs/view/ART_ACT1_ASHES.md` §3a.
 - Ordered together (layout proven): `ruinas-2` (cask trench, El Boquerón battered, burnt galley, rubble heap) and
   `ruinas-3` (timber warehouse, mill, church, arcaded civic shells).
 - Builders: Daniel chose the contractor model after the historical check (`CONSTRUCTION_ECONOMY_REVIEW.md` §5a).
@@ -835,12 +841,12 @@ sides still reading as a road, no visible quay edge, one prop five times.
 - Task `f40b1143`, `pack` 4 of 4 PASS: mule mill with its beam (no water wheel), burnt trapiche with three rollers and
   a cracked copper pan, scaffolding, materials pile (coral stone, lime casks, tiles, timber).
 - The build and review agents for the construction slices stalled without output. Where everything stands and what
-  comes next: `docs/HANDOFF_2026-12-04_ashes_and_construction.md`.
+  comes next: `docs/archive/HANDOFF_2026-12-04_ashes_and_construction.md`.
 
 ### 2026-12-04 — the 1586 map layer (branch `world-1586`; not in the view)
-- Daniel took every recommendation of `docs/MAP_1586.md` (D1-D15). Built as **data, a reader and a preview**:
+- Daniel took every recommendation of `docs/view/MAP_1586.md` (D1-D15). Built as **data, a reader and a preview**:
   `studio/maps/cartagena_real.ashes.json` (named by the world file's `ashes`), `c1600/map/ashes_layer.py` (`show`, `ground`),
-  `tests/test_ashes_layer.py`, `tools/maps/preview_ashes.py` → `docs/shots/map_1586_turn1.png`, `map_1600.png`
+  `tests/view/test_ashes_layer.py`, `tools/maps/preview_ashes.py` → `docs/shots/map_1586_turn1.png`, `map_1600.png`
   (and `*_core.png`). `ashes.NOT_BEFORE` now reads the layer's dates. No spend; nothing published.
 - Turn 1: 460 of 1678 houses, thirds 153/153/154 with half the stone core razed, no wall, empty harbour, the La
   Caleta neck with its trench, El Boquerón and two burnt galleys (markers until `ruinas-2` is published here),
@@ -904,7 +910,7 @@ sides still reading as a road, no visible quay edge, one prop five times.
 - Daniel supplied Isaza Londoño's article and a photograph of the cathedral as it stands, and said: make it like this. The source overturns both earlier drawings: in 1586 the church was roofed and nearly finished, without its tower, and shot open on one side. It was not a building site a third up. `obras-3`'s `catedral_en_obra` should not be used; its other three cells are unaffected.
 - `catedral-1` (150 credits, 4 of 4 PASS): the same church four times: with the tower, shot open, under repair, whole without the tower. Read against Daniel's own picture of the church, made the same night, it is the weaker drawing: cream tower instead of pink, one plain roof with no raised nave, paler walls. The damaged and repair states are the useful part.
 - Next, if Daniel agrees: his picture becomes the standing cathedral, and the other states are drawn from it as the reference image, so all four are one building. That needs the picture as a file.
-- `docs/LORE_1586.md` §12 records the cost and the quarrels of the great works; `ART_ACT1_ASHES.md` §2 and `MAP_1586.md` D15 corrected.
+- `docs/world/LORE_1586.md` §12 records the cost and the quarrels of the great works; `ART_ACT1_ASHES.md` §2 and `MAP_1586.md` D15 corrected.
 - Later the same night Daniel approved `catedral-1` and `obras-3`; both published (176 → 184 sprites, none removed or changed). The cathedral's works stage is `catedral_reparo`. `catedral_en_obra` (obras-3) is published and unused, as `catedral_obra` is. Not yet used: `catedral_herida` (no stage for "just hit"), `catedral_sin_torre` and `catedral_torre` (the standing cathedral is still the older `catedral_mayor`, a different drawing).
 - Daniel: go ahead. The standing cathedral on the real map is now `catedral_sin_torre` (was `catedral_mayor`, a different drawing); in 1586 it shows `catedral_herida`, from 1587 `catedral_reparo`, from 1612 it stands whole. The sheet was drawn with its front on the left-front wall and the plaza needs it on the right-front, so the plaza set turns it (`"flip": true`, as it already does for the cabildo): its light comes from the wrong side. **Lesson for the next cathedral sheet: say "the long side runs up and to the left, the front faces right" in the view line.** Stage pictures from the same sheet stand on the same base line unscaled (`spectate.py`). Checked from the pictures the server serves, side by side; not seen in a browser (Playwright does not install on this laptop's Python 3.9).
 
@@ -940,7 +946,7 @@ sides still reading as a road, no visible quay edge, one prop five times.
   the tree only. Checked on a screenshot of the real view.
 
 ### 2026-12-07 — FX stage 1: wind, clouds, sea and town sounds; songs spaced out (branch `fx-1`; approved by Daniel)
-- Plan for the whole effort: `docs/FX_PLAN.md` (five stages, gates). Daniel, 2026-12-06: the city should feel
+- Plan for the whole effort: `docs/view/FX_PLAN.md` (five stages, gates). Daniel, 2026-12-06: the city should feel
   alive; "don't abuse the ones we have I really like" (the music); common sounds are fine.
 - One wind for the town drives the trees' lean (`palma`, `arbusto`, `ceiba`), the ships' roll, the cloud shadows,
   the wave glints and the wind's sound. `?fx=0` turns the motion off.
@@ -958,3 +964,14 @@ sides still reading as a road, no visible quay edge, one prop five times.
   Not yet heard by anyone.
 - 2026-12-07, later: Daniel watched and listened to the preview (with the 1586 ruins art): "this looks and sounds
   really good". FX stage 1 approved. Not yet run for hours; no QA review.
+- 2026-12-18: the people's concept picture (3D plan B1, question 6), asked for by Daniel ("start the people concept
+  run"). Prepared, not sent: `concept_people` in `studio/voxels.json`, compiled by `python tools/voxel/concept.py
+  people emit` (the tool now keeps one entry per picture; the city's stays `concept`). Image 1 is today's box people
+  in the market at the stream's close camera (`docs/shots/vista3d/2026-12-18/b1/people_reference_close_1600.jpg`,
+  a full crowd with `pull=1,0,1`); image 2 is the approved city concept, for colours and light. Nano-banana-pro, 2K,
+  16:9, about 150 credits as the city's. It goes out from a session with the SJinn connector: upload image 1,
+  `concept.py people reference <url>`, `people emit`, submit unchanged, `people record <task> <url>`; QA, then Daniel.
+- 2026-12-18, later: sent from Claude Code, where the SJinn connector now answers too (it was claude.ai only):
+  task `411a3efe`, 150 credits (balance 15,745 to 15,595), recorded with `concept.py people record`. This machine's
+  shell reaches SJinn's file host (`curl` of the result link), so no `sync` was needed to look at it; the picture is
+  kept in the git-ignored `art_raw/concept/`. Studio QA next, then Daniel.

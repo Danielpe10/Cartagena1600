@@ -8,7 +8,7 @@ Rule-only runs, scenario `cartagena_1600`, 1586 start (`START_1586_THIRDS`), see
   - `where_fleet_nopromo.txt`: the branch with `STRATA_PROMOTE_FULLNESS=99.0` (no promotion).
 - `mid.py`: every 8 turns to 120, the middle class's purse, income, spending, class shares, the fleet ashore, and what it asked and got (`mid_base.txt`, `mid_fleet.txt`).
 
-What they show is in `docs/ECONOMY_JOURNAL.md`, entry of 2026-12-16.
+What they show is in `docs/core/ECONOMY_JOURNAL.md`, entry of 2026-12-16.
 
 ## where_base.txt
 

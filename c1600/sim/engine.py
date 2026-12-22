@@ -45,7 +45,7 @@ import random
 import sys
 from typing import Any, Dict, List, Optional
 
-# Imports are absolute from the c1600 package (docs/STRUCTURE.md, phase 1): the repository
+# Imports are absolute from the c1600 package (docs/project/STRUCTURE.md, phase 1): the repository
 # root must be on sys.path, as it is for `python play_server.py`, the tools and the tests.
 
 from c1600.sim import config
@@ -63,9 +63,15 @@ from c1600.systems import cabildo as _cabildo
 from c1600.systems import residencia as _residencia
 from c1600.systems import obras as _obras
 from c1600.systems import muralla as _muralla
+from c1600.systems import abasto as _abasto
+from c1600.systems import censos as _censos
+from c1600.systems import encomienda as _encomienda
+from c1600.systems import trigo as _trigo
+from c1600.systems import fiel as _fiel
+from c1600.systems import agua as _agua
 from c1600.systems import rescate as _rescate
 from c1600.systems import prologo as _prologo
-from c1600.sim.resources import BASE_PRICES, RECIPES, TEXTILES_CHAIN, SPIRITS_CHAIN, TOBACCO_CHAIN, CACAO_CHAIN, GRAIN_CHAIN, MEAT_CHAIN, FISH_CHAIN, INDIGO_CHAIN, QUINA_CHAIN, GOLD_CHAIN, IRON_CHAIN, TIMBER_CHAIN, BRICK_CHAIN, STONE_CHAIN, TILE_CHAIN, building_inputs
+from c1600.sim.resources import BASE_PRICES, RECIPES, TEXTILES_CHAIN, SPIRITS_CHAIN, TOBACCO_CHAIN, CACAO_CHAIN, GRAIN_CHAIN, MEAT_CHAIN, FISH_CHAIN, INDIGO_CHAIN, QUINA_CHAIN, GOLD_CHAIN, IRON_CHAIN, TIMBER_CHAIN, BRICK_CHAIN, STONE_CHAIN, TILE_CHAIN, WATER_CHAIN, MAIZE_CHAIN, CASSAVA_CHAIN, building_inputs
 from c1600.sim.events import draw_event, calendar_events, aggregate_mods, apply_penalties, tick_durations, handle_import_arrival
 from c1600.systems.town import Town
 from c1600.systems.market import Market, set_alcabala_rate as _set_alcabala_rate, set_alcabala_rates as _set_alcabala_rates
@@ -80,6 +86,11 @@ from c1600.buildings.farm import Farm
 from c1600.buildings.mill import Mill
 from c1600.buildings.workshop import Workshop
 from c1600.buildings.bodega import Bodega
+from c1600.buildings import bodega as _bodega_mod
+from c1600.buildings.base import note_out as _note_out
+from c1600.systems import retornos as _retornos
+from c1600.systems import tiendas as _tiendas
+from c1600.buildings.aljibe import make_farm
 from c1600.systems.world import World, CITY_PROFILES, TRADE_ROUTES
 from c1600.sim.resources import TEXTILES_CHAIN, SPIRITS_CHAIN  # kept for backwards-compat
 from c1600.systems.fleet import FleetManager  # F3.1 — fleet registry + F3.2 pirate system
@@ -97,6 +108,8 @@ _SC  = SPIRITS_CHAIN
 _TBC = TOBACCO_CHAIN
 _CC  = CACAO_CHAIN
 _GC  = GRAIN_CHAIN
+_MZ  = MAIZE_CHAIN   # E80: the poor's staple, grown here
+_CV  = CASSAVA_CHAIN # E80, S3: yuca and casabe, the poor's bread
 _MC  = MEAT_CHAIN
 _FC  = FISH_CHAIN
 _IC  = INDIGO_CHAIN
@@ -120,6 +133,8 @@ _IRC = IRON_CHAIN
 # A grain farm and bakery keep workers fed without external imports.
 # This is just enough to bootstrap the textile chain from scratch.
 
+_WATER_ROSTER = _agua.ROSTER                 # the city's cisterns: agua.ROSTER (plan step 2, E43)
+
 _FRONTIER_ROSTER = [
     # (name, archetype, stage, chain)
     # ── Textile chain (complete 3-stage) ──────────────────────────────────
@@ -129,7 +144,7 @@ _FRONTIER_ROSTER = [
     ("Sastrería del Puerto",   "Cautious Merchant",  "finisher",  _TC),  # clothing workshop
     # ── Grain → Bread chain (complete 3-stage) ────────────────────────────
     # Satisfies: poor (bread, grain) + middle (flour)
-    ("Granja Comunal",         "Pequeño Agricultor", "primary",   _GC),  # grain farm
+    ("Granja Comunal",         "Pequeño Agricultor", "primary",   _MZ),  # maize farm (E80; a grain farm before)
     ("Molino de Harina",       "Efficient Producer", "processor", _GC),  # flour mill
     ("Panadería La Aurora",    "Cautious Merchant",  "finisher",  _GC),  # bakery
     # ── Fish chain (complete 3-stage) ─────────────────────────────────────
@@ -189,7 +204,7 @@ _DEFAULT_ROSTER = [
     ("Confitería Porras",      "Smuggler",              "finisher",  _CC),
 
     # ── Round 4: Grain Chain (1 of each) ──────────────────────────────────
-    ("Granja de Trigo",        "Pequeño Agricultor",    "primary",   _GC),
+    ("Milpa de Turbaco",       "Pequeño Agricultor",    "primary",   _MZ),   # E80: maize (the Granja de Trigo before)
     ("Molino del Río",         "Efficient Producer",    "processor", _GC),
     ("Panadería La Hogaza",    "Cautious Merchant",     "finisher",  _GC),
 
@@ -283,6 +298,12 @@ _DEFAULT_ROSTER = [
     # Arcillares del Pueblo (BRICK_CHAIN primary) in competition with the
     # brick kiln, and from the town's clay backstop.
     ("Tejar de Turbaco",        "Efficient Producer",    "processor", TILE_CHAIN),
+
+    # ── Round 19: Casabe (E80, S3; docs/core/STAPLES_DESIGN.md) ───────────
+    # Yuca grown by Ternera → baked into casabe in Getsemaní → the poor's bread.
+    # At the roster's end so no house before it changes its place (Daniel, 2026-12-21: "Two new small houses").
+    ("Yucal de Ternera",        "Pequeño Agricultor",    "primary",   _CV),
+    ("Casabería de Getsemaní",  "Cautious Merchant",     "processor", _CV),
 ]
 
 
@@ -380,6 +401,7 @@ class SimEngine:
         self.obras      = _obras.WorksBook()              # the book of works: every building takes materials and time
         self.muralla    = _muralla.Muralla()              # the wall by auction: stretches let by remate (muralla.py)
         self.town       = Town(population=sc["population"])
+        self.tiendas    = _tiendas.Tiendas(self.town.population)   # the town's shops, built by the well-off (tiendas.py, E73)
         self.town.housing_capacity = sc["housing_capacity"]
         self.governor   = Governor()
         self.governor.treasury = sc["treasury_seed"]
@@ -497,7 +519,7 @@ class SimEngine:
                         starting_gold = gold,
                         licenses = {"farm"},
                     )
-                    farm = Farm(chain=chain, land=land, rng=self.rng)
+                    farm = make_farm(chain, land, rng=self.rng)
                     casa.add_building(farm, pay_construction=False)
                     # Pre-load raw crop inventory so the hacienda can sell
                     # from turn 1 and signal supply to downstream processors.
@@ -544,7 +566,7 @@ class SimEngine:
                         starting_gold = self.rng.uniform(_int_gold_min, _int_gold_max),
                         licenses = {"farm", "industry"},
                     )
-                    farm_b     = Farm(chain=chain, land=land, rng=self.rng)
+                    farm_b     = make_farm(chain, land, rng=self.rng)
                     mill_b     = Mill(chain=chain)
                     workshop_b = Workshop(chain=chain)
                     casa.add_building(farm_b,     pay_construction=False)
@@ -604,8 +626,14 @@ class SimEngine:
                 )
                 built.append(merch)
 
+            # The cisterns (agua.py): a house each, of size ALJIBE_ROSTER_SIZE, ALJIBE_START_FULL of it held.
+            if config.WATER_ON and sc.get("roster") != "frontier":
+                built.extend(_agua.found_cisterns(self.rng, _WATER_ROSTER))
+
             self.agents = built
 
+        self.water_founded = bool(config.WATER_ON)   # the cisterns are founded (or none, frontier) once a world (agua.adopt)
+        self.censos = _censos.found() if config.CENSOS_ON else None   # the convent's fund, founded with the world (E52; censos.book)
         # ── Era filter (scenario key "era"; None = blended, nothing dropped) ──
         from c1600.sim.resources import goods_in_era, house_era, import_only_goods
         self.era = sc.get("era")
@@ -618,16 +646,7 @@ class SimEngine:
             self.agents = [a for a in self.agents
                            if not isinstance(a, Casa) or house_era(a.name, a.buildings) <= self.era]
         self.town.allowed_goods = self.goods_allowed
-        # Stand-in household demand for finished goods this era lacks (config.ERA_STANDIN_DEMAND)
-        self.town.standin_demand = {}
-        if self.goods_allowed is not None:
-            for _missing, _subs in config.ERA_STANDIN_DEMAND.items():
-                if _missing in self.goods_allowed:
-                    continue
-                for _g, _by_stratum in _subs.items():
-                    if _g in self.goods_allowed:
-                        for _s, _q in _by_stratum.items():
-                            self.town.standin_demand.setdefault(_s, {})[_g] = _q
+        self.town.staples_absent = _encomienda.staples_absent(self)   # E80, S3: casabe where no one makes it
         if self.goods_allowed is not None:
             for _g in list(self.town.endowment):
                 if _g not in self.goods_allowed:
@@ -847,7 +866,7 @@ class SimEngine:
                 f"Valid player stages: primary (alias: farm), processor, finisher. "
                 f"Note: 'integrated' is reserved for NPC-only roster entries."
             )
-        material = material or config.BUILD_NEW_MATERIAL
+        material = _agua.material(chain_name, material)          # a cistern in stone (E50)
         if material not in _obras.MATERIALS:
             raise ValueError(f"Unknown material '{material}'. Valid: {list(_obras.MATERIALS)}.")
 
@@ -880,7 +899,7 @@ class SimEngine:
                 config.FARMER_LAND_MAX,
             )
             agent = Casa(profile=profile, starting_gold=total_cost, licenses={"farm"})
-            _new = Farm(chain=chain, land=land, rng=self.rng)
+            _new = make_farm(chain, land, rng=self.rng)
 
         elif kind == "mill":
             agent = Casa(profile=profile, starting_gold=total_cost, licenses={"industry"})
@@ -947,7 +966,8 @@ class SimEngine:
                 + (self.player.gold if self.player is not None else 0.0)
                 + self.governor.treasury + self.governor.housing_build_fund
                 + sum(self.town.strata_gold.values())
-                + sum(self.ledger.pending.values()))
+                + sum(self.ledger.pending.values())
+                + (self.censos.fund if getattr(self, "censos", None) is not None else 0.0))   # the convent's fund (censos.py)
 
     def get_log(self) -> List[dict]:
         """Return the current simulation log."""
@@ -1283,6 +1303,7 @@ class SimEngine:
         merchants = [
             a for a in self.agents
             if isinstance(a, Merchant) and not getattr(a, "bankrupt", False)
+            and getattr(a, "ships_owned", 1) > 0                     # no ship, no charter (E66)
         ]
         if not merchants:
             return msgs
@@ -1429,12 +1450,64 @@ class SimEngine:
 
         return msgs
 
-    def _credit_step(self, turn: int) -> List[str]:
+    def _pirate_attacks(self, turn_log: dict) -> None:
+        """This turn's pirate attacks on the merchants' fleets: an event each, the ships
+        lost taken from the merchant (Merchant.lose_ships, E66), the ransom from the treasury."""
+        _agents_by_name = {a.name: a for a in self.agents}
+        for fleet in self.fleet_manager.fleets:
+            for attack in fleet.attack_log:
+                turn_log["events"].append({
+                    "name":        f"PIRATA_{attack['severity'].upper()}",
+                    "description": attack.get("msg", ""),
+                })
+                m_agent = _agents_by_name.get(attack["merchant"])
+                if m_agent and not getattr(m_agent, "bankrupt", False) and attack.get("ships_lost", 0) > 0:
+                    m_agent.lose_ships(attack["ships_lost"])
+                t_cost = attack.get("treasury_cost", 0.0)
+                if t_cost > 0.0:
+                    t_cost = min(t_cost, self.governor.treasury)
+                    self.governor.treasury -= t_cost
+                    ledger.outside(ledger.EXTERIOR, -t_cost, "pirate ransom")
+
+    def _owner_draws(self, solvent_agents: list, gold_at_start: dict) -> None:
+        """Owner households draw their share of each profitable house's profit from that house (it used to be
+        credited without being debited). Profit = gold actually gained this turn (input purchases are not in
+        cost_this_turn, so revenue − cost would overstate it). With config.OWNER_DRAW_CARRIES_LOSSES a house's
+        losing turns are carried forward: its owner draws only on gains past what it lost before (the study of why
+        houses fail, 2026-12-18), so a house whose income comes in lumps is not drawn down on every good turn."""
+        carry_on = bool(getattr(config, "OWNER_DRAW_CARRIES_LOSSES", False))
+        for _a in solvent_agents:
+            _profit = _a.gold - gold_at_start.get(_a.id, _a.gold)
+            if carry_on:
+                carry = float(getattr(_a, "draw_loss_carry", 0.0))
+                if _profit <= 0:
+                    _a.draw_loss_carry = carry - _profit
+                    continue
+                _a.draw_loss_carry = max(0.0, carry - _profit)
+                _profit -= min(_profit, carry)
+            if _profit > 0:
+                _draw = min(_profit * _agua.profit_draw_frac(_a), max(0.0, _a.gold))
+                _a.gold -= _draw
+                ledger.household("high", _draw, "house profits")
+
+    def _market_offices(self, trades: list, t: int, turn_log: dict) -> None:
+        """The Cabildo's offices of the market, once it has cleared: the obligado's duty (abasto.py), then the Fiel
+        Ejecutor's inspection and the fines due (fiel.py)."""
+        _abasto.book(self).settle(self, trades, self.market.unmet_demand, t, turn_log)
+        fb = _fiel.book(self) if _fiel.on(self) else None
+        if fb is not None:
+            from c1600.orders import agent_actions as _aa
+            fb.settle(self, trades, t, turn_log, lambda name: _aa._rule_house(self, name))
+
+    def _credit_step(self, turn: int, turn_log: Optional[dict] = None) -> List[str]:
         try:
             return self._credit_step_inner(turn)
         finally:
             for a in self.agents:
                 a._active_loans = self.politics.view(a.name)
+            if turn_log is not None and getattr(self, "censos", None) is not None and _censos.on(self):
+                turn_log["events"].extend(dict(e, name="CENSO") for e in self.censos.take_events())
+                turn_log["censos"] = self.censos.snapshot(turn)     # the convent's book into the log (censos.py)
 
     def _credit_step_inner(self, turn: int) -> List[str]:
         """
@@ -1449,13 +1522,13 @@ class SimEngine:
 
         Loans are stored on the borrower as _active_loans (list of dicts).
         """
+        from c1600.orders import agent_actions as _aa
+        msgs: List[str] = _aa.censo_collect(self, turn)    # the convent first: remates, interest, seizures, rule orders (censos.py)
+        _aa.fiel_turn(self, turn)                          # rule-driven houses before the Fiel Ejecutor: overcharge, bribe (fiel.py)
         if not config.CREDIT_ENABLED:
-            return []
-
-        msgs: List[str] = []
+            return msgs
 
         # ── Repayment pass (on the debt book: politics.py) ──────────────────
-        from c1600.orders import agent_actions as _aa
         book = self.politics
         by_name = {a.name: a for a in self.agents}
         msgs += _aa.settle_bankrupt(self, turn)            # a broken house pays what it can; the rest is written off
@@ -1774,6 +1847,7 @@ class SimEngine:
 
             # Execute the transfer
             agent.inventory[good]            = agent.inventory.get(good, 0.0) - fulfilled
+            _note_out(agent, good, fulfilled)                     # left its store, not by a sale (sell_cap)
             self.player.inventory[good]      = self.player.inventory.get(good, 0.0) + fulfilled
             self.player.gold                -= total_cost
             agent.gold                      += total_cost
@@ -1886,6 +1960,107 @@ class SimEngine:
         self.ledger.begin_turn()
         _money_before = self.money_stock()
         _gold_at_start = {a.id: a.gold for a in self.agents}
+        self._open_the_turn(t)                    # the people's year, the sweeps, the rule houses, the Cabildo
+        turn_log: dict = {
+            "turn":           t,
+            "events":         [],
+            "agent_actions":  {},
+            "trades":         [],
+            "market":         {},
+            "town":           {},
+            "governor":       {},
+            "agents":         [],
+        }
+        from c1600.orders import agent_actions                # bound in run_turn before the move; the same module
+        agent_actions.abasto_turn(self, t, turn_log)   # the abasto's auctions close and are cried; rule makers bid (abasto.py)
+
+        self._royal_depot_buys(t, turn_log)       # 0b
+
+        self._governor_acts(t, turn_log)          # 1
+
+        self._world_events(t, turn_log)           # 2: the turn's event, the calendar, the fleet's people, the prologue, imports
+
+        # ── 3. Aggregate active-event modifiers ────────────────────────
+        mods = aggregate_mods(self.active_events)
+
+        self._town_regenerates(t, mods)           # 4, 5, 5b, 5c
+
+        # ── 6-9. Agent decisions ───────────────────────────────────────
+        solvent_agents = [a for a in self.agents if not a.bankrupt]
+
+        self._houses_decide(t, turn_log, solvent_agents)   # 6-9c: the world's prices, the houses' decisions, the bodegas, imports delivered
+
+        self._bodega_paper_needed()               # 9d
+
+        trades = self._market_clears(t, turn_log, mods)    # 10, with the player's tick, contracts and routes
+
+        self._after_the_market(t, turn_log, trades)        # the fleet's stake, the market's offices, water, return cargo, guilds, the Crown's gold
+
+        self._merchants_sail(turn_log, solvent_agents)     # C, C3: cargo embarked, returns delivered, pirates
+
+        self._import_orders(t, turn_log)                  # D1-D4
+
+        # ── 10. Works (obras.step): materials into the works, a turn of work
+        # where they keep pace, wear by material, then the wall (muralla.py).
+        _obras.step(self, t, turn_log)
+
+        # ── 10a. Update town happiness from demand fulfillment ─────────
+        # Uses market.unmet_demand (set during _fill_consumer_demand above)
+        # and town._last_demand (set during consumer_demand() this turn).
+        self.town.update_happiness(self.market.unmet_demand)
+
+        self._slums_and_sickness(turn_log)       # 10a-bis
+
+        self._fund_the_treasury(turn_log)        # 10b
+
+        self._pay_workers(turn_log, solvent_agents)       # 11
+
+        self._strata_income(t, turn_log, solvent_agents, _gold_at_start)   # 11a
+
+        _tiendas.step(self, t, turn_log)      # with the season's income in hand, the well-off build and mend shops (E73)
+
+        self._storage_and_bodega_fees(turn_log, solvent_agents)   # 11b, 11c
+
+        self._reinvest_and_lend(t, turn_log)     # 11d, 11e
+
+        self._recoveries_and_failures(t, turn_log)   # 11f, 12, 12a
+
+        self._end_of_turn(t, turn_log)           # 13-13c
+
+        # ── 14. Tick event durations ───────────────────────────────────
+        self.active_events = tick_durations(self.active_events)
+
+        self._player_settles(t, turn_log)        # B.2: the player's ships and buildings
+
+        self._snapshots(t, turn_log, _money_before)   # 15
+
+        self.log.append(turn_log)
+
+        if self.verbose:
+            self._print_turn(turn_log)
+
+        return turn_log
+
+
+
+    # ── The turn's steps, in the order run_turn calls them (docs/project/PARTITION_PLAN.md, phase 5) ──
+
+    @staticmethod
+    def _bodega_headcounts(used: float):
+        """A bodega's dockworkers and clerks for the stock it holds (steps 9d and 11a)."""
+        n_d = int(min(config.BODEGA_DOCK_WORKERS_MAX,
+                      max(config.BODEGA_DOCK_WORKERS_BASE,
+                          config.BODEGA_DOCK_WORKERS_BASE
+                          + used * config.BODEGA_DOCK_WORKERS_PER_UNIT)))
+        n_c = int(min(config.BODEGA_CLERK_MAX,
+                      max(config.BODEGA_CLERK_BASE,
+                          config.BODEGA_CLERK_BASE
+                          + n_d * config.BODEGA_CLERK_PER_DOCK_RATIO)))
+        return n_d, n_c
+
+
+    def _open_the_turn(self, t: int) -> None:
+        """Before the turn log: the people's year, the sweeps (guilds, petitions, letters, news), the rule-driven houses' answers, the Cabildo's sitting, debts and the Governor's docket, the rule builders."""
         self.people.ensure(self.agents, t)
         self._age_the_people(t)                   # once a year: ageing, deaths, births; held in a prologue (N12)
         self.people.resolve_probanzas(t)          # proofs of limpieza that are due are read (S1)
@@ -1913,17 +2088,9 @@ class SimEngine:
             agent_actions.rule_governor(self, t)
         _obras.rule_turn(self, t)             # rule-driven houses repair and rebuild, through the same gates
         _muralla.rule_turn(self, t)           # rule-driven builders bid for a cried stretch, through the same gates
-        turn_log: dict = {
-            "turn":           t,
-            "events":         [],
-            "agent_actions":  {},
-            "trades":         [],
-            "market":         {},
-            "town":           {},
-            "governor":       {},
-            "agents":         [],
-        }
 
+    def _royal_depot_buys(self, t: int, turn_log: dict) -> None:
+        """Step 0b: the royal depot buys construction materials for the Crown's reserve, from the treasury."""
         # ── 0b. The royal depot buys construction materials for the Crown's
         # reserve from the treasury: one budget a turn, never a house's own
         # inputs or what its works need (what and why: depot_call_order).
@@ -1956,6 +2123,7 @@ class SimEngine:
                 if buy_qty < 0.5:
                     continue
                 agent.inventory[good]           = qty - buy_qty
+                _note_out(agent, good, buy_qty)                   # left its store, not by a sale (sell_cap)
                 agent.gold                      += cost
                 agent.revenue_this_turn         = getattr(agent, "revenue_this_turn", 0) + cost
                 self.governor.treasury          -= cost
@@ -1972,6 +2140,8 @@ class SimEngine:
                 })
         turn_log["depot"] = {"budget": round(depot_budget, 2), "spent": round(depot_spent, 2)}
 
+    def _governor_acts(self, t: int, turn_log: dict) -> None:
+        """Step 1: the Governor's health check (of the economy), the situado, and what he does."""
         # ── 1. Governor: observe + act ─────────────────────────────────
         report = self.governor.health_check(
             turn   = t,
@@ -1988,6 +2158,8 @@ class SimEngine:
             for ga in gov_actions:
                 turn_log["events"].append({"name": "CROWN", "description": ga})
 
+    def _world_events(self, t: int, turn_log: dict) -> None:
+        """Step 2: a world event is drawn, the calendar's events, the fleet's people land or sail, the prologue's news, an import arrives."""
         # ── 2. Draw world event ────────────────────────────────────────
         new_event = draw_event(self.rng)
         if new_event:
@@ -2026,9 +2198,8 @@ class SimEngine:
                 "description": import_event.description,
             })
 
-        # ── 3. Aggregate active-event modifiers ────────────────────────
-        mods = aggregate_mods(self.active_events)
-
+    def _town_regenerates(self, t: int, mods: dict) -> None:
+        """Steps 4 to 5c: the town's reserve regenerates, the labour pool, storage decay, the season's rain reaches the cisterns."""
         # ── 4. Town regenerates ────────────────────────────────────────
         # cotton_mult comes from world events only.
         # Housing is managed by the Governor's build fund (governor.act()).
@@ -2040,6 +2211,11 @@ class SimEngine:
             for _g in self.town.endowment:
                 if _g not in self.goods_allowed:
                     self.town.endowment[_g] = 0.0
+        # ── 4b. The encomiendas' tribute in maize and casabe (E80; encomienda.py): founded on the first turn ──
+        if not hasattr(self, "encomiendas"):
+            self.encomiendas = _encomienda.found(self)
+        self.encomienda_paid = _encomienda.tribute(self, t)
+        self.town.staples_absent = _encomienda.staples_absent(self)
 
         # ── 5. Labour pool ─────────────────────────────────────────────
         # Governor sanitation spending boosts base labour pool before events.
@@ -2060,10 +2236,11 @@ class SimEngine:
             # Bodega Buildings decay tenant goods separately (discounted rate).
             for _bodega in self.bodegas:
                 _bodega.apply_decay()
+        _agua.turn(self, t)                                      # 5c. the season and the year's rain reach the cisterns (agua.py)
 
-        # ── 6-9. Agent decisions ───────────────────────────────────────
-        solvent_agents = [a for a in self.agents if not a.bankrupt]
 
+    def _houses_decide(self, t: int, turn_log: dict, solvent_agents: list) -> None:
+        """Steps 6 to 9c: the other cities' prices drift, each house decides (Casas whole, merchants before the market), bodega houses sell from stock and take deposits, merchants see the prices, matured imports are delivered."""
         # ── World: external city price drift ──────────────────────────────
         # Reset last-turn delivery ledger first so saturation pressure is
         # computed from THIS turn's shipments arriving (not accumulated).
@@ -2091,6 +2268,7 @@ class SimEngine:
             "workshop": all_workshops,
         }
 
+        _bodega_mod.note_stored(self.bodegas, solvent_agents)        # what each house holds in the bodegas (E68)
         for agent in solvent_agents:
             if isinstance(agent, Casa):
                 actions = agent.decide_turn(self.market, self.town, peers_by_type)
@@ -2113,11 +2291,19 @@ class SimEngine:
         # own inventory.  They have no production buildings, so decide_turn()
         # doesn't call post_sell_orders for them.  Post sell orders here at
         # import_sell_price so their stock flows to consumers each turn.
+        for agent in solvent_casas:                                  # an encomendero's towns' maize (E80)
+            if getattr(agent, "tribute_stock", None):
+                _encomienda.sell_tribute(agent, self.market)
         for agent in solvent_casas:
             if not agent.bodegas_owned:
                 continue
+            _bodega_mod.sell_seized(agent, self.market)              # a defaulting tenant's goods (E69)
             tariff_none = 0.0
+            seized = getattr(agent, "seized_stock", None) or {}
+            tribute = getattr(agent, "tribute_stock", None) or {}
             for good, qty in list(agent.inventory.items()):
+                qty -= seized.get(good, 0.0)          # the seized goods are offered by sell_seized (E69); its own stock here
+                qty -= tribute.get(good, 0.0)         # and its towns' tribute by sell_tribute (E80)
                 if qty < 0.1:
                     continue
                 fob = config.FOB_PRICES.get(good)
@@ -2148,28 +2334,29 @@ class SimEngine:
         import_delivery_msgs = self._deliver_pending_imports(t)
         for msg in import_delivery_msgs:
             turn_log["events"].append({"name": "IMPORT", "description": msg})
+        # ── 9c'. The fleet's wheat (E80, trigo.py): its cargo lands with it, offered to the households first ──
+        from c1600.sim import events as _ev
+        landed = _trigo.land(self, _ev.fleet_in_port(self.active_events))
+        if landed:
+            turn_log["events"].append({"name": "TRIGO", "description": "La flota trae el pedido de Sevilla: "
+                                       + ", ".join(f"{q:.0f} {g}" for g, q in sorted(landed.items())) + "."})
+        _trigo.offer(self)
+        _encomienda.sell_surplus(self)                        # the Indian towns' own maize and casabe (E80)
 
+    def _bodega_paper_needed(self) -> None:
+        """Step 9d: each bodega's paper for its clerks, set before the market so the bodegas' demand counts it."""
         # ── 9d. Pre-compute bodega paper_needed for desired_purchase() ───────
         # Must run before market.clear() so Bodega.desired_purchase("paper_bundle")
         # returns the correct value when the market aggregates agent demands.
-        def _bodega_headcounts(used: float):
-            n_d = int(min(config.BODEGA_DOCK_WORKERS_MAX,
-                          max(config.BODEGA_DOCK_WORKERS_BASE,
-                              config.BODEGA_DOCK_WORKERS_BASE
-                              + used * config.BODEGA_DOCK_WORKERS_PER_UNIT)))
-            n_c = int(min(config.BODEGA_CLERK_MAX,
-                          max(config.BODEGA_CLERK_BASE,
-                              config.BODEGA_CLERK_BASE
-                              + n_d * config.BODEGA_CLERK_PER_DOCK_RATIO)))
-            return n_d, n_c
-
         for bod in self.bodegas:
             if not bod.bankrupt and not bod.razed:
-                _, n_c = _bodega_headcounts(bod.capacity_used)
+                _, n_c = self._bodega_headcounts(bod.capacity_used)
                 bod.paper_needed = round(n_c * config.BODEGA_PAPER_PER_CLERK, 2)
             else:
                 bod.paper_needed = 0.0
 
+    def _market_clears(self, t: int, turn_log: dict, mods: dict) -> list:
+        """Step 10: the agents in a shuffled order, the alcabala rates, the player's tick, contracts and routes; the market clears. Returns its trades."""
         # ── 10. Market clears ──────────────────────────────────────────
         # NOTE: Phase C (Merchants embark cargo) runs AFTER market.clear()
         # because Stage 2.5 inside market.clear() purchases goods for merchants.
@@ -2207,6 +2394,9 @@ class SimEngine:
             turn        = t,
             demand_mult = mods["demand_mult"],
         )
+        _trigo.settle(self)                                   # the fleet's wheat unsold stays in its store (E80)
+        if getattr(self, "sea_wheat", None):
+            turn_log["sea_wheat"] = _trigo.snapshot(self)
         turn_log["trades"] = [
             {
                 "resource": tr.resource,
@@ -2218,9 +2408,15 @@ class SimEngine:
             }
             for tr in trades
         ]
+        return trades
 
+    def _after_the_market(self, t: int, turn_log: dict, trades: list) -> None:
+        """After the market: the fleet's people pay, the obligado and the Fiel Ejecutor, the cisterns, the fleet's return cargo, the guilds settle, the Crown buys gold."""
         self.town.fleet_spent()                                  # the fleet's people pay from their stake (E42)
-        self.gremios.settle(trades, self.agents, self.governor, t)
+        self._market_offices(trades, t, turn_log)                # the obligado's duty; the Fiel Ejecutor inspects
+        _agua.record(self, t, turn_log)                          # the cisterns and the water-carriers (agua.py)
+        _retornos.load(self, t, turn_log)                        # the fleet's return cargo (E70)
+        self.gremios.settle(trades + list(getattr(self.market, "fleet_trades", None) or []), self.agents, self.governor, t)
 
         # ── The Crown buys gold (market.crown_purchases) ────────────────
         for tr in self.market.crown_purchases(self.agents, t, self.goods_allowed):
@@ -2229,6 +2425,8 @@ class SimEngine:
                 "buyer": tr.buyer, "seller": tr.seller, "tax": 0.0,
             })
 
+    def _merchants_sail(self, turn_log: dict, solvent_agents: list) -> None:
+        """Phases C and C3: merchants embark what they bought, deliver return charters, the fleets are synced and the pirates strike."""
         # ── Phase C: Merchants embark purchased cargo ──────────────────
         # Runs AFTER market.clear() so Stage 2.5 has already bought goods.
         # F3.1: FleetManager is synced BEFORE decide_trade so new shipments
@@ -2316,27 +2514,10 @@ class SimEngine:
         # fleet positions reflect the latest turns_remaining values.
         self.fleet_manager.sync_all(self.agents)
 
-        _agents_by_name = {a.name: a for a in self.agents}
-        for fleet in self.fleet_manager.fleets:
-            for attack in fleet.attack_log:
-                # Log attack as a game event
-                turn_log["events"].append({
-                    "name":        f"PIRATA_{attack['severity'].upper()}",
-                    "description": attack.get("msg", ""),
-                })
-                # Apply ships_lost to merchant
-                m_agent = _agents_by_name.get(attack["merchant"])
-                if m_agent and not getattr(m_agent, "bankrupt", False):
-                    lost_ships = attack.get("ships_lost", 0)
-                    if lost_ships > 0:
-                        m_agent.ships_owned = max(0, getattr(m_agent, "ships_owned", 1) - lost_ships)
-                # Debit treasury_cost (ransom) from Governor treasury
-                t_cost = attack.get("treasury_cost", 0.0)
-                if t_cost > 0.0:
-                    t_cost = min(t_cost, self.governor.treasury)
-                    self.governor.treasury -= t_cost
-                    ledger.outside(ledger.EXTERIOR, -t_cost, "pirate ransom")
+        self._pirate_attacks(turn_log)                           # events, ships lost (E66), ransoms
 
+    def _import_orders(self, t: int, turn_log: dict) -> None:
+        """Phase D: imports ordered on demand, bodegas restock, charter cargo assigned, stale charters become plain imports."""
         # ── Phase D: Import ordering ────────────────────────────────────
         # D1: Demand-driven imports — trade Casas order when local price
         #     exceeds import cost by > MERCHANT_IMPORT_MIN_SPREAD.
@@ -2382,15 +2563,9 @@ class SimEngine:
                 still_queued.append(qe)
         self.bodega_import_queue = still_queued
 
-        # ── 10. Works (obras.step): materials into the works, a turn of work
-        # where they keep pace, wear by material, then the wall (muralla.py).
-        _obras.step(self, t, turn_log)
 
-        # ── 10a. Update town happiness from demand fulfillment ─────────
-        # Uses market.unmet_demand (set during _fill_consumer_demand above)
-        # and town._last_demand (set during consumer_demand() this turn).
-        self.town.update_happiness(self.market.unmet_demand)
-
+    def _slums_and_sickness(self, turn_log: dict) -> None:
+        """Step 10a-bis: the slums' toll on the poor's contentment, the housing crisis, the slum sickness (its countdown, or a new outbreak drawn on the engine's dice), and slum decay set by the Governor's sanitation."""
         # ── 10a-bis. F2.2+F2.3 — Slum effects, disease, sanitation decay ──────
         _slum = self.town.slum_index
 
@@ -2500,6 +2675,8 @@ class SimEngine:
                 ),
             )
 
+    def _fund_the_treasury(self, turn_log: dict) -> None:
+        """Step 10b: the alcabala and the almojarifazgo into the Governor's treasury; the reserve's sales paid to it."""
         # ── 10b. Fund Governor treasury: alcabala + almojarifazgo ──────
         # Alcabala (sales tax) accumulated during market.clear().
         tax_history = self.town.tax_history
@@ -2529,6 +2706,8 @@ class SimEngine:
 
         self.town.pay_crown_sales(self.governor, turn_log)   # reserve stock the treasury paid for: its money
 
+    def _pay_workers(self, turn_log: dict, solvent_agents: list) -> None:
+        """Step 11: every solvent house pays its workers."""
         # ── 11. Pay workers ────────────────────────────────────────────
         for agent in solvent_agents:
             pw_msg = agent.pay_workers()
@@ -2536,6 +2715,8 @@ class SimEngine:
                 existing = turn_log["agent_actions"].get(agent.name, [])
                 turn_log["agent_actions"][agent.name] = existing + [pw_msg]
 
+    def _strata_income(self, t: int, turn_log: dict, solvent_agents: list, _gold_at_start: dict) -> None:
+        """Step 11a: the bodegas' dockworkers and clerks are paid and use paper, the ransom is collected, owners draw, the strata receive the turn's income, overflow goes to the treasury, promotions."""
         # ── 11a. Strata income allocation (Option B circular flow) ────
         # Wages just paid → poor strata pool.
         # Military spend → middle strata pool.
@@ -2562,7 +2743,7 @@ class SimEngine:
             used = bod.capacity_used
 
             # ── Compute headcounts (reuse pre-compute helper) ────────────
-            n_dock, n_clerk = _bodega_headcounts(used)
+            n_dock, n_clerk = self._bodega_headcounts(used)
 
             # Store on building for UI snapshot
             bod.dock_workers = n_dock
@@ -2636,16 +2817,7 @@ class SimEngine:
         # The ransom of 1586 (rescate.py): a debt is paid from the turn's gain before a dividend.
         if getattr(self, "rescate", None) is not None:
             _rescate.collect(self, t, _gold_at_start, turn_log)
-        # Owner households draw their share of each profitable house's profit
-        # from that house (it used to be credited without being debited).
-        for _a in solvent_agents:
-            # Profit = gold actually gained this turn (input purchases are not
-            # in cost_this_turn, so revenue − cost would overstate it).
-            _profit = _a.gold - _gold_at_start.get(_a.id, _a.gold)
-            if _profit > 0:
-                _draw = min(_profit * config.AGENT_PROFIT_HIGH_FRAC, max(0.0, _a.gold))
-                _a.gold -= _draw
-                ledger.household("high", _draw, "house profits")
+        self._owner_draws(solvent_agents, _gold_at_start)      # owner households draw from each house's gain
         _employed = (
             sum(getattr(a, "workers", 0) for a in solvent_agents)
             + sum(getattr(b, "dock_workers", 0) + getattr(b, "clerk_count", 0)
@@ -2676,6 +2848,8 @@ class SimEngine:
                 "description": promo_msg,
             })
 
+    def _storage_and_bodega_fees(self, turn_log: dict, solvent_agents: list) -> None:
+        """Steps 11b and 11c: storage rent on goods held in the open; the bodegas collect their fees and may expand."""
         # ── 11b. Storage overhead for aged open-air inventory ──────────
         # All solvent agents (Casa and Merchant) pay warehouse rent on goods
         # held past the free tier.  Bodega tenant fees are handled separately
@@ -2699,6 +2873,8 @@ class SimEngine:
             if upg_msg:
                 turn_log["agent_actions"].setdefault(_owner_key, []).append(upg_msg)
 
+    def _reinvest_and_lend(self, t: int, turn_log: dict) -> None:
+        """Steps 11d and 11e: surplus gold reinvested; the convent's censos, then the loans between houses."""
         # ── 11d. Gold recirculation — Bodega/Merchant invest surplus ──────
         # Prevents infinite gold accumulation: excess gold flows to governor's
         # housing_build_fund (civic reinvestment) or crew expansion.
@@ -2707,9 +2883,11 @@ class SimEngine:
 
         # ── 11e. Credit system — inter-agent loans ──────────────────────
         # Struggling Casas can borrow from wealthy Bodega/Merchant agents.
-        for msg in self._credit_step(t):
+        for msg in self._credit_step(t, turn_log):          # the convent's censos first (censos.py), then the loans
             turn_log["events"].append({"name": "CREDIT", "description": msg})
 
+    def _recoveries_and_failures(self, t: int, turn_log: dict) -> None:
+        """Steps 11f to 12a: bankrupt houses that can recover do, the bankruptcy check, dead chains re-spawn."""
         # ── 11f. Bankruptcy recovery check (Reform B1) ──────────────────
         # After loans are processed, bankrupt agents whose gold has climbed
         # above BANKRUPTCY_RECOVERY_THRESHOLD may re-activate at reduced
@@ -2739,6 +2917,8 @@ class SimEngine:
         # already flagged when we count solvent finishers per chain.
         self._respawn_dead_chains(t, turn_log)
 
+    def _end_of_turn(self, t: int, turn_log: dict) -> None:
+        """Steps 13 to 13c: each house's accounts, the turn's tax recorded, the idle-gold levy, the city's growth and its tier."""
         # ── 13. End-of-turn accounting ─────────────────────────────────
         for agent in self.agents:
             agent.end_turn_accounting(t)
@@ -2785,9 +2965,8 @@ class SimEngine:
             })
             self._last_city_tier = new_tier
 
-        # ── 14. Tick event durations ───────────────────────────────────
-        self.active_events = tick_durations(self.active_events)
-
+    def _player_settles(self, t: int, turn_log: dict) -> None:
+        """Phase B.2: the player's returning ships, and each building's net into the player's gold."""
         # ── Phase B.2 (ship): Resolve returning player ships ─────────────
         self._tick_player_ships(t, turn_log)
 
@@ -2809,6 +2988,8 @@ class SimEngine:
             # Record P&L AFTER building income so delta includes production net
             self.player.post_market_tick()
 
+    def _snapshots(self, t: int, turn_log: dict, _money_before: float) -> None:
+        """Step 15: what the turn log carries out of the turn: prices, the town, the Governor, every house, works, fleets, imports, the systems' snapshots, the laurels, the chronicle, the named flows and the money left unexplained."""
         # ── 15. Snapshots ──────────────────────────────────────────────
         turn_log["market"]         = self.market.price_snapshot()
         # Per-good tariff (almojarifazgo) collected this turn
@@ -2822,8 +3003,9 @@ class SimEngine:
         turn_log["exports_by_good"] = _exports
         turn_log["town"]           = self.town.snapshot()
         turn_log["governor"]       = self.governor.snapshot()
+        _bodega_mod.note_stored(self.bodegas, [a for a in self.agents if not a.bankrupt])   # as the turn ends: deposits, the fleet, seizures (E68; QA F1)
         turn_log["agents"]         = [a.snapshot() for a in self.agents]
-        # Works (obras.py; docs/REBUILDING_SYSTEM.md (branch art-ashes) §7): additive keys
+        # Works (obras.py; docs/core/REBUILDING_SYSTEM.md (branch art-ashes) §7): additive keys
         turn_log["city"]           = {"rebuilt_share": _obras.rebuilt_share(self.agents)}
         turn_log["works"]          = self.obras.snapshot()
         # F3.1 — fleet positions for Caribbean map overlay
@@ -2881,12 +3063,7 @@ class SimEngine:
         turn_log["flows"]["unexplained"] = round(
             self.money_stock() - _money_before - self.ledger.net_outside, 2)
 
-        self.log.append(turn_log)
 
-        if self.verbose:
-            self._print_turn(turn_log)
-
-        return turn_log
 
     def _process_bodega_deposits(self, solvent_agents: list) -> None:
         """
@@ -2933,6 +3110,8 @@ class SimEngine:
         deposits and withdrawals alike, so two buildings of one good never move stock out and back (QA 2026-12-04, F2)."""
         out: Dict[str, float] = {}
         for farm in agent.farms:
+            if _agua.keeps_its_stock(farm):       # a cistern's water stays in it: sold, or run off (agua.py; QA 2026-12-17, F1)
+                continue
             g = farm.chain.raw
             out[g] = out.get(g, 0.0) + farm.land * farm._yield_per_field * excess_turns
         for g in list(out):
@@ -2992,10 +3171,21 @@ class SimEngine:
         town = self.town
 
         # ── Evaluate growth conditions ────────────────────────────────────
-        happy    = town.happiness > config.GROWTH_HAPPINESS_THRESHOLD
+        # N3: with the needs buying, growth reads the basic needs met and leaving reads basic food;
+        # luxuries feed contentment only (NEEDS_DESIGN §7, answers 3 and 4).
+        by_needs = getattr(town, "basic_met", None) is not None
+        if by_needs:
+            happy = town.basic_met > config.NEEDS_GROWTH_MET
+            food = getattr(town, "food_met", None)
+            crisis = food is not None and food < config.NEEDS_LEAVE_MET        # 0.0 is hunger, not "unknown" (QA F3)
+            measure = "basic needs met={:.2f}".format(town.basic_met)
+        else:
+            happy = town.happiness > config.GROWTH_HAPPINESS_THRESHOLD
+            crisis = town.happiness < config.EMIGRATION_THRESHOLD
+            measure = "contentment={:.2f}".format(town.happiness)
         housed   = town.housing_capacity > town.population
 
-        if happy and housed:
+        if happy and housed and not (by_needs and crisis):     # a hungry town does not grow (QA F8)
             tier  = town.city_tier
             rate  = config.GROWTH_RATE_BY_TIER.get(tier, 0.008)
             delta = max(1, int(town.population * rate))
@@ -3012,13 +3202,13 @@ class SimEngine:
                     tier_note = f" → tier up to {town.tier_name}!"
                 return (
                     f"Population grew +{delta} to {town.population:,}"
-                    f" (contentment={town.happiness:.2f}){tier_note}"
+                    f" ({measure}){tier_note}"
                 )
             town._emigration_turns = 0
             return ""
 
         # ── Emigration path (happiness crisis) ─────────────────────────
-        if town.happiness < config.EMIGRATION_THRESHOLD:
+        if crisis:
             town._emigration_turns += 1
             if town._emigration_turns >= 2:
                 delta   = max(1, int(town.population * config.EMIGRATION_RATE))
@@ -3026,17 +3216,19 @@ class SimEngine:
                 town.population        = new_pop
                 town._emigration_turns = 0
                 return (
-                    f"Emigration: -{delta} people (contentment={town.happiness:.2f},"
+                    f"Emigration: -{delta} people ({measure if not by_needs else 'basic food met={:.2f}'.format(town.food_met)},"
                     f" crisis turn 2). Population: {town.population:,}"
                 )
             return (
-                f"Unhappy population (contentment={town.happiness:.2f}),"
+                f"Unhappy population ({measure if not by_needs else 'basic food met={:.2f}'.format(town.food_met)}),"
                 f" emigration imminent if sustained."
             )
 
         # ── No growth and no crisis — list blocking condition ───────────
         town._emigration_turns = 0
         if not happy:
+            if by_needs:
+                return f"Growth stalled — basic needs met too low ({town.basic_met:.2f} < {config.NEEDS_GROWTH_MET})."
             return (
                 f"Growth stalled — happiness too low ({town.happiness:.2f} < "
                 f"{config.GROWTH_HAPPINESS_THRESHOLD})."
@@ -3110,25 +3302,6 @@ class SimEngine:
     # ------------------------------------------------------------------
     # Export
     # ------------------------------------------------------------------
-
-    def export_html(self, path: str) -> None:
-        """
-        Write a self-contained HTML report to path.
-        Opens in any browser — no server, no dependencies beyond Chart.js CDN.
-        """
-        import os, sys
-        from c1600.server.export_html import build_html
-
-        html = build_html(
-            log      = self.log,
-            agents   = self.agents,
-            market   = self.market,
-            town     = self.town,
-            governor = self.governor,
-        )
-        with open(path, "w", encoding="utf-8") as fh:
-            fh.write(html)
-        print(f"  HTML report → {path}")
 
     def save(self, path: str) -> dict:
         """Write the whole world to one file; worldstate.load(path) reads it back."""
@@ -3348,7 +3521,7 @@ class SimEngine:
         ranked = sorted(self.agents, key=lambda a: a.gold, reverse=True)
         buf.write("  RANKING (by gold)\n")
         for i, a in enumerate(ranked, 1):
-            status  = "BANKRUPT" if a.bankrupt else "active"
+            status  = "BANKRUPT" if a.bankrupt else ("no building" if isinstance(a, Casa) and not a.buildings else "active")
             peak    = max(a.gold_history)    if a.gold_history    else 0
             avg_rev = (
                 sum(a.revenue_history) / len(a.revenue_history)
@@ -3402,6 +3575,9 @@ class SimEngine:
             f"patrullas {gov.get('patrols_effectiveness', 0):.0%}  "
             f"sanidad {gov.get('sanitation_effectiveness', 0):.0%})\n"
         )
+        convent = _censos.report_lines(self.log)             # the convent's book (censos.py); nothing with censos off
+        if convent:
+            buf.write("\n" + "\n".join(convent) + "\n")
         buf.write(f"{chr(9552) * w}\n")
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(buf.getvalue())

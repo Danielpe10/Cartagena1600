@@ -140,16 +140,16 @@ class Farm(Building):
         expanded = False
         if (
             not overstocked
-            and self.land < config.LAND_MAX_FIELDS
+            and self.land < config.LAND_MAX_FIELDS_BY_GOOD.get(raw, config.LAND_MAX_FIELDS)   # maize: more (E80)
             and self.gold >= config.LAND_COST_PER_FIELD * 2
-            and crop_price >= base * config.LAND_INVEST_THRESHOLD
+            and crop_price >= base * config.LAND_INVEST_THRESHOLD_BY_GOOD.get(raw, config.LAND_INVEST_THRESHOLD)
         ):
             self.land += 1
             self._deduct(config.LAND_COST_PER_FIELD, "land purchase")
             expanded = True
 
         # Start a new growing season — commit for FARMER_COMMIT_TURNS
-        self._grow_lock = config.FARMER_COMMIT_TURNS
+        self._grow_lock = config.FARMER_COMMIT_TURNS_BY_GOOD.get(raw, config.FARMER_COMMIT_TURNS)   # a milpa clears fast (E80)
 
         if expanded:
             return (
@@ -193,6 +193,8 @@ class Farm(Building):
             self._nosale_streak += 1
 
         inv_raw      = self.inventory.get(raw, 0.0)
+        if getattr(config, "FARM_COUNTS_STORED_STOCK", False) and self.owner is not None:
+            inv_raw += float((getattr(self.owner, "stored", None) or {}).get(raw, 0.0))   # in the bodegas too (E68)
         weekly_yield = max(1.0, self.land * self._yield_per_field)
 
         # Overstock streak: independent of nosale — counts turns where stockpile

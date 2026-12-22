@@ -1,4 +1,4 @@
-# Cartagena 1600 game server in Docker; the local model stays native on Windows. See docs/DOCKER.md.
+# Cartagena 1600 game server in Docker; the local model stays native on Windows. See docs/project/DOCKER.md.
 #
 #   docker compose up --build        # first time (or after requirements.txt changes)
 #   docker compose up                # = python play_server.py --spectate --start 1586, on http://127.0.0.1:5000/spectate
@@ -26,7 +26,7 @@ services:
       # Only what run.json needs to name the branch and commit (run_record._head_from_files), read-only. Never the whole
       # .git: its config can hold a credential in the remote URL (Sofia, 2026-12-04). All four must exist before `up`: on
       # Docker Desktop here create_host_path: false does not stop the start, and a missing one becomes an empty folder
-      # inside .git (QA 2026-12-04, N6; docs/DOCKER.md says how to check).
+      # inside .git (QA 2026-12-04, N6; docs/project/DOCKER.md says how to check).
       - {type: bind, source: "${CARTAGENA_GITDIR:-../_review_Cartagena1600/.git}/HEAD", target: /repo.git/HEAD, read_only: true, bind: {create_host_path: false}}
       - {type: bind, source: "${CARTAGENA_GITDIR:-../_review_Cartagena1600/.git}/packed-refs", target: /repo.git/packed-refs, read_only: true, bind: {create_host_path: false}}
       - {type: bind, source: "${CARTAGENA_GITDIR:-../_review_Cartagena1600/.git}/refs", target: /repo.git/refs, read_only: true, bind: {create_host_path: false}}
@@ -60,5 +60,5 @@ services:
       CEREBRO_PRICE_IN:
       CEREBRO_PRICE_OUT:
       CEREBRO_PRICE_CACHED:
-    # On stop the server writes the run record (world, run.txt, report.html...): minutes on a long run.
+    # On stop the server writes the run record (world, run.txt, summary...): minutes on a long run.
     stop_grace_period: 300s

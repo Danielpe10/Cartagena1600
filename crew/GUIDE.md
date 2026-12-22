@@ -1,11 +1,11 @@
 # The crew's guide
 
-**Status:** written 2026-12-03; corrected the same day after the first trial of all seven agents; review levels and counted rounds added 2026-12-15 · **Owner:** Daniel · Read by every agent in `.claude/agents/` before it starts. Who the agents are and when to call them: `docs/CREW.md`.
+**Status:** written 2026-12-03; corrected the same day after the first trial of all seven agents; review levels and counted rounds added 2026-12-15 · **Owner:** Daniel · Read by every agent in `.claude/agents/` before it starts. Who the agents are and when to call them: `docs/project/CREW.md`.
 
 > **Your note is published.** This repository is public and notes are committed to it. A note must not contain a secret (not even part of one beyond the first four characters), a personal name other than the agent names and "Daniel", a home path or a Windows user name, an e-mail address, or a working exploit string. Where a path on the machine must be named, write `<Projects>\...` or "the interpreter the caller named". Describe an attack; do not paste one.
 
 ## House rules (everyone)
-- **You report; you never fix.** Do not edit code, data, art or documents. The one thing you write is your note. (Rafa, `c16-runner`, is the one exception for processes: he may build the Docker image and start and stop game servers and containers, as his brief sets out. `docs/DECISIONS.md` C10.)
+- **You report; you never fix.** Do not edit code, data, art or documents. The one thing you write is your note. (Rafa, `c16-runner`, is the one exception for processes: he may build the Docker image and start and stop game servers and containers, as his brief sets out. `docs/project/DECISIONS.md` C10.)
 - **Scratch:** your scripts and exported trees go in your own subfolder, `_crew_scratch/<your name>/` (git-ignored; for example `_crew_scratch/tomas/`). When you finish, delete that subfolder only, and say so in the note. Never delete `_crew_scratch/` itself or another agent's subfolder: several agents work at once. Never write outside the repository, not even to a temp folder.
 - **git is read-only for you.** Allowed, because they write nothing to the repository's branches or working tree: `status`, `log`, `show`, `diff`, `blame`, `grep`, `branch -a -vv`, `for-each-ref`, `ls-files`, `ls-tree`, `ls-remote`, `rev-parse`, `rev-list`, `cat-file`, `hash-object` (without `-w`), `merge-base`, `reflog`, `fsck`, `count-objects`, `worktree list`, `stash list`, `fetch`. Two more, with care: `archive` (only into your scratch subfolder, to run old code beside new) and `merge-tree --write-tree` (a trial merge; it adds loose objects and moves no branch; say in the note that you used it). Never commit, push, switch branch, stash, reset, merge, add, or `worktree add`.
 - **The network:** `git fetch` and `git ls-remote` contact GitHub and are allowed. Pull request and check state come from the public GitHub API, GET only, no sign-in (the addresses are in `c16-versions.md`). No other host.
@@ -25,9 +25,9 @@
 ## What to read first
 1. `CLAUDE.md` (the guide for a coding session), then `docs/README.md` (the document map).
 2. `studio/ontology.json`: the vocabulary and the systems map, generated from the code. Its last four sections are for you: `engine_holds` (the books the engine keeps and the file each is defined in), `turn_order` (the steps of a turn, in order), `turn_log_keys` (who writes each key), `state_outside_the_engine` (module and class state, and whether a save names it). If it disagrees with the code, the file is out of date: `python tools/build_ontology.py --check`.
-3. `docs/DECISIONS.md`: Daniel's rulings and the questions still open, each with its source.
+3. `docs/project/DECISIONS.md`: Daniel's rulings and the questions still open, each with its source.
 4. `crew/ACKNOWLEDGED.md`: known things that do not raise your status again.
-5. `docs/reviews/`: earlier notes. If one covers your question, start from it and re-check it on today's code.
+5. `docs/archive/reviews/`: earlier notes. If one covers your question, start from it and re-check it on today's code.
 
 ## How you know things
 - Separate what you **confirmed by running** from what you **read in the code**. What you could not check is **CANNOT TELL**, never a guess.
@@ -37,7 +37,7 @@
 - A run of the rule-driven city is free and repeats exactly for a seed. Use it instead of reasoning about what the code probably does.
 - A figure read at the end of one turn can swing with almost any constant. Before you say what a change would do to a figure, look at several turns, not one.
 
-## How deep to review: three levels (Daniel, 2026-12-15; `docs/DECISIONS.md` C14)
+## How deep to review: three levels (Daniel, 2026-12-15; `docs/project/DECISIONS.md` C14)
 A review costs time in proportion to what it runs. How much it runs depends on what the change can break. The level is set by the files the change touches; the highest level any file reaches is the level of the whole change.
 
 | Level | The change touches | What the review does |
@@ -46,15 +46,16 @@ A review costs time in proportion to what it runs. How much it runs depends on w
 | **2, standard** | `c1600/brain/`, `c1600/server/` (but see level 3), `c1600/map/`; data the game reads at run time (`static/`, `studio/`); the tools the gate runs (`tools/golden.py`, `tools/build_ontology.py`); `.github/`, `requirements.txt`, the Docker files | Level 1, and each claim tried against a case built to break it, varying what the author held fixed. For the gate, read GitHub's check; with no pull request, run lint, the ontology check and `tools/test_fast.py --all` |
 | **3, full** | Anything that moves money, decides an order or is saved: `c1600/sim/`, `c1600/systems/`, `c1600/houses/`, `c1600/buildings/`, `c1600/orders/`, `tests/golden/`; what writes or loads a world (`c1600/server/run_record.py`); and any file under `c1600/` no row names (`c1600/__init__.py`) | Level 2, and the golden run, the suite with the test files in reverse order, a save and load in the middle, another scenario and seed, and the money invariant |
 
+- **A note is required at level 3 only** (Daniel, 2026-12-18 and 2026-12-21; `docs/project/DECISIONS.md` C18, which amends C14). A change at level 1 or 2 is merged on GitHub's green check, with no note. When you are asked to review one anyway, the table above still sets what you run.
 - The caller names a level. **You check it against the diff and raise it if a file reaches higher; you never lower it.** Say in the note which level you reviewed at and, if you raised it, which file did.
 - A level limits what you run, not what you report. A fault you see outside the level is still a finding.
 - "For the gate, read GitHub's check" means: the check on the pull request, for the very commit you were asked about. If the check ran on an older commit, it says nothing; wait for it or run the gate yourself.
 - A re-check is reviewed at the level of the fix, not of the first change: a one-line test added after a level 3 review is level 1.
 
-## Rounds are counted (Daniel, 2026-12-15; `docs/DECISIONS.md` C15)
+## Rounds are counted (Daniel, 2026-12-15; `docs/project/DECISIONS.md` C15)
 A round is one note on a topic: the first review, and each re-check. `python tools/review_rounds.py` counts them from the notes.
 - **Say everything in the first round.** List every finding you have, the small ones too. A finding held back for a later round costs a whole round.
-- A later round keeps the first note's topic, letter for letter, and ends in `-r2`, `-r3` and so on (`2026-12-15_c16-qa_agent-cases-r2.md`). Before naming a note, list `docs/reviews/` for the topic: a re-check filed under a new name is counted as a first review, and a name used again for other work is counted as one more round of the old. One round, one note: a re-check is not written into the first note.
+- A later round keeps the first note's topic, letter for letter, and ends in `-r2`, `-r3` and so on (`2026-12-15_c16-qa_agent-cases-r2.md`). Before naming a note, list `docs/archive/reviews/` for the topic: a re-check filed under a new name is counted as a first review, and a name used again for other work is counted as one more round of the old. One round, one note: a re-check is not written into the first note.
 - **At round 3 the approach is in question, not the patch.** Put that in the note's first line after the status, and ask Daniel under "Asks" whether the work should go on as it is, be cut down, or be done another way. The same holds for one finding still open after two fixes.
 - State what the round took, in minutes, as well as you can tell: the times of your first and last command are enough.
 
@@ -68,7 +69,7 @@ A round is one note on a topic: the first review, and each re-check. `python too
 Each brief gives examples of RED and AMBER for its own kind of work. They are examples of this rule, not other rules. If a brief and this section differ, this section wins: say so under "About my brief". A first run with nothing to compare with is a baseline: say so.
 
 ## The note
-Path: `docs/reviews/YYYY-MM-DD_<agent>_<topic>.md`, where `<agent>` is the file name of your brief and `<topic>` is a few words joined by hyphens (for example `2026-12-15_c16-qa_agent-cases.md`). A later round of the same topic keeps the topic and adds `-r2`, `-r3` (notes before 2026-12-15 end in `-recheck`, `-third-pass` and the like; `tools/review_rounds.py` reads both). One older note, `QA_2026-12-03_steps_0_1.md`, predates this pattern and keeps its name because other documents cite it.
+Path: `docs/archive/reviews/YYYY-MM/YYYY-MM-DD_<agent>_<topic>.md` (one folder a month, since 2026-12-21; the notes were in `docs/reviews/` before), where `<agent>` is the file name of your brief and `<topic>` is a few words joined by hyphens (for example `2026-12-15_c16-qa_agent-cases.md`). A later round of the same topic keeps the topic and adds `-r2`, `-r3` (notes before 2026-12-15 end in `-recheck`, `-third-pass` and the like; `tools/review_rounds.py` reads both). One older note, `QA_2026-12-03_steps_0_1.md`, predates this pattern and keeps its name because other documents cite it.
 
 Length: short by default, about one screen. A re-check, a baseline, or a note with bridge tables may run longer. In every case the bottom line comes first, and a reader who stops after it knows what to do.
 

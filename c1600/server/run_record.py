@@ -9,6 +9,8 @@ play_server.py makes one RunRecorder per run.  The folder is logs/runs/<date>_<t
     turns.jsonl       every turn's full log, one JSON object a line, written as the turn ends (a crash loses
                       nothing already played)
     map.jsonl         with the 1586 layer: the year, houses by stage and the wall's stretches, a line a turn
+    view.jsonl.gz     what the spectator view was told each turn it asked for, written by replay.ViewWriter:
+                      `python play_server.py --replay <folder>` plays it again with no simulation
     world_latest.sav  the whole world every config.RECORD_SAVE_EVERY turns (SimEngine.load reads it; run on from it)
 
 and when the run ends (the server stopped with Ctrl+C, or --turns reached), and also at every checkpoint (the game
@@ -16,7 +18,6 @@ page's "Guardar log" button, /end_run: the files below are written as they stand
 
     world_final.sav   the world at the end
     run.txt           the readable run log (SimEngine.export_txt)
-    report.html       the charts (SimEngine.export_html; opens in any browser)
     thoughts.json     every line the brain gave (voices, plans, moods)
     brain_journal.txt the brain's prompts and answers of this run (the slice of logs/cerebro_journal.txt)
     decisions.jsonl   the agents' orders and what became of them (the slice of logs/decisions.jsonl)
@@ -252,8 +253,7 @@ class RunRecorder:
         for name, (src, offset, head) in self._slices.items():
             self._try(name, lambda p, s=src, o=offset, h=head: self._slice(p, s, o, h))
         self._write_meta()
-        self._try("run.txt", lambda p: sim.export_txt(p))          # the slow two: minutes on a long run
-        self._try("report.html", lambda p: sim.export_html(p))
+        self._try("run.txt", lambda p: sim.export_txt(p))          # the slow one: minutes on a long run
         self.meta["files"] = sorted(os.listdir(self.folder))
         self._write_meta()
         print("  Partida guardada ({}): {}".format(reason if final else "punto de control, la partida sigue", self.folder))

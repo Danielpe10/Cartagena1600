@@ -1,5 +1,5 @@
 """
-c1600/systems/messages.py — what agents say to one another (docs/AGENT_ARCHITECTURE_REVIEW.md, step 4).
+c1600/systems/messages.py — what agents say to one another (docs/agents/AGENT_ARCHITECTURE_REVIEW.md, step 4).
 
 Kinds:
   OFFER   terms the engine can carry out if the other side ACCEPTs:
@@ -35,6 +35,8 @@ def terms_text(t: Optional[dict]) -> str:
         return "GREMIO {} postura {:g}".format(t["good"], t["floor"])
     if v == "MARRY":
         return "MARRY hijo de {} con hija de la otra casa, dote {:g}".format(t["son_of"], t["dowry"])
+    if v == "BRIBE":
+        return "BRIBE {:g} pesos por romper el acta #{} del fiel ejecutor".format(t["amount"], t["acta"])
     if v == "INTEL":
         from c1600.systems import intel
         return intel.terms_text(t)

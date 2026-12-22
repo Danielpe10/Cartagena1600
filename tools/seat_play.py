@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""tools/seat_play.py -- play one house in the spectator view, with cards (docs/GAME_CONCEPT.md, step H5, first cut).
+"""tools/seat_play.py -- play one house in the spectator view, with cards (docs/world/GAME_CONCEPT.md, step H5, first cut).
 
     python tools/seat_play.py                                   # Casa Aguirre; opens http://localhost:5000/play
     python tools/seat_play.py --house "Compañía de Algodón"
@@ -22,7 +22,7 @@ S = {"sim": None, "brain": None, "mod": None, "aa": None, "name": "", "hood": No
 
 TITLES = {"PRICE": "Cambiar el precio", "DUMP": "Liquidar existencias", "HIRE": "Tomar brazos", "FIRE": "Despedir brazos",
           "STOCK": "Insumo en almacén", "GREMIO": "Proponer un gremio", "JOIN": "Entrar al gremio", "LEAVE": "Salir del gremio",
-          "GIFT": "Hacer un regalo", "SMUGGLE": "Contrabando", "DENOUNCE": "Denunciar una casa", "STAND": "Presentarse al Cabildo",
+          "GIFT": "Hacer un regalo", "SMUGGLE": "Contrabando", "DENOUNCE": "Denunciar una casa", "STAND": "Presentarse al Cabildo", "WITHDRAW": "Retirar la candidatura",
           "VOTE": "Votar", "PETITION": "Pedir al Gobernador", "REPAY": "Pagar una deuda", "DEMAND": "Reclamar una deuda",
           "FORGIVE": "Perdonar una deuda", "TASA": "Moción: tasa", "BREAK": "Moción: romper un gremio",
           "NOMINATE": "Moción: licencia", "AYE": "Votar sí", "NAY": "Votar no"}

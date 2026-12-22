@@ -1,4 +1,4 @@
-"""Take the fixed QA screenshots of the 3D view (docs/VISTA_3D_PLAN.md, gate 3).
+"""Take the fixed QA screenshots of the 3D view (docs/view/VISTA_3D_PLAN.md, gate 3).
 
     python tools/qa/shots3d.py [http://127.0.0.1:5000] [out_dir] [view ...]
 
@@ -16,7 +16,7 @@ import subprocess
 import sys
 import time
 
-VIEWS = ["all", "plaza", "close", "harbour", "street", "follow"]       # the cameras in static/vista3d/main.js, SHOTS
+VIEWS = ["all", "plaza", "close", "harbour", "street", "follow", "back"]       # the cameras in static/vista3d/main.js, SHOTS
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CANDIDATES = [
@@ -41,7 +41,7 @@ def shoot(exe: str, base: str, view: str, out_dir: str, wait_s: int = 240) -> bo
     profile = os.path.join(out_dir, f"_profile_{view}")      # a profile of its own, so it never joins an open browser
     args = [exe, "--headless=new", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--hide-scrollbars",
             f"--user-data-dir={profile}", "--window-size=1920,1080", "--virtual-time-budget=25000",
-            f"--screenshot={out}", f"{base}/vista3d?shot={view}&season=dry"]   # the dry light, so two runs can be compared whatever the server's turn
+            f"--screenshot={out}", f"{base}/vista3d?shot={view}&season=dry&smap=4096"]   # and a shadow map of 4096: the data's 8192 is too slow to draw in software, so a shot's shadow edges are a little softer than the live view's   # the dry light, so two runs can be compared whatever the server's turn
     t0 = time.time()
     proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     while time.time() - t0 < wait_s:

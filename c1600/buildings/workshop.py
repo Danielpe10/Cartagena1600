@@ -40,7 +40,7 @@ from typing import TYPE_CHECKING
 from c1600.sim import config
 from c1600.systems import obras as _obras
 from c1600.sim.resources import BASE_PRICES, RECIPES, CommodityChain, TEXTILES_CHAIN
-from c1600.buildings.base import Building
+from c1600.buildings.base import Building, note_out
 
 if TYPE_CHECKING:
     from c1600.systems.market import Market
@@ -155,11 +155,11 @@ class Workshop(Building):
             # still earns room to grow, exactly as it does under the rules.
             # (Before Dec 2026 an ordered house was stuck at its starting capacity.)
             _out = self.chain.finished
-            if any(v > 0 for v in self.sold_last_turn.values()) and self.inventory.get(_out, 0) <= 2:
+            if any(v > 0 for v in self.sold_last_turn.values()) and self.inventory.get(_out, 0) <= self.sold_out_line():
                 self._sold_out_streak += 1
                 if self._sold_out_streak >= config.CAPACITY_EXPAND_STREAK:
                     self._capacity_top = min(self._capacity_top + config.CAPACITY_EXPAND_STEP,
-                                             config.MAX_ABSOLUTE_WORKERS)
+                                             self.hands_ceiling(_out))
                     self._sold_out_streak = 0
             else:
                 self._sold_out_streak = 0
@@ -179,7 +179,7 @@ class Workshop(Building):
 
         fin      = self.chain.finished
         any_sold = any(v > 0 for v in self.sold_last_turn.values())
-        any_fin  = self.inventory.get(fin, 0) > 2
+        any_fin  = self.inventory.get(fin, 0) > self.sold_out_line()
 
         if any_sold and not any_fin:
             self._sold_out_streak += 1
@@ -195,7 +195,7 @@ class Workshop(Building):
         if self._sold_out_streak >= config.CAPACITY_EXPAND_STREAK:
             self._capacity_top = min(
                 self._capacity_top + config.CAPACITY_EXPAND_STEP,
-                config.MAX_ABSOLUTE_WORKERS,
+                self.hands_ceiling(fin),
             )
             self._sold_out_streak = 0
 
@@ -241,6 +241,9 @@ class Workshop(Building):
 
         ideal = self.staffing_cap(self.chain.finished, ideal)     # unsold stock and inputs in hand (config.STAFF_GLUT_TURNS)
         diff = ideal - self.workers
+        _laid_off = self.lay_off_idle(ideal, "Workshop")              # idle hands go at once (config.IDLE_HANDS_GO_AT_ONCE)
+        if _laid_off:
+            return _laid_off
 
         # ── Hire-lock guard ─────────────────────────────────────────────
         if self._hire_lock > 0:
@@ -344,6 +347,7 @@ class Workshop(Building):
 
         fin_made = int(batches * recipe["output_qty"] * total_eff)
         self.inventory[inter] = max(0.0, inter_have - batches * inter_per)
+        note_out(self.owner, inter, min(inter_have, batches * inter_per))   # its inputs, used: what its house's works took (sell_cap)
         self.inventory[fin]   = self.inventory.get(fin, 0.0) + fin_made
 
         if fin_made > 0:

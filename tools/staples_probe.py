@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """tools/staples_probe.py -- the city's food over rule-only runs, with substitution and the staple
-works' output a hand as they are, or as they were (docs/ECONOMY_REVIEW_2026-12-09.md).
+works' output a hand as they are, or as they were (docs/archive/ECONOMY_REVIEW_2026-12-09.md).
 
     python tools/staples_probe.py                            # six seeds, 100 turns, 1586 start, as configured
     python tools/staples_probe.py --old                      # as before 2026-12-09: no substitution, 1.0 a hand
@@ -37,9 +37,7 @@ def one(seed: int, turns: int, start: str, old: bool, staple: float, baker: floa
     from c1600.sim import config
     config.START_1586_THIRDS = start == "1586"
     if old:
-        config.STAPLE_LABOUR_MULT = {}
-        config.SUBST_DEPTH = 0
-        config.SUBST_SHIFT_MAX = 0.0
+        config.STAPLE_LABOUR_MULT = {}           # (the substitution chain it also turned off is gone since N6)
     if staple > 0:
         config.STAPLE_LABOUR_MULT = {g: staple for g in STAPLES}
     from c1600.sim.engine import SimEngine

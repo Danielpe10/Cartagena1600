@@ -1,4 +1,4 @@
-"""Cartagena 1600: the game, one importable package (docs/STRUCTURE.md, phase 1).
+"""Cartagena 1600: the game, one importable package (docs/project/STRUCTURE.md, phase 1).
 
     sim/      the turn engine and its foundations: engine, config, ledger, resources, worldstate ...
     systems/  one area of the world each: market, town, governor, guilds, Cabildo, intel, works ...
@@ -15,7 +15,7 @@ import os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-# The layers of the game, lowest first (docs/STRUCTURE.md, docs/ARCHITECTURE.md). A module may import a
+# The layers of the game, lowest first (docs/project/STRUCTURE.md, docs/project/ARCHITECTURE.md). A module may import a
 # module of its own layer or of a lower one, never of a higher one. tools/build_ontology.py writes this
 # table, every module's layer and the imports between layers into studio/ontology.json ("code_layout"),
 # and its consistency check (run by the tests) fails on an import that goes up and is not listed below.
@@ -41,8 +41,6 @@ LAYER_EXCEPTIONS = {
         "the book of works reads the standing order a house gave its building (repair, rebuild)",
     ("c1600.systems.muralla", "c1600.orders.agent_actions"):
         "the wall's auction reads the BID orders the houses gave",
-    ("c1600.sim.engine", "c1600.server.export_html"):
-        "SimEngine.write_html builds the HTML report; it belongs in the view layer (phase 2)",
 }
 
 

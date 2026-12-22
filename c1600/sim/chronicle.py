@@ -1,5 +1,5 @@
 """
-c1600/sim/chronicle.py — the city's chronicle (docs/AGENTS_AND_WORLD.md, B8).
+c1600/sim/chronicle.py — the city's chronicle (docs/agents/AGENTS_AND_WORLD.md, B8).
 
 A few Spanish lines per turn, written by rule from the turn log: nothing here is invented,
 every line is an event in the record. For the stream, the game and the reader of a run.
@@ -13,7 +13,9 @@ from c1600.systems import politics as _politics
 from c1600.systems import cabildo as _cabildo
 
 GOOD_ES = {"clothing": "ropa", "cloth": "paño", "raw_cotton": "algodón", "rum": "ron", "bread": "pan", "cigars": "cigarros",
-           "chocolate": "chocolate", "flour": "harina", "grain": "trigo", "sugar_cane": "caña", "molasses": "melaza"}
+           "chocolate": "chocolate", "flour": "harina", "grain": "trigo", "maize": "maíz", "cassava": "yuca", "casabe": "casabe", "sugar_cane": "caña", "molasses": "melaza",
+           "fresh_fish": "pescado fresco", "salted_fish": "pescado salado", "smoked_fish": "pescado ahumado",
+           "cured_meat": "carne", "sausages": "embutidos"}
 
 
 # One line per world event, keyed by the event's name in events.py and engine.py.

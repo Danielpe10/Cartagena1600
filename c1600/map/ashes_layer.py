@@ -5,7 +5,7 @@ c1600/map/ashes_layer.py -- the 1586 layer on a plan map: what the map shows in 
 The game starts in 1586, just after Drake's raid, and the city grows back into today's plan
 (studio/maps/cartagena_real.json) over the century.  The plan is not copied: one geometry, and a block of data,
 'ashes' in studio/maps/<name>.world.json, saying by year what is hidden, added, or set to a stage
-(docs/MAP_1586.md section 8, option B; Daniel's decisions D1-D15 of 2026-12-04).
+(docs/view/MAP_1586.md section 8, option B; Daniel's decisions D1-D15 of 2026-12-04).
 
 Two pure functions, stdlib only, nothing in the simulation reads them:
 

@@ -19,11 +19,12 @@ from __future__ import annotations
 import copy
 import math
 from dataclasses import dataclass
-from typing import Dict, List, TYPE_CHECKING
+from typing import Dict, List, Optional, TYPE_CHECKING
 
 from c1600.sim import config
 from c1600.sim import ledger
 from c1600.sim.resources import RESOURCES, BASE_PRICES, RAW_MATERIALS, RETAIL_GOODS, TOWN_SUPPLIES
+from c1600.systems import agua as _water          # the cistern's rules (agua.taxed)
 
 if TYPE_CHECKING:
     from c1600.systems.town import Town
@@ -43,6 +44,13 @@ class OrderEntry:
     # Import orders are tagged so tariff revenue can be collected at fill time.
     is_import:  bool  = False
     tariff_rate: float = 0.0   # fraction of ask_price that belongs to the Crown
+    # Sold by no house: the price is paid to this household stratum (agua.py: the water-carriers, "poor").
+    paid_to:    Optional[str] = None
+    # For the households alone: the works' wholesale matching (Stage 1.5) does not see it (trigo.py, E80).
+    households_only: bool = False
+    # A foreign cargo the works may buy in Stage 1.5: the fleet's wheat, past the households' part (trigo.py, E80).
+    # Any other foreign cargo (the galera's, the Governor's, a failed importer's) is for the households alone.
+    to_works: bool = False
 
 
 @dataclass
@@ -149,6 +157,14 @@ def set_alcabala_rates(rates: dict) -> None:
 # ---------------------------------------------------------------------------
 # HELPERS
 # ---------------------------------------------------------------------------
+
+def _no_house_rate(resource: str) -> float:
+    """The alcabala on a sale with no house as seller (an import, the towns' maize): the good's rate at the
+    Governor's current level. The player's per-good rates are not read (they never were in the households'
+    stage); the works' wholesale stage reads the same rule since E80 (QA, 2026-12-21)."""
+    return (config.PRODUCT_ALCABALA.get(resource, config.ALCABALA_ORDINARIA)
+            * (_effective_alcabala_ordinaria / config.ALCABALA_ORDINARIA))
+
 
 def _alcabala_rate(agent: object, resource: str = "") -> float:
     """
@@ -321,6 +337,8 @@ class Market:
     # Defined once here so _clamp_price() is a simple dict lookup rather than a
     # long if/elif chain that must be extended every time a new chain is added.
     _PRICE_CEIL_MULT: Dict[str, float] = {
+        # ── Water (agua.py) ──────────────────────────────────────────────
+        "water":         config.PRICE_CEIL_WATER,         # 3.30 × 1.00  =  3.30
         # ── Textiles chain ───────────────────────────────────────────────
         "raw_cotton":    config.PRICE_CEIL_RAW_COTTON,    # 2.00 × 2.00  =  4.00
         "cloth":         config.PRICE_CEIL_CLOTH,         # 2.20 × 14.0  = 30.8 → 3.50 × 14 = 49.0
@@ -331,6 +349,9 @@ class Market:
         "rum":           config.PRICE_CEIL_RUM,           # 3.20 × 22.0  = 70.4
         # ── Grain food chain ─────────────────────────────────────────────
         "grain":         config.PRICE_CEIL_GRAIN,         # 2.50 × 1.00  =  2.50
+        "maize":         config.PRICE_CEIL_MAIZE,         # 2.50 × 1.00  =  2.50 (E80)
+        "cassava":       config.PRICE_CEIL_CASSAVA,       # 2.50 × 1.00  =  2.50 (E80, S3)
+        "casabe":        config.PRICE_CEIL_CASABE,        # 2.50 × 6.00  = 15.0 (E80, S3)
         "flour":         config.PRICE_CEIL_FLOUR,         # 3.00 × 3.00  =  9.00
         "bread":         config.PRICE_CEIL_BREAD,         # 3.50 × 8.00  = 28.0
         # ── Meat food chain ──────────────────────────────────────────────
@@ -412,7 +433,7 @@ class Market:
     # The Crown buys gold (config.CROWN_BUYS) — called by the engine after clear()
     # ------------------------------------------------------------------
     def crown_purchases(self, agents: list, turn: int, allowed_goods=None) -> List[TradeRecord]:
-        """Spain buys smelted gold left unsold this turn, up to a budget.
+        """Spain buys gold left unsold this turn (bars and coin, then a mine's dust), up to a budget.
         Sellers are paid with money from outside the city (ledger CORONA)."""
         records: List[TradeRecord] = []
         budget = config.CROWN_GOLD_BUDGET_PER_TURN
@@ -422,9 +443,10 @@ class Market:
             price = BASE_PRICES.get(good, 0.0) * mult
             if price <= 0:
                 continue
+            licence = config.CROWN_BUYS_LICENCE.get(good, "industry")
             sellers = [a for a in agents
                        if not getattr(a, "bankrupt", False)
-                       and "industry" in getattr(a, "licenses", ())
+                       and licence in getattr(a, "licenses", ())
                        and getattr(a, "inventory", {}).get(good, 0.0) >= 1.0]
             sellers.sort(key=lambda a: (getattr(a, "gold", 0.0), getattr(a, "id", 0)))   # neediest first
             for seller in sellers:
@@ -465,11 +487,16 @@ class Market:
         }
         if getattr(self, "gremios", None) is not None:
             self.gremios.prepare(self.sell_orders, agent_by_id, turn)
+        _fiel = getattr(self, "fiel", None)          # (house, good) asking over the cap: OVERCHARGE (fiel.py, E54)
+        _free = _fiel.overcharging(turn) if _fiel is not None and getattr(config, "FIEL_ON", False) else set()
+        _abasto = getattr(self, "abasto", None)
+        if _abasto is not None:                      # the obligado del abasto sells his staple at his price (abasto.py)
+            _abasto.prepare(self.sell_orders, agent_by_id, _free, turn)
         _tasas = getattr(self, "tasas", None)
         if _tasas:                                   # the Cabildo's tasa: no one asks more than the cap in the plaza
             for o in self.sell_orders:
                 cap = _tasas.get(o.resource)
-                if cap is not None and o.ask_price > cap:
+                if cap is not None and o.ask_price > cap and (getattr(agent_by_id.get(o.agent_id), "name", None), o.resource) not in _free:
                     o.ask_price = cap
 
         # Reset sold_last_turn for all agents at the start of clearing
@@ -507,6 +534,11 @@ class Market:
             records.extend(self._fill_raw_buys(agent, town, turn))
 
         # ── Stage 2: Town buys finished goods ─────────────────────────
+        # The water-carriers offer the town water (agua.py), after the tasas: posted here, where only
+        # households buy, so no house's buy order can take it.
+        _agua = getattr(self, "agua", None)
+        if _agua is not None:
+            _agua.post_carriers(self, town, _tasas)
         # Pass self (market) to consumer_demand so elasticity uses
         # current prices rather than base prices.
         self._demand_ref = {g: self.get_price(g) for g in BASE_PRICES}   # the prices that demand was reckoned at
@@ -638,8 +670,8 @@ class Market:
         for good, unmet in unmet_demand.items():
             filled = consumer_demand.get(good, 0.0) - unmet
             self._all_filled[good] = max(0.0, filled)
-        # Households buying a good as a substitute (config.SUBSTITUTES) are buyers of it too:
-        # flour wanted for home baking and not found raises the price of flour.
+        # Households buying a good in place of a need's good sold out (needs.spill) are buyers of it too:
+        # what they wanted and did not find raises its price.
         for good, want in (getattr(self, "_subst_want", None) or {}).items():
             self._all_demand[good] = self._all_demand.get(good, 0.0) + want
             self._all_filled[good] = self._all_filled.get(good, 0.0) + self._subst_got.get(good, 0.0)
@@ -659,6 +691,10 @@ class Market:
                 if _c is not None and hasattr(_c, "inventory"):
                     _c.inventory[_o.resource] = _c.inventory.get(_o.resource, 0.0) + _o.quantity
 
+        # What the plaza left unsold, for a buyer after the market this turn (the fleet's water, agua.aguada); gone
+        # with the next clearing.
+        self.unsold = [_o for _o in self.sell_orders if not _o.is_import and _o.quantity > 1e-9]
+        self.fleet_trades = []      # the fleet's water bought from what is left (agua.aguada), for the guilds' settle
         self.sell_orders.clear()
         self.trade_log.extend(records)
         return records
@@ -797,7 +833,8 @@ class Market:
         for resource in raw_goods:
             # ── Collect asks (sell side) ──────────────────────────────────
             offers = sorted(
-                (o for o in self.sell_orders if o.resource == resource and o.quantity > 0),
+                (o for o in self.sell_orders if o.resource == resource and o.quantity > 0
+                 and not o.households_only),            # the fleet's wheat for the households (trigo.py)
                 key=lambda o: o.ask_price,
             )
             if not offers:
@@ -824,12 +861,15 @@ class Market:
 
                 # Look up seller in agents + player registry
                 seller = participant_registry.get(offer.agent_id)
-                if seller is None:
+                # A foreign shipper's cargo (the fleet's wheat, trigo.py) sells to the works too: paid as
+                # in Stage 2, the customs to the Crown and the rest out of the city (E80).
+                foreign = seller is None and offer.is_import and offer.agent_id == -1 and offer.to_works
+                if seller is None and not foreign:
                     continue
 
                 remaining_offer = offer.quantity
                 price    = self._clamp_price(resource, offer.ask_price)
-                tax_rate = _alcabala_rate(seller, resource)
+                tax_rate = _no_house_rate(resource) if foreign else _alcabala_rate(seller, resource)
                 tie_price, tie_offer, tie_total = None, 0.0, 0.0
 
                 for bid in list(active_bids):
@@ -880,21 +920,26 @@ class Market:
                     if inv is not None:
                         inv[resource] = inv.get(resource, 0.0) + fill_qty
 
-                    seller.gold                    += cost   # buyer pays the alcabala, once
-                    s_inv = getattr(seller, "inventory", {})
-                    s_inv[resource]                 = max(
-                        0.0,
-                        s_inv.get(resource, 0.0) - fill_qty,
-                    )
-                    # revenue_this_turn only exists on Agent subclasses
-                    if hasattr(seller, "revenue_this_turn"):
-                        seller.revenue_this_turn   += cost
-                    town.tax_collected             += tax
-
-                    if hasattr(seller, "sold_last_turn"):
-                        seller.sold_last_turn[resource] = (
-                            seller.sold_last_turn.get(resource, 0.0) + fill_qty
+                    if foreign:
+                        customs = cost * offer.tariff_rate / (1.0 + offer.tariff_rate) if offer.tariff_rate > 0 else 0.0
+                        if customs > 0:
+                            self.tariff_revenue[resource] = self.tariff_revenue.get(resource, 0.0) + customs
+                        ledger.outside(ledger.EXTERIOR, -(cost - customs), "imports sold by foreign merchants")
+                    else:
+                        seller.gold                    += cost   # buyer pays the alcabala, once
+                        s_inv = getattr(seller, "inventory", {})
+                        s_inv[resource]                 = max(
+                            0.0,
+                            s_inv.get(resource, 0.0) - fill_qty,
                         )
+                        # revenue_this_turn only exists on Agent subclasses
+                        if hasattr(seller, "revenue_this_turn"):
+                            seller.revenue_this_turn   += cost
+                        if hasattr(seller, "sold_last_turn"):
+                            seller.sold_last_turn[resource] = (
+                                seller.sold_last_turn.get(resource, 0.0) + fill_qty
+                            )
+                    town.tax_collected             += tax
 
                     bid.record_fill(fill_qty)
                     remaining_offer -= fill_qty
@@ -903,7 +948,7 @@ class Market:
                         turn     = turn,
                         resource = resource,
                         buyer    = bid.buyer_name,
-                        seller   = seller.name,
+                        seller   = "IMPORT" if foreign else seller.name,
                         quantity = fill_qty,
                         price    = price,
                         tax_paid = tax,
@@ -1011,7 +1056,7 @@ class Market:
         def fill(resource: str, want: Dict[str, float], curve_qty: float = 0.0, curve_done: float = 0.0) -> Dict[str, float]:
             """Buy what each class wants of `resource` from the cheapest offers for their quality,
             then the town's reserve. Returns what each class still wants. Called once for each
-            good's own buyers and again for households buying it as a substitute (config.SUBSTITUTES).
+            good's own buyers and again for a class buying it in place of a need's good sold out (needs.spill).
             Buyers who come back to a good walk on along the demand curve its own buyers walked:
             curve_qty is the whole demand the curve is drawn for, curve_done what was bought along it before."""
             want = {c: q for c, q in want.items() if q > 0}
@@ -1027,6 +1072,8 @@ class Market:
                 (o for o in self.sell_orders if o.resource == resource and o.quantity > 1e-9),
                 key=lambda o: o.ask_price / _qf[id(o)],
             )
+            if getattr(self, "abasto", None) is not None:    # a staple under contract: the obligado first among equals
+                offers = self.abasto.offers(resource, offers, _registry, key=lambda o: o.ask_price / _qf[id(o)])
             volume_sum  = 0.0
             price_x_vol = 0.0
             # A gremio's members share the city's buying while they keep the floor.
@@ -1051,7 +1098,7 @@ class Market:
                     _ref = getattr(self, "_demand_ref", {}).get(resource) or BASE_PRICES.get(resource, 0.0)
                     _ask = self._clamp_price(resource, offer.ask_price) / _qf[id(offer)]
                     if _ref > 0 and _ask > 0:
-                        _e = getattr(config, "DEMAND_ELASTICITY_" + resource.upper(), config.DEMAND_ELASTICITY_DEFAULT) \
+                        _e = config.OFFER_ELASTICITY.get(resource, config.DEMAND_ELASTICITY_DEFAULT) \
                             * config.DEMAND_OFFER_ELASTICITY_MULT
                         _wanted = curve_qty * (_ask / _ref) ** _e
                         if _wanted - curve_done - volume_sum <= 0:
@@ -1067,14 +1114,12 @@ class Market:
                     break
 
                 revenue  = fill_qty * price
-                seller   = _registry.get(offer.agent_id)
+                _paid_to = getattr(offer, "paid_to", None)
+                seller   = None if _paid_to else _registry.get(offer.agent_id)
 
                 # Alcabala on the sale — per-product rate first, then agent type (Feature 12.1)
-                tax_rate = _alcabala_rate(seller, resource) if seller is not None else (
-                    config.PRODUCT_ALCABALA.get(resource, config.ALCABALA_ORDINARIA)
-                    * (_effective_alcabala_ordinaria / config.ALCABALA_ORDINARIA)
-                )
-                tax      = revenue * tax_rate
+                tax_rate = _alcabala_rate(seller, resource) if seller is not None else _no_house_rate(resource)
+                tax      = 0.0 if (_paid_to or not _water.taxed(offer.resource)) else revenue * tax_rate   # water is untaxed (agua.taxed, E50)
 
                 # Import cargo: the Crown's customs share is inside the price.
                 customs = 0.0
@@ -1103,6 +1148,15 @@ class Market:
                         seller.sold_last_turn[resource] = (   # type: ignore
                             seller.sold_last_turn.get(resource, 0.0) + fill_qty  # type: ignore
                         )
+                elif _paid_to == "campo":
+                    # Sold by the Indian towns (encomienda.sell_surplus, E80): encomienda.towns_paid says where it goes.
+                    from c1600.systems import encomienda as _encomienda
+                    _encomienda.towns_paid(revenue)
+                elif _paid_to:
+                    # Sold by people of the city on no house's books (agua.py): their pay goes to their stratum.
+                    ledger.household(_paid_to, revenue, "water-carriers")
+                    if getattr(self, "agua", None) is not None:
+                        self.agua.carriers_sold(fill_qty, revenue)
                 else:
                     # seller is None → import order (foreign merchant).
                     # A foreign merchant sold it: the rest of the price leaves the city.
@@ -1123,7 +1177,7 @@ class Market:
                     # Tag import orders as "IMPORT" regardless of whether a real
                     # consignee agent was found — this ensures the JS can distinguish
                     # locally-produced goods from chartered/abstract imports.
-                    seller   = "IMPORT" if offer.is_import else (seller.name if seller else "UNKNOWN"),  # type: ignore
+                    seller   = "IMPORT" if offer.is_import else (seller.name if seller else ("PUEBLOS" if _paid_to == "campo" else "AGUADORES" if _paid_to else "UNKNOWN")),  # type: ignore
                     quantity = fill_qty,
                     price    = price,
                     tax_paid = tax,
@@ -1141,6 +1195,9 @@ class Market:
                 _so_far = (pxv.get(resource, 0.0) + price_x_vol) / (vol.get(resource, 0.0) + volume_sum) \
                     if vol.get(resource, 0.0) + volume_sum > 0 else self.last_price.get(resource, BASE_PRICES.get(resource, 0.0))
                 price_e = self._clamp_price(resource, _so_far)
+                _tasa_e = (getattr(self, "tasas", None) or {}).get(resource)
+                if _tasa_e is not None and getattr(config, "FIEL_ON", False) and getattr(config, "FIEL_RESERVE_AT_TASA", False):
+                    price_e = min(price_e, float(_tasa_e))     # the tasa is law for the reserve too: an overcharge does not lift it (fiel.py, E54)
                 took = share(draw, rest, price_e) if draw > 0 else {}
                 draw = sum(took.values())
                 if draw > 0:
@@ -1170,66 +1227,11 @@ class Market:
             return {c: max(0.0, want[c] - got_all[c]) for c in want}
 
         # ── Each good, in the order of the demand (staples first) ─────────
-        # What a good's buyers turned away from it (on price: town._subst_spill; for want of
-        # sellers: SUBST_AVAIL_SHARE of its unmet demand) is bought as its substitute once the good
-        # and every substitute down its chain have served their own buyers: a substitute's own
-        # buyers come first, and the substitute for a staple is still bought before the luxuries
-        # further down the list. Each class turns to substitutes with its own part and its own purse.
-        price_spill = getattr(town, "_subst_spill", {}) or {}
-        spill_parts = town.class_parts(price_spill) if classes != ["town"] else {"town": dict(price_spill)}
-        allowed = getattr(town, "allowed_goods", None)
         substituted: Dict[str, Dict[str, float]] = {c: {} for c in classes}
-        subst_want: Dict[str, float] = {}    # households buying a good as a substitute: wanted ...
+        subst_want: Dict[str, float] = {}    # households buying a good in place of one sold out: wanted ...
         subst_got:  Dict[str, float] = {}    # ... and got (they move its price, see clear())
-        order = list(consumer_demand)
-        pos = {g: i for i, g in enumerate(order)}
-
-        def chain(good: str) -> List[tuple]:
-            steps, g = [], good
-            for _step in range(0 if config.NEEDS_DEMAND else max(0, int(config.SUBST_DEPTH))):   # needs: no chain (E40)
-                if g not in config.SUBSTITUTES:
-                    break
-                sub, units, m = config.SUBSTITUTES[g]
-                if allowed is not None and sub not in allowed:
-                    break
-                steps.append((sub, units, m))
-                g = sub
-            return steps
-
-        def substitute(resource: str, demand_qty: float, remaining: Dict[str, float]) -> None:
-            moved = {c: spill_parts.get(c, {}).get(resource, 0.0) for c in classes}
-            need = {c: moved[c] + remaining.get(c, 0.0) * config.SUBST_AVAIL_SHARE for c in classes}   # units of `resource`
-            need0 = dict(need)
-            got = {c: 0.0 for c in classes}               # units of `resource` the chain stood in for
-            per_unit, meets = 1.0, 1.0                    # per_unit: units of `resource` one unit of the step's good stands for
-            for sub, units, m in chain(resource):
-                if sum(need.values()) <= 1e-6:
-                    break
-                want_sub = {c: q * units for c, q in need.items()}
-                left_sub = fill(sub, want_sub)
-                meets *= m
-                for c, w in want_sub.items():
-                    g_c = w - left_sub.get(c, 0.0)
-                    subst_want[sub] = subst_want.get(sub, 0.0) + w
-                    subst_got[sub] = subst_got.get(sub, 0.0) + g_c
-                    got[c] += g_c / units * per_unit
-                    substituted[c][resource] = substituted[c].get(resource, 0.0) + g_c / units * per_unit * meets
-                need = {c: left_sub.get(c, 0.0) * config.SUBST_AVAIL_SHARE for c in want_sub}
-                per_unit /= units
-            # Those who turned away on price and found no substitute come back and pay the price.
-            back = {c: max(0.0, need0[c] - got[c]) * moved[c] / need0[c] for c in classes if moved[c] > 0 and need0[c] > 0}
-            if sum(back.values()) > 1e-6:
-                rem_before = sum(remaining.values())
-                still = fill(resource, back, curve_qty=demand_qty + sum(back.values()), curve_done=demand_qty - rem_before)
-                for c, q in back.items():
-                    bought[c][resource] = bought[c].get(resource, 0.0) + q - still.get(c, 0.0)
-                town._last_demand[resource] = town._last_demand.get(resource, demand_qty) + sum(back.values())
-                consumer_demand[resource] = demand_qty + sum(back.values())   # an existing key: safe while iterating
-                unmet[resource] = rem_before + sum(still.values())
-
-        due: Dict[int, List[tuple]] = {}
         rem_all: Dict[str, Dict[str, float]] = {}     # what each class still wants of each good (E40)
-        for i, resource in enumerate(order):
+        for resource in list(consumer_demand):
             demand_qty = consumer_demand[resource]
             want = {c: parts[c].get(resource, 0.0) for c in classes}
             rem = fill(resource, want)
@@ -1239,28 +1241,19 @@ class Market:
             remaining = {c: rem.get(c, 0.0) for c in classes}
             rem_all[resource] = remaining
             unmet[resource] = sum(remaining.values()) + max(0.0, demand_qty - sum(want.values()))
-            steps = chain(resource)
-            if steps and (price_spill.get(resource, 0.0) > 0 or unmet[resource] > 0):
-                at = max([i] + [pos[sub] for sub, _u, _m in steps if sub in pos])
-                if config.SUBST_AFTER_ALL:                # substitutes after every good, luxuries included
-                    at = len(order) - 1
-                due.setdefault(at, []).append((resource, demand_qty, remaining))
-            for args in due.pop(i, []):
-                substitute(*args)
 
         # ── Needs (E40): what a class could not get of a need's goods, it asks of the others ──
         # Once every good has served its buyers, a class that still has money turns part of the
         # value it went short of, in goods that are sold out, to the goods of that need still on
         # sale (needs.spill). The good it went short of keeps its unmet demand (the houses' signal);
         # what stood in for it is counted once, as a substitute (town.substituted), not as bought.
-        _np_all = getattr(town, "needs_parts", None) if config.NEEDS_DEMAND and classes != ["town"] else None
-        if config.NEEDS_DEMAND:
-            from c1600.systems import needs as _needs
-            _on_sale = {g for g in {o.resource for o in self.sell_orders if o.quantity > 1e-9}}
-            _on_sale |= {g for g in TOWN_SUPPLIES if (town.for_sale(g) if hasattr(town, "for_sale") else town.endowment.get(g, 0.0)) > 1e-9}
-            # sold out: asked for, not all got, and none left on sale. Availability reads this, so a
-            # good a class could not pay for is not taken for one it could not get.
-            self.needs_short = {g: q for g, q in unmet.items() if q > 1e-9 and g not in _on_sale}
+        _np_all = getattr(town, "needs_parts", None) if classes != ["town"] else None
+        from c1600.systems import needs as _needs
+        _on_sale = {g for g in {o.resource for o in self.sell_orders if o.quantity > 1e-9}}
+        _on_sale |= {g for g in TOWN_SUPPLIES if (town.for_sale(g) if hasattr(town, "for_sale") else town.endowment.get(g, 0.0)) > 1e-9}
+        # sold out: asked for, not all got, and none left on sale. Availability reads this, so a
+        # good a class could not pay for is not taken for one it could not get.
+        self.needs_short = {g: q for g, q in unmet.items() if q > 1e-9 and g not in _on_sale}
         for n in (config.NEEDS if _np_all else ()):
             for c in classes:
                 if left(c) <= 1e-6:
@@ -1367,6 +1360,7 @@ class Market:
         return {
             r: round(self.last_price.get(r, BASE_PRICES.get(r, 0.0)), 2)
             for r in RESOURCES
+            if r != "water" or config.WATER_ON         # agua.py: no water in a world without it
         }
 
     def recent_avg_price(self, resource: str, window: int = 5) -> float:

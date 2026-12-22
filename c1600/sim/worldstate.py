@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-"""c1600/sim/worldstate.py -- save a running world and load it back (docs/FOUNDATION_PLAN.md, step 1).
+"""c1600/sim/worldstate.py -- save a running world and load it back (docs/project/FOUNDATION_PLAN.md, step 1).
 
     info = worldstate.save(sim, "runs/saves/turn40.world")
     sim  = worldstate.load("runs/saves/turn40.world")
 
 The rule this module keeps: a world saved at turn N and loaded gives, from N+1 on,
-exactly the turns it would have given had it never stopped (tests/test_worldstate.py).
+exactly the turns it would have given had it never stopped (tests/core/test_worldstate.py).
 
 What is saved
   - the engine and everything it holds: houses, buildings, market, town, Governor,
@@ -158,7 +158,7 @@ def read_header(path: str) -> dict:
     return header
 
 
-# A save written before the modules moved into the c1600 package (docs/STRUCTURE.md, phase 1,
+# A save written before the modules moved into the c1600 package (docs/project/STRUCTURE.md, phase 1,
 # 2026-12-05) names classes by their old module: engine.SimEngine, agents.casa.Casa. Such a save
 # is refused by the code-version check unless forced (K3); forced, it still loads.
 _OLD_PACKAGES = {"agents": "c1600.houses", "buildings": "c1600.buildings", "cerebro": "c1600.brain"}

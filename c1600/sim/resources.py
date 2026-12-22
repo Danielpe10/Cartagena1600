@@ -91,6 +91,11 @@ RESOURCES: list = [
     "chocolate",      # Stage-3: pressed chocolate tablet — Finisher → Town / Merchant
     # ── Grain Food chain ───────────────────────────────────────────────────
     "grain",          # Stage-1: harvested wheat/corn — PrimaryProducer → Processor
+    # ── Maize (E80): grown here, eaten as it comes; the poor's staple ───────
+    "maize",          # Stage-1: maize — farm → Town (MAIZE_CHAIN, one stage)
+    # ── Casabe (E80, S3): yuca grown here, baked into the poor's bread ──────
+    "cassava",        # Stage-1: yuca root — farm → casabe-maker (CASSAVA_CHAIN)
+    "casabe",         # Stage-2: the yuca flatbread — casabe-maker → Town
     "flour",          # Stage-2: ground from grain — Processor → Finisher
     "bread",          # Stage-3: baked from flour — Finisher → Town / Merchant
     # ── Meat Food chain ────────────────────────────────────────────────────
@@ -128,6 +133,8 @@ RESOURCES: list = [
     "cal",            # Stage-2: lime burned from coral stone — Calera output; mortar
     # ── Construction Materials chain (Tile) ─────────────────────────────────
     "teja",           # Stage-2: fired roof tile from clay — Tejar output; roofs
+    # ── City water (plan step 2, ruling E43) ──────────────────────────────
+    "water",          # Stage-1 only: rain caught in a cistern (aljibe) — Aljibe → Town
     # ── Imports ────────────────────────────────────────────────────────────
     "fine_linen",     # European luxury good
     "wine_cask",      # Spanish wine, elite consumption
@@ -139,6 +146,10 @@ RESOURCES: list = [
 # ---------------------------------------------------------------------------
 
 BASE_PRICES: dict = {
+    # ── City water (aljibe.py; plan step 2) ─────────────────────────────────
+    # A unit is a week's drinking and cooking water of about 200 people (40 a turn for 8,000). First guess:
+    # cheap while the cisterns are full; the water-carriers sell at AGUADOR_PRICE_MULT of it.
+    "water":       1.0,
     # ── Textiles chain ──────────────────────────────────────────────────────
     "raw_cotton":  2.0,   # cheap at field — processing adds value
     "cloth":      14.0,   # vara of woven cloth (Mill output)
@@ -157,6 +168,9 @@ BASE_PRICES: dict = {
     "chocolate":     50.0,  # luxury tablet; 2 paste → 1 chocolate (margin 24/3 = 8.0/w, luxury OK)
     # ── Grain Food chain ────────────────────────────────────────────────────
     "grain":       1.0,   # staple crop, low base value
+    "maize":       1.0,   # E80: the poor's staple; the fanega of maize of E12 (UNITS_AND_TIME.md)
+    "cassava":     1.0,   # E80, S3: yuca, as maize
+    "casabe":      6.0,   # E80, S3: 2 cassava → 1 casabe, 1 worker (margin 4.0/w, as flour's and bread's)
     "flour":       5.0,   # 1 grain → 1 flour, 1 worker (was 2:1 @ 3 PoE; 0.5/w → 4.0/w)
     "bread":      14.0,   # 2 flour → 1 bread, 1 worker (was 8 PoE / 2 workers; 1.0/w → 4.0/w)
     # ── Meat Food chain ─────────────────────────────────────────────────────
@@ -394,6 +408,13 @@ RECIPES: dict = {
         "producer":   "Finisher[iron]",
     },
     # ── Construction Materials — Timber chain ────────────────────────────────
+    # ── Casabe (E80, S3) ─────────────────────────────────────────────────────
+    "casabe": {
+        "inputs":     {"cassava": 2},  # 2 yuca → 1 casabe
+        "workers":    1,
+        "output_qty": 1,
+        "producer":   "Processor[cassava]",
+    },
     "cut_timber": {
         "inputs":     {"timber_log": 2},  # 2 logs → 1 stack (was 3:1 / 4 workers → 0.38/w; now 1.5/w)
         "workers":    2,                  # was 4
@@ -430,6 +451,7 @@ RECIPES: dict = {
 RAW_MATERIALS: list = [
     "raw_cotton", "sugar_cane", "tobacco_leaf", "cacao_beans",
     "grain", "livestock", "fresh_fish",
+    "maize", "cassava",
     "raw_indigo", "quinine_bark", "gold_dust",
     "iron_ore",
     "timber_log", "clay",                   # construction material raws
@@ -445,6 +467,9 @@ TOWN_SUPPLIES: list = [
     "tobacco_leaf", "cured_tobacco",
     "cacao_beans", "cacao_paste",
     "grain", "flour",
+    "maize",
+    "cassava", "casabe",     # E80, S3: the works' wholesale matching runs over this list (the maker buys the farm's yuca
+                             # there; the town holds none); the Crown's tribute casabe sells from the reserve
     "livestock", "cured_meat",
     "fresh_fish", "salted_fish",
     # ── New chain raws flow in from Magdalena endowment ───────────────────
@@ -512,8 +537,11 @@ RETAIL_GOODS: list = [
     "flour", "cured_meat", "salted_fish",
     # ── Food chain Stage-1 (raw goods bought directly by households) ─────
     "grain", "livestock", "fresh_fish",
+    "maize", "casabe",
     # ── Imported goods ───────────────────────────────────────────────────
     "fine_linen", "wine_cask", "paper_bundle",
+    # ── City water (bought first: config.WATER_ON) ───────────────────────
+    "water",
 ]
 
 # Goods that trade on the wholesale market (Finisher buys from Processor)
@@ -523,10 +551,12 @@ WHOLESALE_GOODS: list = ["cloth", "molasses", "cured_tobacco", "cacao_paste", "f
 FARM_OUTPUTS: list = [
     "raw_cotton", "sugar_cane", "tobacco_leaf", "cacao_beans",
     "grain", "livestock", "fresh_fish",
+    "maize", "cassava",
     "raw_indigo", "quinine_bark", "gold_dust",
     "iron_ore",
     "timber_log", "clay",    # construction raw materials
     "piedra",                # coral stone (quarry)
+    "water",                 # rain caught in a cistern (aljibe)
 ]
 
 # ── TRADEABLE_GOODS ──────────────────────────────────────────────────────────
@@ -547,6 +577,7 @@ TRADEABLE_GOODS: list = [
     "grain",
     "flour",
     "bread",
+    "maize",
     "livestock",
     "cured_meat",
     "sausages",
@@ -658,6 +689,44 @@ GRAIN_CHAIN = CommodityChain(
     faction_primary  = "hacendados",
     yield_per_field  = 1.5,  # grain is a high-yield crop
     price_ceil_mult  = 3.00, # food can have higher ceilings
+)
+
+# Maize (E80, docs/core/STAPLES_DESIGN.md, step S1): grown here and eaten as it comes, the poor's staple;
+# one stage, as water's (intermediate and finished name the same good). It takes the numbers grain
+# carried as the fanega of maize of E12: price 1.0, 1.5 a field.
+MAIZE_CHAIN = CommodityChain(
+    name             = "maize",
+    label            = "Maíz",
+    raw              = "maize",
+    intermediate     = "maize",
+    finished         = "maize",
+    conversion_s2    = 1,                  # unused
+    workers_s2       = 0,
+    conversion_s3    = 1,                  # unused
+    workers_s3       = 0,
+    slave_intensity  = 0.10,
+    faction_primary  = "hacendados",
+    yield_per_field  = 9.0,                # maize yields many times what wheat does; the poor's food need is
+                                           # a value at base prices, and maize at 1.0 must carry what bread at 14 did
+    price_ceil_mult  = 2.50,
+)
+
+# Casabe (E80, step S3): yuca grown here and baked into casabe, the flatbread of the coast's poor. Two stages,
+# as timber's: the casabe-maker sells to the households (no finisher).
+CASSAVA_CHAIN = CommodityChain(
+    name             = "cassava",
+    label            = "Casabe",
+    raw              = "cassava",
+    intermediate     = "casabe",
+    finished         = "casabe",           # 2-stage: no finisher — the households buy it
+    conversion_s2    = 2,                  # 2 yuca → 1 casabe (grated, pressed, baked on the budare)
+    workers_s2       = 1,
+    conversion_s3    = 1,                  # unused
+    workers_s3       = 0,
+    slave_intensity  = 0.10,
+    faction_primary  = "hacendados",
+    yield_per_field  = 9.0,                # as maize: a value at base prices carries the poor's food need
+    price_ceil_mult  = 2.50,
 )
 
 MEAT_CHAIN = CommodityChain(
@@ -812,6 +881,25 @@ STONE_CHAIN = CommodityChain(
     price_ceil_mult  = 2.50,
 )
 
+# City water (plan step 2, ruling E43): one stage. The aljibe (c1600/buildings/aljibe.py, a farm by stage)
+# keeps what the rains put in it (seasons 2-4: ALJIBE_FILL_BY_SEASON) and sells it through the dry season; the town buys it
+# directly. No mill or workshop: intermediate and finished name the same good, as the 2-stage chains do.
+WATER_CHAIN = CommodityChain(
+    name             = "water",
+    label            = "Agua",
+    raw              = "water",
+    intermediate     = "water",
+    finished         = "water",            # 1-stage: the town drinks it as it comes
+    conversion_s2    = 1,                  # unused
+    workers_s2       = 0,
+    conversion_s3    = 1,                  # unused
+    workers_s3       = 0,
+    slave_intensity  = 0.30,               # carrying and drawing water: much of it by enslaved people
+    faction_primary  = "hacendados",
+    yield_per_field  = 1.0,                # not read: an aljibe fills by ALJIBE_* (config)
+    price_ceil_mult  = 3.30,               # = config.PRICE_CEIL_WATER: the dry season; the carriers ask 3.0 then (E76)
+)
+
 TILE_CHAIN = CommodityChain(
     name             = "tile",
     label            = "Tejar",
@@ -836,6 +924,9 @@ CHAINS: list = [
     IRON_CHAIN,
     TIMBER_CHAIN, BRICK_CHAIN,
     STONE_CHAIN, TILE_CHAIN,
+    WATER_CHAIN,
+    MAIZE_CHAIN,
+    CASSAVA_CHAIN,
 ]
 
 # Dict lookup by chain.name — used by engine.add_player_building()
@@ -843,7 +934,7 @@ COMMODITY_CHAINS: dict = {c.name: c for c in CHAINS}
 
 # What each works is called, by its stage and chain: (name, feminine).  farm / mill / workshop name a stage of a
 # chain, not a place: a quarry was "farm" and a lime kiln "mill" to every reader (Daniel, 2026-12-08: option A with
-# B of docs/reviews/2026-12-08_c16-definitions_building-names.md).  The stage stays the key in code; this is the
+# B of docs/archive/reviews/2026-12/2026-12-08_c16-definitions_building-names.md).  The stage stays the key in code; this is the
 # name an agent reads and may write in an order (the player's page and the spectator page are not changed yet).
 # (?) marks a name chosen without a source (ruling A23).
 PLACE_ES: dict = {
@@ -862,6 +953,9 @@ PLACE_ES: dict = {
     ("farm", "masonry"):  ("barrero", False),       ("mill", "masonry"):  ("ladrillar", False),
     ("farm", "stone"):    ("cantera", True),        ("mill", "stone"):    ("calera", True),
     ("farm", "tile"):     ("barrero", False),       ("mill", "tile"):     ("tejar", False),
+    ("farm", "water"):    ("aljibe", False),
+    ("farm", "maize"):    ("milpa", False),
+    ("farm", "cassava"):  ("yucal", False),        ("mill", "cassava"):  ("casabería", True),         # (?)
 }
 
 
@@ -884,8 +978,12 @@ RESOURCE_DECAY_RATES: dict = {
     "cacao_beans":   0.005,  # dried pods, relatively stable
     "raw_cotton":    0.003,  # cleaned fibre, durable bale
     "grain":         0.010,  # susceptible to mold and pests
+    "maize":         0.010,  # as grain
+    "cassava":       0.060,  # yuca rots within days of digging
+    "casabe":        0.004,  # dry flatbread: it keeps for months (the ships' provision)
     "livestock":     0.005,  # animals can die from disease/predators
     "fresh_fish":    0.080,  # extremely perishable without preservation
+    "water":         0.010,  # a covered cistern loses little (evaporation, seepage)
     # ── Stage-2 intermediates ───────────────────────────────────────────────
     "molasses":      0.004,  # crystallises/ferments in open barrels
     "cured_tobacco": 0.004,  # processed, more stable than leaf
@@ -933,6 +1031,9 @@ RESOURCE_STORAGE_VALUE_RATE: dict = {
     "cacao_beans":   0.012,
     "raw_cotton":    0.008,  # bulky bales, minimal special care
     "grain":         0.010,
+    "maize":         0.010,
+    "cassava":       0.010,
+    "casabe":        0.010,
     "livestock":     0.020,  # require pens and feed
     "fresh_fish":    0.025,
     "molasses":      0.012,  # requires sealed hardwood barrels
@@ -941,6 +1042,7 @@ RESOURCE_STORAGE_VALUE_RATE: dict = {
     "cloth":         0.010,
     "flour":         0.012,
     "cured_meat":    0.015,
+    "water":         0.002,  # the cistern is the store: almost nothing to keep it
     "salted_fish":   0.012,
     "rum":           0.010,  # barrels, standard stacking
     "cigars":        0.015,  # humidity-sensitive luxury
@@ -1000,8 +1102,9 @@ ERAS: tuple = (1600, 1650, 1780)
 
 GOOD_ERA_FROM: dict = {
     # provisions
-    "grain": 1600, "flour": 1600, "bread": 1600,
+    "grain": 1600, "flour": 1600, "bread": 1600, "maize": 1600, "cassava": 1600, "casabe": 1600,
     "livestock": 1600, "cured_meat": 1600, "sausages": 1600,
+    "water": 1600,
     "fresh_fish": 1600, "salted_fish": 1600, "smoked_fish": 1600,
     # textiles, cane, cacao, tobacco leaf
     "raw_cotton": 1600, "cloth": 1600, "clothing": 1600,
@@ -1025,6 +1128,11 @@ GOOD_ERA_FROM: dict = {
 
 # Goods that exist in an era only as imports (no local production yet).
 IMPORT_ONLY_BEFORE: dict = {"iron_ingots": 1650, "tools": 1650}
+
+# Goods that never leave the city: no other port quotes them (world.World) and no merchant ships them.
+# Water: what a ship takes before sailing (the aguada) is a later step (PLAN_FLEET_WATER_ABASTO_CENSOS.md §3).
+# Cassava and casabe (E80, S3): the casabe the ships took as provision is a later step.
+LOCAL_ONLY_GOODS: tuple = ("water", "cassava", "casabe")
 
 PORT_ERA_FROM: dict = {
     "portobelo": 1600, "havana": 1600, "maracaibo": 1600,
@@ -1097,7 +1205,7 @@ def import_only_goods(era=None) -> list:
 def price_bounds(good: str):
     """(floor, ceiling) of a good's price in the plaza: base x PRICE_FLOOR_MULT, base x its PRICE_CEIL_<GOOD> or the
     default. The gates and a house's memory read it here; the market keeps its own table of the same bounds
-    (market.py, _clamp_price); tests/test_agent_behaviour.py holds the two equal."""
+    (market.py, _clamp_price); tests/agents/test_agent_behaviour.py holds the two equal."""
     from c1600.sim import config
     base = BASE_PRICES[good]
     return base * config.PRICE_FLOOR_MULT, base * getattr(config, "PRICE_CEIL_" + good.upper(), config.PRICE_CEIL_MULT)
