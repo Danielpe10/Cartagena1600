@@ -102,9 +102,23 @@ Daniel's answers while it was built, in session: the maize from the Indian towns
 
 **Open, for S3 and S4:**
 
-- A council cap on flour or grain under the landed price would make the shippers sell at a loss: the cap lowers any ask, an import's too (`market.py`). The abasto's brake is still on bread until S3 moves it to casabe.
+- A council cap on flour or grain under the landed price would make the shippers sell at a loss: the cap lowers any ask, an import's too (`market.py`). The abasto's brake moved to casabe in S3 (§9).
 - The 1586 stores (`PROLOGUE_STORES`), the words and the brain's lines (S4).
 - The Milpa de Turbaco is the only grower; a second milpa house is not built.
+
+## 9. S3 as built (2026-12-21)
+
+Daniel's answers, in session: who makes it, "Two new small houses"; how much of the poor's food, "A third of the starch"; whether the towns pay in it, "Yes, part in casabe". The brake was ruled before (§7.3, "Casabe").
+
+- **The goods and the chain:** `cassava` (yuca, base 1.0, rots fast: 0.06 a turn) and `casabe` (base 6.0, keeps for months: 0.004). `CASSAVA_CHAIN` has two stages, as timber's: 2 yuca and one hand make one casabe (`RECIPES["casabe"]`), and the households buy it from the maker; there is no finisher. Both are exempt from the alcabala, stay in the city (`LOCAL_ONLY_GOODS`; the casabe the ships took as provision is a later step), and belong to the 1600 era.
+- **The houses:** the Yucal de Ternera (a farm, *Pequeño Agricultor*) and the Casabería de Getsemaní (a works, *Cautious Merchant*), at the end of the roster, so no house before them changes its place (`engine._DEFAULT_ROSTER`; `DEFAULT_COMPANIES` 59, 57 before). Their place names, *yucal* and *casabería*, have no source (`resources.PLACE_ES`, marked (?)).
+- **The poor's food:** basic food is maize 0.54 and casabe 0.27 (maize 0.81 alone before); the middle's and the high's maize share is split two to one with casabe in the same way.
+- **The towns:** the tasa and the towns' own goods are tables by good (`ENCOMIENDA_TASA`, `ENCOMIENDA_SURPLUS`): maize 0.15 and casabe 0.01 a tributary for the tasa, maize 0.55 and casabe 0.02 brought to sell. Maize falls by a third, as the poor's maize does; the towns bring about half the poor's casabe and the maker the rest (the builder's first guess). Each good is priced on its own from last turn's sale. A world without casabe gets maize alone.
+- **The brake (A27):** `CABILDO_ABASTO_GOODS` is `("casabe",)`. A councillor with no stake agrees to a cap on a good of the poor's table, which was the old demand table's poor row (`STRATA_BASE_DEMAND`); it never named casabe, so the brake's own goods now count as the poor's table too (`agent_actions._abasto`). Wheat bread is left to its price.
+
+**Measured** (seed 1700, 1586 start, turns 51-200): the maker bakes about 30 casabe a turn from the farm's yuca. With the tribute's and the towns' casabe on top, casabe sells under its base (2.8 to 4.5 against 6.0), so the yuca farm never grows past its first 7 fields. Both houses gain money. The six-seed and 24-seed figures are in the journal's entry of 2026-12-21 (S3).
+
+**Open, for S4 and after:** the words and the pictures (yuca and casabe have labels in the player's page, the brain and the chronicle, no art); the player's archetypes; casabe as the ships' provision; the 1586 stores.
 
 ## Sources
 
