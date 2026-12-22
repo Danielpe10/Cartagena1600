@@ -285,6 +285,9 @@ SEA_WHEAT_ON:        bool  = True
 SEA_WHEAT_PER_TURN:  dict  = {"grain": 25, "flour": 5}   # sized to what sold: flour landed in 2026-12-21 runs mostly spoiled (QA), the mill makes it cheaper from grain
 SEA_WHEAT_TURNS:     int   = 6       # about the gap between fleets: one a year (4 turns) in two of three years
 SEA_WHEAT_MIN_LOT:   float = 0.01    # less than this in store is not offered
+# What no farm here grows while SEA_WHEAT_ON (E80, S4): a house's FOUND and the player's BUILD refuse a farm
+# of it (trigo.grown_here). The mill and the bakery stay: they work what the ships bring.
+SEA_WHEAT_NOT_GROWN: tuple = ("grain",)
 FARMER_COMMIT_TURNS_BY_GOOD: dict = {"maize": 2}   # a milpa is cut and burned in a season, not cleared over years
 LAND_INVEST_THRESHOLD_BY_GOOD: dict = {"maize": 1.0}   # the tribute holds maize near base: a milpa grows while it sells at base
 TOWN_FLOUR_REGEN:           int   = 0     # no flour from the countryside: it comes by sea (E80, S2; trigo.py). 1 before
@@ -1411,7 +1414,8 @@ RANSOM_1586_FORGIVE_TURN: int   = 40
 PROLOGUE_TURNS:       int   = 10
 # Food that keeps, which the city lays in when the rumours come (§4: "powder, lead, arms and
 # food stores rise"; the game has no powder or arms, so food).
-PROLOGUE_STORES:      tuple = ("salted_fish", "cured_meat", "grain", "flour")
+PROLOGUE_STORES:      tuple = ("salted_fish", "cured_meat", "maize", "casabe", "flour")   # E80, S4: maize and casabe
+# for grain (Daniel, 2026-12-22, "Maize and casabe for grain"); casabe was the bread that kept, flour came from Sevilla
 # Prologue turn: what the households' demand for each of PROLOGUE_STORES is multiplied by when that
 # turn's news arrives (town.consumer_demand reads town.hoard; Daniel 2026-12-13, Q13: real demand,
 # paid to the sellers, so the price rises only if the stores run short). The rumours of Vigo (P4),

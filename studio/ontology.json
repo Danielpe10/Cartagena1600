@@ -133,8 +133,8 @@
         "crown_buys": false
       },
       "grain": {
-        "label_es": "Grano",
-        "spoken_es": "grano",
+        "label_es": "Trigo",
+        "spoken_es": "trigo",
         "base_price": 1.0,
         "chain": "grain",
         "stage": "raw",
@@ -1480,7 +1480,7 @@
         "es": "puja en el remate de una obra pública, del abasto de la ciudad o de un edificio embargado"
       },
       "FOUND": {
-        "args": "<the new building's own name: panadería, telar, labranza...> [thatch|timber|stone]",
+        "args": "<the new building's own name: panadería, telar, milpa...> [thatch|timber|stone]",
         "standing": "a live house with buildings of its own; a trade of this era",
         "limit": "the Governor's favour at GOV_RULE_FAVOUR_LICENCE or more (gifts); the licence costs LICENCE_FEE_MULT x the building's work at base prices, paid at once to the Real Caja and not returned; cash for the licence and the work's first turn; FOUND_MAX_OPEN new building under way per house; the building is a work and serves when it is done",
         "es": "funda un negocio nuevo con licencia del Gobernador"
@@ -2145,7 +2145,7 @@
       "brain -> run": 1,
       "brain -> world": 9,
       "orders -> foundations": 6,
-      "orders -> world": 22,
+      "orders -> world": 23,
       "run -> foundations": 7,
       "run -> orders": 2,
       "run -> world": 44,

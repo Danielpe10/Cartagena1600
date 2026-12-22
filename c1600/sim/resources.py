@@ -692,8 +692,8 @@ GRAIN_CHAIN = CommodityChain(
 )
 
 # Maize (E80, docs/core/STAPLES_DESIGN.md, step S1): grown here and eaten as it comes, the poor's staple;
-# one stage, as water's (intermediate and finished name the same good). It takes the numbers grain
-# carried as the fanega of maize of E12: price 1.0, 1.5 a field.
+# one stage, as water's (intermediate and finished name the same good). It takes the price grain
+# carried as the fanega of maize of E12 (1.0); its yield is its own (below), six times wheat's.
 MAIZE_CHAIN = CommodityChain(
     name             = "maize",
     label            = "Maíz",
