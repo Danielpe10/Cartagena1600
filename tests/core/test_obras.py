@@ -12,6 +12,12 @@ from c1600.sim.engine import SimEngine
 from c1600.houses.casa import Casa
 
 
+@pytest.fixture(autouse=True)
+def _no_player_licence(monkeypatch):
+    """These tests are about the player's buildings, not their licence (tests/core/test_player_licence.py, E38)."""
+    monkeypatch.setattr(config, "PLAYER_LICENCE_ON", False)
+
+
 def _engine(seed=1700, start=False, monkeypatch=None):
     if monkeypatch is not None:
         monkeypatch.setattr(config, "START_1586_THIRDS", start)
@@ -874,7 +880,8 @@ def test_the_page_shows_what_the_engine_charges_and_the_worth_counts_what_was_pa
     assert '"building_catalogue": _building_prices()' in server                          # /api/game/page-values
     assert "BUILDING_CATALOGUE_JS = v.building_catalogue" in script
     assert "@@" not in page
-    assert "'Obra: ' + spec.work + ' PoE + capital: '" in script and "spec.deed_price" not in script
+    assert "'Obra: ' + spec.work + ' PoE + '" in script and "spec.deed_price" not in script
+    assert "(spec.work + fee + budget)" in script and "_licenceFee(spec)" in script   # the licence too (E38)
     for key in ("finisher:grain", "processor:grain", "farm:maize"):   # no farm grows wheat (E80, S4)
         e = _engine(monkeypatch=monkeypatch)
         e.add_player("Don Diego", "comerciante")

@@ -25,6 +25,12 @@ from c1600.systems.market import Market, OrderEntry
 W = "water"
 
 
+@pytest.fixture(autouse=True)
+def _no_player_licence(monkeypatch):
+    """These tests are about the player's buildings, not their licence (tests/core/test_player_licence.py, E38)."""
+    monkeypatch.setattr(config, "PLAYER_LICENCE_ON", False)
+
+
 @pytest.fixture()
 def world():
     with golden.clean_room():

@@ -62,7 +62,8 @@ with golden.clean_room():
         from c1600.houses.player import BUILDING_CATALOGUE
         p = e.add_player("Don Diego", "hacendado")
         p.gold = 5000.0                     # enough for the ship
-        p.add_player_building(e, next(k for k in sorted(BUILDING_CATALOGUE) if k.startswith("farm:")), operating_budget=50.0)
+        p.add_player_building(e, next(k for k in sorted(BUILDING_CATALOGUE) if k.startswith("farm:") and not p.licence_due(k)),
+                              operating_budget=50.0)          # a farm of the hacendado's own trade: no licence (E38)
         seller = next(a for a in e.agents if not a.bankrupt and a.inventory)
         p.add_contract(sorted(seller.inventory)[0], seller.id, seller.name, 5, 10.0)
         p.buy_ship("La Esperanza")

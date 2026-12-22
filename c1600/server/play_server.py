@@ -532,6 +532,30 @@ def player_buy_building():
         return jsonify({"error": str(exc)}), 400
 
 
+@app.route('/api/player/licence', methods=['GET'])
+def player_licence():
+    """The licence a new building asks (E38): the player's favour with the Governor, what he asks, the gifts' limits
+    and the goods the archetype holds licensed (the page reads the fees from building_catalogue)."""
+    player, err = _require_player()
+    if err: return err
+    return jsonify(_sim.player_licence())
+
+
+@app.route('/api/player/gift', methods=['POST'])
+def player_gift():
+    """A gift to the Governor (player_gates.gift): the favour the player's licence asks."""
+    player, err = _require_player()
+    if err: return err
+    ok, gate, msg, amount = player_gates.gift(_sim, player, _json_body().get("amount"))
+    if not ok:
+        return jsonify({"error": msg, "gate": gate}), 422
+    try:
+        _sim.player_gift(amount)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"ok": True, "message": msg, "licence": _sim.player_licence(), "player": player.to_dict()})
+
+
 # -- Player fleet endpoints ---------------------------------------------------
 
 @app.route('/api/player/ship', methods=['POST'])

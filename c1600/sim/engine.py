@@ -879,13 +879,22 @@ class SimEngine:
         deed_price = spec["deed_price"]
         work_cost  = new_building_work_cost(stage, material)
         total_cost = work_cost + operating_budget
-        if self.player.gold < total_cost:
+        # The licence (E38; config.PLAYER_LICENCE_ON): the fee to the Real Caja and the Governor's favour, as a
+        # house's FOUND, unless the good is on the archetype's list (player.licence_due).
+        fee = self.player.licence_due(catalogue_key, material)
+        if fee > 0:
+            need_f = float(_politics._cfg("GOV_RULE_FAVOUR_LICENCE"))
+            has_f = self.politics.favour(self.player.name, self.turn)
+            if has_f < need_f:
+                raise ValueError(f"No licence: the Governor's favour is {has_f:.0f}, he asks {need_f:.0f} (gifts).")
+        if self.player.gold < total_cost + fee:
             raise ValueError(
-                f"Insufficient gold. Need {total_cost:.0f} PoE "
-                f"(the work {work_cost:.0f}, {kind} in {material}, + budget {operating_budget:.0f}), "
+                f"Insufficient gold. Need {total_cost + fee:.0f} PoE "
+                f"(the work {work_cost:.0f}, {kind} in {material}, + licence {fee:.0f} + budget {operating_budget:.0f}), "
                 f"have {self.player.gold:.0f}."
             )
-        self.player.gold -= total_cost
+        self.player.gold -= total_cost + fee
+        self.governor.treasury += fee                 # to the Real Caja: inside the city, as a house's licence
 
         # Build the agent object (NPC-quality production logic)
         label    = custom_name or spec["label"]
@@ -915,6 +924,10 @@ class SimEngine:
         # Also mark as player-owned so the productivity multiplier applies.
         _new._capacity_top = profile.max_workers
         _new.is_player_owned = True
+        if fee > 0:                                   # the building's own licence (E38), as FOUND records it
+            _new.licence = {"turn": int(self.turn), "fee": fee, "house": self.player.name}
+            self.politics.grant(self.turn, self.player.name, "negocio: " + label,
+                                why="licencia de {:.0f} pesos".format(fee))
         # Not in service until its work is done (obras.py)
         self.obras.open(agent, _new, "new", material, self.turn)
 
@@ -934,6 +947,30 @@ class SimEngine:
         self.player.acquire_building(pb)
 
         return pb
+
+    def player_gift(self, amount: float) -> float:
+        """The player gives the Governor a gift (the gates are player_gates.gift): the same move as a house's GIFT, its
+        favour counted in the politics book; his purse is spent with the city's notables (the high households).
+        Returns the player's favour after it."""
+        from c1600.sim import ledger
+        p = self.player
+        if p is None or amount <= 0 or amount > p.gold:
+            raise ValueError("no such gift")
+        p.gold -= amount
+        ledger.household("high", amount, "regalos al gobernador")
+        self.politics.gift(self.turn, p.name, _politics.GOVERNOR, amount)
+        return self.politics.favour(p.name, self.turn)
+
+    def player_licence(self) -> dict:
+        """What the Construir page needs of the licence: the player's favour and what the Governor asks, the
+        gifts' limits, and the goods the archetype holds licensed."""
+        p, c = self.player, _politics._cfg
+        return {"on": bool(config.PLAYER_LICENCE_ON and config.LICENCES_ON),
+                "favour": round(self.politics.favour(p.name, self.turn), 1) if p is not None else 0.0,
+                "need": float(c("GOV_RULE_FAVOUR_LICENCE")), "half_life": float(c("FAVOUR_HALF_LIFE")),
+                "gift_max": round(max(0.0, float(p.gold)) * float(c("GIFT_MAX_SHARE")), 2) if p is not None else 0.0,
+                "gifts_left": int(c("GIFTS_PER_TURN")) - (self.politics.gifts_this_turn(p.name, self.turn) if p is not None else 0),
+                "licensed_goods": list(getattr(p, "licenses", []) or [])}
 
     def player_work_abandoned(self, house, events: list) -> float:
         """A player's new building whose work was abandoned (obras.py) is wound up: the

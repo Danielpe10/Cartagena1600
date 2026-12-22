@@ -18,6 +18,12 @@ from c1600.orders import player_gates
 from c1600.systems import obras, politics as P, prologo, trigo
 
 
+@pytest.fixture(autouse=True)
+def _no_player_licence(monkeypatch):
+    """These tests are about the player's buildings, not their licence (tests/core/test_player_licence.py, E38)."""
+    monkeypatch.setattr(config, "PLAYER_LICENCE_ON", False)
+
+
 def _engine():
     e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
     for _ in range(3):
