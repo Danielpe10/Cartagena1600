@@ -32,6 +32,7 @@ const VISIBLE = process.env.C16_VISIBLE === '1', VSYNC = process.env.C16_VSYNC =
 const SMALL = { w: 1366, h: 768 };
 
 const SETS = {
+  faces: [['faces, plaza', ''], ['no faces, plaza', 'faces=0'], ['faces, close', 'view=close'], ['no faces, close', 'faces=0&view=close'], ['faces, whole city', 'view=all'], ['no faces, whole city', 'faces=0&view=all'], ['faces, plaza again', '']],
   animals: [['animals, harbour', 'at=180,290,34'], ['no animals, harbour', 'animals=0&at=180,290,34'], ['animals, whole city', 'view=all'], ['no animals, whole city', 'animals=0&view=all'], ['animals, harbour again', 'at=180,290,34'], ['no animals, harbour again', 'animals=0&at=180,290,34']],
   trades: [['trades, plaza', 'at=124,290,30'], ['no trades, plaza', 'trades=0&at=124,290,30'], ['trades, whole city', 'view=all'], ['no trades, whole city', 'trades=0&view=all'], ['trades, plaza again', 'at=124,290,30'], ['no trades, plaza again', 'trades=0&at=124,290,30']],
   boats: [['boats and two ships, harbour', 'at=180,290,34&ship=2'], ['no boats, harbour', 'boats=0&at=180,290,34'], ['boats, whole city', 'view=all'], ['no boats, whole city', 'boats=0&view=all'], ['boats and two ships, harbour again', 'at=180,290,34&ship=2'], ['no boats, harbour again', 'boats=0&at=180,290,34']],
