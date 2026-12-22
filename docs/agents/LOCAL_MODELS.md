@@ -46,6 +46,7 @@ One display is driven by the NVIDIA card, which costs about 350 MiB of it to the
 **Notes:**
 
 - **Thinking is switched per request, not on the server.** The contestant's settings switch thinking per request (`CEREBRO_LOCAL_THINKING`, `CEREBRO_LOCAL_EFFORT` in `tools/bake_off_contestants.json`). The server's `--reasoning-budget 3000` only caps thinking when a request asks for it.
+- **For the agent loop the cap is 1,500.** A loop decision makes several calls, each thinking up to the cap: at 3,000 a decision took 2 to 4 minutes a house (the 30-turn play of 2026-12-22). At 1,500 the eleven frozen cases all passed, at 149 s a decision against 173 s (`docs/agents/AGENT_LOOP_DESIGN.md` §10, L3 as built). The single pass was measured at 3,000 and is not measured at 1,500.
 - **`--fit off` is required.** `--fit` aborts whenever `--n-gpu-layers` or `-ot` is given.
 - **`--load-mode none` matters.** Without it, llama.cpp warns that the expert overrides are slower with memory-mapped loading.
 - **Slots.** No `--parallel` is given. The server runs 4 slots of 32,768 tokens each, sharing one cache.
