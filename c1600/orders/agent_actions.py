@@ -2827,7 +2827,7 @@ def project(sim: Any, name: str, orders: List[Any], turns: int = OPTIONS_HORIZON
                             rb.player_price_targets[good] = round(max(lo_, min(hi_, cur * (1 + act["pct"] / 100.0))), 2)
             ok, msg = _apply_act(clone, name, text, act, clone.turn, good_aliases)
             (out["orders"] if ok else out["refused"]).append({"order": text, "answer": msg} if ok else {"order": text, "why": msg})
-        tls =[clone.run_turn() for _ in range(turns)]
+        tls = [clone.run_turn() for _ in range(turns)]
         px = dict(BASE_PRICES)
         px.update(clone.market.last_price)
         out["with_orders"] = _measure_house(tls, me, name, goods, cash0, worth0, px)

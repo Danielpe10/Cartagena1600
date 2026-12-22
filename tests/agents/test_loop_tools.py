@@ -232,6 +232,32 @@ def test_project_carries_the_turns_out_so_an_answer_lands(play, monkeypatch):
     assert not any(m.get("from") == A and m.get("kind") == "OFFER" and m.get("turn") == e.turn for m in e.messages.log)
 
 
+def test_change_nothing_is_played_as_the_orders_are(play, _session_logs):
+    """Changing nothing projects to nothing for every house, in this city and in a later one: the "change nothing"
+    run is played as the orders' run is, and kept for its own city only (QA round 3, finding 2)."""
+    from c1600.sim import ledger as _ledger
+    e = play[0]
+
+    def all_zero(city):
+        for a in city.agents:
+            got = aa.project(city, a.name, [], 3)
+            if "error" not in got:
+                assert got["difference"] == {"cash": 0.0, "worth": 0.0}, (a.name, got["difference"])
+
+    all_zero(e)
+    kept = (aa.DECISIONS_FILE, aa.STATE_VERSION, _ledger.CURRENT)     # the later city's own turns are not this play's
+    aa.DECISIONS_FILE = str(_session_logs / "later_city.jsonl")
+    later = aa._clone(e, aa.OPTIONS_HORIZON)
+    try:
+        later.verbose = False
+        later.run_turn(); later.run_turn()
+        all_zero(later)
+    finally:
+        aa.DECISIONS_FILE, aa.STATE_VERSION = kept[0], kept[1]
+        _ledger.use(kept[2])
+        e._use_counters()
+
+
 def test_house_hides_an_answer_given_after_the_desk_s_turn(play):
     """A letter answered after the house's turn shows no outcome yet (F4; QA round 2, D: no test caught it)."""
     e, b, _ = play

@@ -235,7 +235,7 @@ class Desk:
             return {"error": "orders must be a list (empty: change nothing)"}
         most = int(config.AGENT_PROJECT_MAX_TURNS)
         if turns is not None and (isinstance(turns, bool) or not isinstance(turns, int) or turns < 1):
-            return {"error": "turns must be a whole number from 1 to {}".format(most)}
+            return {"error": "turns must be a whole number, at least 1 (at most {} are played)".format(most)}
         if not isinstance(rivals_follow, bool):                 # "no" is not true (QA round 2, F)
             return {"error": "rivals_follow must be true or false"}
         return self.on_project(self.house, orders[:_max_orders()], min(most, turns or most), rivals_follow)
