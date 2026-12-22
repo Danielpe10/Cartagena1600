@@ -143,7 +143,8 @@ def test_gifts_are_seen_only_by_giver_and_receiver_and_the_money_is_named(world)
     assert aa.apply_order(e, A, {"verb": "GIFT", "house": B, "amount": 10 ** 6}, e.turn)["gate"] == "means"
 
 
-def test_the_governor_grants_revokes_fines_seizes_and_pardons(world):
+def test_the_governor_grants_revokes_fines_seizes_and_pardons(world, monkeypatch):
+    monkeypatch.setattr(config, "CROWN_REVOKE_ON", False)     # REVOKE at his will, as before E83 (tests/core/test_crown_revoke.py)
     e, aa = world
     gov = lambda o: aa.apply_order(e, aa.GOVERNOR, o, e.turn)
     c = aa._find_agent(e, C)
