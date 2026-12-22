@@ -3606,7 +3606,7 @@ def cabildo_step(sim: Any, turn: int) -> int:
             book.enacted(m, turn, _enact(sim, m, turn))
         n += 1
     if book.canvass_open(turn) and not book.canvassed(turn):
-        book.redeclare(turn, alive)                   # candidacies that last (A31) stand again, before the rule houses declare
+        book.redeclare(turn, {h for h in alive if not _rule_house(sim, h)})   # candidacies that last (A31) stand again, before the rule houses declare
         # Rule-driven houses declare ahead of the vote, so the names are public while a house may still vote for
         # them or court them: first the heads who want an office (character.py), then the richest, up to
         # CABILDO_RULE_STAND_TOP. Counted among rule houses: a cast house's wealth takes no place.

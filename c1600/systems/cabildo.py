@@ -131,18 +131,32 @@ class CabildoBook:
         kept = self.__dict__.setdefault("lasting", [])
         if house in kept:
             kept.remove(house)
-        for voter in [v for v, c in self.ballots.items() if c == house]:
+        voided = sorted(v for v, c in self.ballots.items() if c == house)
+        for voter in voided:
             del self.ballots[voter]
-        self._ev(turn, "withdrew", house=house)
+        self._ev(turn, "withdrew", house=house, voided=voided)     # the voters are told (QA 2026-12-21, F2)
 
-    def redeclare(self, turn: int, alive: set) -> None:
-        """At the canvass: every lasting candidacy of a live house stands again."""
-        self.lasting = [h for h in self.__dict__.get("lasting", []) if h in alive]
+    def redeclare(self, turn: int, keep: set) -> None:
+        """At the canvass: every lasting candidacy stands again. `keep`: the houses whose candidacy may last, the live
+        ones not played by the rules (a house that left the cast decides again at each canvass: QA 2026-12-21, F4)."""
+        self.lasting = [h for h in self.__dict__.get("lasting", []) if h in keep]
         for h in self.lasting:
             self.stand(h, turn)
 
     def stands_lasting(self, house: str) -> bool:
         return house in self.__dict__.get("lasting", [])
+
+    def lose_standing(self, house: str, turn: int, why: str) -> None:
+        """A31 (7): a lasting candidacy ends when the house loses its standing, on the events that cost a seat. The
+        house stays a candidate for the election under way, as a rule house would; it is not declared again after."""
+        kept = self.__dict__.get("lasting") or []
+        if house in kept:
+            kept.remove(house)
+            self._ev(turn, "lasting_ended", house=house, why=why)
+
+    def _fall(self, house: str, turn: int, why: str) -> None:
+        self.unseat(house, turn, why)
+        self.lose_standing(house, turn, why)
 
     def vote(self, voter: str, candidate: str) -> None:
         self.ballots[voter] = candidate
@@ -237,20 +251,23 @@ class CabildoBook:
             self._ev(turn, "tasa_lapsed", good=good)
         for h in [h for h in self.seats if h not in alive]:
             self.unseat(h, turn, "quiebra")
+        for h in [h for h in self.__dict__.get("lasting") or [] if h not in alive]:
+            self.lose_standing(h, turn, "quiebra")
 
     def absorb(self, tl: dict) -> None:
-        """A seated house that had goods seized for a debt, was fined, or was expelled from a guild loses its seat."""
+        """A seated house that had goods seized for a debt, was fined, or was expelled from a guild loses its seat; a
+        house whose candidacy lasts loses that too (A31 (7), "or loses its standing")."""
         turn = int(tl.get("turn", 0))
         for e in (tl.get("politics") or {}).get("events") or []:
             if e.get("kind") == "seized" and e.get("to") != "La Real Hacienda":
-                self.unseat(e["house"], turn, "embargado por deudas")
+                self._fall(e["house"], turn, "embargado por deudas")
             elif e.get("kind") == "fined":
-                self.unseat(e["borrower"], turn, "multado por el Gobernador")
+                self._fall(e["borrower"], turn, "multado por el Gobernador")
             elif e.get("kind") in ("convicted", "caught"):
-                self.unseat(e["house"], turn, "contrabando")
+                self._fall(e["house"], turn, "contrabando")
         for e in (tl.get("gremios") or {}).get("events") or []:
             if e.get("kind") == "expelled":
-                self.unseat(e.get("by"), turn, "expulsado del gremio")
+                self._fall(e.get("by"), turn, "expulsado del gremio")
 
     def snapshot(self, turn: int) -> dict:
         ev, self.events = self.events, []
@@ -345,6 +362,8 @@ def chronicle_lines(events: Optional[List[dict]]) -> List[str]:
                        "; entran de regidores " + ", ".join(h for h in e["new"] if h not in alc) if [h for h in e["new"] if h not in alc] else ""))
             if e.get("out"):
                 out.append("Pierden su asiento en el Cabildo: {}.".format(", ".join(e["out"])))
+        elif k == "withdrew":
+            out.append("{} retira su candidatura al Cabildo.".format(e["house"]))
         elif k == "unseated":
             out.append("{} pierde su asiento de {} en el Cabildo ({}).".format(e["house"], OFFICE_ES.get(e["office"], e["office"]), e["why"]))
         elif k == "moved":
