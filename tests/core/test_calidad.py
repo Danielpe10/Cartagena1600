@@ -259,7 +259,7 @@ def test_an_old_family_book_gets_a_lineage_stream_when_a_house_is_founded(world)
     del e.people.lrng                                                    # as a book saved before S1
     p = e.add_player("Don Diego", "hacendado")
     p.gold = 5000.0
-    p.add_player_building(e, "farm:grain", operating_budget=200)
+    p.add_player_building(e, "farm:maize", operating_budget=200)
     for _ in range(3):
         e.run_turn()                                                     # no AttributeError
 

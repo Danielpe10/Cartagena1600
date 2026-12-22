@@ -1568,4 +1568,37 @@ None of the round-1 fixes moved the scorecards' figures: the 1586 six-seed, defa
 - **The maker's pricing** (QA finding 9): it prices as a mill selling to a works, and once sold at the ceiling.
 - **Casabe is mostly under its base price** and the yuca farm never grows: the towns' casabe and the maker's 60 a turn cover the ask. Whether the towns should bring less is a measure to take, not taken.
 - **The grain glut on the default roster** (S2) is unchanged.
-- **S4:** the words, the art, the brain's lines, the player's archetypes, the 1586 stores, and casabe as the ships' provision.
+- **S4:** the words, the art, the brain's lines, the player's archetypes, the 1586 stores, and casabe as the ships' provision (built 2026-12-22 but for the art and the provision: the entry below).
+
+## 2026-12-22 — E80, S4: no farm grows wheat; the player's milpa, yucal and casabería; the 1585 stores
+
+**Decision** (Daniel, 2026-12-22, in session): the player's buildings, "Milpa, Yucal, Casabería"; the 1585 stores, "Maize and casabe for grain"; the art, "Leave art for later"; casabe as the ships' provision, "Later, after the river". `docs/core/STAPLES_DESIGN.md` §10.
+
+**What changed:**
+
+- **No farm grows wheat while it comes by sea** (`SEA_WHEAT_NOT_GROWN`, `trigo.grown_here`). S2 took grain off the roster, but a house could still FOUND a labranza, the briefing could offer one, the rule houses could found one when grain ran dear, and the player could buy a Granja that grew grain. All four now refuse it (`agent_actions._found_what`, `player_gates.building`); the mill and the bakery stay.
+- **The player's catalogue:** a Milpa, a Yucal and a Casabería in the Granja's place; the Hacendado's licence is maize.
+- **The 1585 stores** (`PROLOGUE_STORES`): maize and casabe for grain, beside salted fish, cured meat and flour.
+- **The words:** *trigo* for grain everywhere; the brain is told the poor buy maize, casabe and fish first, and wheat (grain) comes from Spain.
+
+**Scorecard** (`scriptoutputs/eval_econ_staples-s4.md`, six seeds, 1586 start): the same as S3's to the last figure (poor / middle / high food 0.752 / 0.798 / 0.756, contentment 0.661, the town 24,074, failures 0.00 at turn 100 and 0.50 at the end, unexplained money 0). The golden run is unchanged: the rule city founds nothing (`RULE_FOUND_ON` is off) and builds no player building.
+
+**The prologue** (seeds 1700, 42, 99; `logs/_pro.py`, the stores of before set by hand for the comparison):
+
+| | maize bought | casabe bought | grain | flour | houses' cash on the eve |
+|---|---|---|---|---|---|
+| Before (grain hoarded) | 4,131 / 4,133 / 4,234 | 396 / 441 / 396 | 144 each | 173 / 173 / 166 | 62,688 / 64,767 / 69,163 |
+| S4 (maize and casabe) | 5,078 / 4,963 / 5,041 | 441 / 488 / 445 | 144 each | 173 / 173 / 166 | 63,840 / 65,401 / 69,518 |
+
+Hoarding grain never sold more: the fleet's cargo capped it. Maize's price stays at 1.19 through the hoarding (the towns and the milpa keep up); casabe's rises to about 6.2, as before. Act I is the same in every figure measured (20 turns: no failure, the same contentment), as the prologue resets to the same 1586 start. Money balances on every turn.
+
+**Review** (c16-qa, `docs/archive/reviews/2026-12/2026-12-22_c16-qa_staples-s4.md`): AMBER. Every claim held: on `main` with rule founding on, the rule houses founded one or two labranzas in 60 turns, on the branch none; the player's milpa, yucal and casabería work and sell; Act I is the same in the prologue; the briefings grow 16 tokens (worst 9,561 of 10,000). What it found, and what was done:
+
+- **1:** `UNITS_AND_TIME.md` and E12 said maize took grain's yield as well as its price; it took the price only (9.0 a field against 1.5). Corrected, with the stale comment in `resources.py`.
+- **2:** FOUND's help and its error named the labranza as the example: now the milpa.
+- **3, 4:** the brain's knowledge no longer tied grain to wheat, and said the poor buy meat first (it is about 1% of their food): "wheat (grain, by sea)", "maize, casabe and fish".
+- **5, 6:** the player's gate passed types the catalogue lacks (`processor:maize`, `finisher:cassava`; and `farm:grain` with the switch off), which the engine then refused; the decisions log kept an "ok" for a build that never happened. The gate now refuses them.
+- **7:** a test that the player's casabería buys yuca and sells casabe and the milpa sells maize.
+- **Seen, left:** a save from `main` holding a player's wheat farm loads only with `force` and keeps growing grain; the player's casabería's cash falls from 374 to 47 in 24 turns, not looked into.
+
+**Open:** the art for maize, yuca and casabe (a room draws them as its default box); casabe as the ships' provision, after the river; the grain glut on the default roster (S2).

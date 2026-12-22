@@ -169,7 +169,7 @@ VERBS: Dict[str, dict] = {
                          "A seized building: at least its floor, the cash in hand; a second bid only higher; the highest bid wins",
                 "es": "puja en el remate de una obra pública, del abasto de la ciudad o de un edificio embargado"},
     # A new business, by licence (ruling E38; docs/archive/ECONOMY_REVIEW_2026-12-09.md §8). Same gate for every house.
-    "FOUND":   {"args": "<the new building's own name: panadería, telar, labranza...> [thatch|timber|stone]",
+    "FOUND":   {"args": "<the new building's own name: panadería, telar, milpa...> [thatch|timber|stone]",
                 "standing": "a live house with buildings of its own; a trade of this era",
                 "limit": "the Governor's favour at GOV_RULE_FAVOUR_LICENCE or more (gifts); the licence costs LICENCE_FEE_MULT x the "
                          "building's work at base prices, paid at once to the Real Caja and not returned; cash for the licence and "
@@ -1640,7 +1640,7 @@ def order_from_json(o: Any, good_aliases: Optional[Dict[str, str]] = None) -> Tu
         found = _place_word(o.get("where"))
         raw_mat = " ".join(str(o.get("material") or "").lower().split())
         if not found or not found[1]:
-            return None, "FOUND necesita where: el nombre propio del negocio nuevo (panadería, telar, labranza...)"
+            return None, "FOUND necesita where: el nombre propio del negocio nuevo (panadería, telar, milpa...)"
         if raw_mat and raw_mat not in _MATERIAL_WORDS:
             return None, "FOUND material: thatch, timber o stone (o nada)"
         return {"verb": "FOUND", "place": found[1], "material": _MATERIAL_WORDS[raw_mat] if raw_mat else None}, ""
@@ -4008,7 +4008,18 @@ def _found_what(sim: Any, place: str) -> Optional[Tuple[str, Any, str]]:
     from c1600.systems import agua as _agua
     if not _agua.good_on(good):                       # water while WATER_ON is off: no cistern (QA 2026-12-17, F3)
         return None
+    if _wheat_farm(place):                            # no farm grows wheat: it comes by sea (E80, S4)
+        return None
     return stage, chain, good
+
+
+def _wheat_farm(place: str) -> bool:
+    """True for a farm of what no farm here grows while wheat comes by sea (trigo.grown_here: the labranza)."""
+    from c1600.sim.resources import COMMODITY_CHAINS
+    from c1600.systems import trigo as _trigo
+    stage, chain_name = _PLACE_CHAIN.get(place, (None, None))
+    chain = COMMODITY_CHAINS.get(chain_name) if chain_name else None
+    return stage == "farm" and chain is not None and not _trigo.grown_here(chain.raw)
 
 
 def licence_fee(kind: str, material: str) -> float:
@@ -4032,6 +4043,9 @@ def _found(sim: Any, agent: Any, name: str, act: dict, turn: int) -> Tuple[bool,
     what = _found_what(sim, act["place"])
     if what is None:
         act["_gate"] = "legality"
+        if _wheat_farm(act["place"]):                       # wheat comes by sea (E80, S4)
+            from c1600.systems import trigo as _trigo
+            return False, _trigo.NOT_GROWN_MSG
         return False, "no hay tal negocio en esta época: {}".format(act["place"])
     kind, chain, good = what
     if good == _agua.GOOD and any(_agua.is_cistern(b) for b in list(getattr(agent, "buildings", []) or [])

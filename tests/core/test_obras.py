@@ -192,7 +192,7 @@ def test_a_player_building_with_the_default_budget_comes_into_service(stage, kin
     work = obras.cost(obras.plan(kind, config.BUILD_NEW_MATERIAL, "new"))
     e.player.gold = work + UI_DEFAULT_BUDGET + 50
     money = e.money_stock()
-    pb = e.add_player_building("grain", stage, operating_budget=UI_DEFAULT_BUDGET)
+    pb = e.add_player_building("maize" if stage == "farm" else "grain", stage, operating_budget=UI_DEFAULT_BUDGET)   # no farm grows wheat (E80, S4)
     agent = pb.agent
     assert e.player.gold == pytest.approx(50)                          # paid the work and the budget
     assert agent.gold == pytest.approx(work + UI_DEFAULT_BUDGET)       # ...to the building's house
@@ -875,7 +875,7 @@ def test_the_page_shows_what_the_engine_charges_and_the_worth_counts_what_was_pa
     assert "BUILDING_CATALOGUE_JS = v.building_catalogue" in script
     assert "@@" not in page
     assert "'Obra: ' + spec.work + ' PoE + capital: '" in script and "spec.deed_price" not in script
-    for key in ("finisher:grain", "processor:grain", "farm:grain"):
+    for key in ("finisher:grain", "processor:grain", "farm:maize"):   # no farm grows wheat (E80, S4)
         e = _engine(monkeypatch=monkeypatch)
         e.add_player("Don Diego", "comerciante")
         e.player.gold = 5000.0

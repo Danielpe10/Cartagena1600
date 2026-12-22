@@ -55,7 +55,7 @@ GOOD_NAMES = {
     "sugar_cane":"Caña de azúcar","molasses":"Melaza","rum":"Ron",
     "tobacco_leaf":"Hoja de tabaco","cured_tobacco":"Tabaco curado","cigars":"Cigarros",
     "cacao_beans":"Granos de cacao","cacao_paste":"Pasta de cacao","chocolate":"Chocolate",
-    "grain":"Grano","flour":"Harina","bread":"Pan","maize":"Maíz","cassava":"Yuca","casabe":"Casabe",
+    "grain":"Trigo","flour":"Harina","bread":"Pan","maize":"Maíz","cassava":"Yuca","casabe":"Casabe",
     "livestock":"Ganado","cured_meat":"Carne curada","sausages":"Embutidos",
     "fresh_fish":"Pescado fresco","salted_fish":"Pescado salado","smoked_fish":"Pescado ahumado",
     "raw_indigo":"Índigo crudo","indigo_cake":"Índigo cake","indigo_dye":"Tinte índigo",
