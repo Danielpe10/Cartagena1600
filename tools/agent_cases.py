@@ -240,6 +240,11 @@ def _ask_loop(brain: Any, sp: dict, city: dict, tl: dict, schema: dict, books: A
     out["page_chars"] = len(page)
     out["looks"].append(got["looks"])
     out["fixes"] = out.get("fixes", 0) + (1 if got["fix"] else 0)
+    if got["fix"]:                            # what the one fix was about, for reading a failure afterwards
+        first = got.get("first_decision") or {}
+        out.setdefault("fix_notes", []).append({"first": [_brief_order(o) for o in (first.get("orders") or [])
+                                                          if isinstance(o, dict)],
+                                                "fix": str(got["fix"])[:600]})
     out["ended"][got["ended"]] = out["ended"].get(got["ended"], 0) + 1
     out["tokens_in"] += got["in"]
     out["tokens_cached"] += got["cached"]

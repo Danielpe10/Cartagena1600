@@ -2559,6 +2559,7 @@ class Cerebro:
             sp["_tabs"] = [x for _k, v in parts for x in v]
             sp["_has_rival"] = bool(rivals)
             sp["_rivals"] = sorted(rivals)                # the other makers of its good (the loop's guild line)
+            sp["_good"] = good                            # the good those rivals make: the guild line's good
             sp["_gremio_news"] = gremio_news(tl, name, good) + petition_news(tl, name) + inbox_news(tl, name) + politics_news(tl, name)
             self._succession(tl, name, sp, m)
             who = character_words(tl, name)              # after the succession: an heir is another man, with his own want

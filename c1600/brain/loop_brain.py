@@ -73,8 +73,9 @@ def agenda(tl: dict, name: str, why: List[str]) -> List[dict]:
             continue                                   # the owed vote below says it, with the names
         items.append({"line": w, "owed": None})
     if el:
-        items.append({"line": "Vote owed: the Cabildo election is turn {}{}; standing: {}{}. You have not voted.".format(
-            el["election"], " (next turn)" if el["eve"] else "", ", ".join(el["candidates"][:8]),
+        items.append({"line": "Vote owed: the Cabildo election is turn {}{}; standing: {}{}. You have not voted: one VOTE, naming one "
+                              "house of that list (a house that does not stand cannot be voted for).".format(
+            el["election"], " (next turn)" if el["eve"] else "", ", ".join(el["candidates"][:16]),
             "; you stand yourself" if el.get("stands") else ""), "owed": {"verbs": ["VOTE"], "ref": None, "key": None}})
     mb = tl.get("messages") or {}
     offers = sorted([x for x in mb.get("open") or [] if x.get("to") == name], key=lambda x: x["id"])
@@ -142,6 +143,7 @@ def page(sp: dict, tl: dict, memory: Any, items: List[dict], turn: int) -> str:
         L.append("Ledgers:    {}".format(sp["_laurels"]))
     if sp.get("flags"):
         L.append("FLAGS:      {}".format(" | ".join(sp["flags"])))
+    L += _fabric(sp)
     L.append("")
     L += _memory_lines(memory, turn)
     affairs = _affairs(tl, name, sp)
@@ -155,6 +157,21 @@ def page(sp: dict, tl: dict, memory: Any, items: List[dict], turn: int) -> str:
     L.append("Look first if it can change what you do: your books, your orders and what the gates answered, the "
              "plaza, another house, the rules of an order; check or project orders before you give them. Then decide.")
     return "\n".join(L)
+
+
+def _fabric(sp: dict) -> List[str]:
+    """The house's own buildings: hands, room, what each makes and whether it stands, as the single pass's order help
+    gives them. No tool reads them (house answers for another house, books for figures), and a razed workshop that is
+    not told is priced and hired into (L3 proof, 2026-12-22: the Obraje razed in 1586 cut its price on both asks)."""
+    help_ = list(sp.get("_orders_help") or [])
+    out: List[str] = []
+    for i, l in enumerate(help_):
+        if l.strip().startswith("building ") and "hands" in l:
+            out.append("Buildings:")
+            out += [r.rstrip() for r in help_[i:] if r.startswith("    ")][:1 + 12]
+            break
+    out += ["Fabric:     " + l.strip()[len("Buildings: "):] for l in help_ if l.strip().startswith("Buildings: ")][:1]
+    return out
 
 
 def _memory_lines(m: Any, turn: int) -> List[str]:
@@ -183,7 +200,7 @@ def _affairs(tl: dict, name: str, sp: dict) -> List[str]:
     from c1600.brain import cerebro_cartagena as cb
     L: List[str] = []
     try:
-        good = next(iter(sp.get("_outputs") or []), None)
+        good = sp.get("_good") or next(iter(sp.get("_outputs") or []), None)     # the good the rivals were found for
         L += cb.gremio_lines(tl, name, good, sorted(sp.get("_rivals") or [])) if good else []
     except Exception:
         pass
