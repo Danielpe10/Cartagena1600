@@ -28,6 +28,15 @@ from c1600.brain import cerebro_cartagena as brain
 from c1600.houses.profile import ARCHETYPE_PRESETS
 
 
+def _empty(v) -> bool:
+    """An empty list, dict or set written at module level: state that code fills, whatever its name's case."""
+    if isinstance(v, (ast.List, ast.Set, ast.Tuple)) and not isinstance(v, ast.Tuple):
+        return not v.elts
+    if isinstance(v, ast.Dict):
+        return not v.keys
+    return isinstance(v, ast.Call) and getattr(v.func, "id", "") in ("dict", "set", "list") and not v.args and not v.keywords
+
+
 def _literal_from_source(path, name):
     """Read a module-level dict literal without importing the module (flask)."""
     tree = ast.parse(open(os.path.join(ROOT, path), encoding="utf-8").read())
@@ -304,6 +313,8 @@ def systems_map() -> dict:
                     elif env:
                         found[t.id] = "read from the environment when the module loads"
                     elif (isinstance(n.value, mutable) or call) and not t.id.isupper() and not t.id.strip("_").isupper():
+                        found[t.id] = "a table that code adds to"
+                    elif _empty(n.value):       # upper case but empty: a constant is never empty (DECISION_LISTENERS)
                         found[t.id] = "a table that code adds to"
             elif isinstance(n, ast.ClassDef):
                 for c in n.body:

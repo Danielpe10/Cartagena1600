@@ -191,6 +191,8 @@ class RunRecorder:
             every = int(getattr(config, "RECORD_SAVE_EVERY", 10) or 0)
             if t and every and t % every == 0:
                 self._try("world_latest.sav", lambda p: self.sim.save(p))
+                if getattr(self, "books", None) is not None:
+                    self.books.mark(t)          # a world loaded from this save gets back these books (Books.open_for)
                 self._try("memory.json", self._memory)
 
     # -- at the end --------------------------------------------------------------------------------------------
@@ -259,6 +261,8 @@ class RunRecorder:
         if getattr(self, "brain_report", None):
             self._try("run_report.md", self._run_report)
         self._try("world_final.sav", lambda p: sim.save(p))
+        if getattr(self, "books", None) is not None:
+            self.books.mark(int(getattr(sim, "turn", 0) or 0))
         self._try("memory.json", self._memory)
         if final and getattr(self, "books", None) is not None:
             if self.books.failed:

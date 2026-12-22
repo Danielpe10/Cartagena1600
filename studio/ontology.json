@@ -1881,6 +1881,10 @@
           "kind": "read from the environment when the module loads",
           "put_back_by": []
         },
+        "DECISION_LISTENERS": {
+          "kind": "a table that code adds to",
+          "put_back_by": []
+        },
         "PERSISTENT_HOUSES": {
           "kind": "rebound by a function (global)",
           "put_back_by": [
@@ -1893,6 +1897,10 @@
         },
         "_DRY": {
           "kind": "rebound by a function (global)",
+          "put_back_by": []
+        },
+        "_PLACE_CHAIN": {
+          "kind": "a table that code adds to",
           "put_back_by": []
         },
         "_overrides": {
@@ -1960,6 +1968,10 @@
         },
         "JOURNAL_FILE": {
           "kind": "read from the environment when the module loads",
+          "put_back_by": []
+        },
+        "LAST_USAGE": {
+          "kind": "a table that code adds to",
           "put_back_by": []
         },
         "_STOCK_FACTOR": {
