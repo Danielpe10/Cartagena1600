@@ -2371,6 +2371,7 @@ class Cerebro:
                 raise RuntimeError("the spend ceiling was reached in the loop")
 
         def on_decide(d: dict) -> Optional[str]:
+            self.stats["loop_blank_dropped"] = self.stats.get("loop_blank_dropped", 0) + loop_brain.drop_blank(d)
             orders = [o for o in d.get("orders") or [] if isinstance(o, dict)]
             msgs = [x for x in d.get("messages") or [] if isinstance(x, dict)]
             bad: List[dict] = []
@@ -2398,6 +2399,8 @@ class Cerebro:
             return note
 
         got = lp.run_loop(chat, desk, text, looks, charge, on_decide)
+        if got["decision"] is not None:       # the decision after a fix is not checked: its empty entries go too
+            self.stats["loop_blank_dropped"] = self.stats.get("loop_blank_dropped", 0) + loop_brain.drop_blank(got["decision"])
         self.stats["loop_decisions"] = self.stats.get("loop_decisions", 0) + 1
         self.stats["loop_looks"] = self.stats.get("loop_looks", 0) + got["looks"]
         self.stats["loop_probes"] = self.stats.get("loop_probes", 0) + got["probes"]

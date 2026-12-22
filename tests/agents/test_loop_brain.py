@@ -88,6 +88,29 @@ def test_a_cast_house_decides_through_the_loop_and_the_fix_comes_inside_it(city,
     assert brain.call_log[-1]["kind"] == "loop"
 
 
+def test_an_empty_order_or_message_is_dropped_and_asks_no_fix(city, monkeypatch):
+    """A strict schema has the model fill every field, so it sends a message or order with nothing in it (the L3 play,
+    2026-12-22: 29 of 36 fixes were for an empty SAY). Such an entry is dropped before the gates' check, so it asks no
+    fix; one with any field set is a real entry and is kept, refused or not."""
+    e, b, brain = city
+    monkeypatch.setenv("CEREBRO_LOOP", "tools")
+    brain.books = b
+    cut = {"verb": "PRICE", "good": "clothing", "pct": -5}
+    empty_say = {"kind": "SAY", "to": None, "ref": None, "terms": None, "claims": None, "words": None}
+    empty_order = {"verb": None, "good": None, "pct": None, "n": None}
+    brain.loop_script = lambda name, turn: [
+        [(lp.DECIDE, dict(DECISION, orders=[cut, empty_order], messages=[empty_say], say=SAY))]]
+    _turn(e, b, brain)
+    assert brain.stats["loop_decisions"] == 1 and not brain.stats.get("loop_fixes")
+    assert brain.stats["loop_blank_dropped"] == 2
+    row = brain.recorder.of("looks")[-1]
+    assert row["fix"] == "" and row["decision"]["orders"] == [cut] and row["decision"]["messages"] == []
+    assert list(brain.thoughts)[-1]["action_applied"]
+    words_only = {"kind": "SAY", "to": None, "words": "Buen día"}
+    d = {"orders": [], "messages": [words_only, empty_say]}
+    assert lb.drop_blank(d) == 1 and d["messages"] == [words_only], "a SAY with words is a real one: the gates judge it"
+
+
 def test_without_the_switch_or_the_books_the_house_decides_in_the_single_pass(city, monkeypatch):
     e, b, brain = city
     brain.loop_script = lambda name, turn: [[(lp.DECIDE, DECISION)]]

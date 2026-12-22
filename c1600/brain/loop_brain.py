@@ -213,6 +213,26 @@ def _affairs(tl: dict, name: str, sp: dict) -> List[str]:
 
 
 # --------------------------------------------------------------------------- the fix
+def _blank(x: Any) -> bool:
+    """An order or message with nothing in it: every field empty but its kind. A strict schema asks for every field,
+    so a model that means nothing fills one with nulls (the L3 play, 2026-12-22: 29 of 36 fixes were for an empty
+    SAY). An entry with any field set is a real one, refused or not, and is kept."""
+    return isinstance(x, dict) and not any(v not in (None, "", [], {}) for k, v in x.items() if k != "kind")
+
+
+def drop_blank(decision: Any) -> int:
+    """Take the empty orders and messages out of a decision, in place. Returns how many went."""
+    if not isinstance(decision, dict):
+        return 0
+    n = 0
+    for k in ("orders", "messages"):
+        if isinstance(decision.get(k), list):
+            kept = [x for x in decision[k] if not _blank(x)]
+            n += len(decision[k]) - len(kept)
+            decision[k] = kept
+    return n
+
+
 def fix_note(bad: List[dict], owed: List[str]) -> Optional[str]:
     """The one check told back: the orders the gates would refuse or warn of, and the owed items left. None if neither."""
     if not bad and not owed:
