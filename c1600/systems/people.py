@@ -62,8 +62,9 @@ class PeopleBook:
     def book_of(self, house: str) -> dict:
         """The family's book on one house: its marriages (with whom, the dowry, whether it took the bride or gave
         her), its heads' successions and its probanzas, the latest config.BOOK_MAX_ENTRIES of each, and its births
-        and deaths counted. It keeps what the household's snapshot forgets: the dead, the heads before, the
-        matches made (ruling A29 (3): after the guild and the Cabildo, the family)."""
+        and deaths counted: the deaths the people system tells, a wife's or a child's of twelve or more (a head's
+        death is a succession; a younger child dies untold; QA #187, F4). It keeps what the household's snapshot
+        forgets: the heads before and the matches made (ruling A29 (3): after the guild and the Cabildo, the family)."""
         if "book" not in self.__dict__:          # a world saved before the book was kept
             self.book = {}
         return self.book.setdefault(house, {})

@@ -32,6 +32,33 @@ def test_a_ruin_marks_every_pair_the_ruined_house_dealt_in_and_is_the_gravest_ma
     assert b.snapshot() == snap
 
 
+def test_a_ruin_leaves_the_page_as_it_was():
+    """A31 (1): the page is frozen. A ruin is a mark only: not among the pair's last events, which order the tab and
+    close its lines (QA 2026-12-22, #187, finding 1)."""
+    def book(ruin):
+        b = relations.RelationBook()
+        for i, (a, o) in enumerate(((OLD, ME), (THIRD, ME), ("Casa Cuarta", ME), ("Casa Quinta", ME), ("Casa Sexta", ME), (OLD, THIRD))):
+            b.absorb({"turn": 3 + i, "messages": {"events": [{"kind": "OFFER", "from": a, "to": o, "terms": {"verb": "SELL"},
+                                                              "terms_text": "SELL 5 cloth"}]}})
+        b.absorb({"turn": 20, "events": [{"name": "BANKRUPTCY", "house": OLD, "description": "x"}] if ruin else []})
+        return b.snapshot()
+    with_ruin, without = book(True), book(False)
+    assert any(m["what"] == "ruined" for p in with_ruin.values() for m in p.get("marks") or [])
+    for who in (ME, THIRD, OLD, "Casa Cuarta"):
+        assert relations.lines_for(with_ruin, who) == relations.lines_for(without, who)
+        assert relations.in_play({"turn": 21, "relations": with_ruin}, who) == relations.in_play({"turn": 21, "relations": without}, who)
+    assert all(e["text"] != "quebró" for p in with_ruin.values() for e in p["events"])
+
+
+def test_a_house_ruined_twice_is_one_mark_counted_twice():
+    b = relations.RelationBook()
+    b._count(OLD, ME, "wrote", 3)
+    for t in (9, 20):
+        b.absorb({"turn": t, "events": [{"name": "BANKRUPTCY", "house": OLD, "description": "x"}]})
+    (m,) = [m for m in next(iter(b.snapshot().values()))["marks"] if m["what"] == "ruined"]
+    assert (m["n"], m["first"], m["last"]) == (2, 9, 20)
+
+
 def test_a_ruined_member_is_entered_in_the_guilds_book_as_ruined():
     class House:
         def __init__(self, name, bankrupt=False):
@@ -57,6 +84,7 @@ def test_in_a_real_run_a_ruin_marks_the_ruined_houses_pairs_on_its_turn():
     assert {"name": "BANKRUPTCY", "house": house.name} == {k: v for k, v in next(
         ev for ev in tl["events"] if ev.get("name") == "BANKRUPTCY").items() if k != "description"}
     mine = [p for p in tl["relations"].values() if house.name in (p["a"], p["b"])]
+    assert all(e["text"] != "quebró" for p in mine for e in p["events"]), "a mark only: the page does not see it"
     assert mine and all([(m["by"], m["last"], m["n"]) for m in p["marks"] if m["what"] == "ruined"]
                         == [(house.name, tl["turn"], 1)] for p in mine)
 
@@ -77,7 +105,7 @@ def test_the_cabildos_book_counts_what_each_house_did_and_outlives_its_seat():
     assert snap["book"] == {
         ME: {"stood": 1, "alcalde": 1, "first_seated": 8, "last_seated": 8, "nay": 1},
         OLD: {"stood": 1, "regidor": 1, "first_seated": 8, "last_seated": 8, "motions_moved": 1, "motions_failed": 1,
-              "aye": 1, "unseated": 1, "unseated_why": "quiebra"},
+              "unseated": 1, "unseated_why": "quiebra"},                  # its own aye on its motion is not counted
         THIRD: {"stood": 1, "withdrew": 1}}
     cab._ev(9, "elected", seats={ME: "alcalde"}, tally={}, new=[], out=[OLD], voters=[])
     snap2 = cab.snapshot(9)
@@ -94,7 +122,7 @@ def test_a_closed_motion_says_how_each_councillor_voted():
     cab.tally(4)
     ev = [e for e in cab.snapshot(4)["events"] if e["kind"] == "carried"]
     assert ev and ev[0]["votes"] == {ME: True, OLD: True}
-    assert cab.book_of(ME)["aye"] == 1 and "Casa Fuera" not in cab.book
+    assert cab.book_of(OLD)["aye"] == 1 and "aye" not in cab.book_of(ME) and "Casa Fuera" not in cab.book
 
 
 def test_a_world_saved_before_the_cabildos_book_still_runs():

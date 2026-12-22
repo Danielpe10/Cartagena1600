@@ -87,7 +87,8 @@ class CabildoBook:
 
     def book_of(self, house: str) -> dict:
         """The Cabildo's book on one house: candidacies stood and withdrawn, seats won (as alcalde or regidor) and
-        lost, its motions by how they ended, and its votes for and against as a councillor. Counts and turns only,
+        lost, its motions by how they ended, and its votes for and against as a councillor on others' motions (the
+        mover's own aye, set when it moves, is not counted: as laurels' motion_voted; QA #187, F5). Counts and turns only,
         one entry per house, so it is bounded; it outlives the seat (ruling A29 (3): after the guild, the Cabildo)."""
         if "book" not in self.__dict__:          # a world saved before the book was kept
             self.book = {}
@@ -111,7 +112,8 @@ class CabildoBook:
         elif k in ("carried", "failed", "vetoed", "enacted", "lapsed"):
             add(e["by"], "motions_" + k)
             for h, aye in (e.get("votes") or {}).items():
-                add(h, "aye" if aye else "nay")
+                if h != e["by"]:
+                    add(h, "aye" if aye else "nay")
         elif k == "moved":
             add(e["by"], "motions_moved")
 

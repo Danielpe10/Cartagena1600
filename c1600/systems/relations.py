@@ -46,7 +46,11 @@ class RelationBook:
                              "deals": 0, "deal_value": 0.0, "by": {a: {}, b: {}}, "events": []}
         return self.pairs[k]
 
-    def _count(self, actor: str, other: str, what: str, turn: int, text: str = "", n: float = 1, subject: str = "") -> None:
+    def _count(self, actor: str, other: str, what: str, turn: int, text: str = "", n: float = 1, subject: str = "",
+               told: bool = True) -> None:
+        """Count one deed of `actor` toward `other`; a memorable one also marks the pair. With `told`, its text joins the
+        pair's last events, which the page reads (lines_for orders the tab by them); a ruin is not told (QA 2026-12-22,
+        #187, finding 1: the page is frozen, A31 (1))."""
         if not actor or not other or actor == other:
             return
         p = self._pair(actor, other, turn)
@@ -57,7 +61,7 @@ class RelationBook:
                 "by": actor, "what": what, "subject": subject, "first": turn, "n": 0})
             m["n"] += 1
             m["last"], m["text"] = turn, text
-        if text:
+        if text and told:
             p["events"] = (p["events"] + [{"turn": turn, "by": actor, "text": text}])[-KEEP_EVENTS:]
 
     def absorb(self, tl: dict) -> None:
@@ -124,12 +128,15 @@ class RelationBook:
                 self._count(GOVERNOR, house, {"granted": "granted", "granted in part": "granted_in_part", "denied": "denied"}[kind],
                             turn, "{} la petición ({})".format({"granted": "concedió", "granted in part": "concedió en parte",
                                                                 "denied": "denegó"}[kind], e.get("text", "")))
-        # ---- a ruin, last: it marks every pair the ruined house is in, those its letters of this turn made included
+        # ---- a ruin, last: it marks every pair the ruined house is in, those its letters of this turn made included.
+        # A mark only: not among the pair's last events, so the page is as before. Pairs are keyed by name, and a chain
+        # re-founded after a ruin keeps the name (_ruined): its new house shares the old one's pairs and marks, and the
+        # engine tells a second ruin of that name only once the first house is gone from the log (QA #187, F2).
         for e in tl.get("events") or []:
             if e.get("name") == "BANKRUPTCY" and e.get("house"):
                 for p in list(self.pairs.values()):
                     if e["house"] in (p["a"], p["b"]):
-                        self._count(e["house"], p["b"] if p["a"] == e["house"] else p["a"], "ruined", turn, "quebró")
+                        self._count(e["house"], p["b"] if p["a"] == e["house"] else p["a"], "ruined", turn, "quebró", told=False)
 
     def absorb_people(self, tl: dict) -> None:
         for e in (tl.get("people") or {}).get("events") or []:

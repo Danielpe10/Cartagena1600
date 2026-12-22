@@ -1997,8 +1997,6 @@ GREMIO_MIN_MEMBERS:       int   = 2     # below this a gremio dissolves
 GREMIO_PROPOSAL_TTL:      int   = 6     # turns an unanswered proposal stays open
 GREMIO_BREACH_FINE_RATE:  float = 0.50  # share of takings made under the floor, to the treasury
 GREMIO_MAX_BREACHES:      int   = 3     # breaches before expulsion
-BOOK_MAX_ENTRIES:         int   = 20    # the latest entries a book's list keeps (the family's marriages, heads,
-                                        # probanzas); its counts are never capped (A29 (3), 2026-12-22)
 GREMIO_BAN_TURNS:         int   = 12    # turns an expelled house may not rejoin
 GREMIO_RULE_JOIN_MIN:     float = 0.95  # a rule-driven house joins if floor >= its own ask × this
 
@@ -2218,6 +2216,8 @@ MARRIAGE_RULE_DOWRY_MAX: float = 0.20   # a rule-driven bride's house pays at mo
 
 MARRIAGE_RULE_PROPOSE_CHANCE: float = 0.35   # yearly chance that a rule-driven house with a son of age seeks a bride
 MARRIAGE_RULE_DOWRY_ASK:  float = 0.10       # the dowry it asks, as a share of the bride's house's cash
+BOOK_MAX_ENTRIES:         int   = 20    # the latest entries each list of the family's book keeps (marriages,
+                                        # successions, probanzas); its counts are never capped (A29 (3), 2026-12-22)
 
 # ── Calidad: nación, lineage and limpieza de sangre (people.py; docs/core/SOCIETY_FAITH_INQUISITION.md, S1). First guesses. ──
 # Drawn with the lineage's own dice: the families' births and deaths are unchanged.
