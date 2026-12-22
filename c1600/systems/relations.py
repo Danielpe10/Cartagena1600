@@ -240,7 +240,7 @@ def _pair_parts(p: dict, name: str, other: str) -> List[tuple]:
 
 def _named(kinds: List[str], room: int) -> str:
     """The kinds a line has no room to count, as many by name as fit in `room`, the rest a number:
-    "also, not counted: gifts, defaults and 3 more"; "" when not even that fits."""
+    "also, not counted: sales, gifts and 3 more"; "" when not even that fits."""
     for k in range(len(kinds), -1, -1):
         rest = len(kinds) - k
         more = "" if not rest else " and {} more".format(rest) if k else "{} more kind{}".format(rest, "" if rest == 1 else "s")
@@ -253,7 +253,7 @@ def _named(kinds: List[str], room: int) -> str:
 def _counts(parts: List[tuple]) -> str:
     """One dealings line's counts in config.BRIEFING_DEALINGS_COUNTS_CHARS characters at most: the parts in their
     order while they fit with a word for the rest; each part from the first that does not fit is named by its kind,
-    not counted ("also, not counted: gifts, defaults and 3 more"), so the house knows there is more between them and the bound
+    not counted ("also, not counted: sales, gifts and 3 more"), so the house knows there is more between them and the bound
     holds (QA 2026-12-22, PR 92 r4, finding 1)."""
     room = int(config.BRIEFING_DEALINGS_COUNTS_CHARS)
     texts = [text for _k, text in parts]
