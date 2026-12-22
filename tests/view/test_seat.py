@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The seat host (tools/seat_play.py): the person's desk over the spectator view.
+"""The seat host (tools/seat_play.py): the person's desk over the spectator view (/play) and the 3D view (/play3d).
 
 The host keeps its game in module globals and adds routes and a request guard to play_server's app,
 so it runs in a process of its own: nothing here can leak into the other tests. Its files go to
@@ -16,10 +16,12 @@ import json, os, sys
 ROOT, DIR, NEW = sys.argv[1], sys.argv[2], sys.argv[3] == "new"
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import seat_play
-args = ["--no-browser", "--dir", DIR, "--turns", "8"] + (["--new"] if NEW else [])
+args = ["--no-browser", "--dir", DIR, "--turns", "8"] + (["--new"] if NEW else ["--start", "1600"])
 app = seat_play.main(args, serve=False)
 c = app.test_client()
 S, out = seat_play.S, {}
+from c1600.sim import config
+out["start"] = S["start"], config.START_1586_THIRDS
 state = lambda **kw: c.get("/api/seat/state", **kw)
 decide = lambda body: c.post("/api/seat/decide", json=body)
 step = lambda: c.post("/api/spectate/step")
@@ -28,6 +30,9 @@ if not NEW:
     out["continued"] = {"turn": s["turn"], "over": s.get("over"), "ledgers": s["ledgers"]}
     print(json.dumps(out)); sys.exit(0)
 out["first"] = state().status_code, state().get_json()["turn"]
+for page, script in (("/play", "spectate"), ("/play3d", "vista3d/main.js")):   # the desk over either view
+    r = c.get(page); html = r.get_data(as_text=True)
+    out[page] = r.status_code, "/static/seat.js" in html, script in html
 step()
 out["unsealed_step_turn"] = state().get_json()["turn"]
 out["foreign_origin"] = c.post("/api/spectate/step", headers={"Origin": "http://elsewhere.example"}).status_code
@@ -77,6 +82,8 @@ def test_seat_host_end_to_end():
     try:
         o = _drive(new=True)
         assert o["first"] == [200, 1]
+        assert o["start"] == ["1586", True]                        # a new game: the city after Drake's fire
+        assert o["/play"] == [200, True, True] and o["/play3d"] == [200, True, True]
         assert o["unsealed_step_turn"] == 1                        # no turn before the desk is sealed
         assert o["foreign_origin"] == 403 and o["foreign_origin_get"] == 403 and o["foreign_host"] == 403
         assert o["old_turn_route"] == 409                          # the old game UI cannot move the city
@@ -93,6 +100,7 @@ def test_seat_host_end_to_end():
 
         c = _drive(new=False)                                      # continue the saved game: the same game
         assert c["continued"]["turn"] == 8 and c["continued"]["over"] is True
+        assert c["start"] == ["1586", True]                        # it keeps its own start, whatever --start says
         assert c["continued"]["ledgers"] == o["end"]["ledgers"]
     finally:
         shutil.rmtree(DIR, ignore_errors=True)
@@ -145,3 +153,15 @@ def test_a_continued_game_is_the_game_played_straight_through():
         assert continued["ledgers"] == straight["ledgers"]
     finally:
         shutil.rmtree(DIR, ignore_errors=True)
+
+
+def test_the_3d_page_leaves_the_turn_to_the_desk():
+    """VISTA_PLAN F: on /play3d the city never steps by itself, space and the right arrow do not move it, a key typed
+    in the desk's fields is not the city's, and the desk drives the page through window.Vista3D."""
+    page = open(os.path.join(ROOT, "static", "vista3d", "main.js"), encoding="utf-8").read()
+    desk = open(os.path.join(ROOT, "static", "seat.js"), encoding="utf-8").read()
+    assert "const SEAT = location.pathname" in page and "|| SEAT;" in page.split("let paused", 1)[1].split("\n", 1)[0]
+    assert "if (SEAT && (e.key === ' ' || e.key === 'ArrowRight')) return;" in page
+    assert "closest('input, select, textarea" in page
+    assert "if (SEAT) window.Vista3D = {" in page and "followHouse(" in page
+    assert "IS3D ? step3() : step()" in desk and "if (!IS3D) paused = true;" in desk

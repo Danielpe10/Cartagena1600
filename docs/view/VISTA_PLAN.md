@@ -266,6 +266,18 @@ Not yet: a dog's bark, the market's murmur and the crier's own voice. None in th
 The human seat in 3D: walk your own head of house, give orders at your own desk. Done when a seat game is
 played through in 3D.
 
+**F1, the desk over the 3D view, built 2026-12-22.** `python tools/seat_play.py --view 3d` opens `/play3d`: the 3D page with
+the seat's own desk (`static/seat.js`, the same cards, letters, preview and seal as `/play`, the isometric seat, which is
+unchanged). The turn passes only through the desk: the city never steps by itself, space and the right arrow do nothing,
+and a key typed in a desk field is not the city's. The hour holds at mid-morning while the desk is open, and each sealed
+turn plays one day through. The follow camera keeps to the seat's own head of house, whoever speaks (`c` lets the eye go
+and brings it back). `i` or a double-click opens a house or a hall as in the spectator view, and Esc leads back to `/play3d`.
+A new seat game now starts in 1586, after Drake's fire (Act I, `--start 1600` for the other city); a continued game keeps
+the start it was saved with, and a save from before counts as 1600. `tests/view/test_seat.py` plays both pages' routes and
+a 1586 game to its end and on from its save.
+
+Walking: Daniel chose follow for now (question 17, "follow is fine for now", 2026-12-22); sending him stays a possible F2. The order cards, rebuilt 2026-12-22 after Daniel found them "disorganised, sloppy and unintelligible": `tools/seat_cards.py` gives each kind of order a Spanish card (a section, a title, one sentence on what it does, the figure or choice set as a sentence, the facts read from the engine's note, the risk in red), in six sections (Tu taller; Dinero y deudas; Gremio, abastos y obras; Cabildo y Gobernador; Favores y honra; En la sombra). The engine's help lines stay as the model reads them; the order sent is still the engine's own example with the person's figure in it. A choice lists only what the order takes (the candidates for a vote, never the Governor for a denunciation), a motion's yes and no are one card, a price change shows the price it leaves, and the scribe's check uses the cards' words. `tests/view/test_seat_cards.py` fails if a note stops being read. Left in F: a seat game played through in 3D.
+
 ### When the isometric view is retired
 
 After A, B1 and C1 to C4 pass and Daniel says so (question 1, ruled 2026-12-17). Retiring it means: `--spectate` opens `/vista3d`;
@@ -311,6 +323,7 @@ as long as building heights are read from them (question 5).
 | 14 | The sound map is in English, as the isometric page's, but the Spanish help line offers it to viewers. Spanish, or off the help line? | Spanish **Daniel, 2026-12-21: "si": the sound map is in Spanish.** |
 | 15 | `panel=0` on the 3D page also hides the top bar, the ticker and the money numbers; on `/spectate` it hides only the side panel. Which? | As `/spectate`: the side panel only **Daniel, 2026-12-21: "ok": `panel=0` hides only the side panel.** |
 | 16 | A1 still lacks from the isometric page: the mood mark over a speaker, bankrupt houses' people faded, the followed person's errand in the tag, lines of speakers off the picture as a caption at the foot (QA A1-A2, finding 4). All four? | All four, with the label fixes. **Daniel, 2026-12-18: all four; the help line to fade after a few seconds (finding 8); of the stock sentences (finding 9), only the grammar slip mended.** Done the same day |
+| 17 | F, "walk your own head of house": the eye follows him as he goes about by himself (built in F1), or the person sends him (click a place, he walks there), and a place opens its part of the desk (his house: the whole desk; the market: prices and stock; the Cabildo: standing and motions; another house's door: a letter to it)? The simulation does not know where he is: places would only order the desk | Follow first (F1); sending him, if wanted, as F2. **Answered 2026-12-22: follow for now** |
 
 ## 10. How to see it and check it
 
