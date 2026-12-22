@@ -30,14 +30,14 @@ DECIDE = "decide"
 RESULT_CHARS_MAX = 6000          # the most of one tool's answer sent back (the Desk caps its rows well below this)
 LOOP_PROVIDERS = ("anthropic", "local", "xai", "script")
 
-DECIDE_DESCRIPTION = ("Give your decision for this turn: your plan, what to avoid, up to three orders, up to two "
-                      "messages, what you expect of the market, your mood and what you say. This ends your turn.")
+DECIDE_DESCRIPTION = ("Give your decision for this turn: your plan, what to avoid, up to {orders}, up to {messages}"
+                      "{expect}, your mood and what you say. This ends your turn.")
 HEAD = ("You run a trading house in Cartagena de Indias, c. 1600. Each turn you may look before you decide: the "
         "tools read your own books, your orders and what the gates answered, the plaza, another house as the city "
         "sees it, the rules of an order; check asks the gates about orders without carrying them out, and project "
         "plays them a few turns ahead on a copy of the city. You have at most {looks} looks, each one a round of "
         "tool calls (several calls in one round are one look); in check and project each order that reaches another "
-        "house costs a look of its own. Look only when it can change what you do. End every turn by calling decide.")
+        "house costs a look of its own, and so it does when your decision is checked. Look only when it can change what you do. End every turn by calling decide.")
 LAST_LOOK = "That was your last look. Call decide now."
 NUDGE = "Give your decision by calling the decide tool."
 
@@ -129,9 +129,9 @@ class Chat:
         except RuntimeError as e:
             if not strict or "HTTP 400" not in str(e):
                 raise
-            _strict_refused["anthropic"] = str(e)[:300]
             body = self._anthropic_body(False)
-            d = cb._http_json(url, head, body)
+            d = cb._http_json(url, head, body)       # a 400 for another cause fails here too, and is raised
+            _strict_refused["anthropic"] = str(e)[:300]     # only now: the same request went through without strict
         self.sent.append(body)
         content = d.get("content") or []
         self.messages.append({"role": "assistant", "content": content})      # exactly as it came: thinking blocks too
@@ -210,8 +210,20 @@ def _usage(t_in: int = 0, t_out: int = 0, cached: int = 0, written: int = 0, mod
 
 
 def decide_tool(schema: dict) -> dict:
-    """The tool that ends a turn: its arguments are the decision (agent_actions.decision_schema), held to it."""
-    return {"name": DECIDE, "description": DECIDE_DESCRIPTION, "input_schema": schema, "strict": True}
+    """The tool that ends a turn: its arguments are the decision (agent_actions.decision_schema), held to it. Its
+    description names what this schema asks, no more: the orders and messages it allows, and `expect` only where the
+    schema still has it (the loop's does not: loop_brain.loop_schema)."""
+    props = schema.get("properties") or {}
+
+    def most(key: str, default: int, one: str, many: str) -> str:
+        n = (props.get(key) or {}).get("maxItems")
+        n = n if isinstance(n, int) and not isinstance(n, bool) and n > 0 else default
+        return "1 " + one if n == 1 else "{} {}".format(n, many)
+    from c1600.orders import agent_actions as aa
+    text = DECIDE_DESCRIPTION.format(orders=most("orders", aa.max_orders(), "order", "orders"),
+                                     messages=most("messages", aa.MAX_MESSAGES, "message", "messages"),
+                                     expect=", what you expect of the market" if "expect" in props else "")
+    return {"name": DECIDE, "description": text, "input_schema": schema, "strict": True}
 
 
 def _result_text(answer: Any) -> str:
@@ -228,14 +240,19 @@ def run_loop(chat: Chat, desk: Any, briefing: str, max_looks: int = MAX_LOOKS,
 
     Returns {"decision": the decide tool's arguments or None, "ended": decide | text | cap | stop | error,
     "looks", "probes", "calls": [{"look", "name", "args", "chars", "error"}], "steps": [usage of each model call], "in", "cached",
-    "out", "cached_share", "error"}.  `on_step(step)` is called after each model call (the host charges it).
+    "out", "cached_share", "error"}.  `on_step(step)` is called after each model call (the host charges it); if it
+    answers true the host can pay for no more calls: a decision this call carries is taken as it is, with no fix,
+    and anything else ends the loop (ended "budget").
     A decision written as text instead of a decide call is taken if it parses (ended "text"); a turn that runs
     past its looks without deciding ends with no decision (ended "cap"), and the host falls back to its single pass.
     A round of calls is one look; when its orders in check or project reach other houses, it costs one look for each
     (A32): the Desk is told the looks left (`probe_room`) and refuses a call that would spend more.
     `on_decide(decision)` is the one fix inside the loop (L3): called on the first `decide` call, it returns None to
     take the decision, or a note that goes back as that call's answer; the house then decides again, and that second
-    decision is taken as it is ("first_decision" keeps the one it replaced). The fix costs no look."""
+    decision is taken as it is ("first_decision" keeps the one it replaced). A decision written as text in place of
+    the call is checked the same way, and the note goes back as a message. The fix itself costs no look; the orders
+    it checks that reach other houses do, as in `check` (A32): the Desk is told the looks left before `on_decide`,
+    and the probes it counts there are charged."""
     out: Dict[str, Any] = {"decision": None, "ended": "", "looks": 0, "probes": 0, "calls": [], "steps": [], "error": "",
                            "first_decision": None, "fix": ""}
     chat.user(briefing)
@@ -244,14 +261,27 @@ def run_loop(chat: Chat, desk: Any, briefing: str, max_looks: int = MAX_LOOKS,
         while True:
             step = chat.step()
             out["steps"].append(dict(step["usage"], stop=step["stop"]))
-            if on_step:
-                on_step(step)
+            halt = bool(on_step(step)) if on_step else False
             if step["stop"] in ("max_tokens", "length", "refusal"):
                 out["ended"] = "stop"                     # a cut or refused answer: its tool calls are not run
                 break
+
+            def checked(decision: dict) -> Optional[str]:
+                """The one fix: the host's note on the first decision, and the looks its probes cost (A32)."""
+                if on_decide is None or out["first_decision"] is not None or halt:
+                    return None
+                room, probed = max(0, max_looks - out["looks"]), getattr(desk, "probes", 0)
+                if hasattr(desk, "probe_room"):
+                    desk.probe_room = room
+                note = on_decide(decision)
+                used = max(0, getattr(desk, "probes", 0) - probed)
+                out["probes"] += used
+                out["looks"] += min(room, used)
+                return note
+
             decide = next((c for c in step["calls"] if c["name"] == DECIDE), None)
             if decide is not None and isinstance(decide["args"], dict):
-                note = on_decide(decide["args"]) if (on_decide is not None and out["first_decision"] is None) else None
+                note = checked(decide["args"])
                 if note:
                     out["first_decision"], out["fix"] = decide["args"], note
                     chat.answer([{"id": c["id"], "name": c["name"], "error": c is not decide,
@@ -263,7 +293,15 @@ def run_loop(chat: Chat, desk: Any, briefing: str, max_looks: int = MAX_LOOKS,
             if not step["calls"]:
                 typed = cb.parse_json_decision(step["text"]) if step["text"] else None
                 if typed is not None:
+                    note = checked(typed)
+                    if note:                               # no call to answer: the fix goes back as a message
+                        out["first_decision"], out["fix"] = typed, note
+                        chat.user(note)
+                        continue
                     out["decision"], out["ended"] = typed, "text"
+                    break
+                if halt:
+                    out["ended"] = "budget"
                     break
                 if nudged:
                     out["ended"] = "text"
@@ -271,6 +309,9 @@ def run_loop(chat: Chat, desk: Any, briefing: str, max_looks: int = MAX_LOOKS,
                 nudged = True
                 chat.user(NUDGE)
                 continue
+            if halt:
+                out["ended"] = "budget"                    # the host pays for no more: the calls are not run
+                break
             results = []
             spent = out["looks"] >= max_looks
             room = max_looks - out["looks"]

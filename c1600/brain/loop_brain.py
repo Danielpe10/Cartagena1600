@@ -253,8 +253,10 @@ def drop_blank(decision: Any) -> int:
     return n
 
 
-def fix_note(bad: List[dict], owed: List[str]) -> Optional[str]:
-    """The one check told back: the orders the gates would refuse or warn of, and the owed items left. None if neither."""
+def fix_note(bad: List[dict], owed: List[str], unchecked: Optional[List[str]] = None) -> Optional[str]:
+    """The one check told back: the orders the gates would refuse or warn of, and the owed items left. None if neither.
+    `unchecked`: entries that reach another house and were not checked, for want of looks (A32); they are named in a
+    note that is sent anyway, and ask for none by themselves."""
     if not bad and not owed:
         return None
     L = [FIX_HEAD]
@@ -267,5 +269,9 @@ def fix_note(bad: List[dict], owed: List[str]) -> Optional[str]:
         L.append("Still owed this turn, and untouched by your decision (a VOTE, AYE or NAY is an order: with it the "
                  "decision still carries at most {} orders, so drop one to make room):".format(max_orders()))
         L += ["- " + x for x in owed]
+    if unchecked:
+        L.append("Not checked, as each reaches another house and you have no looks left; they go to the gates as "
+                 "written:")
+        L += ["- " + x for x in unchecked]
     L.append(FIX_TAIL)
     return "\n".join(L)

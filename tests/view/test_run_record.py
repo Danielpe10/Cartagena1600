@@ -298,3 +298,13 @@ def test_each_save_marks_the_books(out, monkeypatch):
     keys = {k for (k,) in db.execute("SELECT key FROM meta WHERE key LIKE 'saved:%'")}
     db.close()
     assert keys == {"saved:2:world_latest.sav", "saved:2:world_final.sav"}
+
+
+def test_the_record_keeps_each_loop_decision_as_it_is_taken(out):
+    """looks.jsonl: the server's brain has no RunLog, so the recorder takes each loop decision (Cerebro.on_looks)."""
+    rec = _rec(_sim(), out)
+    rec.looks({"turn": 3, "house": "Casa Aguirre", "looks": 2, "calls": [{"name": "books"}]})
+    rec.looks({"turn": 4, "house": "Casa Aguirre", "looks": 0, "calls": []})
+    folder = rec.finish("test")
+    rows = [json.loads(l) for l in open(os.path.join(folder, "looks.jsonl"), encoding="utf-8")]
+    assert [r["turn"] for r in rows] == [3, 4] and rows[0]["calls"][0]["name"] == "books"

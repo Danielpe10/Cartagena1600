@@ -783,6 +783,7 @@ if __name__ == '__main__':
     from c1600.brain import loop_brain as _loop_brain
     if _loop_brain.wanted(_brain.provider):     # CEREBRO_LOOP=tools: the cast decides through tools over the play's books
         _brain.books = _recorder.books
+        _brain.on_looks = _recorder.looks       # each loop decision, a line of the run's looks.jsonl
         print("  Cerebro: el bucle de herramientas (CEREBRO_LOOP=tools){}".format("" if _recorder.books is not None else ", sin libros: no se usa"))
     _spectate.on_end = _recorder.finish
     # What the spectator view is told each turn, kept so the run can be watched again with no simulation:

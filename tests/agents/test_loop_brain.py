@@ -78,7 +78,8 @@ def test_a_cast_house_decides_through_the_loop_and_the_fix_comes_inside_it(city,
     _turn(e, b, brain)
     assert brain.stats["loop_decisions"] == 1 and brain.stats["loop_fixes"] == 1 and not brain.stats.get("loop_fell_back")
     row = brain.recorder.of("looks")[-1]
-    assert row["house"] == A and row["looks"] == 1 and row["ended"] == "decide"
+    # one look, and one more for the REPAY the fix checked: it reaches another house (A32)
+    assert row["house"] == A and row["looks"] == 2 and row["probes"] == 1 and row["ended"] == "decide"
     assert [c["name"] for c in row["calls"]] == ["books", "check"]
     assert "REPAY" in row["fix"] and row["first_decision"]["orders"][0]["verb"] == "REPAY"
     assert row["decision"]["orders"] == [cut]
@@ -193,3 +194,51 @@ def test_the_page_and_the_head_are_short_and_the_head_is_the_same_for_every_hous
     schema = lb.loop_schema(aa.decision_schema(e, A, list(cb.MOODS), cb.GOOD_ES))
     assert "expect" not in schema["properties"] and "expect" not in schema["required"]
     assert len(page) // 4 < 1500 and len(head) // 4 < 1600, (len(page) // 4, len(head) // 4)
+
+
+def test_the_fix_checks_no_order_that_reaches_another_house_once_the_looks_are_spent(city, monkeypatch):
+    """A32 in the fix: with no look left, an order naming another house is not put to the gates beforehand (its yes
+    or no would be a free probe); it goes to them as written, and the rest of the decision is checked as before."""
+    e, b, brain = city
+    monkeypatch.setenv("CEREBRO_LOOP", "tools")
+    brain.books = b
+    bad = {"verb": "REPAY", "house": "Obraje de Getsemaní", "amount": 10}          # it owes the Obraje nothing
+    cut = {"verb": "PRICE", "good": "clothing", "pct": -5}
+    brain.loop_script = lambda name, turn: [[("rules", {"verb": "HIRE"})]] * lp.MAX_LOOKS + [
+        [(lp.DECIDE, dict(DECISION, orders=[bad, cut], say=SAY))]]
+    _turn(e, b, brain)
+    row = brain.recorder.of("looks")[-1]
+    assert row["looks"] == lp.MAX_LOOKS and row["probes"] == 0 and row["fix"] == "" and not brain.stats.get("loop_fixes")
+    assert row["decision"]["orders"] == [bad, cut], "the decision is carried to the gates as written"
+    note = lb.fix_note([{"text": "PRICE x", "message": "no", "applied": False}], [], ["verb=REPAY; house=Obraje"])
+    assert "Not checked" in note and "verb=REPAY" in note and lb.fix_note([], [], ["verb=REPAY"]) is None
+
+
+def test_a_host_with_no_run_log_is_handed_each_loop_decision(city, monkeypatch):
+    """The server has no RunLog: the run record's looks.jsonl takes the row through `on_looks`."""
+    e, b, brain = city
+    monkeypatch.setenv("CEREBRO_LOOP", "tools")
+    brain.books, brain.recorder, got = b, None, []
+    brain.on_looks = got.append
+    brain.loop_script = lambda name, turn: [[("rules", {"verb": "HIRE"})], [(lp.DECIDE, DECISION)]]
+    _turn(e, b, brain)
+    assert len(got) == 1 and got[0]["house"] == A and got[0]["looks"] == 1 and got[0]["calls"][0]["name"] == "rules"
+
+
+def test_a_decision_that_reaches_the_spend_ceiling_is_kept(city, monkeypatch):
+    """The call that crosses the ceiling is paid for: its decision is carried out, under the provider that gave it."""
+    e, b, brain = city
+    monkeypatch.setenv("CEREBRO_LOOP", "tools")
+    brain.books = b
+    cut = {"verb": "PRICE", "good": "clothing", "pct": -5}
+    brain.loop_script = lambda name, turn: [[(lp.DECIDE, dict(DECISION, orders=[cut], say=SAY))]]
+    real = brain._account
+
+    def account(prompt, raw):
+        out = real(prompt, raw)
+        brain.stats["budget_stopped"] = True
+        return out
+    monkeypatch.setattr(brain, "_account", account)
+    _turn(e, b, brain)
+    made = list(brain.thoughts)[-1]
+    assert not brain.stats.get("loop_fell_back") and made["action"].startswith("PRICE") and made["action_applied"], made

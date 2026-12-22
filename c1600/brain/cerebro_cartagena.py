@@ -1860,6 +1860,7 @@ class Cerebro:
         # which the host sets here; without them the house decides in the single pass, as before.
         self.books = None
         self.loop_script = None         # tests: (name, turn) -> the scripted provider's steps
+        self.on_looks = None            # a host with no RunLog (the server) keeps each loop decision's record here
         self.show_options = os.environ.get("CEREBRO_OPTIONS", "1") != "0"     # the projected options table
         self.moods = list(MOODS)
         self.format = os.environ.get("CEREBRO_FORMAT", "json")      # "text" forces the old block format
@@ -2324,6 +2325,7 @@ class Cerebro:
     def _decide_by_loop(self, sp: dict, city: dict, tl: dict, schema: dict) -> Optional[dict]:
         """One decision through the loop (`loop_decision`), then the orders through the gates as in the single pass.
         None when the loop gave no decision: the house then decides in the single pass (A31, 1)."""
+        source = self.provider             # the spend ceiling, reached in the loop, turns the provider to offline
         got, text = self.loop_decision(sp, city, tl, schema)
         name, turn = sp["name"], city["turn"]
         if got["decision"] is None:
@@ -2335,7 +2337,7 @@ class Cerebro:
         if typed is None:
             self.stats["loop_fell_back"] = self.stats.get("loop_fell_back", 0) + 1
             return None
-        made = self._take(sp, {name: typed}, self.provider, city, None, schema)
+        made = self._take(sp, {name: typed}, source, city, None, schema)
         made["looks"] = [_look_line(c) for c in got["calls"]][:8]
         self._journal(turn, [made], text, json.dumps(got["decision"], ensure_ascii=False))
         return made
@@ -2358,7 +2360,7 @@ class Cerebro:
         self._page_sizes[name] = {"loop_page": len(text), "loop_head": len(chat.system)}
         first = [True]
 
-        def charge(step: dict) -> None:
+        def charge(step: dict) -> bool:
             LAST_USAGE.clear()
             LAST_USAGE.update(step["usage"], stop=step["stop"], thinking=step.get("thinking") or "")
             acct = self._account("", step.get("text") or "")
@@ -2367,14 +2369,37 @@ class Cerebro:
                          prompt=text if first[0] else "", raw=json.dumps(step.get("calls") or step.get("text") or "",
                                                                          ensure_ascii=False, default=str)[:4000])
             first[0] = False
-            if self.stats.get("budget_stopped"):
-                raise RuntimeError("the spend ceiling was reached in the loop")
+            # true: the spend ceiling is reached. The loop takes a decision this call carries (it is paid for) and
+            # asks for nothing more.
+            return bool(self.stats.get("budget_stopped"))
 
         def on_decide(d: dict) -> Optional[str]:
             self.stats["loop_blank_dropped"] = self.stats.get("loop_blank_dropped", 0) + loop_brain.drop_blank(d)
             orders = [o for o in d.get("orders") or [] if isinstance(o, dict)]
             msgs = [x for x in d.get("messages") or [] if isinstance(x, dict)]
             bad: List[dict] = []
+            unchecked: List[str] = []
+            spent = [0]
+
+            def afford(entries: List[dict]) -> List[dict]:
+                """The entries the house has looks left to have checked. One that reaches another house costs a
+                look here as it does in `check` (A32: the gates' yes or no is a probe); with none left it is not
+                checked, and goes to the gates as it is written."""
+                kept = []
+                for x in entries:
+                    n = desk.probes_in([x])
+                    if n and desk.probe_room is not None and n > desk.probe_room:
+                        unchecked.append(_look_line({"name": "", "args": aa_as_order(x)}).strip())
+                        continue
+                    if desk.probe_room is not None:
+                        desk.probe_room -= n
+                    desk.probes += n
+                    spent[0] += n
+                    kept.append(x)
+                return kept
+
+            from c1600.orders.agent_actions import as_order as aa_as_order
+            orders, msgs = afford(orders), afford(msgs)
             if orders or msgs:
                 try:
                     seen = self.on_preview(name, orders, turn, msgs)
@@ -2382,6 +2407,9 @@ class Cerebro:
                     seen = self.on_preview(name, orders, turn)
                 except Exception:
                     seen = []
+                    desk.probes -= spent[0]              # nothing was asked of anyone
+                    if desk.probe_room is not None:
+                        desk.probe_room += spent[0]
                 told = self.__dict__.setdefault("_warned", {}).setdefault(name, set())
                 for r in seen or []:
                     mark = next((w for w in _WARN_MARKS if w in str(r.get("message", ""))), "")
@@ -2393,7 +2421,7 @@ class Cerebro:
                             continue                     # warned before and kept: the house's own decision
                         told.add(key)
                     bad.append(r)
-            note = loop_brain.fix_note(bad, loop_brain.owed_left(items, d))
+            note = loop_brain.fix_note(bad, loop_brain.owed_left(items, d), unchecked)
             if note:
                 self.stats["loop_fixes"] = self.stats.get("loop_fixes", 0) + 1
             return note
@@ -2406,17 +2434,20 @@ class Cerebro:
         self.stats["loop_probes"] = self.stats.get("loop_probes", 0) + got["probes"]
         ended = self.stats.setdefault("loop_ended", {})
         ended[got["ended"]] = ended.get(got["ended"], 0) + 1
-        if self.recorder is not None:
-            try:
-                self.recorder.write("looks", {"turn": turn, "house": name, "why": list(sp.get("_why") or []),
-                                              "agenda": [it["line"] for it in items], "page_chars": len(text),
-                                              "looks": got["looks"], "probes": got["probes"], "ended": got["ended"],
-                                              "calls": got["calls"], "fix": got["fix"],
-                                              "first_decision": got["first_decision"], "decision": got["decision"],
-                                              "tokens_in": got.get("in", 0), "tokens_cached": got.get("cached", 0),
-                                              "tokens_out": got.get("out", 0), "error": got["error"]})
-            except Exception:
-                pass
+        row = {"turn": turn, "house": name, "why": list(sp.get("_why") or []),
+               "agenda": [it["line"] for it in items], "page_chars": len(text),
+               "looks": got["looks"], "probes": got["probes"], "ended": got["ended"],
+               "calls": got["calls"], "fix": got["fix"],
+               "first_decision": got["first_decision"], "decision": got["decision"],
+               "tokens_in": got.get("in", 0), "tokens_cached": got.get("cached", 0),
+               "tokens_out": got.get("out", 0), "error": got["error"]}
+        try:
+            if self.recorder is not None:
+                self.recorder.write("looks", row)
+            elif self.on_looks is not None:          # the server: the run record's looks.jsonl
+                self.on_looks(row)
+        except Exception:
+            pass
         return got, text
 
     def _take(self, sp: dict, parsed: Dict[str, dict], source: str, city: dict,
