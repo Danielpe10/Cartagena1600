@@ -26,14 +26,14 @@ def test_every_file_is_there_with_its_source():
 
 def test_every_sound_has_its_spanish_name():
     names = re.search(r"const SOUND_NAME = \{([^}]*)\}", PAGE).group(1)
-    for kind in list(KINDS) + ["salute", "drum"]:
+    for kind in list(KINDS) + ["salute", "drum", "bando"]:
         assert re.search(rf"\b{kind}: '", names), f"the sound map has no name for {kind}"
 
 
 def test_moving_place_sounds_need_the_page():
     """The isometric page gives no moving places: a sound bound to one must wait for the page's word."""
     places = re.search(r"const PLACES = \[([^\]]*)\]", AMB).group(1)
-    for kind in ("hammer", "cart"):
+    for kind in ("hammer", "cart", "dog"):
         line = re.search(rf"^    {kind}: +\{{.*$", AMB, re.M).group(0)
         place = re.search(r"near: '(\w+)'", line).group(1)
         assert f"'{place}'" in places, kind
@@ -52,3 +52,17 @@ def test_the_salute_brings_the_music_forward():
     body = cue.group(0)
     assert "songStart > now" in body and "songEnd +" in body and "at >= nextSongAt" in body, "the cue must wait for the last song and only bring the next one forward"
     assert re.search(r"kind === 'salute'.*Music\.cue\(", PAGE), "the salute does not ask for the cue"
+
+
+def test_the_crier_and_the_murmur_have_their_files():
+    """The crier's proclamation after his drum, and the market's murmur (VISTA_PLAN E): files there, sources recorded."""
+    for name in (re.search(r"const BANDO = '(\w+)'", AMB).group(1), re.search(r"murmurName = '(\w+)'", AMB).group(1)):
+        assert (ROOT / "static" / "sfx" / f"{name}.mp3").is_file(), f"static/sfx/{name}.mp3"
+        assert f"`{name}.mp3`" in SOURCES, f"{name} has no line in static/sfx/SOURCES.md"
+
+
+def test_the_murmur_needs_the_page_and_the_day():
+    """The isometric page gives no moving places: the murmur stays silent there, and at night."""
+    line = re.search(r"^ *const v = any && .*MURMUR.*$", AMB, re.M)
+    assert line and "!mood.night" in line.group(0), "the murmur's level must wait for the page's places and the day"
+    assert "Object.keys(mood.places).length > 0" in AMB
