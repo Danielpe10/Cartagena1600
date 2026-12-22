@@ -14,6 +14,7 @@ Any trading house, and the Governor, can be handed to a language model. This are
 | The record of one play: calls, decisions, journal, orders, messages, memory | `c1600/brain/run_log.py` (`RunLog`) |
 | The verbs, gates, preview, options table, answer schema (read, not owned) | `c1600/orders/agent_actions.py` |
 | Trial, score sheet, frozen cases, bake-off | `tools/agent_trial.py`, `tools/agent_eval.py`, `tools/agent_cases.py` (cases in `tests/agent_cases/`), `tools/bake_off.py` |
+| The briefings of fixed worlds and what a change takes from them; a reading test of the model on them | `tools/agent_briefings.py` (on PR #162), `tools/agent_quiz.py` |
 | Tests | `tests/agents/` (22 files) |
 
 **How a brain meets a simulation.** `agent_actions.wire(brain, sim, GOOD_ES)` is the brain's only way in. It sets text orders, typed orders, the preview, letters, and the per-house help, options table and schema. The tools call it; the server calls it through `spectate._wire`. The brain never touches the world: it returns orders and the gates apply them.
@@ -28,7 +29,7 @@ Any trading house, and the Governor, can be handed to a language model. This are
 - The brain is standard library only; providers are plain HTTP. The briefing is in English, speech in Spanish (A5, A6).
 - Every decision call's prompt and raw answer go to `logs/cerebro_journal.txt` (set aside at 40 MB, three kept). Repair and reflection calls do not go there; a play recorded by `agent_eval.py` (with `C16_RECORD_DIR` set, as the bake-off does) keeps every call in its `journal.jsonl.gz`. Every order and its gate result go to `logs/decisions.jsonl`.
 - No key means the `offline` provider: rule-written Spanish lines, no cost. A run that reaches its spend ceiling goes on with the offline writer (ruling A1).
-- The briefing has a token bound, `BRIEFING_TOKEN_BUDGET` (10,000 in the code today), and the schema `SCHEMA_TOKEN_BUDGET` (1,550). A new line must take its room from another or the bound must be raised by Daniel. The worst case (`tests/agents/test_briefing_bound.py`) is 9,979 tokens with the needs (the town's demand since N6, when the case without them went), which add a `Usual need met:` line for up to `BRIEFING_MAX_NEED_LINES` (2) goods a cast house makes (N5, 2026-12-21): 21 tokens are left, so the next line needs the budget reviewed (trimmed, or lines given a priority), not raised again. Nothing caps a house's buildings, and each adds about 95 tokens: one more than the worst case takes it to 9,982 with the needs off and 10,074 with them on, over the budget, and a second to 10,087 off (QA 2026-12-21, F1 and R2-1), so the bound is not yet a bound in that.
+- The briefing has a token bound, `BRIEFING_TOKEN_BUDGET` (10,000), and the schema `SCHEMA_TOKEN_BUDGET` (1,550). Since 2026-12-21 the budget is a ceiling (A30): a new line takes its room from the headroom or by trimming another, and a raise needs a review first, measured with `tools/agent_briefings.py`. That day's review took the worst case (`tests/agents/test_briefing_bound.py`) from 9,981 to 9,520 tokens: 480 (4.8%) are left. The tool's `write` also runs a world where the cast houses send each other offers; its `compare` lists the facts that left the line they stood on. Nothing caps a house's buildings, and each adds about 95 tokens (QA 2026-12-21, F1 and R2-1), so the bound is not yet a bound in that; the review left it open.
 
 ## Providers and settings
 
@@ -95,7 +96,7 @@ Read in `c1600/brain/cerebro_cartagena.py` and `c1600/orders/agent_actions.py`. 
 |---|---|
 | Draft PR #92, branch `memory-long-run`: who is in play first in "Who you deal with", old chapters folded. QA round 2 was RED on the briefing budget; the last commit is not seen by QA; a third round is Daniel's call (C15). Not on `main` (state on GitHub not checked for this page) | The handoff note on branch `memorable-events` |
 | Branch `memorable-events`, stacked on #92: memorable events written by the engine, the guild's book. No PR, not reviewed; on 2026-12-17 the briefing budget test failed on it. `main`'s bound has since moved to 10,000; not checked again. It edits a test now moved to `tests/agents/test_briefing_bound.py` (out of `test_brain.py` on 2026-12-21) | Same note; `docs/project/PARTITION_PLAN.md`, 1b |
-| Three questions for Daniel from that work: the budget, PR #92's third round, candidates in "Who you deal with" | Same note |
+| Three questions for Daniel from that work: answered 2026-12-21 (A30): the budget reviewed, not raised; #92 brought up to date and given a third QA round; one line for the candidate | `docs/project/DECISIONS.md` A30 |
 | Branch `plain-persona`: its two commits reached `main` through PR #109; the branch itself remains | git; `docs/archive/reviews/2026-12/2026-12-18_c16-qa_bake-off-merge.md` |
 | QA finding 5: the note "QA 2026-12-16, plain-persona", cited in `tests/conftest.py` and the persona test, is in no branch | Same review |
 | QA finding 6: any `CEREBRO_PERSONA` value but `plain` is silently off (`cerebro_cartagena.py`, `plain_persona`) | Same review |
@@ -112,9 +113,10 @@ Read in `c1600/brain/cerebro_cartagena.py` and `c1600/orders/agent_actions.py`. 
 
 ## What is next
 
+0. The agent loop's audit (`docs/agents/AGENT_LOOP_AUDIT.md`, 2026-12-21): eight fixes ranked, for Daniel to choose; the first two (the standing vote, the VOTE form's example) are small and touch Mando and Honra directly. Its fix 6 (a refusal told, not hidden) overlaps M2's blockers below.
 1. The blockers step of M2 before the feature freeze of 2026-12-24, then M2's undertakings, M3 and M4 (`docs/project/DECISIONS.md` A27; `docs/agents/AGENT_MEMORY_DESIGN.md` §7).
 2. Ask a model the frozen cases and keep the table as the "before" for M2 (`docs/agents/AGENT_LITERATURE_REVIEW.md` §6, item 1).
-3. Get Daniel's three answers, then open `memorable-events` as a draft on top of PR #92, have `c16-qa` review it, and merge #92 first (the handoff note on that branch).
+3. Bring PR #92 up to date with `main` and give it a third `c16-qa` round (A30); then rebase `memorable-events` on it, fit its lines in the headroom, have `c16-qa` review it, and merge #92 first (the handoff note on that branch).
 4. Then the literature review's order: the city's lesson book with M3, then the judge and the cooperation measures on the score sheet (`docs/agents/AGENT_LITERATURE_REVIEW.md` §6, items 4 and 5).
 5. After the bake-off: the leaner order schema (gap 17), the stamp fix, the 400/422 fix (`docs/agents/LOCAL_MODELS.md` §4; `docs/agents/TOKEN_ECONOMY.md` §8).
 6. A bake-off that settles it: one score named before the runs, many new seeds, screening then final (proposed, `docs/agents/TOKEN_ECONOMY.md` §8).
