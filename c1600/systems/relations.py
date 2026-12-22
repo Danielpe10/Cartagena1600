@@ -130,8 +130,9 @@ class RelationBook:
                                                                 "denied": "denegó"}[kind], e.get("text", "")))
         # ---- a ruin, last: it marks every pair the ruined house is in, those its letters of this turn made included.
         # A mark only: not among the pair's last events, so the page is as before. Pairs are keyed by name, and a chain
-        # re-founded after a ruin keeps the name (_ruined): its new house shares the old one's pairs and marks, and the
-        # engine tells a second ruin of that name only once the first house is gone from the log (QA #187, F2).
+        # re-founded after a ruin keeps the name (_ruined): its new house shares the old one's pairs and marks, and its
+        # own ruin is never told, since the engine decides a failure by the name and finds the old failed house first
+        # (engine._was_bankrupt; older than the marks; QA #187, F2 and round 2, point A).
         for e in tl.get("events") or []:
             if e.get("name") == "BANKRUPTCY" and e.get("house"):
                 for p in list(self.pairs.values()):
