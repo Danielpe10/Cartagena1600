@@ -92,7 +92,8 @@ class HouseMemory:
                      gate: str = "", lack: Optional[dict] = None, standing: bool = False) -> None:
         """One order as the gates answered it.  `gate` is the gate that refused it and `lack` what that gate found
         wanting, typed (agent_actions sets it; docs/agents/AGENT_MEMORY_DESIGN.md, 5.2).  `standing`: the brain cast it
-        for the house with no decision asked (its vote of the last election, standing). It is shown on the page, and
+        for the house with no decision asked (its vote of the last election, standing; or, when it stands itself,
+        its vote for itself). It is shown on the page, and
         it is not the house's last order: the check-in, the rival's move and the outcome are counted from the order
         the house itself last gave."""
         o = {"turn": turn, "action": action, "applied": applied, "result": result, "outcome": ""}
