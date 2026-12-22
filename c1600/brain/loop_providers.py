@@ -36,8 +36,8 @@ HEAD = ("You run a trading house in Cartagena de Indias, c. 1600. Each turn you 
         "tools read your own books, your orders and what the gates answered, the plaza, another house as the city "
         "sees it, the rules of an order; check asks the gates about orders without carrying them out, and project "
         "plays them a few turns ahead on a copy of the city. You have at most {looks} looks, each one a round of "
-        "tool calls (several calls in one round are one look). Look only when it can change what you do. End "
-        "every turn by calling decide.")
+        "tool calls (several calls in one round are one look); in check and project each order that reaches another "
+        "house costs a look of its own. Look only when it can change what you do. End every turn by calling decide.")
 LAST_LOOK = "That was your last look. Call decide now."
 NUDGE = "Give your decision by calling the decide tool."
 
@@ -226,11 +226,13 @@ def run_loop(chat: Chat, desk: Any, briefing: str, max_looks: int = MAX_LOOKS,
     """Play one decision: the briefing, up to `max_looks` rounds of tool calls answered by the Desk, then decide.
 
     Returns {"decision": the decide tool's arguments or None, "ended": decide | text | cap | stop | error,
-    "looks", "calls": [{"name", "args", "chars", "error"}], "steps": [usage of each model call], "in", "cached",
+    "looks", "probes", "calls": [{"look", "name", "args", "chars", "error"}], "steps": [usage of each model call], "in", "cached",
     "out", "cached_share", "error"}.  `on_step(step)` is called after each model call (the host charges it).
     A decision written as text instead of a decide call is taken if it parses (ended "text"); a turn that runs
-    past its looks without deciding ends with no decision (ended "cap"), and the host falls back to its single pass."""
-    out: Dict[str, Any] = {"decision": None, "ended": "", "looks": 0, "calls": [], "steps": [], "error": ""}
+    past its looks without deciding ends with no decision (ended "cap"), and the host falls back to its single pass.
+    A round of calls is one look; when its orders in check or project reach other houses, it costs one look for each
+    (A32): the Desk is told the looks left (`probe_room`) and refuses a call that would spend more."""
+    out: Dict[str, Any] = {"decision": None, "ended": "", "looks": 0, "probes": 0, "calls": [], "steps": [], "error": ""}
     chat.user(briefing)
     nudged, over = False, 0
     try:
@@ -259,6 +261,10 @@ def run_loop(chat: Chat, desk: Any, briefing: str, max_looks: int = MAX_LOOKS,
                 continue
             results = []
             spent = out["looks"] >= max_looks
+            room = max_looks - out["looks"]
+            probed = getattr(desk, "probes", 0)
+            if hasattr(desk, "probe_room"):
+                desk.probe_room = room
             for c in step["calls"]:
                 if c["name"] == DECIDE:                    # a decide whose arguments did not parse
                     answer, err = {"error": "the decision is not a JSON object: " + (c["bad"] or "")[:200]}, True
@@ -270,7 +276,8 @@ def run_loop(chat: Chat, desk: Any, briefing: str, max_looks: int = MAX_LOOKS,
                     answer = desk.call(c["name"], c["args"])
                     err = isinstance(answer, dict) and "error" in answer and len(answer) == 1
                 text = _result_text(answer)
-                out["calls"].append({"name": c["name"], "args": c["args"], "chars": len(text), "error": bool(err)})
+                out["calls"].append({"look": out["looks"] + 1, "name": c["name"], "args": c["args"], "chars": len(text),
+                                     "error": bool(err)})
                 results.append({"id": c["id"], "name": c["name"], "content": text, "error": bool(err)})
             if spent:
                 over += 1
@@ -278,7 +285,9 @@ def run_loop(chat: Chat, desk: Any, briefing: str, max_looks: int = MAX_LOOKS,
                     out["ended"] = "cap"
                     break
             else:
-                out["looks"] += 1
+                used = max(0, getattr(desk, "probes", 0) - probed)
+                out["probes"] += used
+                out["looks"] += min(room, max(1, used))
             chat.answer(results, LAST_LOOK if out["looks"] >= max_looks else "")
     except Exception as e:                                 # a failed call ends the loop; the host falls back
         out["ended"], out["error"] = "error", "{}: {}".format(type(e).__name__, str(e)[:300])

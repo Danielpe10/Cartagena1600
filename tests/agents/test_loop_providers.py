@@ -194,3 +194,19 @@ def test_the_local_server_gets_functions_and_one_tool_message_a_call(play, monke
 def test_a_provider_without_a_loop_is_refused_at_once():
     with pytest.raises(ValueError):
         lp.Chat("gemini", None, "x", [])
+
+
+def test_an_order_that_reaches_another_house_costs_a_look_in_the_loop(play):
+    """A look whose check reaches two other houses costs two looks, and a probe past the looks left is refused
+    (A32); the look a call was made in is recorded with it."""
+    rival, other = "Obraje de Getsemaní", "Bodega del Puerto"
+    borrow = lambda to, n: {"verb": "OFFER", "to": to, "terms": {"verb": "BORROW", "amount": n, "rate": 5, "turns": 3}}
+    desk, chat = _chat(play, script=[
+        [("check", {"orders": [borrow(rival, 400), borrow(other, 400)]}), ("books", {"figures": ["cash"]})],
+        [("check", {"orders": [borrow(rival, 200)]})],
+        [("check", {"orders": [borrow(rival, 100), borrow(other, 100)]})],      # two probes, one look left
+        [(lp.DECIDE, DECISION)]])
+    got = lp.run_loop(chat, desk, "BRIEFING")
+    assert got["ended"] == "decide" and got["probes"] == 3 and got["looks"] == lp.MAX_LOOKS
+    assert [(c["look"], c["error"]) for c in got["calls"]] == [(1, False), (1, False), (3, False), (4, True)]
+    assert {"role": "user", "content": lp.LAST_LOOK} in chat.messages
