@@ -267,11 +267,11 @@ def lines_for(cab: dict, name: str, turn: int, laurels: Optional[dict] = None) -
     motions, motions_more = capped([m for m in cab.get("motions") or [] if m["status"] in ("open", "passed")],
                                    config.BRIEFING_MAX_RECORDS)
     for m in motions:
-        ayes = [h for h, v in m["votes"].items() if v]
-        nays = [h for h, v in m["votes"].items() if not v]
-        L.append("  Motion #{} by {}: {} -- {}; aye {}, nay {}.".format(
+        ayes = sum(1 for v in m["votes"].values() if v)
+        mine_v = m["votes"].get(name)
+        L.append("  Motion #{} by {}: {} -- {}; aye {}, nay {}{}.".format(           # counted (budget review 2026-12-21)
             m["id"], hon(m["by"]), m["text"], "open" if m["status"] == "open" else "CARRIED, before the Governor",
-            names(ayes, config.BRIEFING_MAX_NAMES) or "-", names(nays, config.BRIEFING_MAX_NAMES) or "-"))
+            ayes, len(m["votes"]) - ayes, "" if mine_v is None else "; you voted {}".format("aye" if mine_v else "nay")))
     L += more_line(motions_more, "motions before the Cabildo")
     tasas, tasas_more = capped(sorted((cab.get("tasas") or {}).items()), config.BRIEFING_MAX_RECORDS)
     for g, t in tasas:

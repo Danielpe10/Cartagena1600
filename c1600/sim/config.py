@@ -2211,8 +2211,9 @@ BRIEFING_MAX_CASES:   int = 2   # cases before the Governor that name the house
 BRIEFING_MAX_RECORDS: int = 3   # other lines of one kind: contraband landings, licences granted or revoked,
                                 # Cabildo motions and tasas, goods held by the Crown, inquiries after its books,
                                 # daughters married out; the Governor's goods held, by house
-BRIEFING_MAX_NAMES:   int = 6   # names in one line: gremio members, breaches, a motion's supporters,
-                                # Cabildo candidates, ayes and nays, kin, children; the Governor's donors and waiting list
+BRIEFING_MAX_NAMES:   int = 6   # names in one line: Cabildo candidates, kin, children; the Governor's donors and waiting list
+BRIEFING_MAX_GREMIO_NAMES: int = 3   # names in each of the guild tab's lists (members, breaches, a motion's
+                                # supporters), the rest counted; a motion's ayes and nays are counted (A30, 2026-12-21)
 BRIEFING_MAX_NEEDS:   int = 2   # the town's needs one good meets, in its Need line (N5)
 BRIEFING_MAX_NEED_LINES: int = 2   # Need lines in one briefing, one a good, the house's first buildings (N5, QA F1: the bound reaches it)
 
