@@ -276,7 +276,7 @@ A new seat game now starts in 1586, after Drake's fire (Act I, `--start 1600` fo
 the start it was saved with, and a save from before counts as 1600. `tests/view/test_seat.py` plays both pages' routes and
 a 1586 game to its end and on from its save.
 
-Left in F: **walking** (question 17) and a seat game played through in 3D.
+Walking: Daniel chose follow for now (question 17, "follow is fine for now", 2026-12-22); sending him stays a possible F2. Left in F: the order cards made clear (Daniel, 2026-12-22: "disorganised, sloppy and unintelligible") and a seat game played through in 3D.
 
 ### When the isometric view is retired
 
@@ -323,7 +323,7 @@ as long as building heights are read from them (question 5).
 | 14 | The sound map is in English, as the isometric page's, but the Spanish help line offers it to viewers. Spanish, or off the help line? | Spanish **Daniel, 2026-12-21: "si": the sound map is in Spanish.** |
 | 15 | `panel=0` on the 3D page also hides the top bar, the ticker and the money numbers; on `/spectate` it hides only the side panel. Which? | As `/spectate`: the side panel only **Daniel, 2026-12-21: "ok": `panel=0` hides only the side panel.** |
 | 16 | A1 still lacks from the isometric page: the mood mark over a speaker, bankrupt houses' people faded, the followed person's errand in the tag, lines of speakers off the picture as a caption at the foot (QA A1-A2, finding 4). All four? | All four, with the label fixes. **Daniel, 2026-12-18: all four; the help line to fade after a few seconds (finding 8); of the stock sentences (finding 9), only the grammar slip mended.** Done the same day |
-| 17 | F, "walk your own head of house": the eye follows him as he goes about by himself (built in F1), or the person sends him (click a place, he walks there), and a place opens its part of the desk (his house: the whole desk; the market: prices and stock; the Cabildo: standing and motions; another house's door: a letter to it)? The simulation does not know where he is: places would only order the desk | Follow first (F1); sending him, if wanted, as F2 |
+| 17 | F, "walk your own head of house": the eye follows him as he goes about by himself (built in F1), or the person sends him (click a place, he walks there), and a place opens its part of the desk (his house: the whole desk; the market: prices and stock; the Cabildo: standing and motions; another house's door: a letter to it)? The simulation does not know where he is: places would only order the desk | Follow first (F1); sending him, if wanted, as F2. **Answered 2026-12-22: follow for now** |
 
 ## 10. How to see it and check it
 
