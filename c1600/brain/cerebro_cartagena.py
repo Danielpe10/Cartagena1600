@@ -153,7 +153,7 @@ GOOD_ES = {
     "sugar_cane": "caña", "molasses": "melaza", "rum": "ron",
     "tobacco_leaf": "hoja de tabaco", "cured_tobacco": "tabaco curado", "cigars": "cigarros",
     "cacao_beans": "cacao", "cacao_paste": "pasta de cacao", "chocolate": "chocolate",
-    "grain": "grano", "flour": "harina", "bread": "pan", "maize": "maíz",
+    "grain": "grano", "flour": "harina", "bread": "pan", "maize": "maíz", "cassava": "yuca", "casabe": "casabe",
     "livestock": "ganado", "cured_meat": "cecina", "sausages": "embutidos",
     "fresh_fish": "pescado", "salted_fish": "pescado salado", "smoked_fish": "pescado ahumado",
     "raw_indigo": "añil", "indigo_cake": "pan de añil", "indigo_dye": "tinte de añil",

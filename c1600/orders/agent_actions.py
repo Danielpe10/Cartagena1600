@@ -3552,7 +3552,10 @@ def _abasto(sim: Any, good: str, cap: float) -> bool:
     one in force: he agrees to keep what holds the price, never to lift it."""
     from c1600.systems import cabildo as _c
     base = BASE_PRICES.get(good, 0.0)
-    if not (base and good in config.STRATA_BASE_DEMAND.get("poor", {}) and base <= cap < _price_bounds(good)[1] - 0.005):
+    # The poor's table: the old demand table's row, and the council's own brake goods (casabe since E80, S3: the
+    # poor's loaf, which that row, written before the poor ate maize and casabe, does not name).
+    poor = good in config.STRATA_BASE_DEMAND.get("poor", {}) or good in _c._cfg("CABILDO_ABASTO_GOODS")
+    if not (base and poor and base <= cap < _price_bounds(good)[1] - 0.005):
         return False                                  # under the usual price, or at the plaza's own ceiling: no cap at all
     held = (getattr(getattr(sim, "cabildo", None), "tasas", None) or {}).get(good)
     price = _market_price(sim, good)

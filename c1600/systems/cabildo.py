@@ -45,7 +45,9 @@ DEFAULTS = {
     # who does not make it moves a tasa on it, whoever's trade it is, and moves it again before it lapses while it
     # still binds (Daniel, 2026-12-13, ruling A27). Cloth, clothing and rum are on that table too and are left to
     # the trades: a councillor still agrees to a cap on them, he does not move one unasked.
-    "CABILDO_ABASTO_GOODS": ("bread",),
+    # Casabe since E80, S3 (Daniel, 2026-12-21: "Casabe"): the brake follows the poor's loaf; wheat bread, now the
+    # middle's and the high's, is left to its price. Bread before.
+    "CABILDO_ABASTO_GOODS": ("casabe",),
     # ... when the plaza sells it above this many times its usual price. A brake against a house that corners a
     # staple, not the city's usual price: in the rule-driven city grain and fish sit near 1.3 for most of a run, and a
     # cap moved there held them for 90 of 100 turns and cost their makers a fifth of their cash (QA, 2026-12-13).

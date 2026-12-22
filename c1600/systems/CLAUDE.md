@@ -9,7 +9,7 @@ The domain modules the engine calls each turn. The rules that hold here are in `
 | `cabildo.py` | The city council: seats, elections, motions, tasas, the Governor's veto (P3). Keeps a `DEFAULTS` table of its own |
 | `censos.py` | The convent lends against a building, and auctions what it seizes (E41, E52; `CENSOS_ON`) |
 | `character.py` | Who the head of a house is: two traits and one want |
-| `encomienda.py` | The Indian towns round the city: their maize tasa to the landed houses and the Crown that hold them, the doctrinero's stipend, the towns' own maize sold in the city (its takings spent there), and their people lost to fever and regained (E80; `ENCOMIENDA_ON`) |
+| `encomienda.py` | The Indian towns round the city: their tasa in maize and casabe to the landed houses and the Crown that hold them, the doctrinero's stipend, the towns' own maize and casabe sold in the city (the takings spent there), and their people lost to fever and regained (E80; `ENCOMIENDA_ON`, `ENCOMIENDA_TASA`, `ENCOMIENDA_SURPLUS`) |
 | `fiel.py` | The Fiel Ejecutor, the council's officer of the market: overcharges, inspections, the acta's bribe (E54-E58; `FIEL_ON`) |
 | `fleet.py` | Fleets on the Caribbean map that shadow the cargo shipments, and the pirate attacks on them |
 | `governor.py` | The NPC Governor: the treasury, the housing tiers (built when the royal depot has the materials, E27), and his spending. `health_check()` and `HealthReport` measure the *economy's* health, not illness. His **sanitation** spending (sewers, cisterns, physicians) sets the slum sickness's chance each turn, adds up to `GOV_SANITATION_LABOUR_BOOST` (0.20) to the labour pool, and slows slum decay (`DISEASE_RISK_*`, `SLUM_DECAY_*`). It is his lever alone: no house or player order touches it |
