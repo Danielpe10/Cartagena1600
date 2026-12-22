@@ -72,7 +72,9 @@ def _memory_after(turns, every=1):
 
 
 @pytest.mark.slow
-def test_house_memory_tabs_reach_the_prompt():
+def test_house_memory_tabs_reach_the_prompt(monkeypatch):
+    from c1600.sim import config
+    monkeypatch.setattr(config, "MORTALITY_BY_AGE", [(200, 0.0)])   # a new head's blank plan is the world's doing, not the memory's
     brain, prompts = _memory_after(22)
     m = brain.mem["Casa Aguirre"]
     assert len(m.rows) == 22 and len(m.orders) == 22

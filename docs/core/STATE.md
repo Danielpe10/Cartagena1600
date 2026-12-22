@@ -70,6 +70,8 @@ Switches are in `c1600/sim/config.py` unless named; each default below was read 
 | The estates and the bodegas: hiring counts the stock in store (E68), a bodega keeps what it seizes (E69), an owner's goods in its own bodega pay no storage | `FARM_COUNTS_STORED_STOCK`, `BODEGA_KEEPS_SEIZED`, `BODEGA_OWNER_STORAGE_EXEMPT` (True) | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-21 (the estates) |
 | The fleet's return cargo (E70) | `RETORNO_ON` (True) | same entry |
 | Shops built to rent (E73) | `TIENDAS_ON` (True) | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-21 (building demand) |
+| Maize, the poor's staple, from the encomiendas: a tasa to the holders and the Crown, the towns' own maize sold in the city, milpas that grow (E80, S1) | `ENCOMIENDA_ON` (True) | `docs/core/STAPLES_DESIGN.md` §8 |
+| Wheat only by sea: Sevilla's standing order with each fleet, the households first (E80, S2) | `SEA_WHEAT_ON` (True) | `docs/core/STAPLES_DESIGN.md` §8 |
 | Storage decay (slower in a bodega) | `STORAGE_DECAY_ENABLED` (True) | design document not checked |
 | The cotton farm's first sale pays no alcabala | `ALCABALA_EXEMPT_FIRST_SALE` (True) | design document not checked |
 | The Crown's endowment shrinks with a small town | `CROWN_ENDOWMENT_SCALES_DOWN` (True) | design document not checked |

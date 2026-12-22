@@ -3647,7 +3647,8 @@ def cabildo_step(sim: Any, turn: int) -> int:
                 continue
             a = _find_agent(sim, h)
             for good in sorted({g for g in (_input_good(b) for b in _npc_buildings(a)) if g}):
-                base = BASE_PRICES.get(good, 0.0)
+                from c1600.systems import trigo as _trigo
+                base = _trigo.usual_price(sim, good, BASE_PRICES.get(good, 0.0))   # wheat: its landed price (E80)
                 tried = any(m["by"] == h and m["kind"] == "TASA" and m["args"]["good"] == good and turn - m["filed"] < int(_c._cfg("CABILDO_TERM"))
                             for m in book.motions.values())
                 if base and not tried and good not in book.tasas and _market_price(sim, good) > base * _c._cfg("CABILDO_RULE_TASA_TRIGGER"):
