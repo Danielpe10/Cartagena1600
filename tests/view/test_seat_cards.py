@@ -118,3 +118,11 @@ def test_a_live_1586_city_offers_only_cards_that_read():
         assert {"PRICE", "HIRE", "STOCK", "GIFT", "STAND"} <= seen
     finally:
         config.START_1586_THIRDS = kept
+
+
+def test_an_order_sent_is_told_in_the_cards_words():
+    assert seat_cards.said({"verb": "PRICE", "good": "raw_cotton", "pct": -20}, LINES) == "Precio del algodón crudo · -20 %"
+    assert seat_cards.said({"verb": "GIFT", "house": "Minas del Chocó", "amount": 40}, LINES) == "Hacer un regalo · 40 pesos · a Minas del Chocó"
+    assert seat_cards.said({"verb": "NAY", "n": 1}, LINES).endswith("· votar no")
+    assert seat_cards.said({"verb": "PETITION", "petition": {"verb": "TAX", "rate": 4}}, LINES) == "Pedir al Gobernador · 4 %"
+    assert seat_cards.said({"verb": "HOLD"}, LINES) == "HOLD"

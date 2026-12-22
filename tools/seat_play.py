@@ -265,6 +265,7 @@ def add_routes(app):
         orders, msgs, err = _decision(body)
         if orders is None:
             return jsonify({"error": err}), 422
+        import seat_cards
         got = {"plan": str(body.get("plan") or "KEEP")[:300], "avoid": "", "orders": orders, "action": "", "messages": msgs,
                "expect": "", "mood": "calculador", "voice": str(body.get("say") or "")[:300]}
         with spectate._step_lock:
@@ -273,7 +274,8 @@ def add_routes(app):
             t = seat_desk.take(S["brain"], p["sp"], p["city"], S["name"], got, p["schema"])
             S["decided"] = True
         S["sent"] = {"orders": orders, "letters": msgs}
-        S["last"] = {"turn": t["turn"], "action": t["action"], "ok": bool(t["action_applied"]), "result": t["action_result"]}
+        S["last"] = {"turn": t["turn"], "action": t["action"], "ok": bool(t["action_applied"]), "result": t["action_result"],
+                     "words": [seat_cards.said(o, p["sp"].get("_orders_help")) for o in orders]}     # the orders in the cards' words, for the desk
         log("decide", orders=orders, letters=msgs, result=S["last"])
         return jsonify(S["last"])
 
