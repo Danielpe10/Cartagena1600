@@ -152,6 +152,26 @@
         "made_locally_from": 1600,
         "crown_buys": false
       },
+      "cassava": {
+        "label_es": "Yuca",
+        "spoken_es": "yuca",
+        "base_price": 1.0,
+        "chain": "cassava",
+        "stage": "raw",
+        "era_from": 1600,
+        "made_locally_from": 1600,
+        "crown_buys": false
+      },
+      "casabe": {
+        "label_es": "Casabe",
+        "spoken_es": "casabe",
+        "base_price": 6.0,
+        "chain": "cassava",
+        "stage": "intermediate",
+        "era_from": 1600,
+        "made_locally_from": 1600,
+        "crown_buys": false
+      },
       "flour": {
         "label_es": "Harina",
         "spoken_es": "harina",
@@ -585,6 +605,13 @@
         "intermediate": "maize",
         "finished": "maize",
         "era_from": 1600
+      },
+      "cassava": {
+        "label_es": "Casabe",
+        "raw": "cassava",
+        "intermediate": "casabe",
+        "finished": "casabe",
+        "era_from": 1600
       }
     }
   },
@@ -727,6 +754,14 @@
         "era_from": 1600,
         "wages_go_to": "poor"
       },
+      "farm:cassava": {
+        "building_type": "farm",
+        "chain": "cassava",
+        "makes": "cassava",
+        "name_es": "yucal",
+        "era_from": 1600,
+        "wages_go_to": "poor"
+      },
       "mill:textiles": {
         "building_type": "mill",
         "chain": "textiles",
@@ -847,6 +882,14 @@
         "era_from": 1600,
         "wages_go_to": "middle"
       },
+      "mill:cassava": {
+        "building_type": "mill",
+        "chain": "cassava",
+        "makes": "casabe",
+        "name_es": "casabería",
+        "era_from": 1600,
+        "wages_go_to": "middle"
+      },
       "workshop:textiles": {
         "building_type": "workshop",
         "chain": "textiles",
@@ -963,6 +1006,14 @@
         "building_type": "workshop",
         "chain": "tile",
         "makes": "teja",
+        "name_es": null,
+        "era_from": 1600,
+        "wages_go_to": "middle"
+      },
+      "workshop:cassava": {
+        "building_type": "workshop",
+        "chain": "cassava",
+        "makes": "casabe",
         "name_es": null,
         "era_from": 1600,
         "wages_go_to": "middle"
@@ -2094,7 +2145,7 @@
       "brain -> run": 1,
       "brain -> world": 9,
       "orders -> foundations": 6,
-      "orders -> world": 21,
+      "orders -> world": 22,
       "run -> foundations": 7,
       "run -> orders": 2,
       "run -> world": 44,

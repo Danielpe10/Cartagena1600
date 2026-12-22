@@ -78,9 +78,10 @@ def test_a_line_the_makers_can_fill_from_their_store_is_not_named(monkeypatch):
 def test_a_repair_names_the_line_too(monkeypatch):
     name = "Almacén del Barrio"                              # its bodega, in stone, damaged
     city, _ = _city(monkeypatch, 1, house=name)
-    # Which buildings 1586 damages follows the seed's draws (stone cisterns, E50, moved them): the test damages it.
+    # Which buildings 1586 damages, and in what, follows the seed's draws in roster order (stone cisterns, E50, moved
+    # the first; the casabe houses, E80 S3, the second): the test builds it in stone and damages it.
     bod = next(b for b in city.bodegas if getattr(getattr(b, "owner", None), "name", None) == name)
-    assert obras.material_of(bod) == "stone"
+    bod.material = "stone"
     bod.condition = "damaged"
     line = next(l for l in agent_actions.orders_open(city, name, None)["help"] if '"verb":"REPAIR"' in l)
     # The material short first depends on the seed's path (piedra before water, teja with it): any one is named.

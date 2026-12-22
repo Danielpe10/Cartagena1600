@@ -71,7 +71,7 @@ from c1600.systems import fiel as _fiel
 from c1600.systems import agua as _agua
 from c1600.systems import rescate as _rescate
 from c1600.systems import prologo as _prologo
-from c1600.sim.resources import BASE_PRICES, RECIPES, TEXTILES_CHAIN, SPIRITS_CHAIN, TOBACCO_CHAIN, CACAO_CHAIN, GRAIN_CHAIN, MEAT_CHAIN, FISH_CHAIN, INDIGO_CHAIN, QUINA_CHAIN, GOLD_CHAIN, IRON_CHAIN, TIMBER_CHAIN, BRICK_CHAIN, STONE_CHAIN, TILE_CHAIN, WATER_CHAIN, MAIZE_CHAIN, building_inputs
+from c1600.sim.resources import BASE_PRICES, RECIPES, TEXTILES_CHAIN, SPIRITS_CHAIN, TOBACCO_CHAIN, CACAO_CHAIN, GRAIN_CHAIN, MEAT_CHAIN, FISH_CHAIN, INDIGO_CHAIN, QUINA_CHAIN, GOLD_CHAIN, IRON_CHAIN, TIMBER_CHAIN, BRICK_CHAIN, STONE_CHAIN, TILE_CHAIN, WATER_CHAIN, MAIZE_CHAIN, CASSAVA_CHAIN, building_inputs
 from c1600.sim.events import draw_event, calendar_events, aggregate_mods, apply_penalties, tick_durations, handle_import_arrival
 from c1600.systems.town import Town
 from c1600.systems.market import Market, set_alcabala_rate as _set_alcabala_rate, set_alcabala_rates as _set_alcabala_rates
@@ -109,6 +109,7 @@ _TBC = TOBACCO_CHAIN
 _CC  = CACAO_CHAIN
 _GC  = GRAIN_CHAIN
 _MZ  = MAIZE_CHAIN   # E80: the poor's staple, grown here
+_CV  = CASSAVA_CHAIN # E80, S3: yuca and casabe, the poor's bread
 _MC  = MEAT_CHAIN
 _FC  = FISH_CHAIN
 _IC  = INDIGO_CHAIN
@@ -297,6 +298,12 @@ _DEFAULT_ROSTER = [
     # Arcillares del Pueblo (BRICK_CHAIN primary) in competition with the
     # brick kiln, and from the town's clay backstop.
     ("Tejar de Turbaco",        "Efficient Producer",    "processor", TILE_CHAIN),
+
+    # ── Round 19: Casabe (E80, S3; docs/core/STAPLES_DESIGN.md) ───────────
+    # Yuca grown by Ternera → baked into casabe in Getsemaní → the poor's bread.
+    # At the roster's end so no house before it changes its place (Daniel, 2026-12-21: "Two new small houses").
+    ("Yucal de Ternera",        "Pequeño Agricultor",    "primary",   _CV),
+    ("Casabería de Getsemaní",  "Cautious Merchant",     "processor", _CV),
 ]
 
 
@@ -639,6 +646,7 @@ class SimEngine:
             self.agents = [a for a in self.agents
                            if not isinstance(a, Casa) or house_era(a.name, a.buildings) <= self.era]
         self.town.allowed_goods = self.goods_allowed
+        self.town.staples_absent = _encomienda.staples_absent(self)   # E80, S3: casabe where no one makes it
         if self.goods_allowed is not None:
             for _g in list(self.town.endowment):
                 if _g not in self.goods_allowed:
@@ -2203,10 +2211,11 @@ class SimEngine:
             for _g in self.town.endowment:
                 if _g not in self.goods_allowed:
                     self.town.endowment[_g] = 0.0
-        # ── 4b. The encomiendas' maize tribute (E80; encomienda.py): founded on the first turn ──
+        # ── 4b. The encomiendas' tribute in maize and casabe (E80; encomienda.py): founded on the first turn ──
         if not hasattr(self, "encomiendas"):
             self.encomiendas = _encomienda.found(self)
         self.encomienda_paid = _encomienda.tribute(self, t)
+        self.town.staples_absent = _encomienda.staples_absent(self)
 
         # ── 5. Labour pool ─────────────────────────────────────────────
         # Governor sanitation spending boosts base labour pool before events.
@@ -2332,7 +2341,7 @@ class SimEngine:
             turn_log["events"].append({"name": "TRIGO", "description": "La flota trae el pedido de Sevilla: "
                                        + ", ".join(f"{q:.0f} {g}" for g, q in sorted(landed.items())) + "."})
         _trigo.offer(self)
-        _encomienda.sell_surplus(self)                        # the Indian towns' own maize (E80)
+        _encomienda.sell_surplus(self)                        # the Indian towns' own maize and casabe (E80)
 
     def _bodega_paper_needed(self) -> None:
         """Step 9d: each bodega's paper for its clerks, set before the market so the bodegas' demand counts it."""

@@ -48,7 +48,7 @@ Switches are in `c1600/sim/config.py` unless named; each default below was read 
 | The situado through the treasury (E8) | `SITUADO_VIA_TREASURY` (True) | `docs/agents/AGENT_SYSTEM_DESIGN.md` §26 |
 | Loans to houses in distress | `CREDIT_ENABLED` (True) | design document not checked |
 | Debt book, favour, Cabildo, contraband, residencia | no switch found | `docs/core/POLITICS_DESIGN.md` |
-| The Cabildo's brake on bread (A27) | `CABILDO_ABASTO_GOODS` (`("bread",)`, default in `cabildo.py`) | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-13 |
+| The Cabildo's brake on the poor's loaf (A27): casabe since E80, S3; bread before | `CABILDO_ABASTO_GOODS` (`("casabe",)`, default in `cabildo.py`) | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-13; `docs/core/STAPLES_DESIGN.md` §9 |
 | Guilds, petitions, letters | no switch found | `docs/agents/AGENT_SYSTEM_DESIGN.md` §21, §22 |
 | Intel and lies | no switch found | `docs/core/INTEL_AND_LIES.md` |
 | People, families, calidad (S0, S1) | no switch found | `docs/core/SOCIETY_FAITH_INQUISITION.md` §9-10 |
@@ -72,6 +72,7 @@ Switches are in `c1600/sim/config.py` unless named; each default below was read 
 | Shops built to rent (E73) | `TIENDAS_ON` (True) | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-21 (building demand) |
 | Maize, the poor's staple, from the encomiendas: a tasa to the holders and the Crown, the towns' own maize sold in the city, milpas that grow (E80, S1) | `ENCOMIENDA_ON` (True) | `docs/core/STAPLES_DESIGN.md` §8 |
 | Wheat only by sea: Sevilla's standing order with each fleet, the households first (E80, S2) | `SEA_WHEAT_ON` (True) | `docs/core/STAPLES_DESIGN.md` §8 |
+| Casabe, a third of the poor's starch: a yuca farm and a casabe-maker, part of the towns' tribute and surplus in casabe (E80, S3) | no own switch: the two houses in the roster; `ENCOMIENDA_TASA`, `ENCOMIENDA_SURPLUS` | `docs/core/STAPLES_DESIGN.md` §9 |
 | Storage decay (slower in a bodega) | `STORAGE_DECAY_ENABLED` (True) | design document not checked |
 | The cotton farm's first sale pays no alcabala | `ALCABALA_EXEMPT_FIRST_SALE` (True) | design document not checked |
 | The Crown's endowment shrinks with a small town | `CROWN_ENDOWMENT_SCALES_DOWN` (True) | design document not checked |

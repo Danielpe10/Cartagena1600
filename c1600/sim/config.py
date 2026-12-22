@@ -51,6 +51,8 @@ PRODUCT_ALCABALA: dict = {
     # Staples — exempt; géneros de primera necesidad (historical 1600 practice)
     "grain":         0.00,
     "maize":         0.00,   # E80: the poor's staple, exempt as the others
+    "cassava":       0.00,   # E80, S3: yuca and casabe, the poor's bread, exempt as wheat bread
+    "casabe":        0.00,
     "bread":         0.00,
     "flour":         0.00,
     # Domestic manufactures — slight subsidy vs ordinaria (0.04)
@@ -149,6 +151,8 @@ PRICE_CEIL_MOLASSES:       float = 2.80   # 2.80 × 10.0 = 28.0 PoE
 PRICE_CEIL_RUM:            float = 3.20   # 3.20 × 28.0 = 89.6 PoE — premium export
 PRICE_CEIL_GRAIN:          float = 2.50
 PRICE_CEIL_MAIZE:          float = 2.50   # as grain (E80)
+PRICE_CEIL_CASSAVA:        float = 2.50   # as maize (E80, S3)
+PRICE_CEIL_CASABE:         float = 2.50   # 2.50 × 6.0 = 15.0 PoE (E80, S3)
 PRICE_CEIL_FLOUR:          float = 3.00   # 3.00 × 5.0  = 15.0 PoE
 PRICE_CEIL_BREAD:          float = 3.50   # 3.50 × 14.0 = 49.0 PoE
 PRICE_CEIL_LIVESTOCK:      float = 2.50
@@ -189,7 +193,7 @@ PRICE_NUDGE_FOOD_GOODS: frozenset = frozenset({
 # WHOLESALE_GOODS: raw + intermediate goods traded between businesses (Mercado Mayor)
 WHOLESALE_GOODS: frozenset = frozenset({
     # Raw materials
-    'raw_cotton', 'grain', 'maize', 'timber_log', 'clay', 'piedra', 'livestock',
+    'raw_cotton', 'grain', 'maize', 'cassava', 'timber_log', 'clay', 'piedra', 'livestock',
     'tobacco_leaf', 'cacao_beans', 'sugar_cane', 'fresh_fish',
     'raw_indigo', 'quinine_bark', 'iron_ore', 'gold_dust',
     # Intermediates
@@ -201,7 +205,7 @@ WHOLESALE_GOODS: frozenset = frozenset({
 
 # RETAIL_GOODS: finished goods sold to city population (Plaza del Pueblo)
 RETAIL_GOODS: frozenset = frozenset({
-    'bread', 'clothing', 'rum', 'chocolate', 'cigars', 'fine_linen',
+    'bread', 'casabe', 'clothing', 'rum', 'chocolate', 'cigars', 'fine_linen',
     'sausages', 'smoked_fish', 'quina_extract', 'gold_coin', 'wine_cask',
     'indigo_dye', 'tools', 'water',
 })
@@ -249,9 +253,18 @@ ENCOMIENDAS: tuple = (
     {"town": "Mahates",  "holder": "Cañaveral de Ríos",   "people": 350},
     {"town": "Bayunca",  "holder": ENCOMIENDA_CROWN,        "people": 250},
 )
-ENCOMIENDA_TASA_MAIZE:  float = 0.20    # maize a turn per tributary: 300 a turn in all, about the 1586 city's ask
-ENCOMIENDA_SURPLUS_MAIZE: float = 0.80  # the towns' own maize brought to the city a turn per tributary, beyond the tasa
-                                        # (Daniel, 2026-12-21: "Towns also sell surplus"; 1.0 a tributary in all)
+# The tasa, a turn per tributary, by good: maize, and part in casabe (S3; Daniel, 2026-12-21: "Yes, part in casabe").
+# Maize was 0.20 alone, about the 1586 city's ask; 0.15 now, a quarter less, beside 0.01 casabe (0.06 at base).
+ENCOMIENDA_TASA:        dict  = {"maize": 0.15, "casabe": 0.01}
+# The towns' own goods brought to the city a turn per tributary, beyond the tasa (Daniel, 2026-12-21: "Towns also
+# sell surplus"; maize 0.80 before S3, 1.0 a tributary in all, 0.70 now). Casabe at 6.0: the builder's first guess,
+# meant as about half the poor's casabe; measured, the towns' own bring about a sixth of what the households buy,
+# a third with the tribute's (QA, 2026-12-21).
+ENCOMIENDA_SURPLUS:     dict  = {"maize": 0.55, "casabe": 0.02}
+# Local staples the needs leave out where no house makes them and no Indian town brings them (the frontier aldea),
+# and the good their share goes to there: {staple: instead} (Daniel, 2026-12-21: "Maize only where none is made";
+# 2026-12-22: "To maize alone").
+STAPLES_ONLY_WHERE_MADE: dict = {"casabe": "maize"}
 ENCOMIENDA_TOWNS_SPEND: dict = {"poor": 0.5, "middle": 0.5}   # where the towns' takings go: a class's share is spent in the
                                         # city (its pay: hucksters and porters, pulperos); "campo": taken home, out of the city
 ENCOMIENDA_DOCTRINA:    float = 2.0     # the doctrinero's stipend a turn for each town, from its holder
@@ -260,7 +273,7 @@ ENCOMIENDA_RECOVER:     float = 0.05    # share of what it lost that a town rega
 ENCOMIENDA_ASK_CUT:     float = 0.10    # a holder left with most of its tribute unsold asks this much under the market next turn
 ENCOMIENDA_UNSOLD_SHARE: float = 0.5   # "most of it unsold": it sold less than this share of what it offered
 ENCOMIENDA_ASK_TOWARD_MARKET: float = 0.5   # having sold, it asks base plus this share of the market's premium over base
-ENCOMIENDA_MIN_LOT:     float = 0.5     # less maize than this is not taken to market
+ENCOMIENDA_MIN_LOT:     float = 0.5     # less of a good than this is not taken to market
 # Maize farms may hold more fields than other farms: the milpas fill what the towns cannot (E80).
 LAND_MAX_FIELDS_BY_GOOD: dict = {"maize": 88}
 
@@ -378,6 +391,7 @@ OFFER_ELASTICITY: dict = {
     "water":         DEMAND_ELASTICITY_WATER,
     "grain":         -0.10,   # very inelastic: people must eat
     "maize":         -0.10,   # E80: as grain
+    "casabe":        -0.10,   # E80, S3: as maize
     "fresh_fish":    -0.20,
     "livestock":     -0.15,
     "bread":         -0.25,
@@ -514,7 +528,7 @@ CROWN_GOLD_BUDGET_PER_TURN: float = 500.0   # PoE; keeps gold from dwarfing othe
 # 2026-12-21: "keep the old order"): in 1586 and 1600 molasses then cured tobacco, in 1650, 1780 and the
 # blended roster cured tobacco then molasses (by name). A fixed order moved the default roster (QA, round 1).
 NEEDS_FILL_ORDER: tuple = (
-    "water", "maize", "grain", "fresh_fish", "livestock", "bread", "salted_fish", "flour", "cured_meat",
+    "water", "maize", "casabe", "grain", "fresh_fish", "livestock", "bread", "salted_fish", "flour", "cured_meat",
     "sausages", "smoked_fish", "cloth", "clothing", "rum", "cigars", "chocolate", "fine_linen",
     "wine_cask", "paper_bundle", "indigo_dye", "quina_extract",
 )
@@ -537,7 +551,7 @@ NEEDS_OTHER: dict = {
 # already holds what each good is worth to it. They are for N3 (how much of a need a good meets).
 NEEDS: dict = {
     "water":           {"goods": {"water": 1.0}, "elasticity": DEMAND_ELASTICITY_WATER},   # first: people must drink (agua.py)
-    "basic_food":      {"goods": {"maize": 1.0, "grain": 1.0, "flour": 1.0, "bread": 0.9, "fresh_fish": 1.0, "salted_fish": 1.0,
+    "basic_food":      {"goods": {"maize": 1.0, "casabe": 1.0, "grain": 1.0, "flour": 1.0, "bread": 0.9, "fresh_fish": 1.0, "salted_fish": 1.0,
                                   "cured_meat": 0.8, "livestock": 0.8}, "elasticity": -0.20},
     "good_food":       {"goods": {"bread": 1.0, "smoked_fish": 1.0, "sausages": 1.0, "cured_meat": 1.0}, "elasticity": -0.65},
     "simple_clothing": {"goods": {"cloth": 1.0, "clothing": 0.8}, "elasticity": -1.05},
@@ -564,15 +578,16 @@ NEEDS_AMOUNT: dict = {
 NEEDS_MIX: dict = {
     "poor": {
         "water": {"water": 1.0},
-        # E80: wheat (grain, bread, flour: 0.078 + 0.556 + 0.055 before) is the better tables' food; the poor eat maize.
-        "basic_food": {"maize": 0.81, "grain": 0.0, "fresh_fish": 0.042, "livestock": 0.011, "bread": 0.0, "salted_fish": 0.137, "flour": 0.0, "cured_meat": 0.0},
+        # E80: wheat (grain, bread, flour: 0.078 + 0.556 + 0.055 before) is the better tables' food; the poor eat maize,
+        # and casabe for a third of it (S3; Daniel, 2026-12-21: "A third of the starch"; maize 0.81 alone before).
+        "basic_food": {"maize": 0.54, "casabe": 0.27, "grain": 0.0, "fresh_fish": 0.042, "livestock": 0.011, "bread": 0.0, "salted_fish": 0.137, "flour": 0.0, "cured_meat": 0.0},
         "simple_clothing": {"cloth": 0.154, "clothing": 0.846},
         "drink": {"wine_cask": 0.0, "molasses": 1.0},
         "tobacco": {"cured_tobacco": 1.0},
     },
     "middle": {
         "water": {"water": 1.0},
-        "basic_food": {"maize": 0.20, "grain": 0.034, "fresh_fish": 0.104, "livestock": 0.0, "bread": 0.318, "salted_fish": 0.137, "flour": 0.304, "cured_meat": 0.102},   # maize: E80, a first guess
+        "basic_food": {"maize": 0.13, "casabe": 0.07, "grain": 0.034, "fresh_fish": 0.104, "livestock": 0.0, "bread": 0.318, "salted_fish": 0.137, "flour": 0.304, "cured_meat": 0.102},   # maize: E80, a first guess; casabe a third of it (S3)
         "good_food": {"bread": 0.193, "cured_meat": 0.062, "sausages": 0.364, "smoked_fish": 0.381},
         "simple_clothing": {"cloth": 0.253, "clothing": 0.747},
         "fine_clothing": {"clothing": 1.0, "fine_linen": 0.0},
@@ -581,7 +596,7 @@ NEEDS_MIX: dict = {
     },
     "high": {
         "water": {"water": 1.0},
-        "basic_food": {"maize": 0.05, "grain": 0.039, "fresh_fish": 0.08, "livestock": 0.0, "bread": 0.381, "salted_fish": 0.125, "flour": 0.269, "cured_meat": 0.105},   # maize: E80, a first guess
+        "basic_food": {"maize": 0.03, "casabe": 0.02, "grain": 0.039, "fresh_fish": 0.08, "livestock": 0.0, "bread": 0.381, "salted_fish": 0.125, "flour": 0.269, "cured_meat": 0.105},   # maize: E80, a first guess; casabe a third of it (S3)
         "good_food": {"bread": 0.15, "cured_meat": 0.041, "sausages": 0.269, "smoked_fish": 0.539},
         "fine_clothing": {"clothing": 0.327, "fine_linen": 0.673},
         "drink": {"wine_cask": 0.926, "molasses": 0.074},
@@ -674,7 +689,7 @@ RULE_FOUND_GIFT_MARGIN: float = 1.0   # pesos a rule house gives above what the 
 # 1.5 was the best of 1.5 / 2.0 / 3.0 on six seeds (review §5): more than that did not feed the
 # city better (grain stays the limit) and grew it less.
 STAPLE_LABOUR_MULT: dict = {
-    "grain": 1.5, "maize": 1.5, "fresh_fish": 1.5, "flour": 1.5, "bread": 1.5, "salted_fish": 1.5,
+    "grain": 1.5, "maize": 1.5, "cassava": 1.5, "casabe": 1.5, "fresh_fish": 1.5, "flour": 1.5, "bread": 1.5, "salted_fish": 1.5,
 }
 
 # ── Governor spending ratchet constants ──────────────────────────────────────
@@ -1853,10 +1868,11 @@ CITY_TIER_THRESHOLDS: tuple = (0, 1_500, 4_000, 8_000, 15_000)
 # ---------------------------------------------------------------------------
 
 DEFAULT_TURNS:     int = 50
-DEFAULT_COMPANIES: int = 57   # full 57-entry engine._DEFAULT_ROSTER: 15 chains
+DEFAULT_COMPANIES: int = 59   # full 59-entry engine._DEFAULT_ROSTER: 17 chains
                               # (original 7 + indigo + quina + gold + iron/tools,
                               #  plus 2nd-gen producers and integrated casas for the
-                              #  original 4 chains, plus timber, brick, stone and tile).
+                              #  original 4 chains, plus timber, brick, stone and tile,
+                              #  plus casabe: 57 before E80, S3).
                               # Was 49 while the roster grew to 54, so the herrería
                               # and the timber and brick houses never spawned.
                               # Use a lower --agents value for a leaner simulation
@@ -1886,7 +1902,7 @@ SCENARIO_CONFIGS: dict = {
         "population":       TOWN_POPULATION,           # 8,000
         "housing_capacity": TOWN_HOUSING_CAPACITY_DEFAULT,  # 9,500
         "treasury_seed":    GOV_TREASURY_SEED,         # 200.0
-        "n_agents":         DEFAULT_COMPANIES,         # 57
+        "n_agents":         DEFAULT_COMPANIES,         # 59
         "n_merchants":      5,      # F1.3 — five Merchant Casas with starting fleets
         "roster":           "default",
         "turns_hint":       DEFAULT_TURNS,
@@ -1909,7 +1925,7 @@ SCENARIO_CONFIGS["ciudad"] = {
     "population":       4_500,
     "housing_capacity": 5_000,
     "treasury_seed":    5_000.0,
-    "n_agents":         DEFAULT_COMPANIES,         # whole default roster (57)
+    "n_agents":         DEFAULT_COMPANIES,         # whole default roster (59)
     "n_merchants":      8,
     "roster":           "default",
     "turns_hint":       150,
