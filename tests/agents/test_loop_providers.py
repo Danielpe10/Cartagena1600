@@ -210,3 +210,17 @@ def test_an_order_that_reaches_another_house_costs_a_look_in_the_loop(play):
     assert got["ended"] == "decide" and got["probes"] == 3 and got["looks"] == lp.MAX_LOOKS
     assert [(c["look"], c["error"]) for c in got["calls"]] == [(1, False), (1, False), (3, False), (4, True)]
     assert {"role": "user", "content": lp.LAST_LOOK} in chat.messages
+
+
+def test_the_looks_left_are_told_to_the_desk_on_every_round(play):
+    """After a look that only reads, two probes leave one look: a third and fourth probe are refused, not charged at
+    a cut rate (QA round 4, 2: setting the room only on the first round gave 4 probes in 3 looks)."""
+    rival, other = "Obraje de Getsemaní", "Bodega del Puerto"
+    gift = lambda to: {"verb": "GIFT", "house": to, "amount": 5}
+    desk, chat = _chat(play, script=[
+        [("books", {"figures": ["cash"]})],
+        [("check", {"orders": [gift(rival), gift(other)]})],
+        [("check", {"orders": [gift(rival), gift(other)]})],
+        [(lp.DECIDE, DECISION)]])
+    got = lp.run_loop(chat, desk, "BRIEFING")
+    assert [c["error"] for c in got["calls"]] == [False, False, True] and got["probes"] == 2
