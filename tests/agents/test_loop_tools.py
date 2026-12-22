@@ -288,6 +288,18 @@ def test_an_order_that_reaches_another_house_costs_a_look(play):
     assert d.probes_in([spanish]) == 1                    # a good the plain parse does not take is still a probe (QA r4, 1)
     own = Desk("Compañía de Algodón", d.turn, d.books)
     assert own.probes_in([{"verb": "VOTE", "house": "compania  de  algodon"}, {"kind": "SAY", "to": "Gobernador"}]) == 0
+    both = [{"verb": "GIFT", "to": "El Gobernador", "house": rival, "amount": 100},            # the gates act on `house`
+            {"verb": "DENOUNCE", "to": A, "house": rival},
+            {"verb": "OFFER", "to": "El Gobernador", "terms": {"verb": "MARRY", "son_of": rival, "dowry": 10}}]
+    assert d.probes_in(both) == 3, "any field naming a rival makes a probe (QA round 5, 1)"
+    assert d.probes_in([{"verb": "GIFT", "house": "Casa  aguirre", "amount": 5}]) == 0        # its own name, spaced
+    assert d.probes_in([{"verb": "SAY", "to": "El Gobernador", "claims": [{"about": rival, "fact": "GOLD"}]}]) == 1  # in a list
+    new = {"verb": "GIFT", "house": "Casa Fundada Ayer", "amount": 5}       # a house the books do not know yet
+    assert d.probes_in([new]) == 1, "a party the books do not know still costs a look: the count fails closed (round 6)"
+    wed = {"verb": "OFFER", "to": "El Gobernador", "terms": {"verb": "MARRY", "son_of": "Casa Fundada Ayer", "dowry": 5}}
+    assert d.probes_in([wed]) == 1, "son_of is a party's field too (QA round 7)"
+    empty = Desk(A, d.turn, books_mod.Books(":memory:", 1, "x"))
+    assert empty.probes_in([borrow(800), {"verb": "GIFT", "house": "El Gobernador", "amount": 5}]) == 1
     d.probe_room = 1
     assert "error" in d.call("check", {"orders": [borrow(800), spanish]}) and d.probe_room == 1   # refused: nothing spent
     d.probe_room, d.probes = 4, 0
@@ -319,9 +331,11 @@ def test_a_refused_deal_does_not_tell_the_other_house_s_stock(play):
     assert "{:.0f}".format(have) not in why.replace(str(qty), ""), why
 
 
-def test_a_check_that_fails_spends_no_look(play):
-    """A hook that raises asked nothing of anyone: the probe is given back (QA round 4, 3)."""
-    d = Desk(A, play[0].turn, play[1], lambda *a: 1 / 0, None)
+def test_a_check_or_projection_that_fails_spends_no_look(play):
+    """A hook that raises asked nothing of anyone: the probe is given back (QA round 4, 3; round 5, 2)."""
+    d = Desk(A, play[0].turn, play[1], lambda *a: 1 / 0, lambda *a: 1 / 0)
     d.probe_room = 2
-    got = d.call("check", {"orders": [{"verb": "GIFT", "house": "Obraje de Getsemaní", "amount": 5}]})
-    assert "error" in got and d.probe_room == 2 and d.probes == 0
+    gift = {"verb": "GIFT", "house": "Obraje de Getsemaní", "amount": 5}
+    for tool in ("check", "project"):
+        got = d.call(tool, {"orders": [gift]})
+        assert "error" in got and d.probe_room == 2 and d.probes == 0, tool
