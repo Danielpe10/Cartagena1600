@@ -1,9 +1,19 @@
-/* seat.js -- the desk of the person's house, over the spectator view (tools/seat_play.py serves it at /play).
-   Loaded after spectate.html's own script: it uses that page's step(), and keeps the city paused
-   until the person seals the turn. */
+/* seat.js -- the desk of the person's house, over the spectator view (tools/seat_play.py serves it at /play)
+   or over the 3D view (at /play3d; docs/view/VISTA_PLAN.md F).
+   On /play it is loaded after spectate.html's own script: it uses that page's step(), and keeps the city
+   paused until the person seals the turn. On /play3d the page is a module that holds the turn itself and
+   gives the desk window.Vista3D: its step(), and followHouse() so the eye keeps to the seat's own head. */
 (function () {
   'use strict';
-  paused = true;                                   // the turn belongs to the desk
+  const IS3D = location.pathname.replace(/\/+$/, '') === '/play3d';
+  if (!IS3D) paused = true;                        // the turn belongs to the desk
+  const vista = () => new Promise(res => {         // the 3D page's module runs after this script: wait for it
+    const t0 = Date.now(), look = () => window.Vista3D ? res(window.Vista3D) : Date.now() - t0 > 60000 ? res(null) : setTimeout(look, 200);
+    look();
+  });
+  const step3 = async () => { const v = await vista(); if (v) await v.step(); };
+  const turn = () => IS3D ? step3() : step();      // the page's own turn
+  let followed = false;
 
   const css = `
   #deskBtn { position: fixed; left: 18px; bottom: 54px; z-index: 50; background: #2a1c12; color: #f2c14e; border: 2px solid #f2c14e;
@@ -236,7 +246,7 @@
   async function runTurn() {
     desk.classList.remove('open');
     btn.textContent = st.hood_secs ? 'La ciudad decide… tus vecinos piensan, cerca de ' + Math.max(20, st.hood_secs) + ' s' : 'La ciudad decide…';
-    await step();                                   // the spectator view's own turn
+    await turn();                                   // the page's own turn
     await refresh(true);
   }
 
@@ -258,7 +268,7 @@
     out.innerHTML = '<p class="dk-line">La ciudad decide… (si un modelo juega a tus vecinos, puede tardar un minuto)</p>';
     desk.classList.remove('open');
     btn.textContent = st.hood_secs ? 'La ciudad decide… tus vecinos piensan, cerca de ' + Math.max(20, st.hood_secs) + ' s' : 'La ciudad decide…';
-    await step();                                   // the spectator view's own turn
+    await turn();                                   // the page's own turn
     await refresh(true);
   }
 
@@ -267,7 +277,7 @@
     for (let i = 0; i < n; i++) {
       btn.textContent = 'Pasan las vueltas… ' + (i + 1) + ' de ' + n;
       if (!st.decided) { const d = await post('/api/seat/decide', { orders: [], letters: [] }); if (d.error) break; }
-      await step();
+      await turn();
       await refresh(false);
       if (st.over || (st.letters && st.letters.length) || (st.news && st.news.length)) break;
     }
@@ -278,6 +288,7 @@
     const r = await fetch('/api/seat/state');
     if (!r.ok) { btn.textContent = 'El despacho no responde (error ' + r.status + '): avisa y reinicia el juego'; return; }
     st = await r.json();
+    if (IS3D && !followed && st.house) { followed = true; vista().then(v => v && v.followHouse(st.house)); }   // the eye goes to the seat's own head
     picked.clear(); answers = {}; written = []; warned = false; edits = {}; letterMsg = '';
     if (st.over) { btn.textContent = st.fallen ? 'La casa ha caído' : 'Fin del primer acto'; render(); if (open) setTimeout(() => desk.classList.add('open'), 1800); return; }
     btn.textContent = 'Tu despacho · vuelta ' + st.turn + (st.letters && st.letters.length ? ' · ' + st.letters.length + ' carta(s)' : '');

@@ -4,9 +4,13 @@
     python tools/seat_play.py                                   # Casa Aguirre; opens http://localhost:5000/play
     python tools/seat_play.py --house "Compañía de Algodón"
     python tools/seat_play.py --neighbours "Obraje de Getsemaní,Compañía de Algodón"    # a local model plays those houses
+    python tools/seat_play.py --view 3d                         # the desk over the 3D view (/play3d)
+    python tools/seat_play.py --start 1600                      # the 1600 city instead of the city after Drake's fire
 
 /play is static/spectate.html as it is, with static/seat.js added: the city on screen, and a desk
-of cards over it. The turn advances when the person seals the desk. No file of the spectator view
+of cards over it. /play3d is the same desk over the 3D view (static/vista3d.html; docs/view/VISTA_PLAN.md F):
+the eye keeps to the house's own head. A new game starts in 1586, after Drake's fire (Act I); a continued
+game keeps the start it was saved with (a save from before the start was kept counts as 1600). The turn advances when the person seals the desk. No file of the spectator view
 is changed: this host adds its routes to the same Flask app and takes over the step route.
 """
 import argparse, contextlib, io, json, os, sys, threading, time, webbrowser
@@ -84,7 +88,7 @@ def keep():
     try:
         S["sim"].save(path)
         side = {"house": S["name"], "seed": S.get("seed"), "town": S["town"].to_dict() if S.get("town") else None,
-                "turn": S["sim"].turn, "end_turn": S["end_turn"], "ledgers": S["ledgers"].to_dict(),
+                "turn": S["sim"].turn, "end_turn": S["end_turn"], "start": S.get("start", "1600"), "ledgers": S["ledgers"].to_dict(),
                 "last": S["last"], "fallen": S["fallen"], "saved": time.strftime("%Y-%m-%d %H:%M:%S")}
         with open(path + ".desk.json", "w", encoding="utf-8") as fh:
             json.dump(side, fh, ensure_ascii=False)
@@ -164,12 +168,19 @@ def add_routes(app):
     app.config["MAX_CONTENT_LENGTH"] = 64 * 1024         # a desk's decision is a few hundred bytes
     import seat_desk; from c1600.server import spectate; from c1600.systems import relations; from c1600.systems import people
 
-    @app.route("/play")
-    def play_page():
-        with open(os.path.join(ROOT, "static", "spectate.html"), encoding="utf-8") as fh:
+    def with_desk(page):
+        with open(os.path.join(ROOT, "static", page), encoding="utf-8") as fh:
             html = fh.read()
         html = html.replace("</body>", '<script src="/static/seat.js?v={}"></script>\n</body>'.format(int(time.time())))
         return Response(html, mimetype="text/html", headers={"Cache-Control": "no-store"})
+
+    @app.route("/play")
+    def play_page():
+        return with_desk("spectate.html")
+
+    @app.route("/play3d")
+    def play3d_page():
+        return with_desk("vista3d.html")
 
     def seat_step():
         since = request.args.get("since", 0, type=int)
@@ -313,6 +324,9 @@ def main(argv=None, serve=True):
     ap.add_argument("--turns", type=int, default=None, help="the turn the game ends on (default: 96, Act I, or what a continued game saved; given, it replaces that)")
     ap.add_argument("--quiet-town", action="store_true", help="the rule-played houses take no initiative (as before)")
     ap.add_argument("--new", action="store_true", help="start a new game even if one is saved for this house")
+    ap.add_argument("--view", choices=["2d", "3d"], default="2d", help="which page the browser opens: the isometric view (/play) or the 3D view (/play3d)")
+    ap.add_argument("--start", choices=["1586", "1600"], default=None,
+                    help="a new game's start: 1586, the city after Drake's fire (the default), or 1600; a continued game keeps its own")
     ap.add_argument("--dir", default="", help="a folder for the save and the sitting log (default: runs/saves and logs)")
     args = ap.parse_args(argv)
     for s in (sys.stdout, sys.stderr):
@@ -321,16 +335,17 @@ def main(argv=None, serve=True):
         except Exception:
             pass
 
-    import seat_desk, seat_ledgers; from c1600.sim import worldstate
+    import seat_desk, seat_ledgers; from c1600.sim import worldstate; from c1600.sim import config as cfg
     slug = "".join(c if c.isalnum() else "_" for c in seat_desk._plain(args.house)).strip("_")
     save = os.path.join(args.dir or os.path.join(ROOT, "runs", "saves"), "seat_{}.world".format(slug))
     old, side = None, {}
     if os.path.exists(save) and not args.new:
         try:
-            with contextlib.redirect_stdout(io.StringIO()):
-                old = worldstate.load(save)
             with open(save + ".desk.json", encoding="utf-8") as fh:
                 side = json.load(fh)
+            cfg.START_1586_THIRDS = str(side.get("start") or "1600") == "1586"   # the save checks the start it was made with: set it first
+            with contextlib.redirect_stdout(io.StringIO()):
+                old = worldstate.load(save)
         except Exception as e:
             print("  The saved game cannot be continued ({}).".format(str(e)[:200]))
             print("  It is kept as {}.old and a new game starts.".format(save))
@@ -344,15 +359,19 @@ def main(argv=None, serve=True):
                 os.replace(save + ext, save + ext + ".old")          # --new keeps the last game beside the new one
     if old is not None:                                  # a continued game keeps its own seed: the town's dice hang on it
         args.seed = int(side.get("seed") if side.get("seed") is not None else (getattr(old, "seed", None) or args.seed))
+    start = str(side.get("start") or "1600") if old is not None else (args.start or "1586")   # and its own start
+    if old is not None and args.start and args.start != start:
+        print("  This saved game started in {}; it continues so (add --new for a new game in {}).".format(start, args.start))
+    cfg.START_1586_THIRDS = start == "1586"              # set before the city is made, as play_server.py --start 1586
     sim, brain, mod, aa, name = seat_desk.setup(args.house, args.seed, args.scenario, sim=old)
-    S.update(sim=sim, brain=brain, mod=mod, aa=aa, name=name, save=save, seed=args.seed,
+    S.update(sim=sim, brain=brain, mod=mod, aa=aa, name=name, save=save, seed=args.seed, start=start,
              end_turn=int(args.turns or side.get("end_turn") or 96),
              ledgers=seat_ledgers.Ledgers.from_dict(side.get("ledgers")), fallen=side.get("fallen") or "", last=side.get("last"),
              resumed=side.get("saved") or "")
     logs = args.dir or os.path.join(ROOT, "logs")
     os.makedirs(logs, exist_ok=True)
     S["log"] = os.path.join(logs, "seat_play_{}.jsonl".format(time.strftime("%Y%m%d_%H%M%S")))
-    log("start", house=name, seed=args.seed, scenario=args.scenario, map=args.map, neighbours=args.neighbours, model=args.local_model)
+    log("start", house=name, seed=args.seed, start=start, scenario=args.scenario, map=args.map, neighbours=args.neighbours, model=args.local_model)
     print("  This sitting is written to {}".format(S["log"]))
     if args.neighbours.strip():
         S["hood"], cast = seat_desk.neighbours_brain(sim, mod, aa, [h for h in args.neighbours.split(",") if h.strip()],
@@ -385,8 +404,9 @@ def main(argv=None, serve=True):
     print("  To start over instead of continuing, add --new")
     if not serve:
         return play_server.app
-    url = "http://localhost:{}/play".format(args.port)
+    url = "http://localhost:{}/{}".format(args.port, "play3d" if args.view == "3d" else "play")
     print("  You hold the seat of {}. Open {}".format(name, url))
+    print("  (the desk over the {} view: http://localhost:{}/{})".format("isometric" if args.view == "3d" else "3D", args.port, "play" if args.view == "3d" else "play3d"))
     if not args.no_browser:
         threading.Timer(1.2, lambda: webbrowser.open(url)).start()
     play_server.app.run(debug=False, port=args.port, threaded=True)
