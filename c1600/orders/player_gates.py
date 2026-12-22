@@ -288,6 +288,9 @@ def building(sim: Any, player: Any, btype: str, budget: Any) -> Verdict:
     from c1600.systems import agua as _agua
     if good is None or not _agua.good_on(good):          # water while WATER_ON is off (QA 2026-12-17, F3)
         return _record(sim, player, text, False, "shape", "tipo de edificio desconocido: {}".format(btype))
+    from c1600.systems import trigo as _trigo
+    if key == "raw" and not _trigo.grown_here(good):     # wheat comes by sea (E80, S4)
+        return _record(sim, player, text, False, "legality", _trigo.NOT_GROWN_MSG)
     era = getattr(sim, "era", None)
     if not in_era(producer_era(good), era):
         return _record(sim, player, text, False, "legality", "{} no se hace aquí en esta época".format(good))

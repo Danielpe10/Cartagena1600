@@ -4008,7 +4008,18 @@ def _found_what(sim: Any, place: str) -> Optional[Tuple[str, Any, str]]:
     from c1600.systems import agua as _agua
     if not _agua.good_on(good):                       # water while WATER_ON is off: no cistern (QA 2026-12-17, F3)
         return None
+    if _wheat_farm(place):                            # no farm grows wheat: it comes by sea (E80, S4)
+        return None
     return stage, chain, good
+
+
+def _wheat_farm(place: str) -> bool:
+    """True for a farm of what no farm here grows while wheat comes by sea (trigo.grown_here: the labranza)."""
+    from c1600.sim.resources import COMMODITY_CHAINS
+    from c1600.systems import trigo as _trigo
+    stage, chain_name = _PLACE_CHAIN.get(place, (None, None))
+    chain = COMMODITY_CHAINS.get(chain_name) if chain_name else None
+    return stage == "farm" and chain is not None and not _trigo.grown_here(chain.raw)
 
 
 def licence_fee(kind: str, material: str) -> float:
@@ -4032,6 +4043,9 @@ def _found(sim: Any, agent: Any, name: str, act: dict, turn: int) -> Tuple[bool,
     what = _found_what(sim, act["place"])
     if what is None:
         act["_gate"] = "legality"
+        if _wheat_farm(act["place"]):                       # wheat comes by sea (E80, S4)
+            from c1600.systems import trigo as _trigo
+            return False, _trigo.NOT_GROWN_MSG
         return False, "no hay tal negocio en esta época: {}".format(act["place"])
     kind, chain, good = what
     if good == _agua.GOOD and any(_agua.is_cistern(b) for b in list(getattr(agent, "buildings", []) or [])

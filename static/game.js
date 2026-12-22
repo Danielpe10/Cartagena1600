@@ -845,7 +845,7 @@ function updateBuildingsTable(tl) {
   const mkt    = tl.market  || {};
 
   const CHAIN_NAMES = {
-    textiles:'Textiles', grain:'Cereales', fish:'Pesca', meat:'Carnes',
+    textiles:'Textiles', grain:'Trigo', maize:'Maíz', cassava:'Yuca', fish:'Pesca', meat:'Carnes',
     spirits:'Licores', tobacco:'Tabaco', cacao:'Cacao',
     indigo:'Índigo', quina:'Quina', gold:'Oro', iron:'Hierro',
   };
@@ -1235,7 +1235,7 @@ function _showEncounterToast(msg) {
 
 // ── Pixel Art City ────────────────────────────────────────────────────
 const CHAIN_COLORS = {
-  textiles:'#4a8fdd', grain:'#7cb342', spirits:'#9b59b6', fish:'#1abc9c',
+  textiles:'#4a8fdd', grain:'#7cb342', maize:'#c0a030', cassava:'#8d6e4a', spirits:'#9b59b6', fish:'#1abc9c',
   meat:'#e74c3c', tobacco:'#e67e22', cacao:'#795548', indigo:'#3f51b5',
   quina:'#009688', gold:'#f9a825', iron:'#607d8b', timber:'#795548',
   brick:'#bf360c', linen:'#80cbc4', wine:'#ad1457', paper:'#aed581',
@@ -1892,7 +1892,7 @@ function updateFacciones(tl) {
   function aSt(s) { return s<25?'⚠ Crisis':(s<50?'~ Inestable':(s<70?'◆ Moderado':'✓ Estable')); }
   function gf(g)  { return (Math.round(g)).toLocaleString() + ' PoE'; }
 
-  const GOOD_ES = {grain:'Grano',fresh_fish:'Pescado fresco',salted_fish:'Pescado salado',bread:'Pan',clothing:'Ropa',flour:'Harina',cured_meat:'Carne curada',sausages:'Embutidos',smoked_fish:'Pescado ahumado',rum:'Ron',chocolate:'Chocolate',cigars:'Cigarros',fine_linen:'Lino fino',wine_cask:'Vino'};
+  const GOOD_ES = {grain:'Trigo',maize:'Maíz',casabe:'Casabe',fresh_fish:'Pescado fresco',salted_fish:'Pescado salado',bread:'Pan',clothing:'Ropa',flour:'Harina',cured_meat:'Carne curada',sausages:'Embutidos',smoked_fish:'Pescado ahumado',rum:'Ron',chocolate:'Chocolate',cigars:'Cigarros',fine_linen:'Lino fino',wine_cask:'Vino'};
 
   function goodBars(stratum, n=4) {
     const dm = sd[stratum]||{};
@@ -3036,7 +3036,7 @@ function updateBuildPrice() {
 function updateBuildStages() { updateBuildPrice(); }
 
 function _renderConstruirPanel() {
-  const CHAINS = ['grain','textiles','fish','meat','spirits'];
+  const CHAINS = ['maize','cassava','grain','textiles','fish','meat','spirits'];
   const STAGES = [['farm','Primaria'],['processor','Procesadora'],['finisher','Finalizadora']];
   const catRows = [];
   CHAINS.forEach(c => {
@@ -3124,7 +3124,8 @@ function _drawEmpresasCards() {
 
     // Output good → market price
     const outputGoodMap = {
-      'farm:grain':'grain',       'farm:textiles':'raw_cotton', 'farm:fish':'fresh_fish',
+      'farm:maize':'maize',       'farm:cassava':'cassava',     'processor:cassava':'casabe',
+      'farm:textiles':'raw_cotton', 'farm:fish':'fresh_fish',
       'farm:meat':'livestock',    'farm:spirits':'sugar_cane',
       'processor:grain':'flour',  'processor:textiles':'cloth',
       'processor:fish':'salted_fish', 'processor:meat':'cured_meat',

@@ -49,7 +49,7 @@ ARCHETYPES: Dict[str, dict] = {
         "description":    "Landed estate owner. Starts with a primary-stage building and basic capital.",
         "starting_gold":  300.0,
         "starting_rep":   10.0,
-        "licenses":       ["grain", "raw_cotton", "livestock"],
+        "licenses":       ["maize", "raw_cotton", "livestock"],   # maize: wheat comes by sea (E80, S4)
         "alpha":          0.6,   # moderately assertive
         "beta":           0.4,
     },
@@ -98,7 +98,10 @@ ARCHETYPES: Dict[str, dict] = {
 
 BUILDING_CATALOGUE: Dict[str, dict] = {
     # stage:chain → deed_price, operating_budget, archetype for the NPC-shell agent
-    "farm:grain":      {"label": "Granja",          "deed_price": 200, "budget": 150, "archetype": "Pequeño Agricultor"},
+    # E80, S4 (Daniel, 2026-12-22, "Milpa, Yucal, Casabería"): no farm grows wheat, it comes by sea; the
+    # player's farm of the staple is a milpa, and yuca and casabe are the player's as the houses'.
+    "farm:maize":      {"label": "Milpa",           "deed_price": 200, "budget": 150, "archetype": "Pequeño Agricultor"},
+    "farm:cassava":    {"label": "Yucal",           "deed_price": 200, "budget": 150, "archetype": "Pequeño Agricultor"},
     "farm:textiles":   {"label": "Hacienda Algodon","deed_price": 350, "budget": 200, "archetype": "Grande Hacienda"},
     "farm:fish":       {"label": "Pesquera",         "deed_price": 120, "budget": 100, "archetype": "Pequeño Agricultor"},
     "farm:meat":       {"label": "Rancho",           "deed_price": 180, "budget": 130, "archetype": "Pequeño Agricultor"},
@@ -107,6 +110,7 @@ BUILDING_CATALOGUE: Dict[str, dict] = {
     "processor:grain": {"label": "Molino de Harina", "deed_price": 250, "budget": 180, "archetype": "Efficient Producer"},
     "processor:textiles":{"label":"Taller de Tejer", "deed_price": 300, "budget": 200, "archetype": "Efficient Producer"},
     "processor:fish":  {"label": "Saladero",         "deed_price": 150, "budget": 120, "archetype": "Efficient Producer"},
+    "processor:cassava":{"label":"Casabería",        "deed_price": 250, "budget": 180, "archetype": "Cautious Merchant"},
     "processor:meat":  {"label": "Carnicería",       "deed_price": 200, "budget": 150, "archetype": "Efficient Producer"},
     "finisher:grain":  {"label": "Panadería",        "deed_price": 220, "budget": 160, "archetype": "Cautious Merchant"},
     "finisher:textiles":{"label":"Sastrería",        "deed_price": 400, "budget": 250, "archetype": "Cautious Merchant"},
@@ -717,7 +721,7 @@ class PlayerCasa:
     ) -> "PlayerBuilding":
         """
         Convenience wrapper for the Construir API.
-        `btype` is the BUILDING_CATALOGUE key e.g. "farm:grain", "processor:fish".
+        `btype` is the BUILDING_CATALOGUE key e.g. "farm:maize", "processor:fish".
         Parses stage:chain and delegates to engine.add_player_building().
         """
         if ":" not in btype:

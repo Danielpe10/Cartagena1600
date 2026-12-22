@@ -133,8 +133,8 @@
         "crown_buys": false
       },
       "grain": {
-        "label_es": "Grano",
-        "spoken_es": "grano",
+        "label_es": "Trigo",
+        "spoken_es": "trigo",
         "base_price": 1.0,
         "chain": "grain",
         "stage": "raw",
@@ -2145,7 +2145,7 @@
       "brain -> run": 1,
       "brain -> world": 9,
       "orders -> foundations": 6,
-      "orders -> world": 22,
+      "orders -> world": 23,
       "run -> foundations": 7,
       "run -> orders": 2,
       "run -> world": 44,

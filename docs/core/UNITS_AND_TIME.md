@@ -2,6 +2,8 @@
 
 **Status:** ruled by Daniel on 2026-12-03 (E11 men, E12 grain, E13 two clocks) and 2026-12-04 (E14 to E21). Of the nine places in the last table, rows 1 to 6 and 8 are built, row 7 is left as a balance choice (E19), row 9 is open. Reviewed by the crew on 2026-12-04 (six notes in `reviews/`); the corrections are in the rows below · **Owner:** Daniel · **Evidence:** `docs/archive/reviews/2026-12/2026-12-03_c16-definitions_time-inventory.md` (every clock in the code), `docs/archive/reviews/2026-12/2026-12-03_c16-bridge_a-year-measured.md` (a year of the city, measured), `docs/archive/reviews/2026-12/2026-12-03_sources_benchmarks-read.md` (figures read in the documents, with page and quote).
 
+**Since E80 (2026-12-21, `STAPLES_DESIGN.md`):** the price anchor below is maize's. In the game `grain` is now wheat, which comes only by sea; maize took grain's numbers (its base price and yield), so a unit of maize is the fanega of the anchor, and a unit of grain a fanega of wheat.
+
 ## The finding in one paragraph
 
 The physical economy already agrees with itself and with the sources, **if a turn is about a week**: a unit of grain is a fanega, a worker is one waged person, a piece of eight is a piece of eight, and the market is the paid layer of the town, about one person in seven. What does not fit a week is the slow layer: the people module, the offices and credit, which count 4 turns to a year. So the code holds two clocks, and each is right for its own layer. The cheapest honest rule is to say so.

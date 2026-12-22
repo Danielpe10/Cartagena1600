@@ -28,7 +28,7 @@ def client():
     sim = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
     p = sim.add_player("Don Diego", "hacendado")
     p.gold = 5000.0
-    p.add_player_building(sim, "farm:grain", operating_budget=200)
+    p.add_player_building(sim, "farm:maize", operating_budget=200)
     p.buy_ship("Test")
     for _ in range(6):                     # the farm is built over a few turns (book of works)
         sim.run_turn()
@@ -128,7 +128,7 @@ def test_building_budget_and_era_are_gated(client):
     c, sim = client
     gold = sim.player.gold
     for bad in (-4000, float("nan"), "x"):
-        r = c.post("/api/player/building", json={"building_type": "farm:grain", "budget": bad})
+        r = c.post("/api/player/building", json={"building_type": "farm:maize", "budget": bad})
         assert r.status_code == 422 and r.get_json()["gate"] == "shape"
     assert sim.player.gold == gold
     from c1600.sim.resources import COMMODITY_CHAINS, producer_era
@@ -194,10 +194,10 @@ def test_an_overflowing_id_is_a_400_not_a_crash(client):
 def test_buying_a_building_needs_the_works_cost_and_the_budget_in_cash(client):
     c, sim = client
     from c1600.houses.player import building_prices
-    work = building_prices()["farm:grain"]["work"]
+    work = building_prices()["farm:maize"]["work"]
     sim.player.gold = work + 10
     for budget in (1e308, 11):
-        r = c.post("/api/player/building", json={"building_type": "farm:grain", "budget": budget})
+        r = c.post("/api/player/building", json={"building_type": "farm:maize", "budget": budget})
         assert r.status_code == 422 and r.get_json()["gate"] == "means"
     assert sim.player.gold == work + 10
     assert agent_actions.last_decision["gate"] == "means"

@@ -153,7 +153,7 @@ GOOD_ES = {
     "sugar_cane": "caña", "molasses": "melaza", "rum": "ron",
     "tobacco_leaf": "hoja de tabaco", "cured_tobacco": "tabaco curado", "cigars": "cigarros",
     "cacao_beans": "cacao", "cacao_paste": "pasta de cacao", "chocolate": "chocolate",
-    "grain": "grano", "flour": "harina", "bread": "pan", "maize": "maíz", "cassava": "yuca", "casabe": "casabe",
+    "grain": "trigo", "flour": "harina", "bread": "pan", "maize": "maíz", "cassava": "yuca", "casabe": "casabe",
     "livestock": "ganado", "cured_meat": "cecina", "sausages": "embutidos",
     "fresh_fish": "pescado", "salted_fish": "pescado salado", "smoked_fish": "pescado ahumado",
     "raw_indigo": "añil", "indigo_cake": "pan de añil", "indigo_dye": "tinte de añil",
@@ -690,7 +690,8 @@ go by the calendar: four turns make a year.
 --- THE ECONOMY ---
 Chains run raw -> processed -> finished: cotton -> cloth -> clothing;
 cane -> molasses -> rum; tobacco leaf -> cured -> cigars; cacao -> paste ->
-chocolate; grain -> flour -> bread; livestock -> cured meat -> sausages;
+chocolate; wheat (by sea) -> flour -> bread; yuca -> casabe; maize;
+livestock -> cured meat -> sausages;
 fish -> salted -> smoked; indigo, quina, gold and iron likewise.
 Farms need land, rain and hands. Mills and workshops need inputs, hands and tools.
 Every worker costs upkeep each turn whether or not anything sells.
@@ -701,7 +702,7 @@ premium, at the risk of pirates. The Crown's escort lowers that risk.
 --- THE CITY ---
 The Governor sets the sales tax and spends on guards, patrols, sanitation and
 housing. Hungry or crowded people grow unhappy; an unhappy city stops growing.
-Bread, fish and meat are what the poor buy first.
+Maize, casabe, fish and meat are what the poor buy first; wheat comes from Spain.
 
 ========================================
 """
