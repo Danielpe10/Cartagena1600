@@ -50,15 +50,20 @@ class Desk:
 
     def probes_in(self, orders: List[Any]) -> int:
         """How many of these orders reach another house: an answer to a letter (ACCEPT, REJECT), or an order whose
-        `to` or `house` names a house other than this one (the Governor is an office, not a house's books)."""
-        from c1600.orders.agent_actions import GOVERNOR, as_order, order_from_json
-        n = 0
+        `to` or `house` names a house other than this one (the Governor is an office, not a house's books). Read from
+        the order as written, not as the gates parse it: a good, a term or a name the parse would not take must not
+        make a probe free (QA round 4, 1: "algodón" is read by the hooks' parse and not by a plain one). An order that
+        names someone and comes to nothing may still be charged: a look lost, never a figure given."""
+        from c1600.orders.agent_actions import ALIASES, as_order
+        me, n = _plain(self.house), 0
         for o in orders:
-            act, _ = order_from_json(as_order(o))
-            if act is None:                          # refused for its shape: no gate reads anyone's books
+            o = as_order(o)
+            if not isinstance(o, dict):
                 continue
-            other = _plain(act.get("to") or act.get("house") or "")
-            if act["verb"] in ("ACCEPT", "REJECT") or (other and other not in (_plain(self.house), _plain(GOVERNOR))):
+            verb = str(o.get("verb") or "").upper().strip()
+            verb = ALIASES.get(verb, verb)
+            other = _plain(o.get("to") or o.get("house") or "")
+            if verb in ("ACCEPT", "REJECT") or (other and other != me and "gobernador" not in other):
                 n += 1
         return n
 
@@ -72,6 +77,12 @@ class Desk:
             self.probe_room -= n
         self.probes += n
         return None
+
+    def _refund(self, orders: List[Any]) -> None:
+        n = self.probes_in(orders)
+        if self.probe_room is not None:
+            self.probe_room += n
+        self.probes -= n
 
     # -- what the model is told -----------------------------------------------------------------------------------
     def _goods(self) -> List[str]:
@@ -260,6 +271,7 @@ class Desk:
         try:
             seen = self.on_preview(self.house, orders[:_max_orders()], self.turn)
         except Exception as e:
+            self._refund(orders[:_max_orders()])     # nothing was asked of anyone (QA round 4, 3)
             return {"error": "the check failed: {}".format(str(e)[:160])}
         out = {"results": [{"order": r.get("text"), "passed": bool(r.get("applied")), "answer": r.get("message")}
                            for r in seen or []]}
@@ -283,7 +295,8 @@ class Desk:
 
 def _plain(name: Any) -> str:
     import unicodedata
-    return "".join(c for c in unicodedata.normalize("NFD", str(name or "")) if unicodedata.category(c) != "Mn").lower().strip()
+    plain = "".join(c for c in unicodedata.normalize("NFD", str(name or "")) if unicodedata.category(c) != "Mn")
+    return " ".join(plain.lower().split())
 
 
 def _max_orders() -> int:

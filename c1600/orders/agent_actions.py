@@ -2761,7 +2761,8 @@ def project(sim: Any, name: str, orders: List[Any], turns: int = OPTIONS_HORIZON
     the turns after them are carried out (`_ON_COPY`: every house's orders act, so a rival's answer to an OFFER lands
     in the projection, and the gates record nothing), unlike the options table's copies, which run dry. Its own
     "change nothing" run is kept for the state, one for each number of turns. A refused order comes back with the
-    gate's answer whole, which may name a figure of another house's (an open question for Daniel under A31 (5))."""
+    gate's answer; no gate's answer names another house's cash or stock (A32), and the Desk charges each order that
+    reaches another house a look of the decision's (loop_tools.Desk.probes_in)."""
     global _DRY, _ON_COPY, PERSISTENT_HOUSES
     from c1600.sim import ledger as _ledger
     from c1600.systems import market as _market
