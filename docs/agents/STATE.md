@@ -95,14 +95,14 @@ Read in `c1600/brain/cerebro_cartagena.py` and `c1600/orders/agent_actions.py`. 
 | Item | Where recorded |
 |---|---|
 | From #92 (merged 2026-12-22 after QA round 4): whether the Governor counts as in play for a house with an open petition or a recent gift (today his gift lines can give way in the tab); Daniel's. The round's other ask, the dealings line's length, is #176 | `docs/archive/reviews/2026-12/2026-12-22_c16-qa_memory-long-run-r4.md` |
-| Branch `memorable-events`, stacked on #92: memorable events written by the engine, the guild's book. No PR, not reviewed; on 2026-12-17 the briefing budget test failed on it. `main`'s bound has since moved to 10,000; not checked again. It edits a test now moved to `tests/agents/test_briefing_bound.py` (out of `test_brain.py` on 2026-12-21) | Same note; `docs/project/PARTITION_PLAN.md`, 1b |
+| Branch `memorable-events` (2026-12-17): its engine half is #184 (Daniel, 2026-12-22: engine only, under A31's freeze). The marks of each pair and the guild's book are written to the turn log; no page shows them. Its page half (the "Of note" line, `in_play` by marks, the chapters' deeds, the members' book tab) goes to the agent loop's books and a tool (the loop's L1), not to the single-pass page. The old branch was tagged `archive/memorable-events` and deleted on 2026-12-22: the tag holds the handoff note of 2026-12-17 (not on `main`) and the page-half code the loop will rebuild | #184; `docs/project/DECISIONS.md` A29, A31 |
 | Three questions for Daniel from that work: answered 2026-12-21 (A30): the budget reviewed, not raised; #92 brought up to date and given a third QA round; one line for the candidate | `docs/project/DECISIONS.md` A30 |
 | Branch `plain-persona`: its two commits reached `main` through PR #109; the branch itself remains | git; `docs/archive/reviews/2026-12/2026-12-18_c16-qa_bake-off-merge.md` |
 | QA finding 5: the note "QA 2026-12-16, plain-persona", cited in `tests/conftest.py` and the persona test, is in no branch | Same review |
 | QA finding 6: any `CEREBRO_PERSONA` value but `plain` is silently off (`cerebro_cartagena.py`, `plain_persona`) | Same review |
 | QA finding 7: no document names `CEREBRO_PERSONA` or the plain run's result (this page now names the setting) | Same review |
 | Memory steps not built: the rest of M2 (undertakings and blockers), M3 (lessons by relevance, judged on cash and margin), M4 (after runs). A27 asked for the blockers before the freeze of 2026-12-24 | `docs/agents/AGENT_MEMORY_DESIGN.md` §7; `docs/project/DECISIONS.md` A22, A27 |
-| A29 (2) to (4): the house card in two parts, shared books, memorable events chosen by the engine. Not on `main` | `docs/project/DECISIONS.md` A29 |
+| A29 (2), the house card in two parts: not built. (3) and (4), the guild's book and memorable events chosen by the engine: the engine writes them (#184); the loop will show them. The Cabildo's and the family's books, and a ruin as a mark of its own, are not built | `docs/project/DECISIONS.md` A29 |
 | Run-to-run noise larger than the effects tested | `docs/agents/AGENTS_AND_WORLD.md` §5 |
 | Hold a cast house's hands from the start (as built) or only after its first HIRE or FIRE | `docs/agents/AGENTS_AND_WORLD.md` §9, 2026-12-07 |
 | Any HTTP 400 or 422 is filed as "schema refused" (`_with_schema`); the code-version stamp hashes line endings and leaves out the engine | `docs/agents/TOKEN_ECONOMY.md` §8 |
@@ -116,7 +116,7 @@ Read in `c1600/brain/cerebro_cartagena.py` and `c1600/orders/agent_actions.py`. 
 0. The agent loop's audit (`docs/agents/AGENT_LOOP_AUDIT.md`, 2026-12-21): eight fixes ranked, for Daniel to choose; the first two (the standing vote, the VOTE form's example) are small and touch Mando and Honra directly. Its fix 6 (a refusal told, not hidden) overlaps M2's blockers below.
 1. The blockers step of M2 before the feature freeze of 2026-12-24, then M2's undertakings, M3 and M4 (`docs/project/DECISIONS.md` A27; `docs/agents/AGENT_MEMORY_DESIGN.md` §7).
 2. Ask a model the frozen cases and keep the table as the "before" for M2 (`docs/agents/AGENT_LITERATURE_REVIEW.md` §6, item 1).
-3. Bring PR #92 up to date with `main` and give it a third `c16-qa` round (A30); then rebase `memorable-events` on it, fit its lines in the headroom, have `c16-qa` review it, and merge #92 first (the handoff note on that branch).
+3. Done 2026-12-22: #92 merged after its fourth QA round; the dealings line capped and ordered (#176, #178, #181); `memorable-events` built engine-only (#184), its page half handed to the loop (A31).
 4. Then the literature review's order: the city's lesson book with M3, then the judge and the cooperation measures on the score sheet (`docs/agents/AGENT_LITERATURE_REVIEW.md` §6, items 4 and 5).
 5. After the bake-off: the leaner order schema (gap 17), the stamp fix, the 400/422 fix (`docs/agents/LOCAL_MODELS.md` §4; `docs/agents/TOKEN_ECONOMY.md` §8).
 6. A bake-off that settles it: one score named before the runs, many new seeds, screening then final (proposed, `docs/agents/TOKEN_ECONOMY.md` §8).

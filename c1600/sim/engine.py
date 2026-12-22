@@ -3082,7 +3082,7 @@ class SimEngine:
         ]
 
         # Named flows this turn; `unexplained` is money that moved without a name.
-        turn_log["gremios"] = self.gremios.snapshot()
+        turn_log["gremios"] = self.gremios.snapshot(t)
         turn_log["petitions"] = self.petitions.snapshot()
         turn_log["messages"] = self.messages.snapshot()
         turn_log["people"] = self.people.snapshot()

@@ -17,7 +17,13 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 const Q = new URLSearchParams(location.search);
 let SPEED = Math.max(3, parseFloat(Q.get('speed') || '12'));     // seconds a turn, as /spectate
 const SHOT = Q.get('shot');                                        // tools/qa/shots3d.py: fixed view, no turns
-let paused = Q.get('auto') === '0' || !!SHOT;
+// The human seat (VISTA_PLAN F; tools/seat_play.py serves this page at /play3d with static/seat.js, the desk): the turn
+// waits for the desk's seal, so the city never steps by itself, and space or the right arrow do not move it; the hour
+// holds at mid-morning while the desk is open and plays one day through after each sealed turn; the follow camera keeps
+// to the seat's own head of house; a room opened from here leads back here.
+const SEAT = location.pathname.replace(/\/+$/, '') === '/play3d';
+let paused = Q.get('auto') === '0' || !!SHOT || SEAT;
+let seatHouse = null, seatDay = -Infinity;                         // the seat's house (seat.js says which) and when its last turn's day began
 const PANEL = Q.get('panel') !== '0';
 // One switch for every effect (docs/view/VISTA_PLAN.md, A7; the isometric page's fx=0): ?fx=0 shows the bare city under
 // its light. Off with it: the darkened corners, the sea's edge, clouds, rain, wind in the trees and ships, smoke and
@@ -3165,9 +3171,13 @@ function setFollow(on) {
 function pickFollowed(now) {
   const C = VOX.camera || {}, dwell = (C.dwell_s || 8) * 1000;
   const fresh = speaker && speaker !== followed && now - speakerAt < 30000 && (!speaker.notable || now < speaker.bubbleUntil);   // a notable whose line is down (its hour past, or night) does not call the eye
-  if (followed && now - followSince < dwell && !(fresh && !followedSpoke)) return;   // a line just said takes the eye at once from one who said nothing; one who spoke keeps the stay
   let next = null, spoke = false;
-  if (fresh) { next = speaker; spoke = true; }
+  if (seatHouse) {                                                   // the seat: the eye keeps to its own head of house, whoever speaks
+    next = [...actors.values()].find(a => a.name === seatHouse && !a.notable) || null;
+    if (!next || next === followed) return;
+  }
+  else if (followed && now - followSince < dwell && !(fresh && !followedSpoke)) return;   // a line just said takes the eye at once from one who said nothing; one who spoke keeps the stay
+  else if (fresh) { next = speaker; spoke = true; }
   else if (!followed || (!followed.path.length && now - followSince > 3 * dwell)) {   // nobody new has spoken: a head of house who is out walking, else any head of house; never one of the nameless crowd
     const heads = [...actors.values()].filter(a => a.house && !a.leader), out = heads.filter(a => a.path.length);
     next = out.length ? out[Math.floor(now / dwell) % out.length] : (followed || heads[0] || null);
@@ -3390,7 +3400,7 @@ function updateWeather(dt, now) {
   if (!rainMesh) initWeather();
   const Wd = VOX.weather || {}, R = Wd.rain || {}, V = Wd.waves || {};
   WIND = SHOT ? 0.5 : windAt(now);                                  // a fixed shot has a fixed wind
-  const p = DAYP = DAY_FORCED != null ? Math.max(0, Math.min(1, +DAY_FORCED || 0)) : (SHOT ? 0.4 : paused ? DAYP : Math.min(1, (now - turnStart) / (SPEED * 1000)));   // a pause keeps the hour it was (it flashed to midday: studio QA)
+  const p = DAYP = DAY_FORCED != null ? Math.max(0, Math.min(1, +DAY_FORCED || 0)) : (SHOT ? 0.4 : SEAT ? (now - seatDay < SPEED * 1000 ? (0.4 + (now - seatDay) / (SPEED * 1000)) % 1 : 0.4) : paused ? DAYP : Math.min(1, (now - turnStart) / (SPEED * 1000)));   // a pause keeps the hour it was (it flashed to midday: studio QA)
   const rainGoal = RAIN_FORCED != null ? Math.max(0, Math.min(1, +RAIN_FORCED || 0)) : (SHOT || !FX ? 0 : rainAt(p));   // fx=0: no rain unless forced
   RAIN = RAIN_FORCED != null || SHOT ? rainGoal : RAIN + (rainGoal - RAIN) * Math.min(1, dt / (R.build_s || 2.5));   // a squall builds and dies over a few seconds, so the streets empty one by one (it came in a third of a second: studio QA, 2026-12-16)
   pickLight(false);
@@ -4669,7 +4679,7 @@ function renderHud() {
   }
   const sound = (AMB || MUSIC) ? ({ waiting: ' · ♪ clic para oír', muted: ' · ♪ en silencio' }[(MUSIC ? Music : Ambience).state()] || '') : '';
   $('statusText').textContent = !online ? 'sin conexión con el servidor'
-    : (ended ? ended : paused ? 'en pausa' : 'en vivo') + (follow && followed ? ' · siguiendo a ' + followed.name : '') + sound + (SHOW_FPS ? ' · ' + fps + ' fps' : '');
+    : (ended ? ended : SEAT ? 'el turno espera tu despacho' : paused ? 'en pausa' : 'en vivo') + (follow && followed ? ' · siguiendo a ' + followed.name : '') + sound + (SHOW_FPS ? ' · ' + fps + ' fps' : '');
   document.body.classList.toggle('paused', paused || !online);
 }
 let tickerWas = '';
@@ -4740,7 +4750,12 @@ async function step() {
   renderHud();
   stepping = false;
   turnStart = performance.now();
+  if (SEAT) seatDay = turnStart;                                     // the sealed turn's day: from mid-morning round to mid-morning
 }
+if (SEAT) window.Vista3D = {                                         // for the desk (static/seat.js): the turn, and whose head the eye keeps to
+  step: () => step(),
+  followHouse(name) { seatHouse = name || null; if (seatHouse && !follow) setFollow(true); renderHud(); },
+};
 async function pollThoughts() {
   try { const d = await getJSON('/api/spectate/thoughts?since=' + lastThoughtId); takeThoughts(d.thoughts); } catch (e) { /* away */ }
 }
@@ -5453,7 +5468,7 @@ function hallTake(d) {                                               // a hall a
   return { name: d.name, turn: d.turn, home: d.home, hall: d, goodsByRoom: [[]], chestRoom: -1,
     buildings: [{ type: 'hall', chain: d.hall, name: d.hall === 'cabildo' ? 'sala capitular' : 'sala de audiencias', workers: 0, room_for: 0 }] };
 }
-function roomBack() { const h = ROOM && ROOM.home; return '/vista3d' + (h ? '?at=' + h[0] + ',' + h[1] + ',14' : ''); }   // the building in the city, where Esc and the panel's link lead
+function roomBack() { const h = ROOM && ROOM.home; return (Q.get('seat') === '1' ? '/play3d' : '/vista3d') + (h ? '?at=' + h[0] + ',' + h[1] + ',14' : ''); }   // the building in the city, where Esc and the panel's link lead
 function backLink() { return BARE ? '' : '<br><a class="back" href="' + roomBack() + '">← volver a la ciudad (esc)</a>'; }   // clickable: Esc needs the page to have the keyboard
 function hallHud() {
   const d = ROOM.hall, pct = n => (Math.round((n || 0) * 10) / 10).toLocaleString('es-CO') + '%', list = l => l.join(', ');
@@ -5592,6 +5607,7 @@ function buildingAt(x, z) {                                          // the smal
   for (const p of MAP.placements || []) { const w = p.w || 1, d = p.d || 1; if (x >= p.c - 0.5 && x <= p.c + w + 0.5 && z >= p.r - 0.5 && z <= p.r + d + 0.5 && (!best || w * d < (best.w || 1) * (best.d || 1))) best = p; }
   return best;
 }
+function goIn(url) { location.href = SEAT ? url + '&seat=1' : url; }   // into a room or hall; from the seat its way back leads to the seat
 function enterAt(x, z) {                                             // the URL inside the building at (x, z), or null
   const p = buildingAt(x, z); if (!p) return null;
   const h = hallOf(p); if (h) return '/vista3d?hall=' + h;
@@ -5623,16 +5639,18 @@ renderer.domElement.addEventListener('dblclick', e => {
     if (who) url = '/vista3d?room=' + encodeURIComponent(who.name);
   }
   if (!url && hit) url = enterAt(hit.point.x / VS, hit.point.z / VS);
-  if (url) location.href = url;
+  if (url) goIn(url);
 });
 
 window.addEventListener('keydown', e => {
   if (ROOM_Q) return;                                                // a room has its own keys (bootRoom)
+  if (e.target && e.target.closest && e.target.closest('input, select, textarea, [contenteditable]')) return;   // typing in a field (the seat's desk) is not a key for the city
+  if (SEAT && (e.key === ' ' || e.key === 'ArrowRight')) return;    // the seat's turn passes only through the desk
   if (e.key === ' ') { paused = !paused; renderHud(); e.preventDefault(); }
   else if (e.key === 'ArrowRight') step();
   else if (e.key === 'c' || e.key === 'C') setFollow(!follow);
-  else if ((e.key === 'i' || e.key === 'I') && followed && followed.house) location.href = '/vista3d?room=' + encodeURIComponent(followed.name);   // into the followed head's house (plan D)
-  else if (e.key === 'i' || e.key === 'I') { const h = hallNear(controls.target.x, controls.target.z); if (h) location.href = '/vista3d?hall=' + h; }   // no one followed: into the Cabildo or the palace the eye is on
+  else if ((e.key === 'i' || e.key === 'I') && followed && followed.house) goIn('/vista3d?room=' + encodeURIComponent(followed.name));   // into the followed head's house (plan D)
+  else if (e.key === 'i' || e.key === 'I') { const h = hallNear(controls.target.x, controls.target.z); if (h) goIn('/vista3d?hall=' + h); }   // no one followed: into the Cabildo or the palace the eye is on
   else if ((e.key === 'm' || e.key === 'M') && (AMB || MUSIC)) {     // all sound on or off together, as /spectate
     const on = MUSIC ? Music.toggle() : Ambience.toggle();
     if (MUSIC && AMB && (Ambience.state() === 'muted') === on) Ambience.toggle();
