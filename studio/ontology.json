@@ -1403,8 +1403,14 @@
       "STAND": {
         "args": "",
         "standing": "any live house",
-        "limit": "once per election",
+        "limit": "once; it lasts, election after election, until WITHDRAW (A31)",
         "es": "se presenta a la elección del Cabildo"
+      },
+      "WITHDRAW": {
+        "args": "",
+        "standing": "the house stands, or its candidacy lasts",
+        "limit": "-",
+        "es": "retira su candidatura al Cabildo"
       },
       "VOTE": {
         "args": "<candidate>",

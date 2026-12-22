@@ -269,6 +269,16 @@ def test_the_briefing_with_every_list_full_stays_inside_its_budget(monkeypatch, 
                 cz["arrears"] = 9999.5 if e.turn % 2 else 0.0
             _fiel_for_the_bound(e, cast, houses, officer="Compañía de Algodón")   # the longer briefing of the two
             _abasto_for_the_bound(e, "Compañía de Algodón", houses)
+            # A31 (QA 2026-12-21, candidacy F5): turn about, the cast's candidacies last between elections (the tab's
+            # longest line, WITHDRAW on the menu), or they do not and their heads want an office (the STAND form's note).
+            chars = e.people.__dict__.setdefault("characters", {})
+            lasting = bool(e.turn % 2)
+            e.cabildo.lasting = [x for x in cast if x != "El Gobernador"] if lasting else []
+            tl["cabildo"]["lasting"] = list(e.cabildo.lasting)
+            if lasting:
+                tl["cabildo"]["candidates"] = [h for h in tl["cabildo"]["candidates"] if h not in cast]
+            for x in cast:
+                chars.setdefault(x, {})["want"] = "ruina" if lasting else "oficio"
             brain.submit(tl)
         worst = max(seen, key=lambda x: x[1])
         assert worst[3].count('"verb":"BRIBE"') == 1 and ", +{} more (".format(int(config.FIEL_GRACE_TURNS) - 1) in worst[3] and '"verb":"OVERCHARGE"' in worst[3]
@@ -277,6 +287,8 @@ def test_the_briefing_with_every_list_full_stays_inside_its_budget(monkeypatch, 
         assert "...and" in worst[3] and " more" in worst[3]                    # the caps were reached
         for line in ("You hold a seat", "Above all he wants", "Last election", "Remembered:", "(Honra 9"):       # this is the briefing with every line shown
             assert line in worst[3], line
+        assert any("Your candidacy lasts" in x[3] and '"verb":"WITHDRAW"' in x[3] for x in seen)            # A31, both states measured
+        assert any("your head wants an office: no seat without standing" in x[3] for x in seen)
         assert not found or sum('"verb":"FOUND"' in x[3] for x in seen) > 0 and worst[3].count('"verb":"FOUND"') == config.FOUND_OFFER_MAX
         assert "more censo" in worst[3] and (not found or worst[3].count('"verb":"REDIMIR"') == config.CENSO_BRIEF_MAX
                                               and worst[3].count('"obra":"remate-') == config.CENSO_OFFER_MAX)
