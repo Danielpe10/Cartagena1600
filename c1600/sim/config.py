@@ -692,6 +692,18 @@ PLAYER_LICENCE_ON: bool = True
 CROWN_REVOKE_ON:         bool = True
 REVOKE_CONVICTION_TURNS: int  = 8     # two years (TURNS_PER_YEAR 4)
 REVOKE_DEBT_TURNS:       int  = 6     # Daniel, 2026-12-22 ("Fine unpaid N turns")
+# A model Governor's own say (E38: "a model Governor decides"; E83, Daniel 2026-12-22: "Requests on his docket",
+# "Player too"). While a model holds the office, FOUND (and the player's new building) files a licence request
+# instead of passing on favour: it passes every other gate when filed, and pays nothing yet. He answers it with
+# GRANT <house> request (FOUND's gates are passed again, the favour excepted, and the fee paid) or DENY <house>
+# request. One he has not answered within LICENCE_REQUEST_TURNS turns (he speaks every 4th turn in the usual cast)
+# is decided by the rule: granted at GOV_RULE_FAVOUR_LICENCE favour, refused below. His briefing lists at most
+# GOV_BRIEF_REQUESTS requests and GOV_BRIEF_CAUSES houses he may revoke from (Daniel: "Yes, capped"). False: FOUND
+# passes on favour whoever the Governor is, as before.
+LICENCE_REQUESTS_ON:   bool = True
+LICENCE_REQUEST_TURNS: int  = 4
+GOV_BRIEF_REQUESTS:    int  = 3
+GOV_BRIEF_CAUSES:      int  = 3
 FOUND_MAX_OPEN:   int   = 1       # new buildings a house may have under way at once
 FOUND_OFFER_MAX:  int   = 2       # FOUND lines a house's briefing lists at most (the briefing's budget: QA 2026-12-10, finding 1)
 # Rule-driven houses found too (ruling A3: every verb an agent has, the house rule has), through the same

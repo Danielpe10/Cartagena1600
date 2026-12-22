@@ -1772,3 +1772,35 @@ The other starts, six seeds, 150 turns, off against on as built:
 **Decision.** Daniel, 2026-12-22: as above; every answer the recommended option but "Crown keeps all".
 
 **Open.** The player can be neither fined nor convicted, so the player's buildings are never revoked. The 6-turn wait for a debt holds for a model Governor too: mine, not ruled. Revocation needs `CENSOS_ON` (the remates). QA's hand-offs: E38's wording (one REVOKE form) against the two built, for Danilo; the Crown's sale income against the Governor's income lines, for Bruno. Next: a model Governor's own say.
+
+## 2026-12-22 — A model Governor's own say on licences (E38, E83; branch `governor-say`)
+
+**Question.** The third licence piece (E83). E38's review (`docs/archive/ECONOMY_REVIEW_2026-12-09.md` §8): "a rule Governor grants at or above a favour threshold; a model Governor decides". Until now every FOUND passed at once on favour 60, whoever held the office. In the usual cast the Governor is a model and speaks every 4th turn (`docs/agents/STATE.md`).
+
+**Change.**
+- **The request.** While a model holds the office (`agent_actions._model_licences`: `config.LICENCE_REQUESTS_ON` and no rule-driven Governor), FOUND files a licence request in the politics book (`PoliticsBook.request`) instead of founding. It passes every other gate when filed (the trade of this era, the house's standing, one new building and one request at a time, the means for the fee and the work's first turn), asks no favour, and pays nothing yet (Daniel, 2026-12-22: "Requests on his docket").
+- **His answer.** `GRANT <house> request` runs FOUND again through its gates, the favour excepted, and the fee and the work are paid then. A house that has spent its cash meanwhile is answered `failed`, and nothing moves. `DENY <house> request` refuses it; a DENY without `request` still answers a petition. Each answer is one of his acts a turn (`GOV_ACTS_PER_TURN`). In the JSON form the field `licence` takes `request`.
+- **The rule's answer.** A request he has not answered within `LICENCE_REQUEST_TURNS` (4) turns, and every open request once the rule holds the office again, is decided by the rule: granted at favour 60, refused below (`licence_requests_step`, each turn beside the rule Governor's docket).
+- **The player too** (Daniel: "Player too"). A building off the archetype's own trade files the same request (`SimEngine.player_request_licence`; `POST /api/player/building` answers `pending`), and the grant builds it (`player_build_granted`). The Construir page shows the request and the last answer. Under the rule-driven Governor nothing changes.
+- **His briefing** lists at most `GOV_BRIEF_REQUESTS` (3) requests, each with its fee, the house's favour and the turn the rule decides, and at most `GOV_BRIEF_CAUSES` (3) houses he may revoke from, with the cause and the building the Crown would take (Daniel: "Yes, capped"). A request wakes him (`politics_news`); a refusal or a failed grant wakes the house.
+- **A house's briefing does not grow:** a pending request takes the place of its FOUND lines, and with a model Governor the favour line is not shown (he may grant without it). The FOUND line's text is unchanged.
+- `config.LICENCE_REQUESTS_ON = False`: FOUND passes on favour whoever the Governor is, as before.
+
+**Evidence.**
+- `tests/core/test_governor_say.py`, 20 tests:
+  - the rule-driven Governor changes nothing;
+  - a request pays nothing and needs the means;
+  - a grant founds and pays, and no money goes unexplained;
+  - a grant to a house without the cash fails and moves nothing;
+  - DENY with and without `request`;
+  - the rate gate;
+  - the rule's answer at 4 turns, on favour, both ways, and through the turn;
+  - back under the rule;
+  - the switch off;
+  - the forms;
+  - his briefing, capped, with a cause;
+  - a house's pending line;
+  - a book saved before;
+  - the player: the request, no going around it, the grant, the archetype's own trade, under the rule.
+- `tests/agents/test_governor_say_wake.py`: the wake lines. `tests/view/test_player_gates.py`: the build route under a model Governor.
+- The golden run does not move (no model Governor in rule runs).

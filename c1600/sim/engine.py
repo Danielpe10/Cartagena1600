@@ -808,9 +808,11 @@ class SimEngine:
         operating_budget: float = 0.0,
         custom_name:    Optional[str] = None,
         material:       Optional[str] = None,
+        _granted:       bool = False,
     ) -> "PlayerBuilding":
         """
         Have the player acquire a production building.
+        `_granted`: a model Governor granted its licence request (player_build_granted): no favour asked (E83).
 
         The building is a real Agent that joins engine.agents and runs the
         same production/hiring/market logic as every NPC.  Its gold revenue
@@ -882,7 +884,9 @@ class SimEngine:
         # The licence (E38; config.PLAYER_LICENCE_ON): the fee to the Real Caja and the Governor's favour, as a
         # house's FOUND, unless the good is on the archetype's list (player.licence_due).
         fee = self.player.licence_due(catalogue_key, material)
-        if fee > 0:
+        if fee > 0 and not _granted and self.player_licence_asks(catalogue_key):
+            raise ValueError("No licence yet: a model Governor decides it; ask him (player_request_licence).")
+        if fee > 0 and not _granted:
             need_f = float(_politics._cfg("GOV_RULE_FAVOUR_LICENCE"))
             has_f = self.politics.favour(self.player.name, self.turn)
             if has_f < need_f:
@@ -961,6 +965,39 @@ class SimEngine:
         self.politics.gift(self.turn, p.name, _politics.GOVERNOR, amount)
         return self.politics.favour(p.name, self.turn)
 
+    def _model_licences(self) -> bool:
+        from c1600.orders import agent_actions as _aa
+        return _aa._model_licences(self)
+
+    def player_licence_asks(self, catalogue_key: str) -> bool:
+        """This building's licence waits for a model Governor's answer (E83: "Player too"): it is not the archetype's own
+        trade and a model holds the office (agent_actions._model_licences)."""
+        from c1600.orders import agent_actions as _aa
+        from c1600.systems import agua as _agua
+        if self.player is None or ":" not in str(catalogue_key) or not _aa._model_licences(self):
+            return False
+        return self.player.licence_due(catalogue_key, _agua.material(catalogue_key.split(":", 1)[1])) > 0
+
+    def player_request_licence(self, catalogue_key: str, operating_budget: float = 0.0) -> dict:
+        """File the player's licence request (E83): what the grant will build, and the fee it will charge then.
+        The gates were passed (player_gates.building); nothing is paid now."""
+        from c1600.houses.player import BUILDING_CATALOGUE
+        from c1600.systems import agua as _agua
+        stage, chain_name = catalogue_key.split(":", 1)
+        spec = BUILDING_CATALOGUE[catalogue_key]
+        material = _agua.material(chain_name)
+        fee = self.player.licence_due(catalogue_key, material)
+        return self.politics.request(self.turn, self.player.name,
+                                     {"catalogue_key": catalogue_key, "chain": chain_name, "stage": stage,
+                                      "budget": float(operating_budget), "material": material, "place": spec["label"]},
+                                     fee, "fundar " + spec["label"])
+
+    def player_build_granted(self, r: dict) -> "PlayerBuilding":
+        """The Governor (or the rule) granted the player's request: build it now, the fee and the work paid now."""
+        w = r["what"]
+        return self.add_player_building(w["chain"], w["stage"], operating_budget=float(w.get("budget", 0.0)),
+                                        material=w.get("material"), _granted=True)
+
     def player_licence(self) -> dict:
         """What the Construir page needs of the licence: the player's favour and what the Governor asks, the
         gifts' limits, and the goods the archetype holds licensed."""
@@ -970,7 +1007,12 @@ class SimEngine:
                 "need": float(c("GOV_RULE_FAVOUR_LICENCE")), "half_life": float(c("FAVOUR_HALF_LIFE")),
                 "gift_max": round(max(0.0, float(p.gold)) * float(c("GIFT_MAX_SHARE")), 2) if p is not None else 0.0,
                 "gifts_left": int(c("GIFTS_PER_TURN")) - (self.politics.gifts_this_turn(p.name, self.turn) if p is not None else 0),
-                "licensed_goods": list(getattr(p, "licenses", []) or [])}
+                "licensed_goods": list(getattr(p, "licenses", []) or []),
+                "by_request": bool(p is not None and config.PLAYER_LICENCE_ON and config.LICENCES_ON
+                                   and self._model_licences()),                              # a model Governor decides (E83)
+                "request": dict(self.politics.open_request(p.name) or {}) or None if p is not None else None,
+                "answered": [dict(r) for r in self.politics._requests().values()
+                             if p is not None and r["house"] == p.name and r["status"] != "open"][-3:]}
 
     def player_work_abandoned(self, house, events: list) -> float:
         """A player's new building whose work was abandoned (obras.py) is wound up: the
@@ -2123,6 +2165,8 @@ class SimEngine:
             from c1600.orders import agent_actions            # rule creditors demand what is overdue; a rule Governor hears his docket
             agent_actions.rule_house_debts(self, t)
             agent_actions.rule_governor(self, t)
+        from c1600.orders import agent_actions as _aa_req
+        _aa_req.licence_requests_step(self, t)  # licence requests a model Governor left unanswered: the rule decides (E83)
         _obras.rule_turn(self, t)             # rule-driven houses repair and rebuild, through the same gates
         _muralla.rule_turn(self, t)           # rule-driven builders bid for a cried stretch, through the same gates
 

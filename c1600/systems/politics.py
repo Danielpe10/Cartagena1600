@@ -289,6 +289,32 @@ class PoliticsBook:
             left, cleared = round(left - part, 2), round(cleared + part, 2)
         return cleared
 
+    # ---- licence requests before a model Governor (E38, E83; config.LICENCE_REQUESTS_ON)
+    def _requests(self) -> Dict[int, dict]:
+        return self.__dict__.setdefault("licence_requests", {})    # a book saved before has none
+
+    def request(self, turn: int, house: str, what: dict, fee: float, text: str) -> dict:
+        """A house (or the player) asks the Governor for a new business's licence. `what` is what the grant will build."""
+        r = {"id": self._id(), "house": house, "what": dict(what), "fee": round(float(fee), 2), "text": text,
+             "filed": int(turn), "decide_by": int(turn) + int(config.LICENCE_REQUEST_TURNS), "status": "open"}
+        self._requests()[r["id"]] = r
+        self._ev(turn, "licence_asked", house=house, id=r["id"], text=text, fee=r["fee"])
+        return r
+
+    def open_requests(self) -> List[dict]:
+        return sorted((r for r in self._requests().values() if r["status"] == "open"), key=lambda r: (r["filed"], r["id"]))
+
+    def open_request(self, house: str) -> Optional[dict]:
+        return next((r for r in self.open_requests() if r["house"] == house), None)
+
+    def answer_request(self, r: dict, turn: int, outcome: str, by: str, note: str = "") -> None:
+        """outcome: granted, refused, failed (granted, but a gate failed then). by: the Governor, or the rule."""
+        r.update(status=outcome, answered=int(turn), by=by, note=note)
+        self._ev(turn, "licence_" + outcome, house=r["house"], id=r["id"], text=r["text"], by=by, note=note)
+        done = [x for x in self._requests().values() if x["status"] != "open"]
+        for x in sorted(done, key=lambda x: x["id"])[:-30]:      # keep the last 30 answered
+            self._requests().pop(x["id"], None)
+
     def impound(self, turn: int, house: str, goods: Dict[str, float], cash: float, why: str) -> None:
         held = self.impounded.setdefault(house, {})
         for g, q in goods.items():

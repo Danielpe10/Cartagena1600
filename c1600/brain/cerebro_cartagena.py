@@ -905,6 +905,8 @@ def politics_news(tl: dict, name: str) -> List[str]:
             out.append("the Cabildo has carried a motion that awaits your veto or consent")
         if any(e.get("kind") == "gift" and e.get("to") == GOVERNOR for e in pol.get("events") or []):
             out.append("you have received a gift")
+        if any(e.get("kind") == "licence_asked" for e in pol.get("events") or []):
+            out.append("a house asks you for a new business's licence")       # his to grant or refuse (E83)
         return out
     for l in pol.get("loans") or []:
         if l.get("borrower") == name and l.get("due") is not None and l["due"] in (turn, turn + 1):
@@ -924,6 +926,9 @@ def politics_news(tl: dict, name: str) -> List[str]:
             out.append("the Crown has taken goods from you")
         elif k in ("granted", "revoked") and e.get("house") == name:
             out.append("the Governor {} a licence of yours".format("granted" if k == "granted" else "revoked"))
+        elif k in ("licence_refused", "licence_failed") and e.get("house") == name:      # E83
+            out.append("your licence request was refused" if k == "licence_refused" else
+                       "your licence was granted, but the founding failed")
         elif k in ("demanded", "denounced") and e.get("against") == name:
             out.append("{} has {} you before the Governor".format(e["by"], "sued" if k == "demanded" else "denounced"))
     # Candidates declare some turns before the vote (cabildo.py, CABILDO_CANVASS_TURNS). Asked once, on the turn

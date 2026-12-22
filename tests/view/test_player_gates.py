@@ -353,3 +353,22 @@ def test_the_gift_route_passes_a_houses_gift_gates(client):
     r = c.post("/api/player/gift", json={"amount": 10})
     assert r.status_code == 422 and r.get_json()["gate"] == "rate"
     assert sim.player.gold == 350.0
+
+
+def test_under_a_model_governor_the_build_route_files_a_request_he_grants(client):
+    """E83 ("Player too"): a model Governor decides the player's licence; the page shows the request pending."""
+    c, sim = client
+    from c1600.orders import agent_actions as aa
+    sim.governor_is_agent = True
+    gold, caja, n = sim.player.gold, sim.governor.treasury, len(sim.player.buildings)
+    r = c.post("/api/player/building", json={"building_type": "processor:grain", "budget": 100})
+    d = r.get_json()
+    assert r.status_code == 200 and d["pending"] and "Gobernador" in d["message"], d     # no favour asked
+    assert sim.player.gold == gold and len(sim.player.buildings) == n
+    lic = c.get("/api/player/licence").get_json()
+    assert lic["by_request"] and lic["request"]["what"]["catalogue_key"] == "processor:grain"
+    r = c.post("/api/player/building", json={"building_type": "processor:grain", "budget": 100})
+    assert r.status_code == 422 and r.get_json()["gate"] == "rate"
+    assert aa.apply_order(sim, aa.GOVERNOR, {"verb": "GRANT", "house": sim.player.name, "licence": "request"}, sim.turn)["applied"]
+    assert len(sim.player.buildings) == n + 1 and sim.governor.treasury > caja
+    assert c.get("/api/player/licence").get_json()["answered"][-1]["status"] == "granted"

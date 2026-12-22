@@ -526,6 +526,9 @@ def player_buy_building():
     if not ok:
         return jsonify({"error": msg, "gate": gate}), 422
     try:
+        if _sim.player_licence_asks(btype):           # a model Governor decides the licence (E83): the request waits for him
+            r = _sim.player_request_licence(btype, budget)
+            return jsonify({"ok": True, "pending": True, "message": msg, "request": r, "player": player.to_dict()})
         pb = player.add_player_building(_sim, btype, operating_budget=budget)
         return jsonify({"ok": True, "building": pb.to_dict(), "player": player.to_dict()})
     except (KeyError, ValueError) as exc:
