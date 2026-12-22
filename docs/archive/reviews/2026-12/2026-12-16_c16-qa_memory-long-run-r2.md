@@ -86,7 +86,7 @@ I used the Docker image `cartagena-game:latest` (Python 3.12) throughout. The br
    - Breaks: "constants live in `config.py`", a small bend.
    - Direction: move it to config with the briefing's other caps (`BRIEFING_MAX_*`).
 4. **Small faults in the documents (read).**
-   - `docs/AGENT_LITERATURE_REVIEW.md:132`: the italic "As built" says candidates get one line. The proposal sentence right after it still says the tab "takes first ... the candidates in an election". A reader may take that sentence for the current behaviour.
+   - `docs/agents/AGENT_LITERATURE_REVIEW.md:132`: the italic "As built" says candidates get one line. The proposal sentence right after it still says the tab "takes first ... the candidates in an election". A reader may take that sentence for the current behaviour.
    - The PR body: "With nobody in play it is as it was". That holds only when nobody stands for the Cabildo either. One candidate the house has dealt with takes the first line it is allowed. In run A, 59 tabs were reordered.
    - The PR body's "683 passed, 2 skipped" was on the branch alone. GitHub's run on the merge counts 706 tests.
 

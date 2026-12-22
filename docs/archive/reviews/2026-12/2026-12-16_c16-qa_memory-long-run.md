@@ -47,7 +47,7 @@ All runs use the Docker image `cartagena-game:latest` (Python 3.12). Probes had 
 4. **A ruined house keeps a slot (run).** `in_play` does not read `bankrupt` from `tl["agents"]`. Kin of a house that has failed comes first on every page for the rest of the run. Reproduction: a marriage of Casa A with Casa Muerta at turn 2, then six newer offers, and `agents=[{"name": "Casa Muerta", "bankrupt": True}]`. Casa Muerta is still line 1. Direction: leave the bankrupt out of `in_play`.
 5. **Small faults in documents and the PR (read).**
    - The PR body says `tests/test_memory_long_run.py` has 11 tests. It has 10.
-   - `docs/AGENT_LITERATURE_REVIEW.md:115`: "Rows 1 and 3 are answered ... by items 1 and 3". The pairing is crossed: row 1 (turns) is answered by item 3, and row 3 (dealings) by item 1. Row 3 is answered only while the old counterpart is in play that turn. A breach-maker that has left the guild and writes nothing is still off the page.
+   - `docs/agents/AGENT_LITERATURE_REVIEW.md:115`: "Rows 1 and 3 are answered ... by items 1 and 3". The pairing is crossed: row 1 (turns) is answered by item 3, and row 3 (dealings) by item 1. Row 3 is answered only while the old counterpart is in play that turn. A breach-maker that has left the guild and writes nothing is still off the page.
 6. **A long folded line can compare two goods (run).** `_chapter_line` prints "price a -> b" from the first and last rows of the span. A house that moved from clothing to rum at turn 40 reads "Turns 1-50: ... price 11.0 -> 60.0", with nothing to say the good changed. The same was possible inside a chapter of 10 turns. The era lines of 50 to 200 turns make it much more likely. Direction: name the good when it differs.
 
 ## Acknowledged

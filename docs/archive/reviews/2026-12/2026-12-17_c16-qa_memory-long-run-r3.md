@@ -88,7 +88,7 @@ Docker image `cartagena-game:latest` (Python 3.12) for every test and run. I sta
    - Both tests that look at the line, `test_memory_long_run.py:70` and `test_sim.py:836`, have one side only. No live line in A or B had two sides either (655 of 655 were one-sided).
    - Direction: one assertion on a pair where both made offers.
 3. **Documents (read). AMBER, small.**
-   - `docs/AGENTS_AND_WORLD.md:220` (untouched by the PR) still says the tab shows "only the agent's own pairs, the four most recent". After the merge that is false for every house but the Governor.
+   - `docs/agents/AGENTS_AND_WORLD.md:220` (untouched by the PR) still says the tab shows "only the agent's own pairs, the four most recent". After the merge that is false for every house but the Governor.
    - PR body: "With nobody in play the tab goes by recency, apart from the one line a candidate may take during a canvass". For a house with a seat, a mover of an open motion takes that line too (`relations.py:174-177`).
    - PR body: "Checked, on the merge with main (`162845c`)". `162845c` is the branch head, not a merge. That run (and GitHub's) predates `main`'s last commits. Those commits touch no Python the tests read, so the counts stand; this note's runs cover today's `main`.
 
@@ -116,7 +116,7 @@ Docker image `cartagena-game:latest` (Python 3.12) for every test and run. I sta
 - Still open from round 1: should candidates for the Cabildo take one line of every house's tab during a canvass (as built), none, or more for houses that vote or stand?
 
 ## Next
-- Next: Danilo - `docs/AGENTS_AND_WORLD.md:220` ("the four most recent") against `relations.lines_for` (in play first, one public line, then recent).
+- Next: Danilo - `docs/agents/AGENTS_AND_WORLD.md:220` ("the four most recent") against `relations.lines_for` (in play first, one public line, then recent).
 
 ## State I left
 - Scratch subfolder `_crew_scratch/tomas/` deleted. It held the exported trees, the plugins, the probe scripts and their outputs.
