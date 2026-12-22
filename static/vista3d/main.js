@@ -3462,7 +3462,7 @@ function sideOf(x, z) {                                             // on which 
   return Math.max(-1, Math.min(1, v3.z > 1 ? -v3.x : v3.x));
 }
 let placeSpots = {};
-const MOVING_PLACES = { cart: 'carreta', works: 'obra', crier: 'pregonero', dogs: 'perro' };   // the sounds' moving places (VISTA_PLAN E), as the sound map names them
+const MOVING_PLACES = { cart: 'carreta', works: 'obra', crier: 'pregonero', dogs: 'perro', cathedral: 'catedral' };   // the sounds' moving places (VISTA_PLAN E), as the sound map names them
 function placeAt(k) {                                                // where a sound's place is, in the world: the dock, the stalls' middle, the ship that salutes, and the moving places
   if (k in MOVING_PLACES) return placeSpots[k] || null;
   if (k === 'ship' && saluteShip) return [saluteShip.x + 0.5, saluteShip.y + 0.5];
@@ -3489,6 +3489,7 @@ function placeNear() {                                              // for the s
   const workDay = DAYP > 0.08 && DAYP < 0.82 && RAIN < 0.35;           // as the crews' dust and blows
   let bd = Infinity; for (const w of workSites) { const x = w.p.c + w.p.w / 2, z = w.p.r + w.p.d / 2, d = Math.hypot(x - tx, z - tz); if (d < bd) { bd = d; spots.works = [x, z, workDay]; } }
   bd = Infinity; for (const b of beasts) if (b.kind === 'dog' && !b.hidden) { const d = Math.hypot(b.x - tx, b.z - tz); if (d < bd) { bd = d; spots.dogs = [b.x, b.z, true]; } }
+  const cat = (MAP.placements || []).find(p => /^catedral/.test(p.sprite)); if (cat) spots.cathedral = [cat.c + cat.w / 2, cat.r + cat.d / 2, true];   // the bell's place (it is heard from anywhere, louder near it)
   placeSpots = spots; out.places = {};
   for (const k in spots) out.places[k] = [near(spots[k]), sideOf(spots[k][0], spots[k][1]), spots[k][2]];
   return out;
@@ -4415,7 +4416,7 @@ function moveActor(a, dt, now, t) {
    if its place is off the picture; rooster and donkey at the foot), the harbour and the market ringed, and a corner
    saying how near the view is to each and on which side it is heard. Numbers in voxels.json, weather.boats.salute. */
 const SALUTE = { asked: 0, fired: 0, guns: 0, seen: 0, withdrawn: 0 }, soundsNow = [], soundLog = [];
-const SOUND_NAME = { gull: 'gaviotas', cry: 'pregón', creak: 'jarcia que cruje', rooster: 'gallo', donkey: 'burro', salute: 'salva', hammer: 'martillos', cart: 'carreta', dog: 'perro', drum: 'tambor del pregonero' };   // in Spanish, as the help line that offers it (Daniel, 2026-12-21, question 14)
+const SOUND_NAME = { gull: 'gaviotas', cry: 'pregón', creak: 'jarcia que cruje', rooster: 'gallo', donkey: 'burro', salute: 'salva', hammer: 'martillos', cart: 'carreta', dog: 'perro', drum: 'tambor del pregonero', bell: 'campana de la catedral' };   // in Spanish, as the help line that offers it (Daniel, 2026-12-21, question 14)
 let SOUNDMAP = Q.get('sounds') === '1', smCv = null;
 window.__sound = { salute: SALUTE, log: soundLog };
 if (AMB) Ambience.onSound = (kind, inS, len, place) => {
