@@ -468,7 +468,8 @@ TOWN_SUPPLIES: list = [
     "cacao_beans", "cacao_paste",
     "grain", "flour",
     "maize",
-    "cassava", "casabe",     # E80, S3: the casabe-maker buys yuca here; the Crown's tribute casabe sells from the reserve
+    "cassava", "casabe",     # E80, S3: the works' wholesale matching runs over this list (the maker buys the farm's yuca
+                             # there; the town holds none); the Crown's tribute casabe sells from the reserve
     "livestock", "cured_meat",
     "fresh_fish", "salted_fish",
     # ── New chain raws flow in from Magdalena endowment ───────────────────

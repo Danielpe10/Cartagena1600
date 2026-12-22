@@ -646,6 +646,7 @@ class SimEngine:
             self.agents = [a for a in self.agents
                            if not isinstance(a, Casa) or house_era(a.name, a.buildings) <= self.era]
         self.town.allowed_goods = self.goods_allowed
+        self.town.staples_absent = _encomienda.staples_absent(self)   # E80, S3: casabe where no one makes it
         if self.goods_allowed is not None:
             for _g in list(self.town.endowment):
                 if _g not in self.goods_allowed:
@@ -2214,6 +2215,7 @@ class SimEngine:
         if not hasattr(self, "encomiendas"):
             self.encomiendas = _encomienda.found(self)
         self.encomienda_paid = _encomienda.tribute(self, t)
+        self.town.staples_absent = _encomienda.staples_absent(self)
 
         # ── 5. Labour pool ─────────────────────────────────────────────
         # Governor sanitation spending boosts base labour pool before events.

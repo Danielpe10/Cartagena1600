@@ -42,9 +42,10 @@ DEFAULTS = {
     "CABILDO_RULE_TASA_TRIGGER": 1.30, # a rule councillor moves a tasa on its input when the market is this far over base
     "CABILDO_RULE_TASA_AT": 1.10,      # ... at this multiple of base
     # The abasto: the food of the poor's table. When the plaza sells one of these over the trigger, a rule councillor
-    # who does not make it moves a tasa on it, whoever's trade it is, and moves it again before it lapses while it
-    # still binds (Daniel, 2026-12-13, ruling A27). Cloth, clothing and rum are on that table too and are left to
-    # the trades: a councillor still agrees to a cap on them, he does not move one unasked.
+    # who neither makes it nor sells it as tribute moves a tasa on it, whoever's trade it is, and moves it again before
+    # it lapses while it still binds (Daniel, 2026-12-13, ruling A27). The poor's other goods (agent_actions._poor_table:
+    # their needs' mix, since E80 S3) are left to the trades: a councillor still agrees to a cap on them, he does not
+    # move one unasked.
     # Casabe since E80, S3 (Daniel, 2026-12-21: "Casabe"): the brake follows the poor's loaf; wheat bread, now the
     # middle's and the high's, is left to its price. Bread before.
     "CABILDO_ABASTO_GOODS": ("casabe",),

@@ -254,12 +254,16 @@ ENCOMIENDAS: tuple = (
     {"town": "Bayunca",  "holder": ENCOMIENDA_CROWN,        "people": 250},
 )
 # The tasa, a turn per tributary, by good: maize, and part in casabe (S3; Daniel, 2026-12-21: "Yes, part in casabe").
-# Maize was 0.20 alone, about the 1586 city's ask; with casabe a third of the poor's starch, maize carries two thirds.
+# Maize was 0.20 alone, about the 1586 city's ask; 0.15 now, a quarter less, beside 0.01 casabe (0.06 at base).
 ENCOMIENDA_TASA:        dict  = {"maize": 0.15, "casabe": 0.01}
 # The towns' own goods brought to the city a turn per tributary, beyond the tasa (Daniel, 2026-12-21: "Towns also
-# sell surplus"; maize 0.80 before S3, 1.0 a tributary in all). Casabe at 6.0: the towns bring about half the
-# poor's casabe, the casabe-maker the rest (the builder's first guess).
+# sell surplus"; maize 0.80 before S3, 1.0 a tributary in all, 0.70 now). Casabe at 6.0: the builder's first guess,
+# meant as about half the poor's casabe; measured, the towns' own bring about a sixth of what the households buy,
+# a third with the tribute's (QA, 2026-12-21).
 ENCOMIENDA_SURPLUS:     dict  = {"maize": 0.55, "casabe": 0.02}
+# Local staples the needs leave out where no house makes them and no Indian town brings them (the frontier aldea):
+# their share of a class's need goes to the need's other goods (Daniel, 2026-12-21: "Maize only where none is made").
+STAPLES_ONLY_WHERE_MADE: tuple = ("casabe",)
 ENCOMIENDA_TOWNS_SPEND: dict = {"poor": 0.5, "middle": 0.5}   # where the towns' takings go: a class's share is spent in the
                                         # city (its pay: hucksters and porters, pulperos); "campo": taken home, out of the city
 ENCOMIENDA_DOCTRINA:    float = 2.0     # the doctrinero's stipend a turn for each town, from its holder
@@ -1863,7 +1867,7 @@ CITY_TIER_THRESHOLDS: tuple = (0, 1_500, 4_000, 8_000, 15_000)
 # ---------------------------------------------------------------------------
 
 DEFAULT_TURNS:     int = 50
-DEFAULT_COMPANIES: int = 59   # full 59-entry engine._DEFAULT_ROSTER: 16 chains
+DEFAULT_COMPANIES: int = 59   # full 59-entry engine._DEFAULT_ROSTER: 17 chains
                               # (original 7 + indigo + quina + gold + iron/tools,
                               #  plus 2nd-gen producers and integrated casas for the
                               #  original 4 chains, plus timber, brick, stone and tile,

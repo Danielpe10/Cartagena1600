@@ -46,8 +46,9 @@ def test_an_election_one_vote_per_house_the_most_voted_are_alcaldes(world):
     assert A in e.cabildo.seats and len(e.cabildo.seats) == len(cabildo.OFFICES)
     tally = next(x for tl in logs for x in tl["cabildo"]["events"] if x["kind"] == "elected")["tally"]
     assert tally[A] >= 6 and sum(tally.values()) <= len([a for a in e.agents if not a.bankrupt])
-    # The two most voted are the alcaldes. Casa Aguirre was one of them until E80 S3 (2026-12-21), when the rule
-    # houses seated the two encomenderos richer by their casabe (seed 1700: 18 and 14 votes against its 7).
+    # The two most voted are the alcaldes. Casa Aguirre was one of them until E80 S3 (2026-12-21): the seed's draws
+    # moved with the roster, and a marriage between Cañaveral de Ríos and Rancho del Norte at turn 4 (Honra to each)
+    # drew the rule houses' votes to them (seed 1700: 18 and 14 against its 7; QA).
     top = sorted(tally, key=lambda h: -tally[h])[:2]
     assert tally[top[1]] > max([v for h, v in tally.items() if h not in top] or [0])               # no tie for the second
     assert all(e.cabildo.seats.get(h) == "alcalde" for h in top)

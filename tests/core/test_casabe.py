@@ -116,3 +116,74 @@ def test_in_a_run_the_maker_bakes_the_farm_s_yuca_and_the_poor_buy_casabe_from_i
     sellers = {r.seller for r in trades if r.resource == "casabe" and r.buyer == "TOWN"}
     assert MAKER in sellers and "PUEBLOS" in sellers               # the maker's and the towns' own
     assert sellers & {r["holder"] for r in config.ENCOMIENDAS}     # a holder's tribute casabe
+
+
+# ── QA round 1 (2026-12-21) ─────────────────────────────────────────────────────
+
+def test_yuca_and_casabe_pay_no_alcabala_and_never_leave_the_city():
+    """Finding 5: §9's two claims, each with a test that fails when it breaks."""
+    from c1600.sim.resources import LOCAL_ONLY_GOODS
+    from c1600.systems import market as market_mod
+    for g in ("cassava", "casabe"):
+        assert config.PRODUCT_ALCABALA[g] == 0.0 and market_mod._alcabala_rate(None, g) == 0.0
+        assert g in LOCAL_ONLY_GOODS
+    e = _engine()
+    quotes = e.world._prices
+    assert quotes and all("maize" in q and "cassava" not in q and "casabe" not in q for q in quotes.values())
+
+
+def test_each_of_the_towns_goods_is_priced_from_its_own_market():
+    """Finding 5: casabe's ask is not maize's."""
+    e = _engine()
+    e.encomiendas = encomienda.found(e)
+    prices = {"maize": 1.2, "casabe": 9.0}
+    e.market.get_price = lambda g: prices.get(g, 1.0)
+    e.market.sell_orders = []
+    encomienda.sell_surplus(e)
+    asks = {o.resource: o.ask_price for o in e.market.sell_orders}
+    assert asks["maize"] == pytest.approx(1.0 + 0.5 * 0.2) and asks["casabe"] == pytest.approx(6.0 + 0.5 * 3.0)
+
+
+def test_a_world_where_no_one_makes_casabe_asks_none_and_eats_maize():
+    """Daniel, 2026-12-21: "Maize only where none is made" (finding 6): the frontier aldea has no casabe-maker
+    and no Indian towns."""
+    from c1600.systems import needs
+    e = SimEngine(seed=1700, verbose=False, scenario="frontier")
+    e.run_turn()
+    assert e.town.staples_absent == {"casabe"}
+    assert "casabe" not in needs.goods_of("basic_food", needs.allowed_of(e.town))
+    assert e.town._last_demand.get("casabe", 0.0) == 0.0 and e.town._last_demand.get("maize", 0.0) > 0
+    c = _engine()
+    assert not c.town.staples_absent                                # Cartagena makes it and its towns bring it
+    maker = next(a for a in c.agents if a.name == MAKER)
+    maker.bankrupt = True
+    c.encomiendas = []
+    assert encomienda.staples_absent(c) == {"casabe"}               # read anew: the maker gone and no towns
+
+
+def test_the_council_s_poor_table_is_what_the_poor_buy():
+    """Daniel, 2026-12-21: "The needs' poor mix" (finding 2): maize in; wheat out."""
+    from c1600.orders import agent_actions as aa
+    table = aa._poor_table()
+    assert {"maize", "casabe", "salted_fish", "cloth"} <= table
+    assert not {"bread", "flour", "grain"} & table
+    e = _engine()
+    for _ in range(3):
+        e.run_turn()
+    from c1600.sim.resources import BASE_PRICES
+    e.log[-1]["market"]["flour"] = BASE_PRICES["flour"] * 2.0
+    assert not aa._abasto(e, "flour", BASE_PRICES["flour"] * 1.1)    # no stake, no agreement to cap Sevilla's flour
+    e.log[-1]["market"]["maize"] = BASE_PRICES["maize"] * 2.0
+    assert aa._abasto(e, "maize", BASE_PRICES["maize"] * 1.1)
+
+
+def test_an_encomendero_who_sells_tribute_casabe_has_a_stake_in_its_price():
+    """Finding 8: he neither moves the council's cap on it nor votes for one."""
+    from c1600.orders import agent_actions as aa
+    e = _engine()
+    for _ in range(2):
+        e.run_turn()
+    holder = next(a for a in e.agents if a.name == "Rancho del Norte")
+    assert "casabe" in holder.tribute_stock and not aa._makes(holder, "casabe") and aa._sells(holder, "casabe")
+    m = {"kind": "TASA", "by": "Tejar de Turbaco", "args": {"good": "casabe", "amount": 7.0}}
+    assert aa._rule_aye(e, holder.name, m, e.turn) is False

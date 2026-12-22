@@ -2169,6 +2169,12 @@ def _makes(agent: Any, good: str) -> bool:
     return any(_output_good(b) == good for b in (getattr(agent, "buildings", None) or []))
 
 
+def _sells(agent: Any, good: str) -> bool:
+    """A stake in a good's price at the council: it makes the good, or takes it as an encomienda's tribute and sells
+    it (encomienda.py; QA, 2026-12-21: the encomenderos selling tribute casabe moved and voted the brake on it)."""
+    return _makes(agent, good) or good in (getattr(agent, "tribute_stock", None) or {})
+
+
 def _terms_gate(sim: Any, frm: str, to: str, t: dict, label) -> Tuple[Optional[str], str]:
     """(failing gate or None, reason). Checked when an offer is made and again when it is accepted."""
     if t["verb"] == "BRIBE":                            # the Fiel Ejecutor's acta (fiel.py, E57)
@@ -3545,6 +3551,13 @@ def _peak_price(sim: Any, good: str) -> float:
     return max(seen) if seen else BASE_PRICES[good]
 
 
+def _poor_table() -> set:
+    """The goods the poor buy: every good with a share in one of their needs (config.NEEDS_MIX["poor"]). Daniel,
+    2026-12-21 (E80, S3): "The needs' poor mix"; the old demand table's row (STRATA_BASE_DEMAND) before, which
+    still named wheat bread, flour and grain and never maize or casabe."""
+    return {g for need in config.NEEDS_MIX.get("poor", {}).values() for g, s in need.items() if s > 0}
+
+
 def _abasto(sim: Any, good: str, cap: float) -> bool:
     """A cap on a staple of the poor's table that the plaza sells dear, set no lower than its usual price: the
     council's own business (the posturas of 1586, docs/world/LORE_1586.md), so a councillor with no stake in it agrees.
@@ -3552,10 +3565,7 @@ def _abasto(sim: Any, good: str, cap: float) -> bool:
     one in force: he agrees to keep what holds the price, never to lift it."""
     from c1600.systems import cabildo as _c
     base = BASE_PRICES.get(good, 0.0)
-    # The poor's table: the old demand table's row, and the council's own brake goods (casabe since E80, S3: the
-    # poor's loaf, which that row, written before the poor ate maize and casabe, does not name).
-    poor = good in config.STRATA_BASE_DEMAND.get("poor", {}) or good in _c._cfg("CABILDO_ABASTO_GOODS")
-    if not (base and poor and base <= cap < _price_bounds(good)[1] - 0.005):
+    if not (base and good in _poor_table() and base <= cap < _price_bounds(good)[1] - 0.005):
         return False                                  # under the usual price, or at the plaza's own ceiling: no cap at all
     held = (getattr(getattr(sim, "cabildo", None), "tasas", None) or {}).get(good)
     price = _market_price(sim, good)
@@ -3699,7 +3709,7 @@ def cabildo_step(sim: Any, turn: int) -> int:
             tried = any(m["kind"] == "TASA" and m["args"]["good"] == good and _rule_house(sim, m["by"]) and m["status"] != "lapsed"
                         and turn - m["filed"] < int(_c._cfg("CABILDO_TERM")) for m in book.motions.values())
             for h in sorted(book.seats, key=lambda x: (-_honra(sim, x), x)):
-                if tried or not _rule_house(sim, h) or _makes(_find_agent(sim, h), good):
+                if tried or not _rule_house(sim, h) or _sells(_find_agent(sim, h), good):
                     continue
                 ok, _m = apply(sim, h, "TASA {} {:.2f}".format(good, cap), turn)
                 n += 1 if ok else 0
@@ -3744,7 +3754,7 @@ def abasto_turn(sim: Any, turn: int, turn_log: dict) -> int:
 def _rule_aye(sim: Any, voter: str, m: dict, turn: int) -> bool:
     a, args = _find_agent(sim, voter), m["args"]
     if m["kind"] == "TASA":
-        if _makes(a, args["good"]):
+        if _sells(a, args["good"]):
             return False
         if _uses(a, args["good"]) or _abasto(sim, args["good"], float(args["amount"])):
             return True

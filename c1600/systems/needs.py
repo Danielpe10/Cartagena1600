@@ -26,6 +26,29 @@ from c1600.sim.resources import BASE_PRICES
 CLASSES = ("poor", "middle", "high")
 
 
+class _AllBut:
+    """Every good but a few: the goods a world without an era has, less its staples no one brings (allowed_of)."""
+    def __init__(self, out) -> None:
+        self.out = frozenset(out)
+
+    def __contains__(self, g) -> bool:
+        return g not in self.out
+
+
+def allowed_of(town: Any):
+    """The goods the needs may ask for in this town: its era's (town.allowed_goods; None, every good), less the
+    local staples no house or Indian town of this world brings to market (town.staples_absent, set each turn by
+    encomienda.staples_absent). Daniel, 2026-12-21: "Maize only where none is made" (E80, S3): in the frontier
+    aldea, with no casabe-maker and no towns, the poor's starch stays on maize."""
+    allowed = getattr(town, "allowed_goods", None)
+    absent = getattr(town, "staples_absent", None)
+    if not absent:
+        return allowed
+    if allowed is None:
+        return _AllBut(absent)
+    return {g for g in allowed if g not in absent}
+
+
 def goods_of(need: str, allowed: Optional[set] = None) -> Dict[str, float]:
     """{good: weight} of a need: its goods that are not left out and that exist in the era."""
     out = {}
@@ -153,7 +176,7 @@ def asked(town: Any, market: Any = None, demand_mult: float = 1.0,
     A need with no good in the era asks nothing. Basic food keeps a floor (NEEDS_FLOOR; today's
     staples keep 0.15 to 0.30 of their base). mixes, if given, is filled with each need's mix;
     residents, if given, with each class's value asked by its residents (the rest is the fleet's)."""
-    allowed = getattr(town, "allowed_goods", None)
+    allowed = allowed_of(town)
     out: Dict[str, Dict[str, float]] = {c: {} for c in CLASSES}
     basic = set(config.NEEDS_BASIC)
     for c in CLASSES:
@@ -209,7 +232,7 @@ def demand(town: Any, market: Any, demand_mult: float, other: Dict[str, Dict[str
     (Town.consumer_demand): a class keeps its part of one only where none of its needs lists it.
     The goods come in config.NEEDS_FILL_ORDER (staples first), then, in an era without rum or cigars, the goods
     that stood in for them (config.NEEDS_FILL_STANDINS), then any other in name order: the old table's order."""
-    allowed = getattr(town, "allowed_goods", None)
+    allowed = allowed_of(town)
     if market is not None:                       # a reckoning without a market (the Governor's) moves nothing
         town.needs_avail = availability(town, market)
     avail = dict(getattr(town, "needs_avail", None) or {})
@@ -265,7 +288,7 @@ def met(town: Any, goods_out: Optional[dict] = None) -> Dict[str, Dict[str, tupl
     (town.needs_parts). Goods no need of the class lists do not count. goods_out, if given, is filled
     with {class: {need: {good: value}}}: each good's part of met, in met's measure, so a need's goods add up
     to its met (N5, the turn log)."""
-    allowed = getattr(town, "allowed_goods", None)
+    allowed = allowed_of(town)
     parts = getattr(town, "needs_parts", None) or {}
     out: Dict[str, Dict[str, tuple]] = {}
     for c in CLASSES:
@@ -332,7 +355,7 @@ def today_as_needs(town: Any, demand: Dict[str, float]) -> Dict[str, Dict[str, f
     Each class's part of a good (Town.class_parts) is valued at base and given to the class's
     needs that list the good, in equal parts. Goods no need of the class lists are under
     "(none)": the goods left out (NEEDS_LEFT_OUT) and any the table does not cover."""
-    allowed = getattr(town, "allowed_goods", None)
+    allowed = allowed_of(town)
     parts = town.class_parts(demand)
     out: Dict[str, Dict[str, float]] = {c: {} for c in CLASSES}
     for c in CLASSES:

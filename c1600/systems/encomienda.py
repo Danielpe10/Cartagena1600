@@ -55,6 +55,25 @@ def found(sim: Any) -> List[dict]:
     return out
 
 
+def staples_absent(sim: Any) -> frozenset:
+    """The local staples of config.STAPLES_ONLY_WHERE_MADE that no one in this world brings to market: no house
+    has a works that makes it and no Indian town pays or brings it (Daniel, 2026-12-21: "Maize only where none is
+    made"). The needs leave them out (needs.allowed_of). Read every turn, so a works built later brings it back."""
+    out = set()
+    towns = getattr(sim, "encomiendas", None)
+    if towns is None:
+        towns = found(sim)
+    for good in getattr(config, "STAPLES_ONLY_WHERE_MADE", ()):
+        made = any(not hasattr(b, "land")                     # a works, not the farm that grows its input
+                   and good in (getattr(b.chain, "intermediate", None), getattr(b.chain, "finished", None))
+                   for a in sim.agents if not getattr(a, "bankrupt", False)
+                   for b in (getattr(a, "buildings", None) or []) if getattr(b, "chain", None) is not None)
+        brought = bool(towns) and (config.ENCOMIENDA_TASA.get(good, 0.0) > 0 or config.ENCOMIENDA_SURPLUS.get(good, 0.0) > 0)
+        if not (made or brought):
+            out.add(good)
+    return frozenset(out)
+
+
 def _fever(sim: Any) -> bool:
     return any("Fever" in str(getattr(ev, "name", "")) for ev in getattr(sim, "active_events", []) or [])
 
