@@ -1,6 +1,6 @@
 # The seat's screen: a plan
 
-*Written 2026-12-22 for Daniel's rulings. Nothing here is built. The statements about what exists were read from the code on `main` at `12a1371`; no page was opened or measured for this plan.*
+*Written 2026-12-22. Ruled the same day: Daniel took every proposed answer of section 7 ("yes to all proposed answers"; ruling V21) and said the freeze's timing is not material to this work. S1 is being built. The statements about what exists were read from the code on `main` at `12a1371`; no page was opened or measured for this plan.*
 
 Daniel's ask, 2026-12-22: a professional display of the player's actions. A map with the place in town of the player's own house, of the other houses and of the works. Tabs at the bottom, CHARACTER, HOUSE, GUILD, CABILDO, and under them the sub-tabs each needs, such as one for each shop or building owned. "So that players can actually play."
 
@@ -103,12 +103,14 @@ Sending the head of house by a click (question 17 of `docs/view/VISTA_PLAN.md`, 
 - The view only reads. The lots of S3 are the view's, as the homes are; the simulation, its log and the golden run do not change.
 - Sombra stays secret until the act closes. Another house's books stay closed.
 - Looks are approved by Daniel from a live look. The bar, the panel and the marks are a look.
-- The freeze is 2026-12-24 and the release candidate 2026-12-29 (`docs/view/VISTA_PLAN.md`, question 4). Only S1 could land before the freeze.
+- The freeze of 2026-12-24 does not hold this work back (Daniel, 2026-12-22: "timing freeze not material"). The stages follow one another without waiting for the release candidate.
 - The isometric seat at `/play` is frozen with its page. The new screen is built for `/play3d`.
 
 ## 7. Questions for Daniel
 
-| # | Question | Proposed |
+**All eight answered 2026-12-22: "yes to all proposed answers".** On question 8 he added that the freeze is not material: the work goes on stage after stage.
+
+| # | Question | Proposed, and taken |
 |---|---|---|
 | 1 | Which way: A, B or C? | B, in the stages of section 5 |
 | 2 | Does each works get a place of its own on the map? If yes: workshops and mills on lots in the house's own district, bodegas by the harbour, farms outside the wall, each fixed for the run by the view. If no: every building stays at the house's home, as now, and only the sub-tabs tell them apart | Yes |
@@ -117,4 +119,4 @@ Sending the head of house by a click (question 17 of `docs/view/VISTA_PLAN.md`, 
 | 5 | What a click on another house shows: what the table "Las casas de la ciudad" shows today, and nothing of its books without a spy? | Yes |
 | 6 | The isometric `/play`: left as it is, the new screen on `/play3d` only? | Yes |
 | 7 | The small plan in the corner: wanted? | Yes, in S3 |
-| 8 | S1 before the freeze of 2026-12-24, or all of it after the release candidate? | S1 before, the rest after |
+| 8 | S1 before the freeze of 2026-12-24, or all of it after the release candidate? | S1 before, the rest after. **Daniel: the freeze is not material; keep working** |
