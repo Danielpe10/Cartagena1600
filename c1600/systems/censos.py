@@ -26,7 +26,8 @@ at auction).
 - **The Crown's remates (E83).** A building the Governor revokes for cause (agent_actions, REVOKE <house> building;
   config.CROWN_REVOKE_ON) is cried here too, its seller the Crown (cry_for_crown): the same floor, turns, bids and
   second cries. The whole price goes to the Real Caja (the Governor's treasury; Daniel, 2026-12-22: the Crown keeps
-  all); unsold, the building stands idle in the Crown's hands and is cried again.
+  all); the house it was taken from may not bid for it; unsold, the building stands idle in the Crown's hands and is
+  cried again.
 
 State and rules only, like abasto.py. Orders reach it through agent_actions (CENSO, REDIMIR, BID), and the rule-driven
 houses' orders are given there too (agent_actions.rule_house_censos, censo_turn), so every house passes the same gates.
@@ -256,7 +257,10 @@ class CensoBook:
         r = self.remate(act["obra"])
         if r is None or r["status"] != "open":
             act["_gate"] = "legality"
-            return False, "{} no remata ahora ese edificio".format(lender("El"))
+            return False, "{} no remata ahora ese edificio".format(seller(r, "El") if r else lender("El"))
+        if r.get("seller") == CROWN and name == r["from"]:
+            act["_gate"] = "standing"                 # no buy-back (Daniel, 2026-12-22)
+            return False, "la Real Hacienda no vende {} a la casa a la que se lo tomó".format(obras.place_art(r["building"], "el"))
         if not isinstance(getattr(agent, "licenses", None), set) or not hasattr(agent, "add_building") \
                 or any(getattr(x, "is_player_owned", False) for x in getattr(agent, "buildings", None) or []):
             act["_gate"] = "standing"
@@ -353,7 +357,7 @@ class CensoBook:
                              "from": house.name, "principal": 0.0, "arrears": 0.0, "appraisal": a, "floor": floor,
                              "opened": int(turn), "closes": int(turn) + int(config.CENSO_REMATE_TURNS), "cries": 1,
                              "bids": {}, "status": "open", "next_cry": None}
-        self.this_turn["crown_taken"] += 1
+        self.this_turn["crown_taken"] = self.this_turn.get("crown_taken", 0) + 1                 # a turn begun by older code
         self._ev(turn, "comiso", "{} pierde {} por {}: la Real Hacienda {} saca a remate (remate-{}, postura {:.0f}).".format(
             house.name, obras.place_art(b, "el"), "contrabando" if why == "conviction" else "multas sin pagar",
             "la" if obras.place_fem(b) else "lo", rid, floor), house=house.name, remate=rid, place=place, why=why)
@@ -395,7 +399,7 @@ class CensoBook:
         buyer.gold -= price
         if r.get("seller") == CROWN:                  # a revoked building: the Crown keeps the whole price (E83)
             sim.governor.treasury += price
-            self.this_turn["crown_sold"] = round(self.this_turn["crown_sold"] + price, 2)
+            self.this_turn["crown_sold"] = round(self.this_turn.get("crown_sold", 0.0) + price, 2)   # a turn begun by older code
             self._hand_over(r, buyer, price, turn, 0.0)
             return
         to_principal = min(price, float(r["principal"]))

@@ -3156,14 +3156,15 @@ def _revoke_buildings(sim: Any) -> bool:
 
 def _crown_pick(sim: Any, agent: Any) -> Any:
     """The building the Crown takes from a house (E83): a farm, mill or workshop of its own (not a cistern, not
-    pledged to the convent, no work open on it, not a ruin, not a player's); the smallest that covers what the
-    house owes the Crown, else its largest; with nothing owed (a conviction), the smallest. None if it has none."""
+    pledged to the convent, not a ruin, not a player's; one under works may be taken, its work stops: Daniel,
+    2026-12-22); the smallest that covers what the house owes the Crown, else its largest; with nothing owed (a
+    conviction), the smallest. None if it has none."""
     from c1600.systems import agua, censos, obras
     from c1600.systems import politics as _p
     cb = getattr(sim, "censos", None)
     fit = [b for b in _npc_buildings(agent)
            if obras.kind_of(b) in censos.PLEDGE_KINDS and not agua.is_cistern(b) and obras.condition_of(b) != "razed"
-           and obras.open_work(b) is None and (cb is None or cb.on_building(b) is None) and censos.appraisal(b) > 0]
+           and (cb is None or cb.on_building(b) is None) and censos.appraisal(b) > 0]
     if not fit:
         return None
     owed = sum(l["balance"] for l in sim.politics.owed_by(agent.name, _p.CROWN))
@@ -3174,7 +3175,8 @@ def _crown_pick(sim: Any, agent: Any) -> Any:
 
 def _revoke_building(sim: Any, book: Any, agent: Any, house: str, act: dict, turn: int, cause: str) -> Tuple[bool, str]:
     """REVOKE <house> building (E83): the building _crown_pick names leaves the house and the Crown cries it at a
-    remate; the cause is answered (a conviction spent) and the house's fines to the Crown are cleared."""
+    remate; a work open on it stops; the cause is answered (a conviction spent, or the debt's clock started again)
+    and the house's fines to the Crown are cleared up to the building's appraisal (Daniel, 2026-12-22)."""
     from c1600.systems import censos, obras
     if not _revoke_buildings(sim):
         act["_gate"] = "legality"
@@ -3188,15 +3190,19 @@ def _revoke_building(sim: Any, book: Any, agent: Any, house: str, act: dict, tur
     if _DRY:
         return True, "retiraría a {} {} por {}: pasaría a la Real Hacienda, que {} sacaría a remate".format(
             house, obras.place_art(b, "el"), _CAUSE_ES[cause], "la" if obras.place_fem(b) else "lo")
-    cleared = book.answer_cause(house, turn, building=True)
-    r = sim.censos.cry_for_crown(sim, agent, b, turn, cause)
+    value, work = censos.appraisal(b), obras.open_work(b)
+    r = sim.censos.cry_for_crown(sim, agent, b, turn, cause)     # first: a failure leaves the fines and the cause as they were
     _drop_orders(b)
+    works = getattr(sim, "obras", None)
+    if work is not None and works is not None and work in works.works:
+        works._abandon(work, sim.censos.events, "comiso", turn)
+    cleared = book.answer_cause(house, turn, building=True, value=value)
     book.grant(turn, house, "edificio: " + place, revoked=True, why=_CAUSE_ES[cause])
     agent._active_loans = book.view(house)
     book.act(turn)
     return True, "retira a {} {} por {}{}: la Real Hacienda {} saca a remate (remate-{}, postura {:.0f})".format(
         house, obras.place_art(b, "el"), _CAUSE_ES[cause],
-        "" if not cleared else " y le da por pagados {:.0f} pesos de multas".format(sum(l["balance"] for l in cleared)),
+        "" if not cleared else " y le da por pagados {:.0f} pesos de multas".format(cleared),
         "la" if obras.place_fem(b) else "lo", r["id"], r["floor"])
 
 
@@ -4143,8 +4149,9 @@ def _found(sim: Any, agent: Any, name: str, act: dict, turn: int) -> Tuple[bool,
                                   + [w.get("_building") for w in book.pending_new(agent)]):
         act["_gate"] = "rate"                         # one cistern a house: it holds one stock (QA round 2, F14)
         return False, "ya tiene un aljibe: uno por casa; agrándelo vendiendo el agua cara"
-    if not isinstance(getattr(agent, "licenses", None), set) or not hasattr(agent, "add_building") or not _npc_buildings(agent):
-        act["_gate"] = "standing"
+    if not isinstance(getattr(agent, "licenses", None), set) or not hasattr(agent, "add_building") \
+            or not (_npc_buildings(agent) or (not agent.buildings and pol is not None and pol.crown_emptied(name))):
+        act["_gate"] = "standing"                     # a house the Crown emptied may found again (E83; Daniel, 2026-12-22)
         return False, "solo una casa con obrajes o tierras propias funda un negocio"
     if len(book.pending_new(agent)) >= int(config.FOUND_MAX_OPEN):
         act["_gate"] = "rate"
@@ -4259,7 +4266,7 @@ def rule_house_founds(sim: Any, turn: int) -> int:
         best = None
         for a in getattr(sim, "agents", None) or []:
             if not isinstance(a, Casa) or getattr(a, "bankrupt", False) or a.name in PERSISTENT_HOUSES \
-                    or not a.buildings or any(getattr(b, "is_player_owned", False) for b in a.buildings) \
+                    or not (a.buildings or (pol is not None and pol.crown_emptied(a.name))) or any(getattr(b, "is_player_owned", False) for b in a.buildings) \
                     or getattr(a, "open_works", None) or book.pending_new(a) \
                     or any((obras.kind_of(b), getattr(getattr(b, "chain", None), "name", None)) == (kind, chain_name) for b in a.buildings):
                 continue
@@ -4555,7 +4562,7 @@ def censo_turn(sim: Any, turn: int, close: bool = True) -> int:
         return 0
     for b in (cb.step(sim, turn) if close else []):
         _drop_orders(b)
-    n = 0
+    n, pol = 0, _sim_politics(sim)
     for r in cb.open_remates():
         if r["bids"]:
             continue
@@ -4563,15 +4570,18 @@ def censo_turn(sim: Any, turn: int, close: bool = True) -> int:
         price = float(int(r["floor"] + 0.999))
         best = None
         for h in sim.agents:
-            if not isinstance(h, Casa) or h.name == r["from"] or not _rule_house(sim, h.name) or not _npc_buildings(h) \
-                    or any(getattr(x, "is_player_owned", False) for x in h.buildings):
+            if not isinstance(h, Casa):
+                continue
+            emptied = not h.buildings and pol is not None and pol.crown_emptied(h.name)   # E83: it may buy again
+            if h.name == r["from"] or not _rule_house(sim, h.name) \
+                    or not (_npc_buildings(h) or emptied) or any(getattr(x, "is_player_owned", False) for x in h.buildings):
                 continue
             runs = {(obras.kind_of(x), getattr(getattr(x, "chain", None), "name", None)) for x in h.buildings}
-            if r["kind"] not in {k for k, _c in runs}:
+            if r["kind"] not in {k for k, _c in runs} and not emptied:
                 continue
             if float(h.gold) < price + obras.running_cost(h) * int(config.RULE_WORKS_CASH_TURNS):
                 continue
-            rank = (trade in runs, float(h.gold))          # its own trade first, then the richest
+            rank = (trade in runs, not emptied, float(h.gold))   # its own trade first, a house that runs the kind, the richest
             if best is None or rank > best[0]:
                 best = (rank, h)
         best = best[1] if best is not None else None
