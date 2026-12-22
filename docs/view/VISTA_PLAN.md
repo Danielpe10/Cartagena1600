@@ -164,11 +164,11 @@ This is the list the ruling of 2026-12-17 turns into work. "In 3D" was read from
 | A fixed camera from the URL (`cam`) | the page | `view=`, `shot=`, `follow=1` | done |
 | The Caribbean fleet map | the game page | Not part of the 3D page | question 2 |
 
-Never built in either view, carried over from `FX_PLAN.md`: the market's murmur (it wants a recording), carts,
-a dog, hammers heard near a works, the town crier, music cues for the fleet and festivals, a volume mixer with
-`sfx`; long shadows at sunset; roofs that darken in the wet; people out on the piers (the piers are not
-walkable ground in the map); the notables' lines taking notice of the hour; and all of its stage 5, animals and
-trades.
+Never built in either view, carried over from `FX_PLAN.md`: the market's murmur (it wants a recording), a dog,
+the crier's voice (carts, hammers near a works, the crier's drum and the mixer's `sfx` built in E, 2026-12-21),
+music cues for the fleet and festivals; long shadows at sunset; roofs that darken in the wet; people out on the piers (the piers are not
+walkable ground in the map); the notables' lines taking notice of the hour. Its stage 5, the animals and the
+trades, was built in E (2026-12-21).
 
 ## 7. The work, in order
 
@@ -231,6 +231,26 @@ stands as crates and sacks counted from the house's inventory, cash as a chest. 
 Pelicans and gulls over the harbour, vultures over the slaughterhouse, dogs, chickens, water carriers with
 donkeys, vendors who gesture; the market's murmur, carts, hammers near a works, the town crier, music cues, the
 mixer. In 3D these are block figures from specs, not sprite sheets; each kind wants an approved picture first.
+
+**The animals built 2026-12-21** from `concept_animals` (approved with fixes the same day; their look and numbers in `studio/voxels.json` → `animals`, the code in `static/vista3d/main.js`, "Animals"). Block figures in one instanced mesh of their own, at the 0.9-tile person's scale: lean yellow-tan street dogs about the market, the plaza and the quay, some lying; a rooster, two or three hens and chicks in a yard by the huts, pecking; small black pigs by the huts; a grey donkey with a pack saddle, a halter and two clay jars a tile behind each water carrier, in when he is in; gulls circling over the harbour's water and standing on the piers; brown pelicans in echelon low over the water, in the flying gull's pose, and standing on the piers; black vultures (zopilotes) on the slaughterhouse roof and mostly on the ground about it; turkey vultures (gualas, red head) soaring high over it. The flying birds circle only over water (a low bird never crosses a roof) and rise over a ship below them; nothing stands on a crate, stall or cargo. Chickens and birds go in at dusk, each at its own moment; the flying birds climb away before a squall. With the sun's shadow drawn once, each animal has a soft patch under it, as the people do. `?animals=0`: none; a fixed shot has none unless `?animals=1`. Cost: about half a millisecond a frame on the whole city (`node tools/qa/fps3d.mjs <server> animals`). Studio QA: `docs/archive/reviews/2026-12/2026-12-21_studio-qa_vista3d-animals.md`.
+
+**The trades built 2026-12-21** from `concept_trades` (approved with fixes the same day; their looks in `studio/voxels.json` → `people`, their numbers in `trades`, the code in `static/vista3d/main.js`, "Trades"). People of the line-up at work, at the 0.9-tile person's scale:
+- **The stall keepers:** a keeper at the end of each working stall's counter, turned along it with hands on it, who now and then raises an arm to call out. The fruit and bread stalls are kept by women in the line-up's women's colours, and the cloth seller measures blue cloth along his rod.
+- **The crier and his drummer:** the town crier, faceless in purple with his hat, walks between the plaza, the palace and the market and reads his paper at each; his drummer in red follows on his track and beats at his side.
+- **The ox-cart:** two oxen yoked to a cart with solid wheels, loaded with barrels and sacks, the carter in grey with his goad. It goes between a halt on the quay and one in a street by the market, on a road of its own clear of crates and trees.
+- **At the quay's edge:** the fisherman, his throwing net hanging from his fist in a cone of mesh, and the fish seller at his board, holding a fish up by the tail.
+- **The bread women:** women with cassava bread on their heads, walking the streets round the market and the plaza. The concept's back row works the streets and the quay, not the plaza's paving.
+
+All go in out of market hours, each at its own moment; the cart goes in only at a halt. `?trades=0`: none; a fixed shot has none unless `?trades=1`. Cost: about a millisecond a frame over the plaza, within the noise on the whole city (`node tools/qa/fps3d.mjs <server> trades`). Studio QA: `docs/archive/reviews/2026-12/2026-12-21_studio-qa_vista3d-trades.md`.
+
+**The sounds of the animals and trades, first part, 2026-12-21** (`static/ambience.js`, shared with the isometric page; the 3D page's `placeNear`). The ambience has four moving places that the 3D page reports each frame: the cart, the nearest busy works, the crier and the nearest dog. Each is reported with how near it is, which side of the picture it is on, and whether it is busy. A sound that belongs to one of them is heard only near it, so the isometric page, which reports none, sounds exactly as before. Like the sea and the salute, these are made in code:
+- **Hammers** near a busy works, by day: a few blows, each a click, a ring and a thud, sometimes two quick chisel taps.
+- **The ox-cart** while it rolls: the solid wheels' rumble, a knock as a flat comes round, and the ungreased axle's squeal.
+- **The crier's drummer:** a roll and three strokes when the crier begins to read, if he is near. It waits for the next quiet, as the salute does, and never plays over a song or a salute; it is dropped if no quiet comes within 25 s, and plays at most once a minute.
+
+Measured at the page's output in a laptop speaker's band (a 300 Hz high-pass), their loudest moments stand 8 to 14 dB over the wind and sea (Daniel first heard none: they sat 1-2 dB over it, partly below 300 Hz). **The cathedral's bell** ("only missing some church bells for the cathedral"; the bell made in code was dropped on 2026-12-07): a recording, CC0 from Wikimedia Commons, Cologne cathedral's great bell, chosen by Daniel of three ("keep bell_2"). By day every 80-200 s, from its first strike, heard across the town and louder from its side near the cathedral; only in the 3D view. The sound map names them in Spanish. `?try=drum,hammer,cart,bell` plays each once after the first click, to judge by ear. The mixer has `?sfx=` (the short sounds against the bed, 0..2) beside `vol` and `amb`. To hear one: `Ambience.hear('hammer' | 'cart' | 'drum' | 'bell')`. `tests/view/test_sounds.py`.
+
+Not yet: a dog's bark, the market's murmur and the crier's own voice. None in the public domain was fit (Wikimedia Commons has modern streets, sirens and English talk), so they would be made with SJinn like the street cries, on Daniel's word. The music cues for the fleet and festivals are also not yet built: they would want new music. Left in E: those.
 
 ### F. Play (the old stage 5)
 

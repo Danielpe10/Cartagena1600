@@ -1964,7 +1964,7 @@
     }
   },
   "people": {
-    "about": "Box people (ruling V18, Daniel 2026-12-14: code-drawn for the first 3D look). Kind -> [shirt, trousers, hat or null]. Skin tones are drawn from 'skin' by a hash of the name. 'bankrupt': a bankrupt house's people are washed out, each colour taken 'share' of the way to 'toward', as the isometric page draws them faded (studio QA of A1, finding 4). 2026-12-18 (Daniel, with the people concept): the governor's breeches and hat navy, the trader's hat plum, the merchant's breeches navy, the townsman a brown cap; the smuggler's hat olive. Since 2026-12-21 (plan B1, from the approved line-up, concept_people, and QA's notes) a kind is a look: 'body' (doublet or shirt), 'sleeves', 'legs' (breeches to the knee, or hose all the way with 'long_legs'), 'hose' or 'shins': 'bare' below the knee, 'shoes' or 'feet': 'bare', 'belt', 'vest', 'skirt' (to the ankle: women, a friar's habit), 'drawers', 'bare_chest', 'apron' {col, long}, 'coat' {col, to: knee|shin} open in front, 'cloak' {col, to, clasp}, 'ruff', 'chain', 'hood', 'tonsure', 'hat' {type: wide|plumed|capotain|straw|slouch|cap|morion|scarf, col, band, plume}, 'carry' (pike|jar|bundle|basket|tray, colours in 'carry_col'), 'scale', and 'skin_range' / 'hair_range' (indices into 'skin' and 'hair', by the name's hash). The eight kinds keep the colours of Daniel's rulings; the townsfolk of the line-up (two women, a friar, a soldier, a boy and a girl, an enslaved water carrier and porter, a free vendor built from the line-up's vendor as QA asked) walk in the crowd, by 'crowd'. Faces are left plain.",
+    "about": "Box people (ruling V18, Daniel 2026-12-14: code-drawn for the first 3D look). Kind -> [shirt, trousers, hat or null]. Skin tones are drawn from 'skin' by a hash of the name. 'bankrupt': a bankrupt house's people are washed out, each colour taken 'share' of the way to 'toward', as the isometric page draws them faded (studio QA of A1, finding 4). 2026-12-18 (Daniel, with the people concept): the governor's breeches and hat navy, the trader's hat plum, the merchant's breeches navy, the townsman a brown cap; the smuggler's hat olive. Since 2026-12-21 (plan B1, from the approved line-up, concept_people, and QA's notes) a kind is a look: 'body' (doublet or shirt), 'sleeves', 'legs' (breeches to the knee, or hose all the way with 'long_legs'), 'hose' or 'shins': 'bare' below the knee, 'shoes' or 'feet': 'bare', 'belt', 'vest', 'skirt' (to the ankle: women, a friar's habit), 'drawers', 'bare_chest', 'apron' {col, long}, 'coat' {col, to: knee|shin} open in front, 'cloak' {col, to, clasp}, 'ruff', 'chain', 'hood', 'tonsure', 'hat' {type: wide|plumed|capotain|straw|slouch|cap|morion|scarf, col, band, plume}, 'carry' (pike|jar|bundle|basket|tray, colours in 'carry_col'), 'scale', and 'skin_range' / 'hair_range' (indices into 'skin' and 'hair', by the name's hash). The eight kinds keep the colours of Daniel's rulings; the townsfolk of the line-up (two women, a friar, a soldier, a boy and a girl, an enslaved water carrier and porter, a free vendor built from the line-up's vendor as QA asked) walk in the crowd, by 'crowd'. Faces are left plain. Since 2026-12-21 (plan E, from concept_trades, approved with fixes) the street trades: 'like' takes another kind's look and changes only what it names (the stallkeepers in the line-up's women's colours, Daniel's fix); new things carried: 'none', 'rod' (the cloth seller's measure, across both hands), 'paper' (the crier's, held up to read), 'drum' (on a strap, with sticks), 'goad' (the carter's long stick), 'net' (a throwing net draped from the hand in a cone, a basket of fish at the feet: a net, not a cage, Daniel's fix), 'fishboard' (a low board of fish in front, a fish held by the tail), 'flatbasket' (cassava bread on the head).",
     "skin": [
       "#f1c9a0",
       "#d9a77a",
@@ -2273,6 +2273,162 @@
       ],
       "min_distance": 60,
       "sash_depth_apron": 0.22
+    },
+    "vendedora_ocre": {
+      "like": "mujer_ocre",
+      "carry": "none"
+    },
+    "vendedora_salvia": {
+      "like": "mujer_salvia",
+      "carry": "none"
+    },
+    "vendedor": {
+      "like": "liberto",
+      "carry": "none"
+    },
+    "panero": {
+      "body": "#4f7a3a",
+      "sleeves": "#4f7a3a",
+      "legs": "#5a4632",
+      "hose": "#d8cdb4",
+      "shoes": "#3a2a1c",
+      "belt": "#4a3520",
+      "hat": {
+        "type": "cap",
+        "col": "#3f6a32"
+      },
+      "carry": "rod",
+      "carry_col": {
+        "rod": "#7a5a3a",
+        "cloth": "#3a64a8"
+      }
+    },
+    "pregonero": {
+      "body": "#6a3a8a",
+      "sleeves": "#6a3a8a",
+      "legs": "#5a2f78",
+      "hose": "#e8e2d4",
+      "shoes": "#2a211a",
+      "belt": "#3a2418",
+      "hat": {
+        "type": "wide",
+        "col": "#5a2f78",
+        "band": "#3a1f50"
+      },
+      "skin_range": [
+        0,
+        2
+      ],
+      "carry": "paper",
+      "carry_col": {
+        "paper": "#f0ead8",
+        "roll": "#ddd3b8"
+      }
+    },
+    "tambor": {
+      "body": "#a8322a",
+      "sleeves": "#a8322a",
+      "legs": "#7a2620",
+      "shins": "bare",
+      "shoes": "#3a2a1c",
+      "belt": "#4a3020",
+      "skin_range": [
+        3,
+        4
+      ],
+      "hair_range": [
+        0,
+        0
+      ],
+      "carry": "drum",
+      "carry_col": {
+        "drum": "#7a2e22",
+        "skin": "#e8dcc0",
+        "hoop": "#c8a060",
+        "strap": "#4a3020",
+        "sticks": "#d8c8a0"
+      }
+    },
+    "carretero": {
+      "body": "#9a9a94",
+      "sleeves": "#9a9a94",
+      "legs": "#7e7e78",
+      "shins": "bare",
+      "shoes": "#3a2a1c",
+      "belt": "#5a4030",
+      "hair_range": [
+        4,
+        4
+      ],
+      "skin_range": [
+        0,
+        2
+      ],
+      "carry": "goad",
+      "carry_col": {
+        "goad": "#8a6a44"
+      }
+    },
+    "pescador": {
+      "bare_chest": true,
+      "legs": "#3f5f8a",
+      "drawers": "#3f5f8a",
+      "shins": "bare",
+      "feet": "bare",
+      "skin_range": [
+        3,
+        4
+      ],
+      "hair_range": [
+        0,
+        0
+      ],
+      "carry": "net",
+      "carry_col": {
+        "net": "#cfc8b4",
+        "weights": "#4a4a48",
+        "basket": "#a8824e",
+        "fish": "#b8c0c8",
+        "net_dark": "#b4ad98"
+      }
+    },
+    "pescadero": {
+      "body": "#3f6f9a",
+      "sleeves": "#3f6f9a",
+      "legs": "#6b5a3f",
+      "shins": "bare",
+      "shoes": "#3a2a1c",
+      "belt": "#4a3520",
+      "skin_range": [
+        1,
+        3
+      ],
+      "carry": "fishboard",
+      "carry_col": {
+        "board": "#8a6a44",
+        "fish": "#b8c0c8",
+        "fish_dark": "#8a949c"
+      }
+    },
+    "casabera": {
+      "body": "#d88a2a",
+      "skirt": "#d88a2a",
+      "legs": "#d88a2a",
+      "feet": "bare",
+      "skin_range": [
+        3,
+        4
+      ],
+      "hair_range": [
+        0,
+        0
+      ],
+      "carry": "flatbasket",
+      "carry_col": {
+        "basket": "#b08a50",
+        "bread": "#ead9a6",
+        "bread_edge": "#d4bf86"
+      }
     }
   },
   "kit": {
@@ -3232,5 +3388,322 @@
     "recorded": "2026-12-21",
     "approved": "2026-12-21",
     "approved_for": "Approved with fixes (Daniel, 2026-12-21: \"approve with fixes, build the halls in blocks\"). A target for the Cabildo's chamber (the long table under a dark cloth, high-backed chairs, the clerk's desk with ledger and inkwell, a plain cross on the whitewash, the town chest with three locks, a bench of townsmen waiting), the Governor's hall (a dais with a carved chair under a cloth canopy, a table with papers and a seal, the Cross of Burgundy on a pole, two guards with morion and halberd, an iron-bound strongbox, a bench of petitioners), the apothecary and the dyer as drawn. The fixes, in blocks: the tobacco rolls dark brown twists, not sticks like firewood, with loose greenish-brown leaf on the table; the forge's one leather bellows on a frame beside the hearth, not two loose on the floor, a bigger anvil with a smith at it, and a rack of finished hoes and machetes; the money chest in every working room (\"keep the chest\"). Not the faces (the block people are faceless). Not for show on a stream as a picture."
+  },
+  "concept_animals": {
+    "about": "Plan E (docs/view/VISTA_PLAN.md §E): the city's animals as block figures from specs, each kind wanting an approved picture first: dogs, chickens, the water carriers' donkeys, a pig, pelicans and gulls over the harbour, vultures over the slaughterhouse. Same form as concept_people (a line-up, the townsman for scale).",
+    "model": "nano-banana-pro",
+    "resolution": "2K",
+    "aspect_ratio": "16:9",
+    "credits": 150,
+    "reference": {
+      "file": "art_raw/concept/city_concept_approved.jpg",
+      "url": "https://edit.comfyonline.app/result/daf7fda0-1763-4a46-b737-d6c8e2b1bdf1.jpg"
+    },
+    "style_urls": [],
+    "lines": [
+      "Image 1 is the approved look of our city, built entirely of cube blocks like a voxel diorama.",
+      "Make a line-up of the animals of the city of Cartagena de Indias in the year 1600 in exactly that style, colours and warm afternoon light: every animal built of cube blocks, chunky and simple, its shape and colours easy to read from above at a small size.",
+      "They stand in two rows on the cream paving of the plaza and the grey stone edge of a quay by the water, each apart from the others, in a three-quarter view from slightly above, every animal whole and to scale with one standing townsman in undyed cotton at the right for size.",
+      "Front row, left to right: a lean yellow-brown street dog; a brown-and-white dog lying down; a red rooster; two brown hens with three yellow chicks; a grey donkey with a wooden pack saddle carrying two clay water jars, one each side; a small black pig.",
+      "Back row, left to right, on the quay edge: a brown pelican standing, its long bill and throat pouch; a brown pelican in flight, wings spread wide; a white gull with grey wings standing; a white gull in flight; a black vulture standing with its bare grey-black head and hunched wings; a black vulture soaring with its wings spread flat.",
+      "Feathers, fur, bills, saddles and jars are stacks of cubes too. Crisp shadows.",
+      "No text or lettering anywhere."
+    ],
+    "task": "4af87d89-d6ac-4190-abae-59f4107fd765",
+    "url": "https://edit.comfyonline.app/result/e48ad71c-eb2e-4c5d-bdbe-49a287c46fff.jpg",
+    "recorded": "2026-12-21",
+    "approved": "2026-12-21",
+    "approved_for": "Approved with fixes (Daniel, 2026-12-21: \"approve with fixes, build the animals in blocks\"). A target for each kind's outline and two or three main colours: the lean yellow street dog; the red rooster with its green tail; brown hens and yellow chicks; the grey donkey with a wooden pack saddle, a halter and two clay jars; the small black pig; the brown pelican with its long bill and pouch; the gull, white with grey wings, standing and flying; the black vulture standing hunched. The fixes, in blocks: the lying dog a mongrel in the street dog's colours, not the picture's heavy pedigree; the pelican in flight built in the flying gull's pose (wings spread, feet tucked), not standing with its wings up; two vultures, both of Cartagena: the black vulture (zopilote, grey-black head) mostly on the ground, the turkey vulture (guala, red head) soaring; the sizes from the 0.9-tile person, not the picture (hens and pig to his knee, a dog's back at his hip, the donkey's back at his chest, a pelican's span about two people). Not the townsman's face (the block people are faceless), not the raised quay wall. Not for show on a stream as a picture."
+  },
+  "animals": {
+    "about": "The city's animals (plan E; static/vista3d/main.js, 'Animals'), from concept_animals (approved with fixes, Daniel, 2026-12-21). Block figures at the 0.9-tile person's scale: a hen and the pig to his knee, a dog's back at his hip, the donkey's back at his chest. Where they are: dogs over the streets (some lying), chickens and pigs by the huts (bohío, rancho, choza), a donkey behind each water carrier, gulls and pelicans over the harbour's water and on its piers, black vultures (zopilotes) on and by the slaughterhouse, turkey vultures (gualas) soaring over it. Birds and chickens go in at night and the flying birds in a squall. ?animals=0: none; a fixed shot (?shot=) has none unless ?animals=1.",
+    "dog": {
+      "count": 14,
+      "lying": 4,
+      "range": 10,
+      "speed": 1.4,
+      "coats": [
+        [
+          "#c9a24a",
+          "#8a6a2e"
+        ],
+        [
+          "#b8893e",
+          "#7a5a28"
+        ],
+        [
+          "#d4b06a",
+          "#9a7a3e"
+        ],
+        [
+          "#a87a40",
+          "#6a4a26"
+        ]
+      ],
+      "nose": "#2a1d14",
+      "about": 12,
+      "coats_note": "the lean yellow street dog's family (concept_animals); the first is the lying dog's (Daniel's fix: a mongrel in the street dog's colours)",
+      "wake": 0.7
+    },
+    "chicken": {
+      "flocks": 9,
+      "hens": [
+        2,
+        3
+      ],
+      "chicks": [
+        0,
+        3
+      ],
+      "range": 2,
+      "speed": 0.6,
+      "hen": "#8a4a22",
+      "hen_dark": "#6a3418",
+      "rooster": "#b8321e",
+      "rooster_tail": "#1f5a2e",
+      "rooster_dark": "#2a3a22",
+      "comb": "#c0281e",
+      "beak": "#e0b030",
+      "legs": "#d8a030",
+      "chick": "#f0d040",
+      "yard": 5
+    },
+    "pig": {
+      "count": 7,
+      "range": 3,
+      "speed": 0.7,
+      "col": "#2a2624",
+      "snout": "#d89a9a"
+    },
+    "donkey": {
+      "most": 8,
+      "behind": 1.05,
+      "col": "#8e8a84",
+      "light": "#c8c2b8",
+      "dark": "#3a3632",
+      "halter": "#5a3a22",
+      "saddle": "#8a6a45",
+      "jar": "#a0582e",
+      "clear": 0.8
+    },
+    "gull": {
+      "flying": 10,
+      "standing": 5,
+      "span": 0.75,
+      "height": [
+        2.5,
+        6
+      ],
+      "radius": [
+        2,
+        6
+      ],
+      "speed": 2.2,
+      "white": "#f2f0ea",
+      "wing": "#a8adb2",
+      "tip": "#2a2a2a",
+      "beak": "#e8c040",
+      "legs": "#d87a30"
+    },
+    "pelican": {
+      "flying": 4,
+      "standing": 3,
+      "span": 1.6,
+      "height": [
+        1.2,
+        1.8
+      ],
+      "radius": [
+        3,
+        5
+      ],
+      "speed": 2.6,
+      "body": "#7a5a3a",
+      "wing": "#5a4028",
+      "tip": "#3a2a1a",
+      "head": "#d8c8a0",
+      "bill": "#b08a5a",
+      "pouch": "#8a6a44",
+      "legs": "#6a6660",
+      "apart": 1.1,
+      "aside": 0.5
+    },
+    "zopilote": {
+      "roof": 3,
+      "ground": 6,
+      "range": 3,
+      "speed": 0.5,
+      "body": "#2c2828",
+      "head": "#5a5654",
+      "beak": "#c8c0b0",
+      "legs": "#8a8680",
+      "note": "mostly on the ground (concept_animals, Daniel's fix): three on the slaughterhouse roof, six about it",
+      "wing": "#141212",
+      "tilt": 0.3
+    },
+    "guala": {
+      "count": 3,
+      "span": 1.4,
+      "height": [
+        9,
+        13
+      ],
+      "radius": [
+        5,
+        9
+      ],
+      "speed": 1.6,
+      "body": "#2a221e",
+      "edge": "#8a8680",
+      "head": "#b83a2e",
+      "beak": "#e8dcc8"
+    },
+    "harbour_r": 24,
+    "night": [
+      0.06,
+      0.84
+    ],
+    "rain_in": 0.5,
+    "blob": {
+      "about": "the soft patch under each animal when the sun's shadow is drawn once (as the people's blob); its width in tiles, a flying bird's times 'flying'",
+      "dog": 0.5,
+      "hen": 0.24,
+      "chick": 0.12,
+      "pig": 0.45,
+      "donkey": 0.85,
+      "gull": 0.26,
+      "pelican": 0.5,
+      "zopilote": 0.34,
+      "guala": 0.6,
+      "flying": 0.6,
+      "water_y": 0.03,
+      "carreta": [
+        1.0,
+        2.6
+      ]
+    },
+    "spread": [
+      0.05,
+      0.3
+    ],
+    "clutter_y": 0.06,
+    "clutter_margin": 0.05
+  },
+  "concept_trades": {
+    "about": "Plan E (docs/view/VISTA_PLAN.md §E): the street trades as block figures, the last of the effects plan's stage 5 — vendors who gesture at the market's stalls, the town crier and his drummer, an ox-cart, the fish and cloth sellers, a fisherman at the quay. Same form as concept_animals (a line-up, the townsman for scale); image 2 is the approved people line-up, so the trades wear the same faceless block people.",
+    "model": "nano-banana-pro",
+    "resolution": "2K",
+    "aspect_ratio": "16:9",
+    "credits": 150,
+    "reference": {
+      "file": "art_raw/concept/city_concept_approved.jpg",
+      "url": "https://edit.comfyonline.app/result/daf7fda0-1763-4a46-b737-d6c8e2b1bdf1.jpg"
+    },
+    "style_urls": [
+      "https://edit.comfyonline.app/result/24577142-1069-4622-ba38-84089c0e6c8a.jpg"
+    ],
+    "lines": [
+      "Image 1 is the approved look of our city, built entirely of cube blocks like a voxel diorama. Image 2 is the approved line-up of its people: faceless block figures in plain colours.",
+      "Make a line-up of the street trades of the city of Cartagena de Indias in the year 1600 in exactly that style, colours and warm afternoon light: every person built of cube blocks like the people of image 2, faceless, every tool and good a stack of cubes, easy to read from above at a small size.",
+      "They stand in two rows on the cream paving of the plaza and the grey stone edge of a quay by the water, each trade apart from the others, in a three-quarter view from slightly above, every figure whole and to scale with one standing townsman in undyed cotton at the right for size.",
+      "Front row, left to right: a fruit seller behind her market stall under a cloth awning, one arm raised high as she calls out, papayas, plantains and pineapples on the counter; a fish seller at a low wooden board of silver fish, holding one fish up by the tail; a cloth seller at a table unrolling a bolt of blue cloth and measuring it along a wooden rod; the town crier standing straight and reading aloud from an unrolled paper held up in both hands, a drummer beside him beating a small drum on a strap.",
+      "Back row, left to right, on the quay edge: a two-wheeled wooden ox-cart with solid wheels, loaded with barrels and sacks, drawn by a pair of brown oxen under a wooden yoke, the carter walking beside them with a long goad; a fisherman at the quay edge with a round throwing net over his arm and a basket of fish at his feet; a woman carrying a flat basket of cassava bread on her head, one hand steadying it.",
+      "Crisp shadows.",
+      "No text or lettering anywhere."
+    ],
+    "task": "3aab8221-fda1-455b-bfd6-2612533218ac",
+    "url": "https://edit.comfyonline.app/result/dc5683fe-347a-4015-a399-dc000702b462.jpg",
+    "recorded": "2026-12-21",
+    "approved": "2026-12-21",
+    "approved_for": "Approved with fixes (Daniel, 2026-12-21: \"approve with fixes, build the trades in blocks\"). A target for each trade's outline, pose, tools and two or three main colours: the fruit seller behind an awning stall, one arm raised calling, papayas, plantains and pineapples on the counter; the fish seller holding a fish up by the tail over a board of silver fish; the cloth seller measuring blue cloth along a rod; the town crier in purple with a hat, reading from a paper held up in both hands; the drummer in red beating a drum on a strap; the ox-cart with barrels and sacks behind a yoked pair of brown oxen, the carter in grey with a long goad; the fisherman with his net and a basket of fish; the woman in orange with cassava bread in a flat basket on her head. The fixes, in blocks: the crier faceless like every block person (no beard or mouth), keeping his purple clothes and hat; the cart's wheels solid, the colonial carreta's, not spoked; the fruit seller a woman, in the line-up's women's colours; the fisherman's net a throwing net draped from his arm in a cone of mesh, not a cage. Not the back row's place on the plaza paving (they work on the quay and in the streets), not the picture's sizes (from the 0.9-tile person). Not for show on a stream as a picture."
+  },
+  "trades": {
+    "about": "The street trades (plan E; static/vista3d/main.js, 'Trades'; from concept_trades, approved with fixes, Daniel, 2026-12-21). People of the line-up at work: a keeper at the end of each working stall's counter, by its kind (stalls; where: stand), who now and then raises an arm to call out ('call'), the cloth seller measuring along his rod; the town crier and his drummer walking between 'crier.stops' (landmarks), the crier reading his paper at each, the drummer beating; the ox-cart (in the animals' mesh) between a halt on the quay and one in a street by the market, on its own road clear of crates and trees ('cart.ground': the tile codes it halts on), its carter beside the oxen; at the quay edge the fisherman with his net and the fish seller at his board; women with cassava bread on their heads walking the streets round the market and the plaza ('bread.ground': the tile codes they halt on; the back row works the streets, not the plaza's paving: Daniel's fix). All go in out of market hours ('hours', staggered by 'spread'). ?trades=0: none; a fixed shot has none unless ?trades=1. The crier's stops are the nearest open tiles to his landmarks with no tree's crown near; no two trades start on one tile. Their draws are their own (rng 1600), not the crowd's or the animals'.",
+    "stalls": {
+      "fruta": [
+        "vendedora_ocre",
+        "vendedora_salvia"
+      ],
+      "pan": [
+        "vendedora_salvia",
+        "vendedora_ocre"
+      ],
+      "tela": [
+        "panero"
+      ],
+      "portal": [
+        "vendedor",
+        "vendedora_ocre",
+        "vendedora_salvia"
+      ]
+    },
+    "stall_most": 30,
+    "call": {
+      "every": [
+        5,
+        12
+      ],
+      "hold": 1.6
+    },
+    "crier": {
+      "stops": [
+        "plaza",
+        "palace",
+        "market"
+      ],
+      "dwell": 18,
+      "speed": 1.3,
+      "behind": 0.9,
+      "beside": 0.75
+    },
+    "quay": {
+      "from_dock": 14
+    },
+    "bread": {
+      "count": 2,
+      "speed": 1.0,
+      "dwell": [
+        6,
+        12
+      ],
+      "about": 8,
+      "ground": [
+        1
+      ]
+    },
+    "hours": [
+      0.08,
+      0.72
+    ],
+    "spread": 0.04,
+    "cart": {
+      "speed": 0.9,
+      "dwell": 25,
+      "ox": "#7a4a2a",
+      "ox_dark": "#5a341c",
+      "ox_light": "#a07050",
+      "horn": "#e8e0cc",
+      "hoof": "#3a2a1c",
+      "yoke": "#6b4a2a",
+      "wood": "#8a6440",
+      "wood_dark": "#6b4a2a",
+      "wheel": "#6b4a2a",
+      "hub": "#4a3a2a",
+      "barrel": "#7a5530",
+      "hoop": "#4a4038",
+      "sack": "#d8c8a0",
+      "cord": "#7a5a3a",
+      "ground": [
+        1,
+        4
+      ],
+      "ox_scale": 1.3
+    },
+    "stand": {
+      "about": "where a keeper stands: at one end of the counter, 'out' tiles past the stall's side and 'back_from_front' tiles in from its street edge (the counter's middle), turned along the counter but 'turn' radians toward the street, hands on it. The hashed end first; an end with anything standing there is passed over, and with both taken the stall has no keeper (studio QA)",
+      "out": 0.22,
+      "back_from_front": 0.21,
+      "turn": 0.45
+    }
   }
 }

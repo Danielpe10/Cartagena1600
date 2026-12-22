@@ -140,16 +140,16 @@ class Farm(Building):
         expanded = False
         if (
             not overstocked
-            and self.land < config.LAND_MAX_FIELDS
+            and self.land < config.LAND_MAX_FIELDS_BY_GOOD.get(raw, config.LAND_MAX_FIELDS)   # maize: more (E80)
             and self.gold >= config.LAND_COST_PER_FIELD * 2
-            and crop_price >= base * config.LAND_INVEST_THRESHOLD
+            and crop_price >= base * config.LAND_INVEST_THRESHOLD_BY_GOOD.get(raw, config.LAND_INVEST_THRESHOLD)
         ):
             self.land += 1
             self._deduct(config.LAND_COST_PER_FIELD, "land purchase")
             expanded = True
 
         # Start a new growing season — commit for FARMER_COMMIT_TURNS
-        self._grow_lock = config.FARMER_COMMIT_TURNS
+        self._grow_lock = config.FARMER_COMMIT_TURNS_BY_GOOD.get(raw, config.FARMER_COMMIT_TURNS)   # a milpa clears fast (E80)
 
         if expanded:
             return (

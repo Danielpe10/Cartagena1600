@@ -46,6 +46,11 @@ class OrderEntry:
     tariff_rate: float = 0.0   # fraction of ask_price that belongs to the Crown
     # Sold by no house: the price is paid to this household stratum (agua.py: the water-carriers, "poor").
     paid_to:    Optional[str] = None
+    # For the households alone: the works' wholesale matching (Stage 1.5) does not see it (trigo.py, E80).
+    households_only: bool = False
+    # A foreign cargo the works may buy in Stage 1.5: the fleet's wheat, past the households' part (trigo.py, E80).
+    # Any other foreign cargo (the galera's, the Governor's, a failed importer's) is for the households alone.
+    to_works: bool = False
 
 
 @dataclass
@@ -152,6 +157,14 @@ def set_alcabala_rates(rates: dict) -> None:
 # ---------------------------------------------------------------------------
 # HELPERS
 # ---------------------------------------------------------------------------
+
+def _no_house_rate(resource: str) -> float:
+    """The alcabala on a sale with no house as seller (an import, the towns' maize): the good's rate at the
+    Governor's current level. The player's per-good rates are not read (they never were in the households'
+    stage); the works' wholesale stage reads the same rule since E80 (QA, 2026-12-21)."""
+    return (config.PRODUCT_ALCABALA.get(resource, config.ALCABALA_ORDINARIA)
+            * (_effective_alcabala_ordinaria / config.ALCABALA_ORDINARIA))
+
 
 def _alcabala_rate(agent: object, resource: str = "") -> float:
     """
@@ -336,6 +349,7 @@ class Market:
         "rum":           config.PRICE_CEIL_RUM,           # 3.20 × 22.0  = 70.4
         # ── Grain food chain ─────────────────────────────────────────────
         "grain":         config.PRICE_CEIL_GRAIN,         # 2.50 × 1.00  =  2.50
+        "maize":         config.PRICE_CEIL_MAIZE,         # 2.50 × 1.00  =  2.50 (E80)
         "flour":         config.PRICE_CEIL_FLOUR,         # 3.00 × 3.00  =  9.00
         "bread":         config.PRICE_CEIL_BREAD,         # 3.50 × 8.00  = 28.0
         # ── Meat food chain ──────────────────────────────────────────────
@@ -817,7 +831,8 @@ class Market:
         for resource in raw_goods:
             # ── Collect asks (sell side) ──────────────────────────────────
             offers = sorted(
-                (o for o in self.sell_orders if o.resource == resource and o.quantity > 0),
+                (o for o in self.sell_orders if o.resource == resource and o.quantity > 0
+                 and not o.households_only),            # the fleet's wheat for the households (trigo.py)
                 key=lambda o: o.ask_price,
             )
             if not offers:
@@ -844,12 +859,15 @@ class Market:
 
                 # Look up seller in agents + player registry
                 seller = participant_registry.get(offer.agent_id)
-                if seller is None:
+                # A foreign shipper's cargo (the fleet's wheat, trigo.py) sells to the works too: paid as
+                # in Stage 2, the customs to the Crown and the rest out of the city (E80).
+                foreign = seller is None and offer.is_import and offer.agent_id == -1 and offer.to_works
+                if seller is None and not foreign:
                     continue
 
                 remaining_offer = offer.quantity
                 price    = self._clamp_price(resource, offer.ask_price)
-                tax_rate = _alcabala_rate(seller, resource)
+                tax_rate = _no_house_rate(resource) if foreign else _alcabala_rate(seller, resource)
                 tie_price, tie_offer, tie_total = None, 0.0, 0.0
 
                 for bid in list(active_bids):
@@ -900,21 +918,26 @@ class Market:
                     if inv is not None:
                         inv[resource] = inv.get(resource, 0.0) + fill_qty
 
-                    seller.gold                    += cost   # buyer pays the alcabala, once
-                    s_inv = getattr(seller, "inventory", {})
-                    s_inv[resource]                 = max(
-                        0.0,
-                        s_inv.get(resource, 0.0) - fill_qty,
-                    )
-                    # revenue_this_turn only exists on Agent subclasses
-                    if hasattr(seller, "revenue_this_turn"):
-                        seller.revenue_this_turn   += cost
-                    town.tax_collected             += tax
-
-                    if hasattr(seller, "sold_last_turn"):
-                        seller.sold_last_turn[resource] = (
-                            seller.sold_last_turn.get(resource, 0.0) + fill_qty
+                    if foreign:
+                        customs = cost * offer.tariff_rate / (1.0 + offer.tariff_rate) if offer.tariff_rate > 0 else 0.0
+                        if customs > 0:
+                            self.tariff_revenue[resource] = self.tariff_revenue.get(resource, 0.0) + customs
+                        ledger.outside(ledger.EXTERIOR, -(cost - customs), "imports sold by foreign merchants")
+                    else:
+                        seller.gold                    += cost   # buyer pays the alcabala, once
+                        s_inv = getattr(seller, "inventory", {})
+                        s_inv[resource]                 = max(
+                            0.0,
+                            s_inv.get(resource, 0.0) - fill_qty,
                         )
+                        # revenue_this_turn only exists on Agent subclasses
+                        if hasattr(seller, "revenue_this_turn"):
+                            seller.revenue_this_turn   += cost
+                        if hasattr(seller, "sold_last_turn"):
+                            seller.sold_last_turn[resource] = (
+                                seller.sold_last_turn.get(resource, 0.0) + fill_qty
+                            )
+                    town.tax_collected             += tax
 
                     bid.record_fill(fill_qty)
                     remaining_offer -= fill_qty
@@ -923,7 +946,7 @@ class Market:
                         turn     = turn,
                         resource = resource,
                         buyer    = bid.buyer_name,
-                        seller   = seller.name,
+                        seller   = "IMPORT" if foreign else seller.name,
                         quantity = fill_qty,
                         price    = price,
                         tax_paid = tax,
@@ -1093,10 +1116,7 @@ class Market:
                 seller   = None if _paid_to else _registry.get(offer.agent_id)
 
                 # Alcabala on the sale — per-product rate first, then agent type (Feature 12.1)
-                tax_rate = _alcabala_rate(seller, resource) if seller is not None else (
-                    config.PRODUCT_ALCABALA.get(resource, config.ALCABALA_ORDINARIA)
-                    * (_effective_alcabala_ordinaria / config.ALCABALA_ORDINARIA)
-                )
+                tax_rate = _alcabala_rate(seller, resource) if seller is not None else _no_house_rate(resource)
                 tax      = 0.0 if (_paid_to or not _water.taxed(offer.resource)) else revenue * tax_rate   # water is untaxed (agua.taxed, E50)
 
                 # Import cargo: the Crown's customs share is inside the price.
@@ -1126,6 +1146,10 @@ class Market:
                         seller.sold_last_turn[resource] = (   # type: ignore
                             seller.sold_last_turn.get(resource, 0.0) + fill_qty  # type: ignore
                         )
+                elif _paid_to == "campo":
+                    # Sold by the Indian towns (encomienda.sell_surplus, E80): encomienda.towns_paid says where it goes.
+                    from c1600.systems import encomienda as _encomienda
+                    _encomienda.towns_paid(revenue)
                 elif _paid_to:
                     # Sold by people of the city on no house's books (agua.py): their pay goes to their stratum.
                     ledger.household(_paid_to, revenue, "water-carriers")
@@ -1151,7 +1175,7 @@ class Market:
                     # Tag import orders as "IMPORT" regardless of whether a real
                     # consignee agent was found — this ensures the JS can distinguish
                     # locally-produced goods from chartered/abstract imports.
-                    seller   = "IMPORT" if offer.is_import else (seller.name if seller else ("AGUADORES" if _paid_to else "UNKNOWN")),  # type: ignore
+                    seller   = "IMPORT" if offer.is_import else (seller.name if seller else ("PUEBLOS" if _paid_to == "campo" else "AGUADORES" if _paid_to else "UNKNOWN")),  # type: ignore
                     quantity = fill_qty,
                     price    = price,
                     tax_paid = tax,

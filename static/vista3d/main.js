@@ -2251,7 +2251,10 @@ function updatePeople() {
 
 function makePerson(kind, name, head) {
   const P = VOX.people, cols = P[kind] || P.default, skin = P.skin[hash(name) % P.skin.length];
-  if (!Array.isArray(cols)) return cols.dress ? makeSeller(cols) : makeFigure(cols, name, head);   // a look of its own (voxels.json, people.<kind>): María's, or one from the approved line-up
+  if (!Array.isArray(cols)) {                                        // a look of its own (voxels.json, people.<kind>): María's, or one from the approved line-up
+    const L = cols.like ? Object.assign({}, P[cols.like], cols, { like: undefined }) : cols;   // 'like': another kind's look with only what it names changed (the stallkeepers in the women's colours)
+    return L.dress ? makeSeller(L) : makeFigure(L, name, head);
+  }
   const h = VOX.scale.person_height, g = new THREE.Group(), parts = partsOut = [];
   const legH = 0.40 * h, bodyH = 0.36 * h, headH = 0.20 * h;
   // pivots: a limb hangs from its joint, so a swing turns it about the hip or the shoulder
@@ -2373,6 +2376,44 @@ function makeFigure(L, name, head) {
   } else if (K === 'tray') {                                         // a tray of wares held out in front with both hands (studio QA 2026-12-21: wider and lower, so it is not read as a pouch)
     g.add(at(part(0.42 * h, 0.025 * h, 0.18 * h, kc.tray || '#a8824e', legH + 0.16 * h), 0, 0.21), at(part(0.1 * h, 0.04 * h, 0.07 * h, kc.wares || '#d8c47a', legH + 0.2 * h), -0.09, 0.21), at(part(0.09 * h, 0.035 * h, 0.07 * h, kc.wares2 || '#a8503a', legH + 0.195 * h), 0.1, 0.2), at(part(0.07 * h, 0.03 * h, 0.06 * h, kc.wares3 || '#6b8a3a', legH + 0.19 * h), 0.01, 0.23));
     U.holdL = -0.9; U.holdR = -0.9;
+  } else if (K === 'rod') {                                          // the cloth seller's measure, held across both hands in front (concept_trades)
+    const cy = VOX.scale.block * 1.55, pv = new THREE.Group(); g.add(pv); U.rodPivot = pv;   // on the counter's top (buildStall: B * 1.4 and its lip); the pivot is turned along the counter at spawn (studio QA: across it, through the post, in the air)
+    const r = new THREE.Group(); r.position.set(0, cy + 0.04, 0.5); pv.add(r); r.add(part(0.025, 0.025, 0.5, kc.rod || '#7a5a3a', 0)); U.rod = r; U.rodZ = 0.5;
+    pv.add(at(part(0.13, 0.012, 0.5, kc.cloth || '#3a64a8', cy + 0.012), 0, 0.55));
+    U.holdL = -1.2; U.holdR = -1.2;
+  } else if (K === 'paper') {                                        // the crier's paper, held up to read in both hands; hidden while he walks
+    const r = new THREE.Group(); r.position.set(0, top + 0.1 * h, 0.28 * h); g.add(r);
+    r.add(part(0.26 * h, 0.28 * h, 0.015 * h, kc.paper || '#f0ead8', 0), part(0.28 * h, 0.04 * h, 0.04 * h, kc.roll || '#ddd3b8', 0.02 * h), part(0.28 * h, 0.04 * h, 0.04 * h, kc.roll || '#ddd3b8', -0.26 * h));
+    U.paper = r;
+  } else if (K === 'drum') {                                         // a drum on a strap at the belly, a stick in each hand
+    const y = legH + 0.32 * h;
+    g.add(at(part(0.25 * h, 0.2 * h, 0.21 * h, kc.drum || '#7a2e22', y), 0, 0.19), at(part(0.26 * h, 0.025 * h, 0.22 * h, kc.skin || '#e8dcc0', y + 0.012 * h), 0, 0.19),
+      at(part(0.26 * h, 0.03 * h, 0.22 * h, kc.hoop || '#c8a060', y - 0.17 * h), 0, 0.19), at(part(0.05 * h, bodyH, 0.18 * h, kc.strap || '#4a3020', top + 0.01 * h), -0.07, 0));
+    for (const sh of [shL, shR]) sh.add(at(part(0.022 * h, 0.022 * h, 0.24 * h, kc.sticks || '#d8c8a0', -0.3 * h), 0, 0.1));
+    U.holdL = -0.75; U.holdR = -0.75;
+  } else if (K === 'goad') {                                         // the carter's long stick, held upright and leaning forward
+    shL.add(at(part(0.025 * h, 1.8 * h, 0.025 * h, kc.goad || '#8a6a44', 1.1 * h), 0, 0.06));
+    U.holdL = -0.35;
+  } else if (K === 'net') {                                          // a throwing net hanging from the hand, bunched: a bell of mesh widening to its weighted hem (a cone, not a cage: Daniel's fix); a basket of fish at the feet
+    const j = new THREE.Group(); j.position.set(0, -0.32 * h, 0.02 * h); shL.add(j); U.net = j;
+    const nc = kc.net || '#cfc8b4', nd = kc.net_dark || '#b4ad98';
+    for (let k = 0; k < 10; k++) {                                   // strands of mesh hanging from the hand and splaying to the hem, a weight at each foot
+      const sj = new THREE.Group(); sj.rotation.set(0.32 + (k % 2) * 0.06, 0, 0, 'YXZ'); sj.rotation.y = k * Math.PI / 5; j.add(sj);
+      sj.add(at(part(0.055 * h, 0.44 * h, 0.012 * h, k % 2 ? nd : nc, 0), 0, 0.012), at(part(0.03 * h, 0.03 * h, 0.03 * h, kc.weights || '#4a4a48', -0.43 * h), 0, 0.015));
+    }
+    j.add(part(0.06 * h, 0.05 * h, 0.06 * h, nd, 0.01 * h));          // the gathered top in the fist
+    g.add(at(part(0.22 * h, 0.12 * h, 0.17 * h, kc.basket || '#a8824e', 0.12 * h), 0.32, 0.12), at(part(0.18 * h, 0.03 * h, 0.13 * h, kc.fish || '#b8c0c8', 0.14 * h), 0.32, 0.12));
+    U.holdL = -0.5;
+  } else if (K === 'fishboard') {                                    // a low board of fish before him, and one held up by the tail
+    const by = 0.42 * h;
+    g.add(at(part(0.66 * h, 0.035 * h, 0.28 * h, kc.board || '#8a6a44', by), 0, 0.36));
+    for (const [x, z] of [[-0.29, 0.25], [0.29, 0.25], [-0.29, 0.47], [0.29, 0.47]]) g.add(at(part(0.04 * h, by - 0.035 * h, 0.04 * h, kc.board || '#8a6a44', by - 0.035 * h), x, z));
+    for (let i = 0; i < 5; i++) g.add(at(part(0.07 * h, 0.035 * h, 0.2 * h, i % 2 ? kc.fish_dark || '#8a949c' : kc.fish || '#b8c0c8', by + 0.035 * h), -0.24 + i * 0.12, 0.36 + (i % 2 ? 0.02 : -0.02)));
+    const j = new THREE.Group(); j.position.set(0, -0.33 * h, 0.01 * h); shR.add(j); U.fish = j;
+    j.add(part(0.06 * h, 0.2 * h, 0.035 * h, kc.fish || '#b8c0c8', 0), part(0.1 * h, 0.04 * h, 0.025 * h, kc.fish_dark || '#8a949c', 0.03 * h), part(0.04 * h, 0.05 * h, 0.04 * h, kc.fish_dark || '#8a949c', -0.2 * h));
+  } else if (K === 'flatbasket') {                                   // cassava bread in a flat basket on the head, steadied with one hand
+    g.add(part(0.42 * h, 0.04 * h, 0.42 * h, kc.basket || '#b08a50', y0 + 0.05 * h), part(0.3 * h, 0.03 * h, 0.3 * h, kc.bread || '#ead9a6', y0 + 0.08 * h), at(part(0.24 * h, 0.03 * h, 0.24 * h, kc.bread_edge || '#d4bf86', y0 + 0.11 * h), 0.03, -0.02));
+    shR.position.x = 0.21 * h; U.holdR = Math.PI; U.top = y0 + 0.15 * h;
   }
   g.userData = U;
   return g;
@@ -2605,6 +2646,480 @@ function wander(a, now) {                                          // the crowd:
   }
   a.wait = now + 2000 + rand() * 6000;
 }
+
+/* Animals (docs/view/VISTA_PLAN.md, E; studio/voxels.json 'animals', from concept_animals, approved with fixes,
+   Daniel, 2026-12-21). Block figures like the people's, one instanced mesh of their own: legs and wings hang from
+   joints, so a dog trots, a hen pecks, a gull flaps. Dogs roam the streets near where they belong, some lying; hens,
+   a rooster and chicks keep to a yard by the huts, the pigs too; a donkey with his pack saddle and two jars walks
+   behind each water carrier; gulls and pelicans wheel over the harbour's water and stand on its piers; black
+   vultures sit on the slaughterhouse and pick about it, turkey vultures soar over it. Birds and chickens are in at
+   night, the flying birds in a squall too. A walker steps a tile at a time to a walkable neighbour, near its home:
+   no path search. */
+const animalsOn = () => Q.get('animals') !== '0' && !SHEET && !ROOM_Q && !(SHOT && Q.get('animals') !== '1');   // worked out when first needed: ROOM_Q is declared further down
+let beasts = [], beastMesh = null, beastsFor = null;
+const bPart = (g, w, h, d, c, x, y, z) => { const p = part(w, h, d, c, y); p.position.x = x; p.position.z = z; g.add(p); return p; };   // a box hung from its top at (x, y, z)
+function joint(g, x, y, z) { const j = new THREE.Group(); j.position.set(x, y, z); g.add(j); return j; }
+function beastFrame(kind) { const g = new THREE.Group(); partsOut = []; g.userData = { parts: partsOut, legs: [], kind }; return g; }
+function legsOf(g, pts, h, w, col, hoof) { for (const [x, z, s] of pts) { const j = joint(g, x, h, z); bPart(j, w, h, w, col, 0, 0, 0); if (hoof) bPart(j, w * 1.05, 0.03, w * 1.05, hoof, 0, -h + 0.03, 0); j.userData.s = s; g.userData.legs.push(j); } }
+function makeDog(coat, lying) {
+  const A = VOX.animals.dog, [c, dk] = coat, g = beastFrame('dog'), L = 0.42, back = lying ? 0.14 : 0.34, legH = lying ? 0 : 0.18, z0 = L / 2;
+  bPart(g, 0.13, back - legH, L, c, 0, back, 0); bPart(g, 0.135, 0.04, L * 0.5, dk, 0, back + 0.005, -0.03);   // the body and a darker saddle: a mongrel's coat
+  if (lying) { for (const x of [-0.04, 0.04]) bPart(g, 0.045, 0.04, 0.16, c, x, 0.04, z0 + 0.06); }   // the forelegs out in front
+  else legsOf(g, [[-0.045, z0 - 0.06, 1], [0.045, z0 - 0.06, -1], [-0.045, -z0 + 0.06, -1], [0.045, -z0 + 0.06, 1]], legH, 0.05, c);
+  const hy = lying ? 0.15 : back + 0.08;
+  bPart(g, 0.11, 0.1, 0.12, c, 0, hy, z0 + 0.04); bPart(g, 0.07, 0.05, 0.07, c, 0, hy - 0.05, z0 + 0.13); bPart(g, 0.04, 0.03, 0.02, A.nose, 0, hy - 0.05, z0 + 0.17);   // head, muzzle, nose
+  for (const x of [-0.04, 0.04]) bPart(g, 0.03, 0.05, 0.03, dk, x, hy + 0.04, z0 + 0.01);   // the ears
+  const t = joint(g, 0, lying ? 0.03 : back - 0.02, -z0); bPart(t, 0.03, 0.03, 0.14, c, 0, 0, -0.06); t.rotation.set(lying ? 0 : -0.6, lying ? 0.5 : 0, 0); g.userData.tail = t;   // lying, the tail along the ground
+  return g;
+}
+function makeHen(rooster) {
+  const A = VOX.animals.chicken, g = beastFrame('hen'), c = rooster ? A.rooster : A.hen, dk = rooster ? A.rooster_dark : A.hen_dark, lh = rooster ? 0.08 : 0.06;
+  legsOf(g, [[-0.025, 0, 1], [0.025, 0, -1]], lh, 0.018, A.legs);
+  bPart(g, 0.1, 0.09, 0.14, c, 0, lh + 0.09, 0); bPart(g, 0.104, 0.04, 0.1, dk, 0, lh + 0.04, -0.01);
+  if (rooster) { bPart(g, 0.045, 0.07, 0.05, A.rooster_tail, 0, lh + 0.2, -0.08); bPart(g, 0.04, 0.06, 0.05, A.rooster_tail, 0, lh + 0.18, -0.12); bPart(g, 0.035, 0.06, 0.04, A.rooster_tail, 0, lh + 0.14, -0.155); }   // the sickle tail, stepping back and down (it read as a green head: studio QA)
+  else bPart(g, 0.06, 0.06, 0.04, dk, 0, lh + 0.13, -0.08);          // the tail
+  const n = joint(g, 0, lh + 0.09, 0.05); g.userData.neck = n;          // the head on its neck, to peck
+  bPart(n, 0.06, 0.08, 0.06, c, 0, 0.08, 0.02); bPart(n, 0.022, rooster ? 0.05 : 0.03, rooster ? 0.06 : 0.04, A.comb, 0, rooster ? 0.12 : 0.1, 0.02);
+  bPart(n, 0.03, 0.02, 0.04, A.beak, 0, 0.05, 0.065); bPart(n, 0.02, 0.03, 0.02, A.comb, 0, 0.03, 0.05);
+  return g;
+}
+function makeChick() { const A = VOX.animals.chicken, g = beastFrame('chick'); legsOf(g, [[-0.012, 0, 1], [0.012, 0, -1]], 0.02, 0.01, A.legs); bPart(g, 0.05, 0.045, 0.06, A.chick, 0, 0.065, 0); const n = joint(g, 0, 0.065, 0.025); g.userData.neck = n; bPart(n, 0.035, 0.035, 0.035, A.chick, 0, 0.03, 0.01); bPart(n, 0.015, 0.01, 0.02, A.beak, 0, 0.015, 0.035); return g; }
+function makePig() {
+  const A = VOX.animals.pig, g = beastFrame('pig'), c = A.col;
+  legsOf(g, [[-0.05, 0.1, 1], [0.05, 0.1, -1], [-0.05, -0.1, -1], [0.05, -0.1, 1]], 0.08, 0.045, c);
+  bPart(g, 0.16, 0.13, 0.3, c, 0, 0.21, 0); bPart(g, 0.12, 0.1, 0.1, c, 0, 0.2, 0.18); bPart(g, 0.07, 0.06, 0.03, A.snout, 0, 0.15, 0.245);
+  for (const x of [-0.04, 0.04]) bPart(g, 0.035, 0.035, 0.03, c, x, 0.23, 0.16);
+  bPart(g, 0.02, 0.04, 0.02, c, 0, 0.22, -0.16);
+  return g;
+}
+function makeDonkey() {
+  const A = VOX.animals.donkey, g = beastFrame('donkey'), c = A.col, L = 0.6, w = 0.2, back = 0.55, legH = 0.3, z0 = L / 2;
+  legsOf(g, [[-0.065, z0 - 0.07, 1], [0.065, z0 - 0.07, -1], [-0.065, -z0 + 0.07, -1], [0.065, -z0 + 0.07, 1]], legH, 0.07, c, A.dark);
+  bPart(g, w, back - legH, L, c, 0, back, 0); bPart(g, w * 0.8, 0.05, L * 0.8, A.light, 0, legH + 0.05, 0);   // the body, a paler belly
+  bPart(g, 0.1, 0.2, 0.12, c, 0, back + 0.13, z0 + 0.02); bPart(g, 0.03, 0.05, 0.16, A.dark, 0, back + 0.17, z0 - 0.01);   // the neck and its short mane
+  bPart(g, 0.1, 0.1, 0.22, c, 0, back + 0.2, z0 + 0.14); bPart(g, 0.09, 0.08, 0.06, A.light, 0, back + 0.15, z0 + 0.26);   // the head and its pale muzzle
+  bPart(g, 0.1, 0.025, 0.065, A.halter, 0, back + 0.14, z0 + 0.255); bPart(g, 0.106, 0.1, 0.02, A.halter, 0, back + 0.205, z0 + 0.1);   // the halter: a noseband and a cheek strap
+  for (const x of [-0.03, 0.03]) bPart(g, 0.03, 0.13, 0.04, c, x, back + 0.33, z0 + 0.07);   // the long ears
+  const t = joint(g, 0, back - 0.02, -z0); bPart(t, 0.03, 0.22, 0.03, A.dark, 0, 0, -0.01); g.userData.tail = t;
+  bPart(g, w + 0.04, 0.05, 0.28, A.saddle, 0, back + 0.05, 0);       // the pack saddle: a frame on his back, two jars slung from it
+  for (const z of [-0.1, 0.1]) for (const x of [-0.035, 0.035]) bPart(g, 0.03, 0.1, 0.03, A.saddle, x, back + 0.14, z);
+  for (const s of [-1, 1]) { const x = s * (w / 2 + 0.07); bPart(g, 0.05, 0.04, 0.05, A.jar, x, back + 0.04, 0); bPart(g, 0.035, 0.006, 0.035, darker(A.jar, 0.5), x, back + 0.044, 0); bPart(g, 0.1, 0.05, 0.11, A.jar, x, back, 0); bPart(g, 0.13, 0.11, 0.15, A.jar, x, back - 0.05, 0); bPart(g, 0.08, 0.04, 0.09, A.jar, x, back - 0.16, 0); bPart(g, 0.016, 0.06, 0.016, A.halter, s * (w / 2 + 0.035), back + 0.06, 0); }   // two jars, each a neck, shoulder, belly and foot, slung by a cord
+  return g;
+}
+function wingPair(g, span, chord, col, tip, y, edge) {             // two wings, each in two pieces: the arm from the shoulder, the hand from the wrist; a crank between (a straight board read as a toy aeroplane: studio QA)
+  const out = [], arm = (span / 2 - 0.03) * 0.55, hand = (span / 2 - 0.03) * 0.45;
+  for (const s of [-1, 1]) {
+    const j = joint(g, s * 0.03, y, 0); bPart(j, arm, 0.018, chord, col, s * arm / 2, 0, 0);
+    const o = joint(j, s * arm, 0, 0); bPart(o, hand, 0.018, chord * 0.78, col, s * hand / 2, 0, -chord * 0.08);
+    if (tip) bPart(o, hand * 0.4, 0.02, chord * 0.7, tip, s * hand * 0.8, 0.001, -chord * 0.1);   // black only at the outer tip
+    if (edge) { bPart(j, arm, 0.02, 0.06, edge, s * arm / 2, -0.001, -chord / 2 + 0.02); bPart(o, hand * 0.85, 0.02, 0.05, edge, s * hand * 0.45, -0.001, -chord * 0.47); }
+    j.userData.s = s; j.userData.hand = o; out.push(j);
+  }
+  g.userData.wings = out;
+}
+function makeGull(flying) {
+  const A = VOX.animals.gull, g = beastFrame('gull');
+  if (flying) { bPart(g, 0.08, 0.07, 0.22, A.white, 0, 0, 0); bPart(g, 0.06, 0.06, 0.07, A.white, 0, 0.03, 0.13); bPart(g, 0.02, 0.02, 0.04, A.beak, 0, 0.01, 0.18); bPart(g, 0.05, 0.02, 0.07, A.white, 0, -0.005, -0.14); wingPair(g, A.span, 0.12, A.wing, A.tip, -0.01); }   // the tail a narrow wedge, not a tailplane
+  else { legsOf(g, [[-0.02, 0, 1], [0.02, 0, -1]], 0.07, 0.015, A.legs); bPart(g, 0.08, 0.09, 0.17, A.white, 0, 0.16, 0); bPart(g, 0.086, 0.05, 0.14, A.wing, 0, 0.16, -0.02); bPart(g, 0.05, 0.02, 0.05, A.tip, 0, 0.13, -0.1); bPart(g, 0.06, 0.06, 0.06, A.white, 0, 0.22, 0.07); bPart(g, 0.02, 0.02, 0.04, A.beak, 0, 0.2, 0.12); }
+  return g;
+}
+function makePelican(flying) {
+  const A = VOX.animals.pelican, g = beastFrame('pelican');
+  if (flying) { bPart(g, 0.12, 0.11, 0.34, A.body, 0, 0, 0); bPart(g, 0.07, 0.07, 0.08, A.head, 0, 0.04, 0.2); bPart(g, 0.035, 0.03, 0.24, A.bill, 0, 0.02, 0.36); bPart(g, 0.03, 0.03, 0.16, A.pouch, 0, -0.01, 0.33); wingPair(g, A.span, 0.22, A.wing, A.tip, -0.01); }   // the neck drawn in, the bill along the body, the feet tucked (the fix: in flight, not standing with wings up)
+  else { legsOf(g, [[-0.03, 0, 1], [0.03, 0, -1]], 0.14, 0.03, A.legs); bPart(g, 0.14, 0.16, 0.26, A.body, 0, 0.3, 0); bPart(g, 0.15, 0.1, 0.2, A.wing, 0, 0.29, -0.03); bPart(g, 0.06, 0.15, 0.06, A.head, 0, 0.45, 0.1); bPart(g, 0.07, 0.07, 0.09, A.head, 0, 0.51, 0.14); bPart(g, 0.035, 0.03, 0.24, A.bill, 0, 0.48, 0.29); bPart(g, 0.03, 0.06, 0.18, A.pouch, 0, 0.45, 0.26); }
+  return g;
+}
+function makeZopilote() {                                            // hunched and nose-up on its legs, the folded wings over the back, the bare head forward on a short neck
+  const A = VOX.animals.zopilote, g = beastFrame('zopilote'), W = A.wing || A.body;
+  legsOf(g, [[-0.03, 0.02, 1], [0.03, 0.02, -1]], 0.15, 0.025, A.legs);
+  const j = joint(g, 0, 0.15, 0.02); j.rotation.x = -(A.tilt ?? 0.3);   // the body tilted up from the hips (a flat brick: studio QA)
+  bPart(j, 0.12, 0.15, 0.2, A.body, 0, 0.15, -0.01);
+  for (const x of [-0.07, 0.07]) bPart(j, 0.03, 0.15, 0.3, W, x, 0.16, -0.06);
+  bPart(j, 0.17, 0.03, 0.28, W, 0, 0.175, -0.06);                   // the back across the folded wings
+  bPart(j, 0.1, 0.03, 0.1, A.body, 0, 0.04, -0.21);                  // the tail, low behind
+  bPart(j, 0.06, 0.05, 0.06, A.body, 0, 0.15, 0.1);                  // the ruff
+  bPart(j, 0.035, 0.05, 0.035, A.head, 0, 0.19, 0.135); bPart(j, 0.05, 0.05, 0.07, A.head, 0, 0.22, 0.17); bPart(j, 0.03, 0.03, 0.04, A.beak, 0, 0.19, 0.22);
+  return g;
+}
+function makeGuala() {
+  const A = VOX.animals.guala, g = beastFrame('guala');
+  bPart(g, 0.12, 0.1, 0.3, A.body, 0, 0, 0); bPart(g, 0.06, 0.06, 0.08, A.head, 0, 0.02, 0.18); bPart(g, 0.025, 0.025, 0.04, A.beak, 0, 0.0, 0.23); bPart(g, 0.1, 0.02, 0.1, A.body, 0, -0.01, -0.19);
+  wingPair(g, A.span, 0.24, A.body, null, -0.01, A.edge);           // the silver trailing edge under the wing
+  return g;
+}
+let brand = rng(1586);                                              // the animals' own draw: where they stand does not hang on how far the crowd has walked
+function makeCart() {                                               // the ox-cart (concept_trades, plan E): a yoked pair of oxen, a pole, a cart with solid wheels (the colonial carreta's: Daniel's fix) loaded with barrels and sacks, the carter beside the lead ox with his goad; the front at +z
+  const C = VOX.trades.cart, g = beastFrame('carreta'), U = g.userData;
+  for (const x of [-0.2, 0.2]) {                                     // the oxen, side by side, to the carter's shoulder (concept_trades; studio QA: two thirds of him)
+    const o = joint(g, x, 0, 0.5); o.scale.setScalar(C.ox_scale ?? 1.3);
+    for (const [lx, lz, sg] of [[-0.07, 0.24, 1], [0.07, 0.24, -1], [-0.07, -0.24, -1], [0.07, -0.24, 1]]) { const j = joint(o, lx, 0.28, lz); bPart(j, 0.07, 0.28, 0.07, C.ox, 0, 0, 0); bPart(j, 0.075, 0.03, 0.075, C.hoof, 0, -0.25, 0); j.userData.s = sg; U.legs.push(j); }
+    bPart(o, 0.24, 0.28, 0.66, C.ox, 0, 0.56, 0); bPart(o, 0.2, 0.06, 0.5, C.ox_light, 0, 0.3, 0); bPart(o, 0.12, 0.08, 0.1, C.ox_dark, 0, 0.62, 0.18);   // the body, a paler belly, the hump
+    bPart(o, 0.16, 0.18, 0.2, C.ox, 0, 0.6, 0.43); bPart(o, 0.12, 0.08, 0.06, C.ox_light, 0, 0.5, 0.55);   // the head, out before the body (studio QA: sunk into it), and the muzzle
+    for (const s of [-1, 1]) bPart(o, 0.04, 0.09, 0.03, C.horn, s * 0.09, 0.68, 0.4);
+    bPart(o, 0.03, 0.22, 0.03, C.ox_dark, 0, 0.52, -0.34);            // the tail
+  }
+  bPart(g, 0.8, 0.07, 0.09, C.yoke, 0, 0.8, 0.9);                    // the yoke on both necks, and the pole rising from the cart to it (studio QA: it stopped short)
+  { const pj = joint(g, 0, 0.44, -0.3); pj.rotation.x = -Math.atan2(0.3, 1.2); bPart(pj, 0.06, 0.06, 1.24, C.wood_dark, 0, 0.03, 0.62); }
+  bPart(g, 0.72, 0.06, 0.95, C.wood, 0, 0.46, -0.78);                // the bed, its rails and posts
+  for (const x of [-0.35, 0.35]) { bPart(g, 0.03, 0.04, 0.95, C.wood_dark, x, 0.72, -0.78); for (const z of [-0.36, -0.78, -1.2]) bPart(g, 0.04, 0.28, 0.04, C.wood_dark, x, 0.72, z); }
+  U.wheels = [];
+  for (const x of [-0.41, 0.41]) {                                   // solid wheels: a disc of planks, round enough in blocks, on an axle
+    const w = joint(g, x, 0.27, -0.78); U.wheels.push(w);
+    bPart(w, 0.07, 0.54, 0.38, C.wheel, 0, 0.27, 0); bPart(w, 0.07, 0.38, 0.54, C.wheel, 0, 0.19, 0); bPart(w, 0.072, 0.46, 0.46, C.wheel, 0, 0.23, 0); bPart(w, 0.1, 0.1, 0.1, C.hub, 0, 0.05, 0);
+    bPart(w, 0.074, 0.05, 0.36, C.wood_dark, 0, 0.025, 0);           // a plank's seam, to see it turn
+  }
+  for (const [x, z] of [[-0.16, -0.52], [0.14, -0.52]]) { bPart(g, 0.24, 0.3, 0.24, C.barrel, x, 0.79, z); bPart(g, 0.25, 0.03, 0.25, C.hoop, x, 0.73, z); bPart(g, 0.25, 0.03, 0.25, C.hoop, x, 0.57, z); }
+  for (const [x, z, y] of [[-0.15, -0.95, 0.66], [0.14, -0.98, 0.66], [0, -0.97, 0.8]]) { bPart(g, 0.26, 0.17, 0.3, C.sack, x, y, z); bPart(g, 0.06, 0.04, 0.06, C.cord, x, y + 0.02, z + 0.16); }
+  const parts = U.parts, man = makePerson('carretero', 'carretero');   // the carter, beside the lead ox: his parts join the cart's
+  man.position.set(0.55, 0, 0.7); man.userData.shL.rotation.x = man.userData.holdL ?? 0; g.add(man); parts.push(...man.userData.parts); partsOut = parts; U.man = man;
+  return g;
+}
+let clutter = null, clutterFor = null;
+function cluttered(c, r) {                                           // a walkable tile with something standing on it (a crate, a stall, cargo, a trunk): no animal there (studio QA: a dog jammed into a cargo stack)
+  if (!clutter || clutterFor !== MAP.rev) {
+    clutter = new Uint8Array(COLS * ROWS); clutterFor = MAP.rev; const lim = (VOX.animals || {}).clutter_y ?? 0.06;
+    for (const b of [...boxes, ...dynBoxes]) {                       // the still city and what sways: a tree's trunk and the crown over it (a crier under a crown was lost from above)
+      if (b[4] <= lim) continue;
+      const m = (VOX.animals || {}).clutter_margin ?? 0.05, c0 = Math.max(0, Math.floor(b[0] - (1 - m)) + 1), c1 = Math.min(COLS - 1, Math.ceil(b[3] - m) - 1), r0 = Math.max(0, Math.floor(b[2] - (1 - m)) + 1), r1 = Math.min(ROWS - 1, Math.ceil(b[5] - m) - 1);   // anything within the tile but its outer rim: a dog lying there reaches 0.3 from its middle
+      if ((c1 - c0 + 1) * (r1 - r0 + 1) > 64) continue;              // a slab of ground or a whole block: the walk mask has it
+      for (let rr = r0; rr <= r1; rr++) for (let cc = c0; cc <= c1; cc++) clutter[rr * COLS + cc] = 1;
+    }
+  }
+  return clutter[r * COLS + c] === 1;
+}
+const clearWalk = (c, r) => c >= 0 && r >= 0 && c < COLS && r < ROWS && walk[r * COLS + c] && !cluttered(c, r);
+function nearWalk(c, r, R) {                                         // a clear walkable tile within R of (c, r), or null
+  for (let k = 0; k < 40; k++) { const cc = c + ((brand() * (2 * R + 1)) | 0) - R, rr = r + ((brand() * (2 * R + 1)) | 0) - R; if (clearWalk(cc, rr)) return [cc, rr]; }
+  return null;
+}
+const openAround = (c, r, R) => { for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) if (!clearWalk(c + i, r + j)) return false; return true; };
+let crowns = null, crownsFor = null;
+function crowned(c, r, R) {                                         // a tree's crown (or a ship's rigging) within R tiles: one standing there is lost from the stream's height (studio QA of the trades: the crier under the ceiba)
+  if (!crowns || crownsFor !== MAP.rev) {
+    crowns = new Uint8Array(COLS * ROWS); crownsFor = MAP.rev;
+    for (const b of dynBoxes) if (b[1] > 0.8) for (let rr = Math.max(0, Math.floor(b[2])); rr <= Math.min(ROWS - 1, Math.floor(b[5] - 1e-6)); rr++) for (let cc = Math.max(0, Math.floor(b[0])); cc <= Math.min(COLS - 1, Math.floor(b[3] - 1e-6)); cc++) crowns[rr * COLS + cc] = 1;
+  }
+  for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const c2 = c + i, r2 = r + j; if (c2 >= 0 && r2 >= 0 && c2 < COLS && r2 < ROWS && crowns[r2 * COLS + c2]) return true; }
+  return false;
+}
+function nearest(c0, r0, R, ok) {                                    // the nearest tile, ring by ring, that passes ok: the same tile on every load
+  for (let rad = 0; rad <= R; rad++) for (let j = -rad; j <= rad; j++) for (let i = -rad; i <= rad; i++) if (Math.max(Math.abs(i), Math.abs(j)) === rad && ok(c0 + i, r0 + j)) return [c0 + i, r0 + j];
+  return null;
+}
+function cartWay(a, b, strict = true) {                                             // the cart's road: over clear tiles, off those beside a crate, a stall or a tree where it can (studio QA: its side went through a palm, its wheels over crates)
+  const N = COLS * ROWS, dist = new Int32Array(N).fill(1 << 30), from = new Int32Array(N).fill(-1), s0 = a[1] * COLS + a[0], g0 = b[1] * COLS + b[0], q = [[s0]];
+  dist[s0] = 0;
+  for (let k = 0; k < q.length; k++) for (const i of q[k] || []) {
+    if (dist[i] !== k) continue; if (i === g0) { k = q.length; break; }
+    const c = i % COLS, r = (i / COLS) | 0;
+    for (const [dc, dr] of DIRS4) { const nc = c + dc, nr = r + dr; if (!clearWalk(nc, nr)) continue; const op = openAround(nc, nr, 1); if (strict && !op && nr * COLS + nc !== g0) continue; const n = nr * COLS + nc, nd = k + (op ? 1 : 5); if (nd < dist[n]) { dist[n] = nd; from[n] = i; (q[nd] || (q[nd] = [])).push(n); } }   // open all round, a hard rule while a road exists (studio QA re-check: it threaded the pillory and the hoist)
+  }
+  if (from[g0] < 0) return strict ? cartWay(a, b, false) : [];
+  const out = []; for (let i = g0; i >= 0; i = from[i]) out.push([i % COLS, (i / COLS) | 0]);
+  return out.reverse();
+}
+function harbourWater() {                                            // the middle of the water by the dock, and its water tiles
+  const A = VOX.animals, d = (MAP.landmarks || {}).dock, R = A.harbour_r || 16; if (!d) return null;
+  const dc = d[0] * VS, dr = d[1] * VS, tiles = []; let sx = 0, sz = 0;
+  for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const c = dc + i, r = dr + j; if (c >= 0 && r >= 0 && c < COLS && r < ROWS && tileAt(c, r) === T.WATER) { tiles.push([c, r]); sx += c; sz += r; } }
+  return tiles.length ? { c: sx / tiles.length + 0.5, r: sz / tiles.length + 0.5, tiles } : null;
+}
+function spawnAnimals() {
+  beasts = []; beastsFor = MAP.rev; brand = rng(1586);
+  if (!VOX.animals || !walkList.length) return;
+  const A = VOX.animals, P = MAP.placements || [], add = (g, b) => { b.g = g; b.salt = hash(b.kind + beasts.length); b.x = b.x ?? 0; b.z = b.z ?? 0; b.y = b.y || 0; b.path = []; b.wait = 0; b.moving = 0; beasts.push(b); return b; };
+  const lm = MAP.landmarks || {};
+  if (tradesOn() && VOX.trades && VOX.trades.cart && lm.dock && lm.market) {   // the ox-cart, between the quay and the market (a trade: ?animals=0 keeps it)
+    const CG = VOX.trades.cart.ground || [1, 4], halt = (L, R) => nearest(Math.round(L[0] * VS), Math.round(L[1] * VS), R, (c, r) => CG.includes(tileAt(c, r)) && openAround(c, r, 2)) || nearest(Math.round(L[0] * VS), Math.round(L[1] * VS), R, (c, r) => CG.includes(tileAt(c, r)) && openAround(c, r, 1));   // room to turn round first   // a halt on a street or the quay (not the plaza's paving: Daniel's fix), open all round: the team is longer than a tile (studio QA)
+    const q = halt(lm.dock, 10), m = halt(lm.market, 16), way = q && m ? cartWay(q, m) : [];   // no draw of the animals' own: the cart moved every animal (studio QA)
+    if (way.length > 1) add(makeCart(), { kind: 'carreta', cart: true, x: q[0] + 0.5, z: q[1] + 0.5, ends: [q, m], way, leg: 1, speed: VOX.trades.cart.speed || 0.9 });
+  }
+  if (!animalsOn()) { for (const b of beasts) b.g.position.set(b.x, b.y, b.z); beastDirty = true; return; }
+  const walker = (g, kind, at, D) => add(g, { kind, x: at[0] + 0.5, z: at[1] + 0.5, home: at, range: D.range || 3, speed: D.speed || 1 });
+  for (let i = 0; i < A.dog.count; i++) {                            // dogs, over the streets
+    const L = Object.values(MAP.landmarks || {}), m = L.length ? L[i % L.length] : null, idx = walkList[hash('dog' + i) % walkList.length];   // about the places people gather: the market, the plaza, the quay
+    const at = (m && nearWalk(m[0] * VS, m[1] * VS, A.dog.about || 12)) || [idx % COLS, (idx / COLS) | 0], lying = i < A.dog.lying;
+    const coat = A.dog.coats[lying ? 0 : i % A.dog.coats.length], b = walker(makeDog(coat, lying), 'dog', at, A.dog); b.still = lying; b.coat = coat; b.g.rotation.y = (hash('dr' + i) % 628) / 100;
+  }
+  const huts = P.filter(p => /^(bohio|rancho|choza)/.test(p.sprite) && (!p.stage || p.stage === 'descuidada'));
+  const yardBy = p => nearWalk(p.c + ((p.w || 1) >> 1), p.r + ((p.d || 1) >> 1), A.chicken.yard || 5);
+  for (let i = 0; i < A.chicken.flocks && huts.length; i++) {        // a rooster, hens and chicks in a yard by a hut
+    let at = null; for (let t = 0; t < 4 && !at; t++) at = yardBy(huts[hash('hut' + i + ':' + t) % huts.length]); if (!at) continue;   // the next hut if this one has no yard
+    const [h0, h1] = A.chicken.hens, [c0, c1] = A.chicken.chicks, nh = h0 + hash('nh' + i) % (h1 - h0 + 1), nc = c0 + hash('nc' + i) % (c1 - c0 + 1);
+    const flock = [makeHen(true)]; for (let k = 0; k < nh; k++) flock.push(makeHen(false)); for (let k = 0; k < nc; k++) flock.push(makeChick());
+    flock.forEach((g, k) => { const b = walker(g, g.userData.kind, at, A.chicken); b.x += ((k % 3) - 1) * 0.3; b.z += (((k / 3) | 0) - 0.5) * 0.3; b.day = true; b.peck = true; b.hop = 0.35; if (g.userData.kind === 'chick') b.range = 1; });   // the chicks keep close
+  }
+  for (let i = 0; i < A.pig.count && huts.length; i++) { let at = null; for (let t = 0; t < 4 && !at; t++) at = yardBy(huts[hash('pig' + i + ':' + t) % huts.length]); if (at) walker(makePig(), 'pig', at, A.pig); }
+  for (const a of actors.values()) if (a.kind === 'aguador' && !a.house && beasts.filter(b => b.kind === 'donkey').length < A.donkey.most) add(makeDonkey(), { kind: 'donkey', with: a, x: a.x, z: a.z - A.donkey.behind });   // a donkey behind each water carrier
+  const W = harbourWater(), piers = P.filter(p => /^muelle/.test(p.sprite));
+  const perch = (p, k, high) => {                                    // a spot on a building's top: on a pier the bare deck (the lowest of a few tries, not a crate), on a roof the ridge
+    let best = null;
+    for (let n = 0; n < 12; n++) {
+      const x = p.c + 0.3 + ((hash('px' + k + n) % 100) / 100) * Math.max(0.1, (p.w || 1) - 0.6), z = p.r + 0.3 + ((hash('pz' + k + n) % 100) / 100) * Math.max(0.1, (p.d || 1) - 0.6), y = standsAt(x, z);
+      if (high) { best = [x, y, z]; break; }
+      const flat = [[0.18, 0], [-0.18, 0], [0, 0.18], [0, -0.18]].every(([dx, dz]) => Math.abs(standsAt(x + dx, z + dz) - y) < 0.02);   // the bare deck all round, not against a crate (studio QA)
+      if (flat && (!best || y < best[1])) best = [x, y, z];
+    }
+    if (!best && !high) { const x = p.c + (p.w || 1) / 2, z = p.r + (p.d || 1) / 2; best = [x, standsAt(x, z), z]; }
+    return best;
+  };
+  const flyer = (g, kind, D, centre, k, extra) => { const [h0, h1] = D.height, [r0, r1] = D.radius; return add(g, Object.assign({ kind, fly: true, day: true, cx: centre[0], cz: centre[1], rad: r0 + (hash(kind + 'r' + k) % 100) / 100 * (r1 - r0), alt: h0 + (hash(kind + 'h' + k) % 100) / 100 * (h1 - h0), ph: (hash(kind + 'p' + k) % 628) / 100, dir: hash(kind + 'd' + k) % 2 ? 1 : -1, speed: D.speed }, extra || {})); };
+  const overWater = (D, k, out = 0) => {                             // a circle wholly over the water, out to its widest bird: low birds never cross a roof
+    const [r0, r1] = D.radius, rad = r0 + (hash('wr' + k) % 100) / 100 * (r1 - r0), wet = (x, z) => { const c = Math.floor(x), r = Math.floor(z); return c >= 0 && r >= 0 && c < COLS && r < ROWS && tileAt(c, r) === T.WATER; };
+    for (let n = 0; n < 60; n++) { const [c, r] = W.tiles[(brand() * W.tiles.length) | 0], x = c + 0.5, z = r + 0.5; let ok = true; for (let q = 0; q < 16 && ok; q++) for (const rr of [rad, rad + out]) ok = ok && wet(x + Math.cos(q * Math.PI / 8) * rr, z + Math.sin(q * Math.PI / 8) * rr); if (ok) return [x, z, rad]; }
+    return null;
+  };
+  if (W) {
+    for (let k = 0; k < A.gull.flying; k++) { const o = overWater(A.gull, 'g' + k); if (o) flyer(makeGull(true), 'gull', A.gull, o, k, { flap: 1, rad: o[2] }); }
+    const o = overWater(A.pelican, 'p', (A.pelican.flying - 1) * (A.pelican.aside || 0.5) + 0.8);
+    if (o) for (let k = 0; k < A.pelican.flying; k++) flyer(makePelican(true), 'pelican', A.pelican, o, 0, { ph: -k * (A.pelican.apart || 1.1) / o[2], alt: A.pelican.height[0] + k * 0.1, flap: 0.4, rad: o[2] + k * (A.pelican.aside || 0.5) });   // in echelon, each a tile behind and half a tile out from the one ahead, low over the water
+  }
+  piers.forEach((p, i) => { if (i < A.gull.standing) { const [x, y, z] = perch(p, 'g' + i); add(makeGull(false), { kind: 'gull', x, y, z, still: true, day: true }); } });
+  piers.slice().reverse().forEach((p, i) => { if (i < A.pelican.standing) { const [x, y, z] = perch(p, 'p' + i); add(makePelican(false), { kind: 'pelican', x, y, z, still: true, day: true }); } });
+  for (const b of beasts) if (b.still && b.kind !== 'dog') b.g.rotation.y = (b.salt % 628) / 100;   // perched birds look every way
+  const slaughter = P.find(p => /^matadero/.test(p.sprite));
+  if (slaughter) {
+    for (let k = 0; k < A.zopilote.roof; k++) { const [x, y, z] = perch(slaughter, 'z' + k, true); add(makeZopilote(), { kind: 'zopilote', x, y, z, still: true, day: true }); }
+    for (let k = 0; k < A.zopilote.ground; k++) { const at = nearWalk(slaughter.c + (slaughter.w >> 1), slaughter.r + (slaughter.d >> 1), 4); if (at) { const b = walker(makeZopilote(), 'zopilote', at, A.zopilote); b.day = true; b.hop = 0.6; } }
+    for (let k = 0; k < A.guala.count; k++) flyer(makeGuala(), 'guala', A.guala, [slaughter.c + slaughter.w / 2, slaughter.r + slaughter.d / 2], k, { soar: true });
+  }
+  for (const b of beasts) b.g.position.set(b.x, b.y, b.z);
+  beastDirty = true;
+}
+let beastDirty = true, bBlobs = null;
+const bScale = new THREE.Vector3();
+function beastBlobs() {                                              // with the sun's shadow drawn once, each animal a soft patch under it, as the people (studio QA: the donkey looked laid onto the grass)
+  const S = (VOX.light.shadows || {}).blob || {}, B = VOX.animals.blob || {};
+  if (!bBlobs || bBlobs.instanceMatrix.count < beasts.length) {
+    if (bBlobs) { scene.remove(bBlobs); bBlobs.geometry.dispose(); bBlobs.material.map.dispose(); bBlobs.material.dispose(); }
+    const g = new THREE.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2);
+    const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+    const cx = cv.getContext('2d'), fade = cx.createRadialGradient(32, 32, 32 * (S.core == null ? 0.35 : S.core), 32, 32, 32);
+    fade.addColorStop(0, 'rgba(255,255,255,1)'); fade.addColorStop(1, 'rgba(255,255,255,0)'); cx.fillStyle = fade; cx.fillRect(0, 0, 64, 64);
+    bBlobs = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: S.color || '#22323c', map: new THREE.CanvasTexture(cv), transparent: true, opacity: S.opacity == null ? 0.4 : S.opacity, depthWrite: false }), beasts.length + 16);
+    bBlobs.frustumCulled = false; bBlobs.renderOrder = 1; scene.add(bBlobs);
+  }
+  let i = 0;
+  for (const b of beasts) {
+    const k = b.fly ? (B.flying || 0.6) * (B[b.kind] || 0.5) : (B[b.kind] || 0.3), y = b.fly ? (B.water_y ?? 0.03) : b.y + 0.02;   // a flying bird's patch smaller and fainter, on the water under it
+    if (Array.isArray(B[b.kind])) bScale.set(B[b.kind][0], 1, B[b.kind][1]); else bScale.set(k * (b.kind === 'donkey' || b.kind === 'dog' || b.kind === 'pig' ? 0.6 : 1), 1, k); blobM.makeRotationY(b.g.rotation.y).scale(bScale).setPosition(b.x, b.hidden ? -50 : y, b.z); bBlobs.setMatrixAt(i++, blobM);   // a long beast's patch long, along his body
+  }
+  bBlobs.count = i; bBlobs.instanceMatrix.needsUpdate = true;
+}
+function cartStep(b, dt, now) {                                     // the ox-cart: to the other end along the streets, a halt there, and back
+  const C = VOX.trades.cart;
+  if (!b.path.length) {
+    if (now < b.wait || b.out) return false;                         // out of hours it stays at its halt, and goes in there
+    const fw = b.leg === 1, w = fw ? b.way : [...b.way].reverse(); b.leg = 1 - b.leg;
+    b.path = w.slice(1).map(([c, r]) => [c + 0.5, r + 0.5]);
+  }
+  const [tx, tz] = b.path[0], dx = tx - b.x, dz = tz - b.z, d = Math.hypot(dx, dz);
+  let r = Math.atan2(dx, dz) - b.g.rotation.y; r = Math.atan2(Math.sin(r), Math.cos(r));
+  if (Math.abs(r) > 1.2 && d > 1e-4) {                               // the way lies behind: the team walks round in a tight arc (studio QA: it spun on the spot)
+    const ry = b.g.rotation.y, fx = Math.sin(ry), fz = Math.cos(ry), ok = k => clearWalk(Math.floor(b.x + fx * k), Math.floor(b.z + fz * k));
+    const s = (C.speed || 0.9) * 0.4 * dt * (ok(1.5) ? 1 : ok(-1.6) ? -1 : 0); b.x += fx * s; b.z += fz * s; b.g.rotation.y += Math.sign(r) * Math.min(Math.abs(r), 1.5 * dt); b.roll = (b.roll || 0) + s / 0.27; return true;   // ground ahead taken: it backs round, a turn in three (studio QA re-check: the oxen over the water)
+  }
+  const s = (C.speed || 0.9) * dt;
+  if (d <= s) { b.x = tx; b.z = tz; b.path.shift(); if (!b.path.length) b.wait = now + (C.dwell || 25) * 1000; } else { b.x += dx / d * s; b.z += dz / d * s; }
+  if (d > 1e-4) b.g.rotation.y += r * Math.min(1, dt * 3);          // the team turns through a corner
+  b.roll = (b.roll || 0) + Math.min(d, s) / 0.27;                    // the wheels turn with the ground covered
+  return true;
+}
+function stepBeast(b, dt, now) {                                     // one walker: a tile at a time to a walkable neighbour, near home; a pause between
+  if (!b.path.length && now >= b.wait) {
+    const c = Math.floor(b.x), r = Math.floor(b.z), opts = [];
+    for (const [dc, dr] of DIRS4) { const nc = c + dc, nr = r + dr; if (nc >= 0 && nr >= 0 && nc < COLS && nr < ROWS && clearWalk(nc, nr) && Math.abs(nc - b.home[0]) + Math.abs(nr - b.home[1]) <= b.range) opts.push([nc, nr]); }
+    if (opts.length) { const q = opts[(brand() * opts.length) | 0], f = b.hop || 1; b.path = [[b.x + (q[0] + 0.5 - b.x) * f + (brand() - 0.5) * 0.3, b.z + (q[1] + 0.5 - b.z) * f + (brand() - 0.5) * 0.3]]; }
+    b.wait = now + 800 + brand() * (b.peck ? 2500 : 4000);   // the animals' own draw: the crowd's walks do not hang on them
+  }
+  let moving = false;
+  if (b.path.length) {
+    const [tx, tz] = b.path[0], dx = tx - b.x, dz = tz - b.z, d = Math.hypot(dx, dz), s = b.speed * dt;
+    if (d <= s) { b.x = tx; b.z = tz; b.path.shift(); } else { b.x += dx / d * s; b.z += dz / d * s; }
+    if (d > 1e-4) b.g.rotation.y = Math.atan2(dx, dz);
+    moving = true;
+  }
+  return moving;
+}
+function updateAnimals(dt, now, MOVE) {
+  if (!MAP || !walk || (beastsFor === null && !animalsOn() && !tradesOn())) return;
+  if (beastsFor !== MAP.rev) spawnAnimals();
+  if (!beasts.length) return;
+  const A = VOX.animals, [n0, n1] = A.night || [0.06, 0.84], sp = A.spread || [0.05, 0.3], rIn = A.rain_in ?? 0.5, t = now / 1000;
+  for (const b of beasts) {
+    const g = b.g, U = g.userData, o1 = (b.salt % 100) / 100, o2 = ((b.salt >> 7) % 100) / 100;   // each goes in at its own moment, not sixty in one frame (studio QA)
+    const night = FX && (DAYP < n0 + o1 * sp[0] || DAYP > n1 + o1 * sp[0]), wet = rIn + o2 * sp[1];
+    b.hidden = (b.day && night) || (b.fly && FX && RAIN > wet);
+    b.climb = b.fly && FX ? Math.max(0, Math.min(1, (RAIN - wet + 0.15) / 0.15)) : 0;   // a squall coming: the birds climb away before they are gone
+    if (b.with) {                                                    // the donkey: at his water carrier's heels, in when he is in
+      const a = b.with; b.hidden = !!(a.in || a.home3);
+      const fx = Math.sin(a.g.rotation.y), fz = Math.cos(a.g.rotation.y), tx = a.x - fx * A.donkey.behind, tz = a.z - fz * A.donkey.behind, dx = tx - b.x, dz = tz - b.z, d = Math.hypot(dx, dz);
+      if (d > 3) { b.x = tx; b.z = tz; } else if (d > 0.05) { const s = Math.min(d, 1.4 * dt * Math.max(1, d)); b.x += dx / d * s; b.z += dz / d * s; g.rotation.y = Math.atan2(dx, dz); }
+      const mx = b.x - a.x, mz = b.z - a.z, md = Math.hypot(mx, mz), near = A.donkey.clear || 0.8;
+      if (md < near && md > 1e-4) { b.x = a.x + mx / md * near; b.z = a.z + mz / md * near; }   // round his man, never through him (studio QA)
+      if (d <= 0.08) { let r = a.g.rotation.y - g.rotation.y; r = Math.atan2(Math.sin(r), Math.cos(r)); g.rotation.y += r * Math.min(1, dt * 3); }   // stopped, he turns the way his man faces
+      b.moving += ((d > 0.08 ? 1 : 0) - b.moving) * Math.min(1, dt * 6);
+    } else if (b.fly) {                                              // round and round: the gulls flap and glide, the pelicans beat slowly, the gualas soar with their wings raised
+      const w = b.speed / b.rad * b.dir, a = b.ph + t * w, x = b.cx + Math.cos(a) * b.rad, z = b.cz + Math.sin(a) * b.rad;
+      let floor = 0;                                                 // over a ship or a boat: up and over her masts (studio QA: gulls flew through rigging)
+      for (const s of boats) { const M = s.M, top = M.top ?? (M.top = M.boxes.reduce((m, q) => Math.max(m, q[4]), 0)), r = (M.L || 1) / 2 + 1; if (Math.abs(s.x - x) < r && Math.abs(s.y - z) < r) floor = Math.max(floor, top + 0.6); }
+      b.lift = (b.lift || 0) + (Math.max(0, floor - b.alt + 0.25) - (b.lift || 0)) * Math.min(1, dt * 2.5);
+      b.x = x; b.z = z; b.y = b.alt + b.lift + b.climb * 6 + Math.sin(t * 0.7 + b.ph) * 0.25;
+      g.rotation.set(0, Math.atan2(-Math.sin(a) * b.dir, Math.cos(a) * b.dir), -b.dir * (b.soar ? 0.25 : 0.15));
+      const beat = b.soar ? Math.sin(t * 0.8 + b.ph) * 0.05 : (Math.sin(t * 5 * (b.flap || 1) + b.ph) > -0.2 ? Math.sin(t * 9 * (b.flap || 1) + b.ph) * 0.5 : 0);   // a gull flaps a while, then glides
+      const [ci, co] = b.soar ? [0.3, -0.02] : b.kind === 'pelican' ? [0.12, -0.16] : [0.25, -0.3];   // the crank held while gliding: arm up, hand down; a vulture's wings in a shallow V
+      for (const j of U.wings || []) { j.rotation.z = j.userData.s * (ci + beat); j.userData.hand.rotation.z = j.userData.s * (co + beat * 0.6); }
+    } else if (b.cart) {                                             // the trades' hours, not the animals': in only at a halt, never mid-street (studio QA)
+      const [h0, h1] = VOX.trades.hours || [0.08, 0.72]; b.out = FX && !(DAYP > h0 && DAYP < h1); b.hidden = b.out && !b.path.length;
+      if (MOVE) b.moving += ((cartStep(b, dt, now) ? 1 : 0) - b.moving) * Math.min(1, dt * 6);
+      for (const w of U.wheels) w.rotation.x = b.roll || 0;
+      const m = U.man.userData, sw = Math.sin(t * 6 + b.salt) * 0.6 * b.moving; m.hipL.rotation.x = sw; m.hipR.rotation.x = -sw; m.shR.rotation.x = -sw * 0.6;
+    } else if (b.still && b.kind === 'dog' && MOVE && (b.near = (b.near || 0) + dt) > 0.3) {   // a lying dog gets up and trots off when someone comes by (studio QA: people walked through him)
+      b.near = 0; const R = A.dog.wake || 0.7;
+      for (const a of actors.values()) if (!a.in && Math.abs(a.x - b.x) < R && Math.abs(a.z - b.z) < R) { const ry = g.rotation.y; b.g = makeDog(b.coat, false); b.g.rotation.y = ry; b.g.position.set(b.x, b.y, b.z); b.still = false; b.wait = 0; beastDirty = true; break; }
+    } else if (!b.still && MOVE) {
+      b.moving += ((stepBeast(b, dt, now) ? 1 : 0) - b.moving) * Math.min(1, dt * 8);
+    }
+    if (U.legs.length) { const sw = Math.sin(t * 9 * (b.speed || 1) + b.salt) * 0.6 * b.moving; for (const j of U.legs) j.rotation.x = sw * j.userData.s; }
+    if (U.neck) U.neck.rotation.x = b.moving > 0.3 ? 0 : (Math.sin(t * 2.3 + b.salt) > 0.6 ? 1.0 : 0);   // standing, a hen pecks now and then
+    if (U.tail && b.kind === 'dog' && !b.still) U.tail.rotation.y = Math.sin(t * 8 + b.salt) * 0.4;
+    g.position.set(b.x, b.y, b.z);
+  }
+  let n = 0; for (const b of beasts) n += b.g.userData.parts.length;
+  if (!beastMesh || beastMesh.instanceMatrix.count < n) {
+    if (beastMesh) { scene.remove(beastMesh); beastMesh.geometry.dispose(); beastMesh.material.dispose(); }
+    const geo = new THREE.BoxGeometry(1, 1, 1); geo.translate(0, -0.5, 0);
+    beastMesh = new THREE.InstancedMesh(geo, clouded(new THREE.MeshLambertMaterial()), Math.max(512, n + 64));
+    beastMesh.frustumCulled = false; beastMesh.castShadow = !SHADOW_ONCE; beastMesh.receiveShadow = true; scene.add(beastMesh); beastDirty = true;
+  }
+  let i = 0;
+  for (const b of beasts) {
+    b.g.updateMatrixWorld(true);
+    for (const p of b.g.userData.parts) {
+      if (beastDirty) { pCol.set(p.userData.colour); beastMesh.setColorAt(i, pCol); }
+      pMat.copy(p.matrixWorld).scale(p.userData.size); if (b.hidden) pMat.makeScale(0, 0, 0); beastMesh.setMatrixAt(i++, pMat);
+    }
+  }
+  beastMesh.count = i; beastMesh.instanceMatrix.needsUpdate = true;
+  if (SHADOW_ONCE) beastBlobs();
+  if (beastDirty && beastMesh.instanceColor) { beastMesh.instanceColor.needsUpdate = true; beastDirty = false; }
+  if (document.body.dataset.animals !== String(beasts.length)) document.body.dataset.animals = String(beasts.length);
+}
+if (Q.get('probe') === '1') window.__animals = () => beasts.map(b => ({ kind: b.kind, x: +b.x.toFixed(2), y: +b.y.toFixed(2), z: +b.z.toFixed(2), hidden: !!b.hidden, fly: !!b.fly, still: !!b.still, way: b.way ? b.way.map(([c, r]) => c + ',' + r).join(' ') : undefined }));   // for QA: where every animal is
+if (Q.get('probe') === '1') window.__look = (c, r, d, y = 0) => { look(c, r, d); controls.target.y += y; camera.position.y += y; controls.update(); };   // for QA: the eye on one spot without a reload
+
+/* Trades (docs/view/VISTA_PLAN.md, E; studio/voxels.json 'trades', from concept_trades, approved with fixes, Daniel,
+   2026-12-21). People of the line-up at work, actors like the crowd but never of it (no door, no stroll): a keeper
+   behind the counter of each working stall, by its kind, who now and then raises an arm to call out, the cloth seller
+   measuring along his rod; the town crier walking from stop to stop ('crier.stops', landmarks), reading his paper at
+   each while his drummer beats beside him; at the quay edge the fisherman with his net, facing the water, and the fish
+   seller at his board, holding a fish up by the tail; women with cassava bread on their heads walking the market and
+   the plaza. Out of market hours they are in, each at its own moment. The ox-cart is in the animals' layer. */
+const tradesOn = () => Q.get('trades') !== '0' && !SHEET && !ROOM_Q && !(SHOT && Q.get('trades') !== '1');
+let trades = [], tradesFor = null, trand = Math.random;
+function tradeActor(name, kind, x, z, face, role) {
+  const a = makeActor(name, kind, [Math.floor(x), Math.floor(z)], false);
+  a.x = x; a.z = z; a.g.position.set(x, 0, z); a.g.rotation.y = face; a.trade = role; a.wait = Infinity; a.next = 0;
+  trades.push(a); return a;
+}
+function quayEdge(from, R, salt) {                                  // clear quay tiles within R of the dock with water beside them, and which way the water lies
+  const out = [];
+  for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) {
+    const c = from[0] + i, r = from[1] + j; if (!clearWalk(c, r)) continue;
+    for (const [dc, dr] of DIRS4) if (c + dc >= 0 && r + dr >= 0 && c + dc < COLS && r + dr < ROWS && tileAt(c + dc, r + dr) === T.WATER) { out.push([c, r, Math.atan2(dc, dr)]); break; }
+  }
+  out.sort((a, b) => hash(salt + a[0] + ',' + a[1]) - hash(salt + b[0] + ',' + b[1]));
+  return out;
+}
+function spawnTrades() {
+  for (const a of trades) actors.delete(a.name);
+  trades = []; tradesFor = MAP.rev; peopleDirty = true;
+  const TR = VOX.trades; if (!tradesOn() || !TR || !walkList.length) return;
+  const P = MAP.placements || [], lm = MAP.landmarks || {}, B = VOX.scale.block, e = 0.12, t = B * 0.3;
+  let n = 0; trand = rng(1600);                                      // the trades' own draw (studio QA: the crowd's moved them)
+  const St = TR.stand || {}, keep = [];
+  for (const p of P) {                                               // a keeper at each working stall, at one end of the counter (the counter is on the stall's +z side: buildStall), turned along it, hands on it
+    const m = /^puesto_([a-z]+)/.exec(p.sprite); if (!m || (p.stage && p.stage !== 'descuidada')) continue;
+    const list = (TR.stalls || {})[m[1]]; if (!list || !list.length || keep.length >= (TR.stall_most ?? 30)) continue;   // María's stall is hers (a notable); a kind with no keeper listed has none
+    const hs = hash(p.sprite + p.c + ',' + p.r), kind = list[hs % list.length], first = (hs >>> 4) % 2 ? 1 : -1, z = p.r + p.d - e - (St.back_from_front ?? 0.21);
+    keep.push({ kind, z, cands: [first, -first].map(sd => ({ sd, x: sd > 0 ? p.c + p.w - e + (St.out ?? 0.22) : p.c + e - (St.out ?? 0.22), face: -sd * (Math.PI / 2 - (St.turn ?? 0.45)) })) });
+  }
+  for (const k of keep) for (const c of k.cands) c.ok = !!walk[Math.floor(k.z) * COLS + Math.floor(c.x)];
+  for (const b of boxes) {                                           // anything standing where the keeper would: that end is taken (studio QA: the portal seller stood in a stack of barrels)
+    if (b[4] <= 0.06 || b[1] > 0.85 || (b[3] - b[0]) * (b[5] - b[2]) > 16) continue;
+    for (const k of keep) if (b[2] < k.z + 0.12 && b[5] > k.z - 0.12) for (const c of k.cands) if (c.ok && b[0] < c.x + 0.14 && b[3] > c.x - 0.14) c.ok = false;
+  }
+  for (const k of keep) { const c = k.cands.find(q => q.ok); if (!c) continue; const a = tradeActor('⚒' + n++, k.kind, c.x, k.z, c.face, k.kind === 'panero' ? 'measure' : 'call'), pv = a.g.userData.rodPivot; if (pv) pv.rotation.y = -c.sd * Math.PI / 2 - c.face; }   // the rod and cloth along the counter, whichever way he is turned   // both ends taken: no keeper there
+  const taken = new Set(), free = (c, r) => !taken.has(c + ',' + r), take = q => { if (q) taken.add(q[0] + ',' + q[1]); return q; };   // never two trades on one tile (studio QA: the crier and a bread woman were one figure)
+  const stop = k => {                                                // a landmark's nearest open tile: ground clear round it, no crown near (studio QA: the crier and drummer under the ceiba)
+    if (!lm[k]) return null; const c0 = Math.round(lm[k][0] * VS), r0 = Math.round(lm[k][1] * VS);
+    return nearest(c0, r0, 14, (c, r) => free(c, r) && openAround(c, r, 1) && !crowned(c, r, 2)) || nearest(c0, r0, 14, (c, r) => free(c, r) && clearWalk(c, r));
+  };
+  const C = TR.crier || {}, stops = (C.stops || []).map(stop).filter(Boolean); take(stops[0]);
+  if (stops.length) {                                                // the crier and his drummer
+    const cr = tradeActor('⚒pregonero', 'pregonero', stops[0][0] + 0.5, stops[0][1] + 0.5, 0, 'crier'); cr.stops = stops; cr.leg = 0; cr.speed = C.speed || 1.3; cr.trail = [[cr.x, cr.z]];
+    cr.wait = performance.now() + (C.dwell || 18) * 1000; if (stops.length > 1) { cr.leg = 1; cr.plan.push({ to: stops[1], dwell: (C.dwell || 18) * 1000 }); }   // he reads first where he stands; a plan always waiting, so he never strolls
+    const ds = take(nearest(stops[0][0], stops[0][1], 3, (c, r) => free(c, r) && clearWalk(c, r) && !crowned(c, r, 0)) || stops[0]);   // his drummer on a clear tile at his side
+    const dr = tradeActor('⚒tambor', 'tambor', ds[0] + 0.5, ds[1] + 0.5, 0, 'drum'); dr.lead = cr;
+  }
+  if (lm.dock) {                                                     // the fisherman faces the water; the fish seller stands with his back to it, his board to the street
+    const Q2 = quayEdge([Math.round(lm.dock[0] * VS), Math.round(lm.dock[1] * VS)], (TR.quay || {}).from_dock || 14, 'quay');
+    if (Q2[0]) tradeActor('⚒pescador', 'pescador', Q2[0][0] + 0.5, Q2[0][1] + 0.5, Q2[0][2], 'fisher');
+    const far = Q2.find(q => Math.abs(q[0] - Q2[0][0]) + Math.abs(q[1] - Q2[0][1]) >= 4);
+    if (far) tradeActor('⚒pescadero', 'pescadero', far[0] + 0.5, far[1] + 0.5, far[2] + Math.PI, 'fish');
+  }
+  const Bd = TR.bread || {}, BG = Bd.ground || [1], street = (c, r) => BG.includes(tileAt(c, r)) && clearWalk(c, r) && !crowned(c, r, 1);   // the back row works the streets, not the plaza's paving (Daniel's fix; studio QA)
+  const round = ['market', 'plaza'].filter(k => lm[k]).map(k => [Math.round(lm[k][0] * VS), Math.round(lm[k][1] * VS)]);
+  for (let k = 0; k < (Bd.count || 0) && round.length; k++) {        // cassava bread, carried about the streets round the market and the plaza
+    const c = round[k % round.length], at = take(nearest(c[0], c[1], 16, (c2, r2) => free(c2, r2) && street(c2, r2) && openAround(c2, r2, 1)) || nearest(c[0], c[1], 16, (c2, r2) => free(c2, r2) && street(c2, r2))); if (!at) continue;   // a wide street first: a lane between roofs hides her from the stream's height
+    const a = tradeActor('⚒casabera' + k, 'casabera', at[0] + 0.5, at[1] + 0.5, 0, 'bread'); a.round = round; a.street = street; a.speed = Bd.speed || 1; a.wait = performance.now() + 2000 * k;
+  }
+}
+function updateTrades(now, dt, MOVE) {
+  if (!MAP || !walk || (tradesFor === null && !tradesOn())) return;
+  if (tradesFor !== MAP.rev) spawnTrades();
+  if (!trades.length) return;
+  const TR = VOX.trades, [h0, h1] = TR.hours || [0.08, 0.72], sp = TR.spread ?? 0.04, Cl = TR.call || {}, t = now / 1000;
+  for (const a of trades) {
+    const o = (a.salt % 100) / 100 * sp, U = a.g.userData;
+    a.home3 = a.lead ? a.lead.home3 : FX && !(DAYP > h0 + o && DAYP < h1 - o);   // out only in market hours, each going in at its own moment; the drummer with his crier
+    if (a.home3) continue;
+    if (a.trade === 'call') {                                        // hands on the counter; now and then an arm raised high to call out
+      if (now >= a.next) { a.callTo = now + (Cl.hold || 1.6) * 1000; a.next = a.callTo + ((Cl.every || [5, 12])[0] + trand() * ((Cl.every || [5, 12])[1] - (Cl.every || [5, 12])[0])) * 1000; }
+      const up = now < a.callTo; U.shL.rotation.x = -0.9; U.shR.rotation.x = up ? -2.8 + Math.sin(t * 9 + a.salt) * 0.15 : -0.9;
+    } else if (a.trade === 'measure') {                              // the rod drawn along the cloth, back and forth
+      const m = Math.sin(t * 1.4 + a.salt); U.shL.rotation.x = -1.2 + m * 0.12; U.shR.rotation.x = -1.2 - m * 0.12; if (U.rod) U.rod.position.z = U.rodZ + m * 0.06;
+    } else if (a.trade === 'crier') {                                // from stop to stop; at each, the paper held up to read
+      if (MOVE && !a.path.length && !a.plan.length) { a.leg = (a.leg + 1) % a.stops.length; a.plan.push({ to: a.stops[a.leg], dwell: (TR.crier.dwell || 18) * 1000 }); }
+      const reading = !a.path.length && (now < a.wait || !MOVE);     // held still (move=0), he reads on
+      if (reading && !a.wasReading && MOVE && AMB && FX && Ambience.state() === 'on') Ambience.crier();   // he begins to read: his drummer's roll, in the ambience's next quiet, if he is near enough to hear
+      a.wasReading = reading;
+      if (U.paper) U.paper.scale.setScalar(reading ? 1 : 1e-4);
+      if (reading) { U.shL.rotation.x = -1.9; U.shR.rotation.x = -1.9; }
+      const last = a.trail[a.trail.length - 1]; if (Math.hypot(a.x - last[0], a.z - last[1]) > 0.08) { a.trail.push([a.x, a.z]); if (a.trail.length > 60) a.trail.shift(); }
+    } else if (a.trade === 'drum') {                                 // the drummer keeps a little behind on the crier's own track; when the crier stops, at his side
+      const L = a.lead, C = TR.crier, tr = L.trail, reading = !L.path.length && (now < L.wait || !MOVE);
+      let tx = a.x, tz = a.z;
+      if (reading) { const fx = Math.sin(L.g.rotation.y), fz = Math.cos(L.g.rotation.y), sx = L.x + fz * (C.beside || 0.75), sz = L.z - fx * (C.beside || 0.75); if (clearWalk(Math.floor(sx), Math.floor(sz)) && !crowned(Math.floor(sx), Math.floor(sz), 0)) { tx = sx; tz = sz; } }
+      else { let left = C.behind || 0.9, px = L.x, pz = L.z; for (let k = tr.length - 1; k >= 0 && left > 0; k--) { const d = Math.hypot(tr[k][0] - px, tr[k][1] - pz); if (d >= left) { tx = px + (tr[k][0] - px) * left / d; tz = pz + (tr[k][1] - pz) * left / d; left = 0; } else { left -= d; px = tr[k][0]; pz = tr[k][1]; tx = px; tz = pz; } } }
+      const dx = tx - a.x, dz = tz - a.z, d = Math.hypot(dx, dz), s = Math.min(d, (L.speed || 1.3) * 1.4 * dt);
+      if (MOVE && d > 0.02) { a.x += dx / d * s; a.z += dz / d * s; a.g.rotation.y = Math.atan2(dx, dz); }
+      else if (reading) a.g.rotation.y = L.g.rotation.y;
+      a.moving += ((MOVE && d > 0.05 ? 1 : 0) - a.moving) * Math.min(1, dt * 8);
+      const sw = Math.sin(t * 6 + a.salt) * 0.6 * a.moving, beat = Math.sin(t * (reading ? 14 : 7)) * (reading ? 0.35 : 0.2);
+      U.hipL.rotation.x = sw; U.hipR.rotation.x = -sw; U.shL.rotation.x = -0.75 + beat; U.shR.rotation.x = -0.75 - beat;
+      a.g.position.set(a.x, Math.abs(sw) * 0.03, a.z);
+    } else if (a.trade === 'fish') {                                 // a fish held up by the tail now and then, hanging from the hand
+      if (now >= a.next) { a.callTo = now + (Cl.hold || 1.6) * 1400; a.next = a.callTo + 4000 + trand() * 6000; }
+      U.shR.rotation.x = now < a.callTo ? -2.5 : -0.35; if (U.fish) U.fish.rotation.x = -U.shR.rotation.x;
+    } else if (a.trade === 'fisher') {                               // the net held out, hanging and swaying a little
+      U.shL.rotation.x = -0.5; if (U.net) { U.net.rotation.x = 0.5 + Math.sin(t * 1.3 + a.salt) * 0.06; U.net.rotation.z = Math.sin(t * 0.9 + a.salt) * 0.05; }
+    } else if (a.trade === 'bread') {                                // to another spot near the market or the plaza, a halt there
+      if (MOVE && !a.path.length && !a.plan.length) { const B2 = TR.bread, c = a.round[(trand() * a.round.length) | 0], R2 = B2.about || 8, dw = B2.dwell || [6, 12]; let q = null; for (let k = 0; k < 40 && !q; k++) { const c2 = c[0] + ((trand() * (2 * R2 + 1)) | 0) - R2, r2 = c[1] + ((trand() * (2 * R2 + 1)) | 0) - R2; if (a.street(c2, r2)) q = [c2, r2]; } if (q) a.plan.push({ to: q, dwell: (dw[0] + trand() * (dw[1] - dw[0])) * 1000 }); else a.wait = now + 3000; }
+    }
+  }
+}
+if (Q.get('probe') === '1') window.__trades = () => trades.map(a => ({ name: a.name, kind: a.kind, trade: a.trade, x: +a.x.toFixed(2), z: +a.z.toFixed(2), in: !!a.home3, clear: clearWalk(Math.floor(a.x), Math.floor(a.z)), over: +standsAt(a.x, a.z).toFixed(2) }));   // for QA: where every trade is, and what stands over it
 
 function applyState(s, first) {
   state = s;
@@ -2946,7 +3461,10 @@ function sideOf(x, z) {                                             // on which 
   v3.set(x, 0, z).project(camera);
   return Math.max(-1, Math.min(1, v3.z > 1 ? -v3.x : v3.x));
 }
-function placeAt(k) {                                                // where a sound's place is, in the world: the dock, the stalls' middle, the ship that salutes
+let placeSpots = {};
+const MOVING_PLACES = { cart: 'carreta', works: 'obra', crier: 'pregonero', dogs: 'perro', cathedral: 'catedral' };   // the sounds' moving places (VISTA_PLAN E), as the sound map names them
+function placeAt(k) {                                                // where a sound's place is, in the world: the dock, the stalls' middle, the ship that salutes, and the moving places
+  if (k in MOVING_PLACES) return placeSpots[k] || null;
   if (k === 'ship' && saluteShip) return [saluteShip.x + 0.5, saluteShip.y + 0.5];
   if (k === 'market') { const st = stallsMid(); if (st) return st; }
   const q = (MAP.landmarks || {})[k === 'market' ? 'market' : 'dock'];
@@ -2965,6 +3483,15 @@ function placeNear() {                                              // for the s
   }
   const s = saluteShip ? placeAt('ship') : null;                     // the salute comes from the ship that fires it (A6)
   out.salute = s ? near(s) : null; out.salutePan = s ? sideOf(s[0], s[1]) : null;
+  const tx = controls.target.x, tz = controls.target.z, spots = {};   // the moving places: the cart, the nearest busy works, the crier, the nearest dog; the third value: busy (the cart rolling, the works by day)
+  const cart = beasts.find(b => b.cart && !b.hidden); if (cart) spots.cart = [cart.x, cart.z, cart.moving > 0.3];
+  const cr = trades.find(a => a.trade === 'crier' && !a.home3); if (cr) spots.crier = [cr.x, cr.z, true];
+  const workDay = DAYP > 0.08 && DAYP < 0.82 && RAIN < 0.35;           // as the crews' dust and blows
+  let bd = Infinity; for (const w of workSites) { const x = w.p.c + w.p.w / 2, z = w.p.r + w.p.d / 2, d = Math.hypot(x - tx, z - tz); if (d < bd) { bd = d; spots.works = [x, z, workDay]; } }
+  bd = Infinity; for (const b of beasts) if (b.kind === 'dog' && !b.hidden) { const d = Math.hypot(b.x - tx, b.z - tz); if (d < bd) { bd = d; spots.dogs = [b.x, b.z, true]; } }
+  const cat = (MAP.placements || []).find(p => /^catedral/.test(p.sprite)); if (cat) spots.cathedral = [cat.c + cat.w / 2, cat.r + cat.d / 2, true];   // the bell's place (it is heard from anywhere, louder near it)
+  placeSpots = spots; out.places = {};
+  for (const k in spots) out.places[k] = [near(spots[k]), sideOf(spots[k][0], spots[k][1]), spots[k][2]];
   return out;
 }
 const DAY_FORCED = Q.get('day');
@@ -3889,7 +4416,7 @@ function moveActor(a, dt, now, t) {
    if its place is off the picture; rooster and donkey at the foot), the harbour and the market ringed, and a corner
    saying how near the view is to each and on which side it is heard. Numbers in voxels.json, weather.boats.salute. */
 const SALUTE = { asked: 0, fired: 0, guns: 0, seen: 0, withdrawn: 0 }, soundsNow = [], soundLog = [];
-const SOUND_NAME = { gull: 'gaviotas', cry: 'pregón', creak: 'jarcia que cruje', rooster: 'gallo', donkey: 'burro', salute: 'salva' };   // in Spanish, as the help line that offers it (Daniel, 2026-12-21, question 14)
+const SOUND_NAME = { gull: 'gaviotas', cry: 'pregón', creak: 'jarcia que cruje', rooster: 'gallo', donkey: 'burro', salute: 'salva', hammer: 'martillos', cart: 'carreta', dog: 'perro', drum: 'tambor del pregonero', bell: 'campana de la catedral' };   // in Spanish, as the help line that offers it (Daniel, 2026-12-21, question 14)
 let SOUNDMAP = Q.get('sounds') === '1', smCv = null;
 window.__sound = { salute: SALUTE, log: soundLog };
 if (AMB) Ambience.onSound = (kind, inS, len, place) => {
@@ -3897,7 +4424,7 @@ if (AMB) Ambience.onSound = (kind, inS, len, place) => {
   if (kind === 'salute') { SALUTE.fired++; salutePending = null; place = ship ? 'ship' : 'harbour'; if (ship) for (let k = 0; k < 3; k++) gunsDue.push({ at: from + k * 2600, b: ship }); }
   soundsNow.push({ kind, place, from, to: from + len * 1000, ship });
   if (soundsNow.length > 12) soundsNow.shift();
-  const nr = window.__sound.near || {}, side = place === 'ship' ? nr.salutePan : place === 'market' ? nr.marketPan : place === 'harbour' ? nr.harbourPan : null;
+  const nr = window.__sound.near || {}, side = place === 'ship' ? nr.salutePan : place === 'market' ? nr.marketPan : place === 'harbour' ? nr.harbourPan : nr.places && nr.places[place] ? nr.places[place][1] : null;
   soundLog.push([kind, Math.round(from), Math.round(len * 1000), place || null, side == null ? null : +side.toFixed(2)]);   // the side it was heard on, -1..1 (tools/qa/sound3d.mjs)
   if (soundLog.length > 600) soundLog.shift();
 };
@@ -3957,7 +4484,8 @@ function drawSoundMap(t) {
   g.font = 'bold 16px monospace'; g.textAlign = 'left'; g.textBaseline = 'middle';
   const shipLine = pn.salutePan !== null && BOATS_ON ? ['nave    ' + pn.salute.toFixed(2) + '  ' + sideWord(pn.salutePan)] : [];
   const lines = ['MAPA DEL SONIDO (n lo oculta)'].concat(!AMB ? ['sin sonido en esta página (amb=0)'] : !FX ? ['sin lugares (fx=0): se oye como antes'].concat(shipLine)
-    : ['puerto  ' + pn.harbour.toFixed(2) + '  ' + sideWord(pn.harbourPan), 'mercado ' + pn.market.toFixed(2) + '  ' + sideWord(pn.marketPan)].concat(shipLine));
+    : ['puerto  ' + pn.harbour.toFixed(2) + '  ' + sideWord(pn.harbourPan), 'mercado ' + pn.market.toFixed(2) + '  ' + sideWord(pn.marketPan)].concat(shipLine)
+      .concat(Object.keys(MOVING_PLACES).filter(k => pn.places[k] && pn.places[k][0] > 0.05).map(k => MOVING_PLACES[k].padEnd(8) + pn.places[k][0].toFixed(2) + '  ' + sideWord(pn.places[k][1]))));   // the moving places, when near
   const foot0 = H - 44, panelTop = foot0 - 24 - lines.length * 22, panelR = 12 + 360;   // above the help line
   g.fillStyle = 'rgba(12,10,16,0.72)'; g.fillRect(12, panelTop, 360, lines.length * 22 + 12);
   lines.forEach((l, i) => { g.fillStyle = i ? '#f3ead2' : '#e8b04a'; g.fillText(l, 22, foot0 - 12 - (lines.length - i) * 22 + 4); });
@@ -5198,12 +5726,13 @@ async function boot() {
     if (now - fpsAt > 1000) { fps = Math.round(frames * 1000 / (now - fpsAt)); frames = 0; fpsAt = now; document.body.dataset.fps = fps; if (SHOW_FPS) renderHud(); }
     if (!paused && !stepping && now - turnStart > SPEED * 1000) step();
     if (MOVE) { updateCrowd(now); updateNotables(now); for (const a of actors.values()) moveActor(a, dt, now, now); }
+    updateTrades(now, dt, MOVE);                                     // after the walk: the trades' poses win
     if (follow) updateFollow(dt, now);
     updateWeather(dt, now); updateNight(now); updateSun(dt); updateClouds(dt); if (!SHOT) seaU.uSeaT.value = now / 1000; updateMovers(now, (!!SHOT || !FX) && Q.get('wind') !== '1'); updateSplashes(now); updateFx(dt, now); updateBoats(dt, now); updateSalute(now);   // a fixed shot holds ships and trees still, so two pictures can be compared (?wind=1 to see them moved)
     if (MUSIC) Music.setMood({ night: SPEED >= 45 && DAYP > 0.84, busy: Math.min(1, ((state && state.trades) || []).length / 6) });
     if (AMB) Ambience.setMood({ wind: WIND, rain: RAIN, night: DAYP > 0.86, dawn: DAYP < 0.12, ...(FX ? (window.__sound.near = placeNear()) : BOATS_ON ? saluteOnly() : {}), music:MUSIC && Music.state() === 'on' && !Music.resting() });
     easeLight(Math.min(1, dt * 0.8));
-    updatePeople(); updateBlobs();
+    updateAnimals(dt, now, MOVE); updatePeople(); updateBlobs();
     const t1 = PERF ? performance.now() : 0;
     controls.update();
     pickShadow();                                                    // the shadow's map for the eye's distance (plan C3)
@@ -5219,7 +5748,11 @@ async function boot() {
     }
   });
   if (MUSIC) { Music.start(Q.get('vol') === null ? undefined : parseFloat(Q.get('vol'))); if (Q.get('rest') !== null) Music.setRest(parseFloat(Q.get('rest'))); }
-  if (AMB) { Ambience.start(Q.get('amb') === null ? ((VOX.weather || {}).sound || {}).volume : parseFloat(Q.get('amb'))); let was = ''; setInterval(() => { const st = (MUSIC ? Music : Ambience).state(); if (st !== was) { was = st; renderHud(); } }, 500); }   // the top line says when the sound waits for a click
+  if (AMB) { if (Q.get('sfx') !== null) Ambience.mix({ sfx: parseFloat(Q.get('sfx')) }); Ambience.start(Q.get('amb') === null ? ((VOX.weather || {}).sound || {}).volume : parseFloat(Q.get('amb')));   // ?sfx=: the short sounds against the bed, 0..2 (the mixer: vol the music, amb the ambience)
+    let was = ''; setInterval(() => { const st = (MUSIC ? Music : Ambience).state(); if (st !== was) { was = st; renderHud(); } }, 500);   // the top line says when the sound waits for a click
+    const TRY = (Q.get('try') || '').split(',').filter(Boolean);     // ?try=drum,hammer,cart: each played once, 8 s apart, once the sound has started (to judge them by ear without the console)
+    if (TRY.length) { const go = setInterval(() => { if (Ambience.state() !== 'on') return; clearInterval(go); const gap = TRY.some(k => k === 'bell' || /_\d+$/.test(k)) ? 17000 : 8000; TRY.forEach((k, i) => setTimeout(() => Ambience.hear(k), 1500 + i * gap)); }, 300); }   // a recording (the bell) rings longer: 17 s apart
+  }
   showHelp();
   document.body.dataset.ready = '1';
   document.body.dataset.boxes = String(boxes.length);

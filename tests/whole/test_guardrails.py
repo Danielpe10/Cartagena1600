@@ -100,10 +100,10 @@ def test_code_names_the_branch_of_a_document_it_cites_from_another_branch():   #
                 continue
             path = os.path.join(d, f)
             src = open(path, encoding="utf-8", errors="replace").read()
-            for m in re.finditer(r"(?:docs/)?\b([A-Z][A-Z0-9_]*(?:-[0-9]+)*[A-Za-z0-9_-]*\.md)\b", src):
-                name = m.group(1)
-                if name in filed or os.path.exists(os.path.join(ROOT, name)):
-                    continue
+            for m in re.finditer(r"((?:[\w.-]+/)*)\b([A-Z][A-Z0-9_]*(?:-[0-9]+)*[A-Za-z0-9_-]*\.md)\b", src):
+                name = m.group(2)
+                if name in filed or os.path.exists(os.path.join(ROOT, name)) or os.path.exists(os.path.join(ROOT, m.group(1) + name)):
+                    continue                                                                    # or found at the path it is cited by (static/sfx/SOURCES.md)
                 if not src[m.end():m.end() + 9].startswith(" (branch "):
                     missing.append("{}: {}".format(os.path.relpath(path, ROOT), name))
     assert not missing, missing
