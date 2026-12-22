@@ -305,6 +305,9 @@ def max_orders() -> int:
         return MAX_ORDERS
 last_decision: Dict[str, Any] = {}     # the most recent gate result, for hosts and tests
 STATE_VERSION = 0                      # bumped by every order that may change the city: projections are cached per version
+# Called with (sim, record) for every order the gates decide, from any actor; never for a preview or a projection.
+# The books of a play listen here (c1600/brain/books.py, Books.attach). A listener that fails changes nothing.
+DECISION_LISTENERS: List[Callable[[Any, dict], None]] = []
 
 
 def _decide(sim: Any, name: str, turn: int, text: str, order: Optional[dict],
@@ -327,6 +330,11 @@ def _decide(sim: Any, name: str, turn: int, text: str, order: Optional[dict],
             f.write(json.dumps(last_decision, ensure_ascii=False) + "\n")
     except OSError:
         pass
+    for hear in list(DECISION_LISTENERS):
+        try:
+            hear(sim, dict(last_decision))
+        except Exception:
+            pass
     return passed, message
 
 

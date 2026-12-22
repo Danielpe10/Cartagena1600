@@ -68,6 +68,13 @@ def run(seed, scenario, turns, houses=None, provider="offline", budget=1.0, quie
         rec = run_log.RunLog(record)
         if brain is not None:
             brain.recorder = rec
+    books = None                  # the play's books (c1600/brain/books.py), kept in the record's own folder
+    if getattr(rec, "folder", None):
+        try:
+            from c1600.brain import books as books_mod
+            books = books_mod.Books(os.path.join(rec.folder, "books.sqlite"), seed, scenario).attach(sim)
+        except Exception:
+            books = None
     orders, seen = [], 0
     world = {"gremio_events": [], "messages": {}, "petitions": {}, "unexplained_max": 0.0}
     def note(tl):
@@ -110,6 +117,8 @@ def run(seed, scenario, turns, houses=None, provider="offline", budget=1.0, quie
                 rec.write("turns", run_log.world_row(sim, tl, worth))
             except Exception:
                 rec.failed += 1
+        if books is not None:
+            books.write_turn(tl, sim.market.last_price)
         if brain is None:
             continue
         agent_actions.expire(sim, sim.turn)
@@ -163,6 +172,9 @@ def run(seed, scenario, turns, houses=None, provider="offline", budget=1.0, quie
         status["report"] = brain.run_report(turns=turns)
     status["world"] = world
     status["timeline"] = timeline
+    if books is not None:
+        status["books_failed"] = books.failed
+        books.close()
     if rec is not None:
         try:
             rec.finish({"seed": seed, "turns": turns, "cast": houses, "provider": provider if houses else "rules",

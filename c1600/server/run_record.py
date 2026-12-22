@@ -12,6 +12,9 @@ play_server.py makes one RunRecorder per run.  The folder is logs/runs/<date>_<t
     view.jsonl.gz     what the spectator view was told each turn it asked for, written by replay.ViewWriter:
                       `python play_server.py --replay <folder>` plays it again with no simulation
     world_latest.sav  the whole world every config.RECORD_SAVE_EVERY turns (SimEngine.load reads it; run on from it)
+    books.sqlite      the books of the play, written after every turn and at every order the gates decide: every
+                      house's figures, the market, trades, letters, the council, events (c1600/brain/books.py; the
+                      store the agent loop's tools read, docs/agents/AGENT_LOOP_DESIGN.md §4)
 
 and when the run ends (the server stopped with Ctrl+C, or --turns reached), and also at every checkpoint (the game
 page's "Guardar log" button, /end_run: the files below are written as they stand and the record goes on):
@@ -156,6 +159,13 @@ class RunRecorder:
                           "code_version": code, "seed": getattr(sim, "seed", None),
                           "turn_at_start": int(getattr(sim, "turn", 0) or 0), "errors": [], "checkpoints": []})
         self._write_meta()
+        self.books = None                 # the play's books: a store that cannot open leaves the record as it was
+        try:
+            from c1600.brain import books as _books
+            self.books = _books.Books(os.path.join(self.folder, "books.sqlite"), getattr(sim, "seed", None),
+                                      getattr(sim, "scenario", None)).attach(sim)
+        except Exception as e:
+            self.meta["errors"].append("books.sqlite: {}: {}".format(type(e).__name__, e))
         print("  Registro de la partida: {}".format(self.folder))
 
     # -- during the run ----------------------------------------------------------------------------------------
@@ -170,6 +180,8 @@ class RunRecorder:
                 return
             with open(os.path.join(self.folder, "turns.jsonl"), "a", encoding="utf-8") as f:
                 f.write(json.dumps(tl, ensure_ascii=False, default=str) + "\n")
+            if getattr(self, "books", None) is not None:
+                self.books.write_turn(tl, getattr(getattr(self.sim, "market", None), "last_price", None))
             if map_state:
                 line = dict(map_state, turn=tl.get("turn"))
                 with open(os.path.join(self.folder, "map.jsonl"), "a", encoding="utf-8") as f:
@@ -248,6 +260,11 @@ class RunRecorder:
             self._try("run_report.md", self._run_report)
         self._try("world_final.sav", lambda p: sim.save(p))
         self._try("memory.json", self._memory)
+        if final and getattr(self, "books", None) is not None:
+            if self.books.failed:
+                self.meta["errors"].append("books.sqlite: {} writes failed".format(self.books.failed))
+            self.books.close()
+            self.books = None
         if self.thoughts:
             self._try("thoughts.json", self._thoughts)
         for name, (src, offset, head) in self._slices.items():

@@ -255,3 +255,28 @@ def test_an_ending_cut_off_after_a_checkpoint_is_finished_not_refused(out, monke
     assert meta["files"] and meta["ended"] == ended                # finished, and when it ended is kept
     assert os.path.getmtime(path("run.txt")) >= os.path.getmtime(path("world_final.sav"))
     assert not os.path.exists(path("report.html"))                 # the report is retired (V20)
+
+
+def test_the_record_keeps_the_plays_books_and_closes_them_at_the_end(out):
+    """The agent loop's store (c1600/brain/books.py, step L0 of docs/agents/AGENT_LOOP_DESIGN.md): written after
+    every turn and at every order the gates decide, beside the world; finished with the record."""
+    import sqlite3
+    from c1600.orders import agent_actions
+    sim = _sim()
+    rec = _rec(sim, out)
+    for _ in range(3):
+        rec.turn(sim.run_turn())
+    agent_actions.apply_orders(sim, "Casa Aguirre", [{"verb": "PRICE", "good": "clothing", "pct": -5}], sim.turn)
+    listener = rec.books._on_decision
+    folder = rec.finish("test")
+    assert listener not in agent_actions.DECISION_LISTENERS                  # finished: the gates are no longer heard
+    db = sqlite3.connect(os.path.join(folder, "books.sqlite"))
+    try:
+        assert [t for (t,) in db.execute("SELECT DISTINCT turn FROM house_turn ORDER BY turn")] == [1, 2, 3]
+        orders = db.execute("SELECT house, verb, passed FROM orders").fetchall()
+        assert ("Casa Aguirre", "PRICE", 1) in orders
+        assert any(v == "STAND" for _, v, _ in orders)                     # the rule houses' orders through the gates too
+    finally:
+        db.close()
+    meta = json.load(open(os.path.join(folder, "run.json"), encoding="utf-8"))
+    assert "books.sqlite" in meta["files"] and not any(e.startswith("books.sqlite") for e in meta["errors"])
