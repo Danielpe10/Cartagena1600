@@ -48,8 +48,8 @@
     rooster: { files: ['rooster_1', 'rooster_2'], every: [20, 50], gain: 0.4, piece: null, when: m => m.dawn },
     donkey:  { files: ['donkey'], every: [150, 400], gain: 0.29, piece: null, when: m => !m.night },
     // The 3D page's moving places (VISTA_PLAN E): heard only near them, so a page that reports none never plays them.
-    hammer:  { files: [], synth: hammer, plan: hammerPlan, every: [12, 30], gain: 0.5, piece: null, when: m => !m.night && placeOf(m, 'works')[0] > 0.3 && placeOf(m, 'works')[2], near: 'works' },
-    cart:    { files: [], synth: cartRoll, plan: cartPlan, every: [14, 35], gain: 0.55, piece: null, when: m => !m.night && placeOf(m, 'cart')[0] > 0.3 && placeOf(m, 'cart')[2], near: 'cart' },
+    hammer:  { files: [], synth: hammer, plan: hammerPlan, every: [12, 30], gain: 1.1, piece: null, when: m => !m.night && placeOf(m, 'works')[0] > 0.3 && placeOf(m, 'works')[2], near: 'works' },
+    cart:    { files: [], synth: cartRoll, plan: cartPlan, every: [14, 35], gain: 1.2, piece: null, when: m => !m.night && placeOf(m, 'cart')[0] > 0.3 && placeOf(m, 'cart')[2], near: 'cart' },
     // A dog's bark near the nearest dog ('dogs') waits for a recording (VISTA_PLAN E): none in the public domain was fit.
   };
   const PLACES = ['cart', 'works', 'crier', 'dogs'];
@@ -197,7 +197,7 @@
       const cg = ctx.createGain(); cg.gain.setValueAtTime(0.0001, t); cg.gain.exponentialRampToValueAtTime(v, t + 0.002); cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.035);
       c.connect(cb); cb.connect(cg); cg.connect(out); cg.connect(echo); c.start(t, rand(0, 3)); c.stop(t + 0.05);
       const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'triangle'; o.frequency.value = plan.ring * rand(0.97, 1.03);
-      og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(v * 0.35, t + 0.003); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+      og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(v * 0.6, t + 0.003); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);   // the ring: in the band a laptop plays (measured 2026-12-21: under the bed before)
       o.connect(og); og.connect(out); og.connect(echo); o.start(t); o.stop(t + 0.1);
       const d = ctx.createOscillator(), dg = ctx.createGain(); d.frequency.setValueAtTime(140, t); d.frequency.exponentialRampToValueAtTime(70, t + 0.06);
       dg.gain.setValueAtTime(0.0001, t); dg.gain.exponentialRampToValueAtTime(v * 0.5, t + 0.004); dg.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
@@ -216,14 +216,14 @@
   function cartRoll(at, lvl, out, plan) {
     plan = plan || cartPlan();
     const s = ctx.createBufferSource(); s.buffer = noiseBuffer(3, true); s.loop = true;
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260;
+    const lp = ctx.createBiquadFilter(); lp.type = 'bandpass'; lp.frequency.value = 420; lp.Q.value = 0.8;   // the rumble where a laptop can play it (a 260 Hz low-pass was lost under the bed: measured 2026-12-21)
     const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(lvl * 0.9, at + 1.2); g.gain.setValueAtTime(lvl * 0.9, at + plan.len - 1.4); g.gain.exponentialRampToValueAtTime(0.0001, at + plan.len);
     s.connect(lp); lp.connect(g); g.connect(out); s.start(at, rand(0, 2)); s.stop(at + plan.len + 0.1);
     for (const t0 of plan.knocks) {
-      const t = at + t0, o = ctx.createOscillator(), og = ctx.createGain(), env = Math.min(1, t0 / 1.2, (plan.len - t0) / 1.4);
-      o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(55, t + 0.08);
-      og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(Math.max(0.0002, lvl * 0.7 * env), t + 0.006); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
-      o.connect(og); og.connect(out); o.start(t); o.stop(t + 0.13);
+      const t = at + t0, env = Math.max(0.05, Math.min(1, t0 / 1.2, (plan.len - t0) / 1.4)), k = ctx.createBufferSource(); k.buffer = white;   // a wooden thunk: noise through a woody band, short
+      const kb = ctx.createBiquadFilter(); kb.type = 'bandpass'; kb.frequency.value = rand(480, 700); kb.Q.value = 2.5;
+      const kg = ctx.createGain(); kg.gain.setValueAtTime(0.0001, t); kg.gain.exponentialRampToValueAtTime(lvl * 1.2 * env, t + 0.004); kg.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+      k.connect(kb); kb.connect(kg); kg.connect(out); k.start(t, rand(0, 3)); k.stop(t + 0.1);
     }
     for (const [off, len] of plan.squeals) {
       const t = at + off, o = ctx.createOscillator(), bp = ctx.createBiquadFilter(), sg = ctx.createGain(); o.type = 'sawtooth';
@@ -241,7 +241,7 @@
     const n = ctx.createBufferSource(); n.buffer = white; const nb = ctx.createBiquadFilter(); nb.type = 'bandpass'; nb.frequency.value = rand(2000, 2600); nb.Q.value = 0.8;
     const ng = ctx.createGain(); ng.gain.setValueAtTime(0.0001, t); ng.gain.exponentialRampToValueAtTime(v, t + 0.003); ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.13);
     n.connect(nb); nb.connect(ng); ng.connect(out); n.start(t, rand(0, 3)); n.stop(t + 0.15);
-    const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(210, t); o.frequency.exponentialRampToValueAtTime(130, t + 0.1);
+    const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(420, t); o.frequency.exponentialRampToValueAtTime(260, t + 0.1);   // the shell's knock high enough for a laptop
     og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(v * 0.7, t + 0.004); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
     o.connect(og); og.connect(out); o.start(t); o.stop(t + 0.17);
   }
@@ -252,7 +252,7 @@
   }
   function drumNow(at, trial) {                                 // the roll, from the crier's side of the picture, as loud as he is near
     const [nr, pn] = placeOf(mood, 'crier'), pan = ctx.createStereoPanner(); pan.pan.value = clampPan(0.85 * pn); pan.connect(fxBus);
-    drum(at, 0.8 * (trial ? 1 : 0.45 + 0.55 * nr), pan);
+    drum(at, 1.0 * (trial ? 1 : 0.45 + 0.55 * nr), pan);   // levels measured in a laptop's band (a 300 Hz high-pass), 2026-12-21: the roll's top about 15 dB over the bed, under clipping
     hush(at, DRUM_LEN); told('drum', at, DRUM_LEN, 'crier');
     if (trial) return;
     quietUntil = at + DRUM_LEN + GAP; lastCrier = at;

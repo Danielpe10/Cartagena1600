@@ -5748,7 +5748,10 @@ async function boot() {
   });
   if (MUSIC) { Music.start(Q.get('vol') === null ? undefined : parseFloat(Q.get('vol'))); if (Q.get('rest') !== null) Music.setRest(parseFloat(Q.get('rest'))); }
   if (AMB) { if (Q.get('sfx') !== null) Ambience.mix({ sfx: parseFloat(Q.get('sfx')) }); Ambience.start(Q.get('amb') === null ? ((VOX.weather || {}).sound || {}).volume : parseFloat(Q.get('amb')));   // ?sfx=: the short sounds against the bed, 0..2 (the mixer: vol the music, amb the ambience)
-    let was = ''; setInterval(() => { const st = (MUSIC ? Music : Ambience).state(); if (st !== was) { was = st; renderHud(); } }, 500); }   // the top line says when the sound waits for a click
+    let was = ''; setInterval(() => { const st = (MUSIC ? Music : Ambience).state(); if (st !== was) { was = st; renderHud(); } }, 500);   // the top line says when the sound waits for a click
+    const TRY = (Q.get('try') || '').split(',').filter(Boolean);     // ?try=drum,hammer,cart: each played once, 8 s apart, once the sound has started (to judge them by ear without the console)
+    if (TRY.length) { const go = setInterval(() => { if (Ambience.state() !== 'on') return; clearInterval(go); TRY.forEach((k, i) => setTimeout(() => Ambience.hear(k), 1500 + i * 8000)); }, 300); }
+  }
   showHelp();
   document.body.dataset.ready = '1';
   document.body.dataset.boxes = String(boxes.length);
