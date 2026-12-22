@@ -296,6 +296,8 @@ def test_an_order_that_reaches_another_house_costs_a_look(play):
     assert d.probes_in([{"verb": "SAY", "to": "El Gobernador", "claims": [{"about": rival, "fact": "GOLD"}]}]) == 1  # in a list
     new = {"verb": "GIFT", "house": "Casa Fundada Ayer", "amount": 5}       # a house the books do not know yet
     assert d.probes_in([new]) == 1, "a party the books do not know still costs a look: the count fails closed (round 6)"
+    wed = {"verb": "OFFER", "to": "El Gobernador", "terms": {"verb": "MARRY", "son_of": "Casa Fundada Ayer", "dowry": 5}}
+    assert d.probes_in([wed]) == 1, "son_of is a party's field too (QA round 7)"
     empty = Desk(A, d.turn, books_mod.Books(":memory:", 1, "x"))
     assert empty.probes_in([borrow(800), {"verb": "GIFT", "house": "El Gobernador", "amount": 5}]) == 1
     d.probe_room = 1
