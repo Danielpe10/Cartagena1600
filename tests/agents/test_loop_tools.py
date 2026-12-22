@@ -38,7 +38,8 @@ def play(_session_logs):
         if e.turn in given:
             aa.apply_orders(e, A, given[e.turn], e.turn)
     hooks = types.SimpleNamespace()
-    aa.wire(hooks, e)
+    from c1600.brain import cerebro_cartagena as cb
+    aa.wire(hooks, e, cb.GOOD_ES)              # as the live hosts wire them: goods may be named in Spanish (QA round 4, 1)
     aa.DECISIONS_FILE = record
     yield e, b, hooks
     b.close()
@@ -282,7 +283,14 @@ def test_an_order_that_reaches_another_house_costs_a_look(play):
     assert d.probes_in([{"verb": "GIFT", "house": "el gobernador", "amount": 50}]) == 0     # an office, not a house
     assert d.probes_in([{"verb": "GIFT", "house": "obraje de getsemani", "amount": 50}]) == 1  # however it is spelt
     assert d.probes_in([{"verb": "ACCEPT", "ref": 7}, {"verb": "SPY", "to": rival}, {"verb": "VOTE", "house": A}]) == 2
-    assert d.probes_in([{"verb": "OFFER"}]) == 0                                              # refused for its shape
+    assert d.probes_in([{"verb": "OFFER"}]) == 0                                              # it names nobody
+    spanish = {"verb": "OFFER", "to": "Hacienda San Marcos", "terms": {"verb": "BUY", "good": "algodón", "qty": 5, "price": 2}}
+    assert d.probes_in([spanish]) == 1                    # a good the plain parse does not take is still a probe (QA r4, 1)
+    own = Desk("Compañía de Algodón", d.turn, d.books)
+    assert own.probes_in([{"verb": "VOTE", "house": "compania  de  algodon"}, {"kind": "SAY", "to": "Gobernador"}]) == 0
+    d.probe_room = 1
+    assert "error" in d.call("check", {"orders": [borrow(800), spanish]}) and d.probe_room == 1   # refused: nothing spent
+    d.probe_room, d.probes = 4, 0
     d.probe_room = 4
     for n in (800, 400, 200, 100):                     # QA's search: halve the loan until the gate says yes
         got = d.call("check", {"orders": [borrow(n)]})
@@ -309,3 +317,11 @@ def test_a_refused_deal_does_not_tell_the_other_house_s_stock(play):
     ok, why = aa._execute_terms(e, offer, e.turn, lambda g: g.replace("_", " "))
     assert not ok and str(qty) in why, why
     assert "{:.0f}".format(have) not in why.replace(str(qty), ""), why
+
+
+def test_a_check_that_fails_spends_no_look(play):
+    """A hook that raises asked nothing of anyone: the probe is given back (QA round 4, 3)."""
+    d = Desk(A, play[0].turn, play[1], lambda *a: 1 / 0, None)
+    d.probe_room = 2
+    got = d.call("check", {"orders": [{"verb": "GIFT", "house": "Obraje de Getsemaní", "amount": 5}]})
+    assert "error" in got and d.probe_room == 2 and d.probes == 0
