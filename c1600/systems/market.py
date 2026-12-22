@@ -158,6 +158,14 @@ def set_alcabala_rates(rates: dict) -> None:
 # HELPERS
 # ---------------------------------------------------------------------------
 
+def _no_house_rate(resource: str) -> float:
+    """The alcabala on a sale with no house as seller (an import, the towns' maize): the good's rate at the
+    Governor's current level. The player's per-good rates are not read (they never were in the households'
+    stage); the works' wholesale stage reads the same rule since E80 (QA, 2026-12-21)."""
+    return (config.PRODUCT_ALCABALA.get(resource, config.ALCABALA_ORDINARIA)
+            * (_effective_alcabala_ordinaria / config.ALCABALA_ORDINARIA))
+
+
 def _alcabala_rate(agent: object, resource: str = "") -> float:
     """
     Return the correct alcabala rate for a transaction.
@@ -859,7 +867,7 @@ class Market:
 
                 remaining_offer = offer.quantity
                 price    = self._clamp_price(resource, offer.ask_price)
-                tax_rate = _alcabala_rate(seller, resource)   # no house (the fleet's shippers): the player's rate, else the good's at today's rate
+                tax_rate = _no_house_rate(resource) if foreign else _alcabala_rate(seller, resource)
                 tie_price, tie_offer, tie_total = None, 0.0, 0.0
 
                 for bid in list(active_bids):
@@ -1108,10 +1116,7 @@ class Market:
                 seller   = None if _paid_to else _registry.get(offer.agent_id)
 
                 # Alcabala on the sale — per-product rate first, then agent type (Feature 12.1)
-                tax_rate = _alcabala_rate(seller, resource) if seller is not None else (
-                    config.PRODUCT_ALCABALA.get(resource, config.ALCABALA_ORDINARIA)
-                    * (_effective_alcabala_ordinaria / config.ALCABALA_ORDINARIA)
-                )
+                tax_rate = _alcabala_rate(seller, resource) if seller is not None else _no_house_rate(resource)
                 tax      = 0.0 if (_paid_to or not _water.taxed(offer.resource)) else revenue * tax_rate   # water is untaxed (agua.taxed, E50)
 
                 # Import cargo: the Crown's customs share is inside the price.

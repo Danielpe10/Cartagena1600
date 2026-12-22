@@ -11,6 +11,7 @@ from c1600.sim import config, ledger
 from c1600.sim.engine import SimEngine
 from c1600.sim.resources import BASE_PRICES, RESOURCE_DECAY_RATES
 from c1600.systems import encomienda, trigo
+from c1600.systems import market as market_mod
 from c1600.systems.market import OrderEntry
 
 
@@ -187,6 +188,26 @@ def test_the_works_wholesale_matching_never_takes_the_households_part():
     assert mill.gold == pytest.approx(gold - cost - rec.tax_paid)
 
 
+def test_the_works_pay_the_households_alcabala_on_the_fleets_wheat(monkeypatch):
+    """QA round 2, R2-1: one rule for a sale with no house as seller, in both stages: the good's rate at the
+    Governor's level, the player's per-good rates not read."""
+    monkeypatch.setitem(config.PRODUCT_ALCABALA, "grain", 0.05)
+    monkeypatch.setattr(market_mod, "_effective_alcabala_ordinaria", 2 * config.ALCABALA_ORDINARIA)
+    monkeypatch.setattr(market_mod, "_player_alcabala_rates", {"grain": 0.30})
+    e = _engine()
+    mill = next(a for a in e.agents if a.name == "Molino del Río")
+    m = e.market
+    m.sell_orders = [OrderEntry(-1, "grain", 40.0, 1.5, is_import=True, to_works=True)]
+    m.buy_orders = []
+    m.post_buy_order(mill.id, mill.name, "grain", 30.0, 2.5)
+    ledger.use(ledger.Ledger()); ledger.CURRENT.begin_turn()
+    taxed0 = e.town.tax_collected
+    (rec,) = m._fill_raw_agent_trades(e.agents, {a.id: a for a in e.agents}, e.town, 1)
+    assert rec.tax_paid == pytest.approx(30.0 * rec.price * 0.10)                           # 0.05 at twice the usual level
+    assert e.town.tax_collected - taxed0 == pytest.approx(rec.tax_paid)
+    assert market_mod._no_house_rate("grain") == pytest.approx(0.10)                        # the households' stage's rule
+
+
 def test_what_is_not_sold_stays_in_the_store_less_its_spoilage():
     e = _engine()
     e.sea_wheat = {"grain": 100.0, "flour": 50.0}
@@ -243,8 +264,10 @@ def test_the_tribute_book_comes_down_by_what_was_sold_and_no_more_than_was_offer
     encomienda.sell_tribute(house, m)
     assert house.tribute_stock["maize"] == pytest.approx(70.0) and posted[-1][2] == pytest.approx(70.0)
     house.sold_last_turn = {"maize": 500.0}                               # it sold its own maize too: the book loses only what was offered
+    house.tribute_stock["maize"] += 30.0                                  # 30 more paid in since it offered 70
+    house.inventory["maize"] = 50.0
     encomienda.sell_tribute(house, m)
-    assert house.tribute_stock["maize"] == pytest.approx(0.0)
+    assert house.tribute_stock["maize"] == pytest.approx(30.0)
 
 
 def _farm_of(e, good):
