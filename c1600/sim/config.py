@@ -282,7 +282,10 @@ LAND_MAX_FIELDS_BY_GOOD: dict = {"maize": 88}
 # the usual town (DEMAND_SCALE_POP), for SEA_WHEAT_TURNS turns, times the middle's and the high's people
 # against their usual number. Sold to the households first. The amounts are the builder's first guess.
 SEA_WHEAT_ON:        bool  = True
-SEA_WHEAT_PER_TURN:  dict  = {"grain": 25, "flour": 5}   # sized to what sold: flour landed in 2026-12-21 runs mostly spoiled (QA), the mill makes it cheaper from grain
+SEA_WHEAT_PER_TURN:  dict  = {"grain": 18, "flour": 5}   # sized to what sold: flour landed in 2026-12-21 runs mostly spoiled (QA), the mill makes it cheaper from grain;
+# grain 25 until 2026-12-22 piled up in store (362 to 1,337 on average, up to 3,213, three seeds) and spoiled: Daniel, "Skip it,
+# trim the grain" (the river not built: grain and flour were never out together). At 18, with Holy Week eating (E81), the
+# grain store holds 200 to 300 and runs out on 22 to 46 of 180 turns
 SEA_WHEAT_TURNS:     int   = 6       # about the gap between fleets: one a year (4 turns) in two of three years
 SEA_WHEAT_MIN_LOT:   float = 0.01    # less than this in store is not offered
 # What no farm here grows while SEA_WHEAT_ON (E80, S4): a house's FOUND and the player's BUILD refuse a farm
@@ -2159,6 +2162,11 @@ TURNS_PER_YEAR:          int   = 4      # the calendar moves a season each turn 
 # ── The calendar's own events (events.py). Ruled 2026-12-04: scheduled by the year, not
 # drawn at random each turn. Seasons count 1..TURNS_PER_YEAR; turn 1 is season 1. ──
 CALENDAR_HOLY_WEEK_SEASON: int   = 2      # spring: every year
+# Holy Week halts work and trade, not eating (Daniel, 2026-12-22: "Halts work, not eating"): what the
+# households ask of the needs in EVENT_FOOD_NEEDS is multiplied by this, not by the week's demand cut (0.3).
+# Before, the cut fell on food too, and the needs counted it as hunger: basic food met 0.3 one turn in four.
+HOLY_WEEK_FOOD_MULT:       float = 1.0
+EVENT_FOOD_NEEDS:          tuple = ("basic_food",)   # the needs an event's food_mult governs (water follows the bodies)
 CALENDAR_FLEET_SEASON:     int   = 3      # left Spain mostly April-May, about seven weeks out, left Cartagena June-August:
                                           # in port in summer (sources note, S19 p. 21-22). It was 4 until the review of
                                           # 2026-12-04: that rested on a summary nobody had read. Daniel may move it

@@ -1106,6 +1106,7 @@ class Town:
         self,
         demand_mult: float = 1.0,
         market: "Market" = None,
+        food_mult: Optional[float] = None,
     ) -> Dict[str, float]:
         """
         What the town asks for this turn, {good: qty}, in the order the market fills it
@@ -1159,7 +1160,7 @@ class Town:
         self.substituted = {}
         self.class_bought = {}
         self.class_substituted = {}
-        demand, self._class_frac, self.needs_asked = _needs.demand(self, market, demand_mult, other)
+        demand, self._class_frac, self.needs_asked = _needs.demand(self, market, demand_mult, other, food_mult)
         if _water is not None:           # water keeps its own rule: the headcount and its floor, not the turn's events (F4)
             demand = {"water": _water, **{g: q for g, q in demand.items() if g != "water"}}
             logged = sum(float((v or {}).get("water", 0.0)) for v in (self.needs_asked or {}).values())
