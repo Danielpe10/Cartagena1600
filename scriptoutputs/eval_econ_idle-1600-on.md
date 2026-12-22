@@ -1,6 +1,6 @@
 # Economy scorecard: idle-1600-on
 
-2026-12-22 · commit `b1dd0c4` · scenario `cartagena_1600`, 1600 start, 150 turns, seeds 1700,42,7,11,99,123 · `python tools/econ_scorecard.py --seeds 1700,42,7,11,99,123 --turns 150`
+2026-12-22 · commit `535d58f` · scenario `cartagena_1600`, 1600 start, 150 turns, seeds 1700,42,7,11,99,123 · `python tools/econ_scorecard.py --seeds 1700,42,7,11,99,123 --turns 150`
 
 | Target (WORKSTREAM_ECONOMY_REVIEW.md §5) | Threshold | Mean | Each seed |
 |---|---|---|---|

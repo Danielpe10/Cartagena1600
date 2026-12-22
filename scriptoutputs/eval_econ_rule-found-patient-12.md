@@ -1,6 +1,6 @@
 # Economy scorecard: rule-found-patient-12
 
-2026-12-22 · commit `c0b6e36` · scenario `cartagena_1600`, 1586 start, 200 turns, seeds 9,10,12,13,14,15,16,17,18,19,20,1 · `python tools/econ_scorecard.py --seeds 9,10,12,13,14,15,16,17,18,19,20,1 --turns 200`
+2026-12-22 · commit `535d58f` · scenario `cartagena_1600`, 1586 start, 200 turns, seeds 9,10,12,13,14,15,16,17,18,19,20,1 · `python tools/econ_scorecard.py --seeds 9,10,12,13,14,15,16,17,18,19,20,1 --turns 200`
 
 | Target (WORKSTREAM_ECONOMY_REVIEW.md §5) | Threshold | Mean | Each seed |
 |---|---|---|---|
@@ -24,3 +24,4 @@
 
 **Houses failed:** 9: La Casa Flamenca; 10: Dulcería de Ibarra, El Contrabandista, La Casa Flamenca, La Compañía Sevillana; 12: La Casa Flamenca; 13: none; 14: none; 15: Casa de los Genoveses, La Casa Flamenca; 16: La Compañía Sevillana; 17: El Armador Criollo, La Compañía Sevillana; 18: La Casa Flamenca; 19: La Casa Flamenca; 20: none; 1: El Armador Criollo, La Casa Flamenca
 
+**Set for these runs:** `RULE_FOUND_TURNS=12,RULE_FOUND_COOLDOWN=24`

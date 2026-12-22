@@ -1,6 +1,6 @@
 # Economy scorecard: rule-found-on-now
 
-2026-12-22 · commit `c0b6e36` · scenario `cartagena_1600`, 1586 start, 200 turns, seeds 1700,42,7,11,99,123 · `python tools/econ_scorecard.py`
+2026-12-22 · commit `535d58f` · scenario `cartagena_1600`, 1586 start, 200 turns, seeds 1700,42,7,11,99,123 · `python tools/econ_scorecard.py`
 
 | Target (WORKSTREAM_ECONOMY_REVIEW.md §5) | Threshold | Mean | Each seed |
 |---|---|---|---|
@@ -23,5 +23,3 @@
 **Goods held at a bound:** 1700: none; 42: none; 7: none; 11: grain; 99: none; 123: none
 
 **Houses failed:** 1700: El Armador Criollo, La Casa Flamenca; 42: none; 7: none; 11: Confitería Porras, La Compañía Sevillana; 99: La Casa Flamenca; 123: none
-
-**Set for these runs:** `RULE_FOUND_TURNS=6,RULE_FOUND_COOLDOWN=12`
