@@ -477,6 +477,7 @@ class Market:
         agents:      list,
         turn:        int,
         demand_mult: float = 1.0,
+        food_mult:   Optional[float] = None,
     ) -> List[TradeRecord]:
         self.turn = turn
         self.tariff_revenue = {}   # reset customs tally each turn
@@ -545,6 +546,7 @@ class Market:
         consumer_demand = town.consumer_demand(
             demand_mult=demand_mult,
             market=self,
+            food_mult=food_mult,
         )
         finished_records, unmet_demand = self._fill_consumer_demand(
             consumer_demand, agent_by_id, town, turn

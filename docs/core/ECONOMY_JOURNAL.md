@@ -1602,3 +1602,35 @@ Hoarding grain never sold more: the fleet's cargo capped it. Maize's price stays
 - **Seen, left:** a save from `main` holding a player's wheat farm loads only with `force` and keeps growing grain; the player's casabería's cash falls from 374 to 47 in 24 turns, not looked into.
 
 **Open:** the art for maize, yuca and casabe (a room draws them as its default box); casabe as the ships' provision, after the river; the grain glut on the default roster (S2).
+
+## 2026-12-22 — Holy Week halts work, not eating (E81); the river measured and not built; Sevilla's grain trimmed (E80)
+
+**Decision** (Daniel, 2026-12-22, in session): Holy Week, "Halts work, not eating"; the river, "Skip it, trim the grain". Both the recommended options.
+
+**What was found.** The river (flour by Mompox, `STAPLES_DESIGN.md` §7) was to fill the gaps between Sevilla's fleets. Measured on the 1586 start (seeds 1700, 42, 99, turns 21 to 200, the rules of before; a probe of the turn log's `sea_wheat`, not kept): grain and flour were never out of the fleet's store together, even through 28 turns between fleets. Grain alone ran out on 0, 10 and 33 of 180 turns, flour on 76, 22 and 42, and the mill made flour from the grain. Grain piled up: 1,337, 362 and 409 on average, up to 3,213, while the mill bought 16 to 40 a turn and the households 4 to 7.
+
+The same runs showed every class's basic food met at about 0.30 on one turn in four, the poor's too, and 0.85 to 0.97 on the others. That turn is Holy Week (E14: every year, in season 2, and a year is four turns). Its event multiplies all the town's buying by 0.3, food included, and the needs measure what was bought against the usual need with no events (`needs.met`), so the cut read as hunger. The households had the money (seed 1700, turns 21 to 32: the poor held 4,500 to 6,000 pesos); what fell was what they asked. Most of the poor's "basic food 0.75" in every scorecard since N3 was this.
+
+**What changed:**
+
+- **Holy Week** (`config.HOLY_WEEK_FOOD_MULT` 1.0, `EVENT_FOOD_NEEDS` `("basic_food",)`): an event may carry a `food_mult` (`events.WorldEvent`), which stands for its demand cut in the needs of `EVENT_FOOD_NEEDS` (`needs.asked`); only Holy Week has one. Its demand cut (0.3) stays on every other need and good, and its labour cut (0.4) stays. Other events (an earthquake, settlers) move food as before. Water already followed the bodies (E43).
+- **Sevilla's grain** (`SEA_WHEAT_PER_TURN`): 25 to 18 a turn of each fleet's standing order. Probed at 25, 18 and 12 on the three seeds, with Holy Week's change in: at 18 the store holds 200 to 300 on average and runs out on 22 to 46 of 180 turns; the middle's and the high's basic food move by 0.02 at most; bread costs 0.2 to 2 more; the mill and the bakery end with 10,000 and 18,000 or more. At 12 the store is empty half the time and the high's food falls further.
+
+**Scorecard** (`scriptoutputs/eval_econ_holy-week-eats*.md`, `eval_econ_grain-18*.md`; each step on its own, the second on top of the first):
+
+| | S4 (before) | Holy Week eats | and grain 18 |
+|---|---|---|---|
+| 1586, six seeds: basic food met, poor / middle / high | 0.752 / 0.798 / 0.756 | 0.908 / 0.964 / 0.924 | 0.907 / 0.963 / 0.915 |
+| contentment, turn 50 on | 0.661 | 0.681 | 0.678 |
+| houses failed at turn 100 / at the end | 0.00 / 0.50 | 0.00 / 0.67 | 0.00 / 1.00 |
+| the town at the end | 24,074 | 23,140 | 22,571 |
+| houses' share of the money; spending ÷ asked; hands ÷ room | 0.905; 0.305; 0.290 | 0.925; 0.333; 0.264 | 0.928; 0.330; 0.259 |
+| goods held at a bound 10 turns running (1586, six seeds) | 0.17 (flour, seed 42) | 0.00 | 0.17 (grain at its ceiling, seed 11, with Sevilla's store empty) |
+| 24 seeds: poor's food; contentment; the town; failures at the end | 0.757; 0.667; 22,707; 0.71 | 0.921; 0.689; 21,918; 0.67 | 0.921; 0.686; 21,931; 0.71 |
+| default, 1600, 150 turns: poor's food; contentment; the town; failures 100 / end | 0.758; 0.698; 21,233; 0.50 / 3.33 | 0.930; 0.715; 20,897; 0.83 / 3.67 | 0.932; 0.718; 20,457; 0.83 / 3.83 |
+
+Unexplained money is 0 on every turn of every run. The golden run moved (contentment 0.811 to 0.781 on the 1600 start, the houses' money up 2,291); updated with the reason.
+
+**The town is smaller at the end although fed better** (QA, `docs/archive/reviews/2026-12/2026-12-22_c16-qa_holy-week-grain.md`, finding 1; a first reading here blamed the Governor's dwellings, wrongly: his built stock ends larger, 7,200 places on seed 1700 against 6,900). The town fills the housing there is, in both rules. Its own houses wear in both; it gains housing only on turns the Governor is in investment mode, the turns his sanitation is over 25 (the slum term, `engine.py`, about lines 2650-2677: E79's mechanism). On 24 seeds he has 6.5 ± 2.8 fewer such turns with Holy Week eating, and the town ends 789 ± 439 smaller; the town follows those turns closely (r 0.93, about 125 people a turn). Upstream, the alcabala falls by 3,488 ± 464 over 200 turns, about 17 pesos a turn: the money of Holy Week now goes to the staples, which pay none (likely, not traced in full: r 0.41). More houses failing at the end is not this change: on 24 seeds 0.71, 0.67, 0.71; on the default roster 3.38 against 3.54 (+0.17 ± 0.23); the six-seed rises are seeds.
+
+**Open:** the town's housing and the Governor's investment turns, which the staples' exemption from the alcabala now moves (accept, or look at the investment line or the exemption: for Daniel); the merchants that fail late (La Casa Flamenca and La Compañía Sevillana on seed 1700 in both rules); whether the growth bar (`NEEDS_GROWTH_MET`) and the leaving bar, set when Holy Week read as hunger, are still where they should be. Review: QA AMBER, findings 1-5 handled (the texts the agents read say Holy Week stops work and trade and food still sells; the tests catch the three defects they missed).

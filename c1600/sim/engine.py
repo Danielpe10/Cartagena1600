@@ -2393,6 +2393,7 @@ class SimEngine:
             agents      = shuffled_agents,
             turn        = t,
             demand_mult = mods["demand_mult"],
+            food_mult   = mods.get("food_mult"),             # Holy Week halts work, not eating (2026-12-22)
         )
         _trigo.settle(self)                                   # the fleet's wheat unsold stays in its store (E80)
         if getattr(self, "sea_wheat", None):

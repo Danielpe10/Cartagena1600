@@ -173,7 +173,7 @@ def residents_ratio(town: Any, cls: str) -> float:
 
 def asked(town: Any, market: Any = None, demand_mult: float = 1.0,
           avail: Optional[Dict[str, float]] = None, mixes: Optional[dict] = None,
-          residents: Optional[dict] = None) -> Dict[str, Dict[str, float]]:
+          residents: Optional[dict] = None, food_mult: Optional[float] = None) -> Dict[str, Dict[str, float]]:
     """{class: {need: value at base prices}} the needs ask this turn: the class's amount, by
     its headcount, by the turn's events (demand_mult, as today's demand: Holy Week, the fleet),
     by the need's elasticity against its price index (the prices of the mix the class buys),
@@ -181,16 +181,20 @@ def asked(town: Any, market: Any = None, demand_mult: float = 1.0,
     spend their own stake and ask what they ask).
     A need with no good in the era asks nothing. Basic food keeps a floor (NEEDS_FLOOR; today's
     staples keep 0.15 to 0.30 of their base). mixes, if given, is filled with each need's mix;
-    residents, if given, with each class's value asked by its residents (the rest is the fleet's)."""
+    residents, if given, with each class's value asked by its residents (the rest is the fleet's).
+    food_mult, if given, stands for demand_mult in the needs of config.EVENT_FOOD_NEEDS: Holy Week halts
+    work and trade, not eating (Daniel, 2026-12-22)."""
     allowed = allowed_of(town)
     out: Dict[str, Dict[str, float]] = {c: {} for c in CLASSES}
     basic = set(config.NEEDS_BASIC)
+    fed = set(getattr(config, "EVENT_FOOD_NEEDS", ())) if food_mult is not None else set()
     for c in CLASSES:
-        k = headcount_ratio(town, c) * demand_mult
-        k_res = residents_ratio(town, c) * demand_mult
-        rich = wealth(town, c)
-        k_rich = k + k_res * (rich - 1.0)
         for n in needs_of(c):
+            mult = food_mult if n in fed else demand_mult
+            k = headcount_ratio(town, c) * mult
+            k_res = residents_ratio(town, c) * mult
+            rich = wealth(town, c)
+            k_rich = k + k_res * (rich - 1.0)
             shares = mix(c, n, market, allowed, avail)
             if not shares:
                 continue
@@ -232,7 +236,8 @@ def stood_in(short: Dict[str, float], good: str, got: float) -> Dict[str, float]
     return {gs: got * BASE_PRICES[good] * v / tot / BASE_PRICES[gs] for gs, v in short.items()}
 
 
-def demand(town: Any, market: Any, demand_mult: float, other: Dict[str, Dict[str, float]]) -> tuple:
+def demand(town: Any, market: Any, demand_mult: float, other: Dict[str, Dict[str, float]],
+           food_mult: Optional[float] = None) -> tuple:
     """The town's demand for goods from the needs (N2): ({good: qty}, {good: {class: share}},
     {class: {need: value}}). `other` is {class: {good: qty}} of the goods of config.NEEDS_OTHER
     (Town.consumer_demand): a class keeps its part of one only where none of its needs lists it.
@@ -244,7 +249,7 @@ def demand(town: Any, market: Any, demand_mult: float, other: Dict[str, Dict[str
     avail = dict(getattr(town, "needs_avail", None) or {})
     mixes: dict = {}
     res: dict = {}
-    ask = asked(town, market, demand_mult, avail, mixes, res)
+    ask = asked(town, market, demand_mult, avail, mixes, res, food_mult)
     if market is not None:                       # the residents' share of what each class asked (Town.residents_share)
         town.needs_resident_share = {c: (res.get(c, 0.0) / sum(ask[c].values()) if sum(ask[c].values()) > 0 else 1.0)
                                      for c in CLASSES}
