@@ -50,24 +50,28 @@ class Desk:
         self._roster: Optional[set] = None           # the other houses in play, names folded (probes_in)
 
     def probes_in(self, orders: List[Any]) -> int:
-        """How many of these orders reach another house: an answer to a letter (ACCEPT, REJECT), or an order in which
-        ANY text, in any field and at any depth (`to`, `house`, the terms' `son_of` or `about`, a claim...), is the
-        name of another house in play, folded as the gates fold names (accents, case, spaces). The gates can act only
-        on a house the order names, so no reading of the order can reach one the count missed: fields are not chosen
-        one by one (QA rounds 4 and 5: a good in Spanish, then `to` and `house` both given, each slipped through a
-        count that read one field). The Governor is an office, not a house's books; a name of no house in play costs
-        nothing, as the gates find no one by it."""
+        """How many of these orders reach another house by name: an answer to a letter (ACCEPT, REJECT), or an order
+        in which any text, in any field and at any depth, is the name of another house the books have held, or in
+        which a party's field (`to`, `house`, `son_of`, `about`, at any depth) names anyone but this house and the
+        Governor. Names are folded as the gates fold them (accents, case, spaces). Fields are not chosen one by one
+        (QA rounds 4 and 5: a good in Spanish, then `to` and `house` both given, each slipped past a count that read
+        one field), and the count fails closed: a house the books do not know yet, or an empty store, still costs a
+        look when it is named as a party (round 6, 1). A misspelt name costs a look and gives nothing.
+        Not counted: orders whose gate reaches a house the order does not name (BRIBE's officer, a BID against the
+        cried bids, AYE or NAY on a motion's subject, JOIN's gremio). QA's round 6 found none of them gives a figure."""
         from c1600.orders.agent_actions import ALIASES, as_order
         if self._roster is None:
-            self._roster = {_plain(h) for h in self._others()} - {_plain(self.house)}
-        n = 0
+            self._roster = {_plain(h) for (h,) in self.books.query("SELECT DISTINCT house FROM house_turn")} - {_plain(self.house)}
+        me, n = _plain(self.house), 0
         for o in orders:
             o = as_order(o)
             if not isinstance(o, dict):
                 continue
             verb = str(o.get("verb") or "").upper().strip()
             verb = ALIASES.get(verb, verb)
-            if verb in ("ACCEPT", "REJECT") or any(_plain(t) in self._roster for t in _texts(o)):
+            named = [(k, _plain(t)) for k, t in _texts(o)]
+            if verb in ("ACCEPT", "REJECT") or any(
+                    t in self._roster or (k in _PARTY_KEYS and t and t != me and "gobernador" not in t) for k, t in named):
                 n += 1
         return n
 
@@ -301,16 +305,19 @@ class Desk:
         return dict(out, looks_spent_on_other_houses=n) if n and isinstance(out, dict) else out
 
 
-def _texts(v: Any):
-    """Every text in an order, at any depth."""
+_PARTY_KEYS = ("to", "house", "son_of", "about")      # the fields the gates resolve to a house (agent_actions._canon)
+
+
+def _texts(v: Any, key: str = ""):
+    """Every text in an order, at any depth, with the key it stands under (a list's items under the list's key)."""
     if isinstance(v, str):
-        yield v
+        yield key, v
     elif isinstance(v, dict):
-        for x in v.values():
-            yield from _texts(x)
+        for k, x in v.items():
+            yield from _texts(x, str(k))
     elif isinstance(v, (list, tuple)):
         for x in v:
-            yield from _texts(x)
+            yield from _texts(x, key)
 
 
 def _plain(name: Any) -> str:

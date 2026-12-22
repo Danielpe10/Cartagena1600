@@ -292,7 +292,12 @@ def test_an_order_that_reaches_another_house_costs_a_look(play):
             {"verb": "DENOUNCE", "to": A, "house": rival},
             {"verb": "OFFER", "to": "El Gobernador", "terms": {"verb": "MARRY", "son_of": rival, "dowry": 10}}]
     assert d.probes_in(both) == 3, "any field naming a rival makes a probe (QA round 5, 1)"
-    assert d.probes_in([{"verb": "GIFT", "house": "Nadie de Ninguna Parte", "amount": 5}]) == 0   # no house in play
+    assert d.probes_in([{"verb": "GIFT", "house": "Casa  aguirre", "amount": 5}]) == 0        # its own name, spaced
+    assert d.probes_in([{"verb": "SAY", "to": "El Gobernador", "claims": [{"about": rival, "fact": "GOLD"}]}]) == 1  # in a list
+    new = {"verb": "GIFT", "house": "Casa Fundada Ayer", "amount": 5}       # a house the books do not know yet
+    assert d.probes_in([new]) == 1, "a party the books do not know still costs a look: the count fails closed (round 6)"
+    empty = Desk(A, d.turn, books_mod.Books(":memory:", 1, "x"))
+    assert empty.probes_in([borrow(800), {"verb": "GIFT", "house": "El Gobernador", "amount": 5}]) == 1
     d.probe_room = 1
     assert "error" in d.call("check", {"orders": [borrow(800), spanish]}) and d.probe_room == 1   # refused: nothing spent
     d.probe_room, d.probes = 4, 0
