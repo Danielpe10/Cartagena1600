@@ -42,3 +42,13 @@ def test_moving_place_sounds_need_the_page():
 
 def test_the_mixer():
     assert "Ambience.mix({ sfx:" in PAGE and "mix(m)" in AMB
+
+
+def test_the_salute_brings_the_music_forward():
+    """The fleet's cue (VISTA_PLAN E): the salute asks the music to bring its next song forward, never onto a song."""
+    music = (ROOT / "static" / "music.js").read_text(encoding="utf-8")
+    cue = re.search(r"^    cue\(inS, minRest\) \{.*?^    \},", music, re.M | re.S)
+    assert cue, "static/music.js has no Music.cue"
+    body = cue.group(0)
+    assert "songStart > now" in body and "songEnd +" in body and "at >= nextSongAt" in body, "the cue must wait for the last song and only bring the next one forward"
+    assert re.search(r"kind === 'salute'.*Music\.cue\(", PAGE), "the salute does not ask for the cue"
