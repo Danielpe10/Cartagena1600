@@ -521,3 +521,104 @@ def test_a_cap_on_bread_under_the_councils_own_is_moved_only_past_the_trigger(wo
     assert aa.apply(e, B, "TASA bread {:.2f}".format(base), e.turn)[0]
     e.log[-1]["market"]["cloth"] = BASE_PRICES["cloth"]                      # no such rule for a good the council does not brake
     assert aa.apply(e, C, "TASA cloth {:.2f}".format(BASE_PRICES["cloth"] * 0.9), e.turn)[0]
+
+
+def test_a_candidacy_lasts_until_withdrawn(world):
+    """Ruling A31 (Daniel, 2026-12-21): a candidacy lasts until withdrawn. A house played by a model or a person
+    stands once; at every canvass after an election it stands again, until it orders WITHDRAW. A rule house decides
+    again at each canvass, as before (its STAND does not last)."""
+    e, aa = world
+    aa.PERSISTENT_HOUSES = {A}
+    book = e.cabildo
+    ok, msg = aa.apply(e, A, "STAND", e.turn)
+    assert ok and "hasta que la retire" in msg and book.stands_lasting(A)
+    assert aa.apply(e, A, "STAND", e.turn)[0] is False                         # once: it lasts
+    assert aa.apply(e, B, "STAND", e.turn)[0] and not book.stands_lasting(B)    # a rule house: not kept
+    first, term = book.next_election(e.turn), int(cabildo._cfg("CABILDO_TERM"))
+    while e.turn < first:
+        e.run_turn()
+    assert A not in book.candidates and book.stands_lasting(A)                 # the election emptied the field
+    second = book.next_election(e.turn + 1)
+    canvass = second - int(cabildo._cfg("CABILDO_CANVASS_TURNS"))
+    while e.turn < canvass:
+        tl = e.run_turn()
+    assert A in book.candidates and A in tl["cabildo"]["candidates"]          # declared again, no order given
+    assert A in tl["cabildo"]["lasting"]
+    assert '"verb":"WITHDRAW"' in "\n".join(aa.orders_open(e, A)["help"])
+    assert not any('"verb":"STAND"' in x for x in aa.orders_open(e, A)["help"])
+    voter = next(a.name for a in e.agents if a.name not in (A, B) and a.name not in book.ballots)
+    book.vote(voter, A)
+    ok, msg = aa.apply(e, A, "WITHDRAW", e.turn)
+    assert ok and A not in book.candidates and not book.stands_lasting(A)
+    assert voter not in book.ballots                                           # a vote for it is void: cast again
+    assert aa.apply(e, A, "WITHDRAW", e.turn)[0] is False                      # nothing to withdraw
+    while e.turn < second + term - int(cabildo._cfg("CABILDO_CANVASS_TURNS")):
+        e.run_turn()
+    assert A not in book.candidates                                            # withdrawn: not declared again
+
+
+def test_the_cabildo_tab_says_a_candidacy_lasts():
+    cab = {"next_election": 9, "candidates": ["Casa X"], "lasting": ["Casa Y"]}
+    line = lambda who: next(x for x in cabildo.lines_for(cab, who, 6) if "Election turn" in x)
+    assert "You stand (until you WITHDRAW)." in line("Casa X")
+    assert "Your candidacy lasts: you stand again when the names come out" in line("Casa Y")
+    assert "You may STAND (it lasts until you WITHDRAW)." in line("Casa Z")
+
+
+def test_a_lasting_candidacy_between_elections_withdraws_and_is_told(world):
+    """QA 2026-12-21 (candidacy), F1 and F3: between two elections a lasting house is no candidate, yet it may not
+    STAND again and it may WITHDRAW; the menu says so; the order parsers take WITHDRAW; the chronicle tells it."""
+    e, aa = world
+    aa.PERSISTENT_HOUSES = {A}
+    book = e.cabildo
+    assert aa.apply(e, A, "STAND", e.turn)[0]
+    while e.turn < book.next_election(e.turn):                                 # through the election: the field is empty
+        e.run_turn()
+    assert A not in book.candidates and book.stands_lasting(A)
+    ok, msg = aa.apply(e, A, "STAND", e.turn)
+    assert not ok and "hasta que la retire" in msg                             # lasting counts, not only the field
+    menu = "\n".join(aa.orders_open(e, A)["help"])
+    assert '"verb":"WITHDRAW"' in menu and '"verb":"STAND"' not in menu
+    act, why = aa.order_from_json({"verb": "WITHDRAW"})
+    assert act and act["verb"] == "WITHDRAW", why
+    assert aa.apply(e, A, "WITHDRAW", e.turn)[0] and not book.stands_lasting(A)
+    ev = [x for x in book.events if x.get("kind") == "withdrew"]
+    assert ev and ev[-1]["house"] == A and ev[-1]["voided"] == []
+    assert "{} retira su candidatura al Cabildo.".format(A) in cabildo.chronicle_lines(ev)
+    menu = "\n".join(aa.orders_open(e, A)["help"])
+    assert '"verb":"STAND"' in menu and '"verb":"WITHDRAW"' not in menu
+
+
+def test_a_lasting_candidacy_ends_with_death_with_the_cast_and_with_standing(world):
+    """QA 2026-12-21 (candidacy), F1 and F4, and A31 (7) "or loses its standing": redeclare keeps only live houses not
+    played by the rules; the events that cost a seat end a lasting candidacy, the election under way is kept."""
+    e, aa = world
+    book = e.cabildo
+    book.lasting = [A, B, C]
+    book.redeclare(e.turn, {A, C})                                             # B: dead, or played by the rules now
+    assert book.lasting == [A, C] and A in book.candidates and B not in book.candidates
+    aa.PERSISTENT_HOUSES = {A}                                                 # C has left the cast: the canvass drops it
+    book.lasting, book.candidates = [A, C], []
+    canvass = book.next_election(e.turn + 1) - int(cabildo._cfg("CABILDO_CANVASS_TURNS"))
+    if canvass <= e.turn:                                                      # this canvass is done: the next one
+        canvass += int(cabildo._cfg("CABILDO_TERM"))
+    while e.turn < canvass:
+        e.run_turn()
+    assert book.stands_lasting(A) and not book.stands_lasting(C)
+    assert A in book.candidates
+    turn = e.turn
+    book.absorb({"turn": turn, "politics": {"events": [{"kind": "fined", "borrower": A}]}})
+    assert not book.stands_lasting(A) and A in book.candidates                 # standing lost; this election kept
+    ended = [x for x in book.events if x.get("kind") == "lasting_ended"]
+    assert ended and ended[-1]["house"] == A and "multado" in ended[-1]["why"]
+    for kind, key in (("seized", "house"), ("convicted", "house"), ("caught", "house")):
+        book.lasting = [A]
+        book.absorb({"turn": turn, "politics": {"events": [{"kind": kind, key: A, "to": "Casa X"}]}})
+        assert not book.stands_lasting(A), kind
+    book.lasting = [A]
+    book.absorb({"turn": turn, "gremios": {"events": [{"kind": "expelled", "by": A}]}})
+    assert not book.stands_lasting(A)
+    book.lasting = [A]
+    book.sweep(turn, alive=set())
+    assert not book.stands_lasting(A)
+

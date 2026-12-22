@@ -131,7 +131,8 @@ VERBS: Dict[str, dict] = {
     "PROBANZA": {"args": "[pesos to the witnesses]", "standing": "your house has no proof under way",
                  "limit": "PROBANZA_COST pesos; read in PROBANZA_TURNS turns; PROBANZA_BRIBE_MIN or more to the witnesses buys a clean proof, which can be found out",
                  "es": "manda hacer probanza de limpieza de sangre"},
-    "STAND":   {"args": "", "standing": "any live house", "limit": "once per election", "es": "se presenta a la elección del Cabildo"},
+    "STAND":   {"args": "", "standing": "any live house", "limit": "once; it lasts, election after election, until WITHDRAW (A31)", "es": "se presenta a la elección del Cabildo"},
+    "WITHDRAW": {"args": "", "standing": "the house stands, or its candidacy lasts", "limit": "-", "es": "retira su candidatura al Cabildo"},
     "VOTE":    {"args": "<candidate>", "standing": "the candidate stands for the next election", "limit": "one vote per house",
                 "es": "vota en la elección del Cabildo"},
     "TASA":    {"args": "<good> <price cap>", "standing": "holds a seat in the Cabildo", "limit": "one open motion per councillor; within the price bounds",
@@ -205,7 +206,7 @@ WORKS_VERBS = ("REBUILD", "REPAIR")
 _MATERIAL_WORDS = {"thatch": "thatch", "paja": "thatch", "bahareque": "thatch",
                    "timber": "timber", "madera": "timber", "wood": "timber",
                    "stone": "stone", "piedra": "stone", "cal y canto": "stone", "calicanto": "stone"}
-CABILDO_VERBS = ("STAND", "VOTE", "TASA", "BREAK", "NOMINATE", "RESOLVE", "AYE", "NAY")
+CABILDO_VERBS = ("STAND", "WITHDRAW", "VOTE", "TASA", "BREAK", "NOMINATE", "RESOLVE", "AYE", "NAY")
 CABILDO = "El Cabildo"                  # the city as a petitioner before the Governor (a carried RESOLVE)
 HOUSE_POLITICS = ("GIFT", "REPAY", "DEMAND", "FORGIVE", "DENOUNCE")
 GOV_POLITICS = ("GRANT", "REVOKE", "SEIZE", "FINE", "PARDON", "DISMISS", "INQUIRE")
@@ -384,8 +385,8 @@ def parse_action(text: str, good_aliases: Optional[Dict[str, str]] = None) -> Op
             return {"verb": "SAY", "to": parts[0], "words": "|".join(parts[1:]).strip()} if len(parts) >= 2 else None
         terms = _parse_terms(parts[1], good_aliases) if len(parts) >= 2 else None
         return {"verb": "OFFER", "to": parts[0], "terms": terms, "words": "|".join(parts[2:]).strip()} if terms else None
-    if verb == "STAND":
-        return {"verb": "STAND"}
+    if verb in ("STAND", "WITHDRAW"):
+        return {"verb": verb}
     if verb in WORKS_VERBS:
         # Exactly: REPAIR <building>  |  REBUILD <building> <material>  (REBUILD mill stone, REPAIR taller,
         # REBUILD taller cal y canto). A leftover word, a second building or material: not an order.
@@ -1376,8 +1377,8 @@ def order_text(act: dict) -> str:
         return "{} {}".format(v, act["house"])
     if v in ("GRANT", "REVOKE"):
         return "{} {} {}".format(v, act["house"], act["licence"])
-    if v == "STAND":
-        return "STAND"
+    if v in ("STAND", "WITHDRAW"):
+        return v
     if v == "PROBANZA":
         return "PROBANZA" + (" {:g}".format(act["amount"]) if act.get("amount") else "")
     if v == "SMUGGLE":
@@ -1613,8 +1614,8 @@ def order_from_json(o: Any, good_aliases: Optional[Dict[str, str]] = None) -> Tu
         else:
             return None, "OFFER necesita terms: GREMIO good floor, SELL/BUY good qty price, MARRY son_of dowry, LOAN/BORROW amount rate turns, o INTEL about fact value price"
         return dict({"verb": "OFFER", "to": to, "terms": terms, "words": str(o.get("words") or "")}, **({"claims": claims} if claims else {})), ""
-    if verb == "STAND":
-        return {"verb": "STAND"}, ""
+    if verb in ("STAND", "WITHDRAW"):
+        return {"verb": verb}, ""
     if verb == "PROBANZA":
         if o.get("amount") is None:               # no sum: an honest proof, nothing to the witnesses
             return {"verb": "PROBANZA", "amount": 0.0}, ""
@@ -3322,12 +3323,21 @@ def _cabildo(sim: Any, agent: Any, name: str, act: dict, turn: int, label) -> Tu
         if not book.holds(book.next_election(turn)):
             act["_gate"] = "legality"
             return False, "no hay elección del Cabildo por delante"
-        if name in book.candidates:
+        if name in book.candidates or book.stands_lasting(name):
             act["_gate"] = "rate"
-            return False, "ya se presenta a la elección"
+            return False, "ya se presenta a la elección: su candidatura sigue hasta que la retire"
+        lasting = not _rule_house(sim, name)          # a rule house decides again at each canvass (A31)
         if not _DRY:
-            book.stand(name, turn)
-        return True, "se presenta a la elección del Cabildo (vuelta {})".format(book.next_election(turn))
+            book.stand(name, turn, lasting=lasting)
+        return True, "se presenta a la elección del Cabildo (vuelta {}){}".format(
+            book.next_election(turn), "; sigue presentándose hasta que la retire" if lasting else "")
+    if v == "WITHDRAW":
+        if name not in book.candidates and not book.stands_lasting(name):
+            act["_gate"] = "standing"
+            return False, "no se presenta a la elección"
+        if not _DRY:
+            book.withdraw(name, turn)
+        return True, "retira su candidatura al Cabildo"
     if v == "VOTE":
         cand = _canon(sim, act.get("house", ""))
         if cand is None or cand not in book.candidates:
@@ -3596,6 +3606,7 @@ def cabildo_step(sim: Any, turn: int) -> int:
             book.enacted(m, turn, _enact(sim, m, turn))
         n += 1
     if book.canvass_open(turn) and not book.canvassed(turn):
+        book.redeclare(turn, {h for h in alive if not _rule_house(sim, h)})   # candidacies that last (A31) stand again, before the rule houses declare
         # Rule-driven houses declare ahead of the vote, so the names are public while a house may still vote for
         # them or court them: first the heads who want an office (character.py), then the richest, up to
         # CABILDO_RULE_STAND_TOP. Counted among rule houses: a cast house's wealth takes no place.
@@ -3804,9 +3815,11 @@ def _cabildo_open(sim: Any, name: str, agent: Any, out: dict, add) -> None:
         return
     turn = getattr(sim, "turn", 0)
     uses = sorted(_trade(agent)[1])
-    if name not in book.candidates and book.holds(book.next_election(turn + 1)):
+    if name in book.candidates or book.stands_lasting(name):
+        add("WITHDRAW", '{"verb":"WITHDRAW"}', "ends your candidacy for the Cabildo, for this election and those to come")
+    elif book.holds(book.next_election(turn + 1)):
         dear = ["{} (plaza {:.1f}, usual {:.1f})".format(g, _market_price(sim, g), BASE_PRICES[g]) for g in uses if BASE_PRICES.get(g)]
-        add("STAND", '{"verb":"STAND"}', "for the Cabildo, election turn {}".format(book.next_election(turn + 1)) + (
+        add("STAND", '{"verb":"STAND"}', "for the Cabildo, election turn {}; it lasts until you WITHDRAW".format(book.next_election(turn + 1)) + (
             "; your head wants an office: no seat without standing" if _want(sim, name)[0] == "oficio" else "") + (
             "" if name in book.seats else "; a seat may move a price cap{}".format(" on what you buy: " + ", ".join(dear[:2]) if dear else "")))
     others = [c for c in book.candidates if c != book.ballots.get(name)]
