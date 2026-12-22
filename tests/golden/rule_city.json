@@ -92,7 +92,7 @@
    "log.politics.chars": 6807,
    "log.relations.abs": 205018.0,
    "log.relations.leaves": 53770,
-   "log.relations.chars": 1108475,
+   "log.relations.chars": 1090060,
    "log.residencia.abs": 86727.906,
    "log.residencia.leaves": 1229,
    "log.residencia.chars": 15897,
@@ -211,7 +211,7 @@
    "log.politics.chars": 9550,
    "log.relations.abs": 188956.0,
    "log.relations.leaves": 53714,
-   "log.relations.chars": 1084334,
+   "log.relations.chars": 1065444,
    "log.residencia.abs": 60672.05,
    "log.residencia.leaves": 1235,
    "log.residencia.chars": 15889,
@@ -300,7 +300,7 @@
    "log.governor.abs": 104948.133,
    "log.governor.leaves": 861,
    "log.governor.chars": 23713,
-   "log.gremios.abs": 195.0,
+   "log.gremios.abs": 220.0,
    "log.gremios.leaves": 107,
    "log.gremios.chars": 2410,
    "log.intel.abs": 40634.2,
@@ -332,7 +332,7 @@
    "log.politics.chars": 6241,
    "log.relations.abs": 81611.0,
    "log.relations.leaves": 28448,
-   "log.relations.chars": 581995,
+   "log.relations.chars": 572700,
    "log.residencia.abs": 41438.955,
    "log.residencia.leaves": 905,
    "log.residencia.chars": 11751,
@@ -432,6 +432,7 @@
   "Holy Week halts work, not eating (E81): food is bought in full in Holy Week; Sevilla's grain order 25 -> 18 (E80, the river not built)",
   "Holy Week's event text says food still sells (E81, QA F3): the log's event characters only",
   "E82: rule houses found new works (RULE_FOUND_ON on, as built); FOUND refuses trades not yet made in the era",
-  "Memorable marks per pair and the guild's book in the turn log (A29, engine half only under A31): log sizes only, no headline figure"
+  "Memorable marks per pair and the guild's book in the turn log (A29, engine half only under A31): log sizes only, no headline figure",
+  "Memorable marks (A29): no marks key on a pair without one; the guild's book stamps a deed with the log's turn (QA #184 F1): log sizes only, no headline figure"
  ]
 }
