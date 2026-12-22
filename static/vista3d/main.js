@@ -4415,13 +4415,13 @@ function moveActor(a, dt, now, t) {
    The sound map (?sounds=1, key n): each short sound named on the picture at its place while it plays (at the edge
    if its place is off the picture; rooster and donkey at the foot), the harbour and the market ringed, and a corner
    saying how near the view is to each and on which side it is heard. Numbers in voxels.json, weather.boats.salute. */
-const SALUTE = { asked: 0, fired: 0, guns: 0, seen: 0, withdrawn: 0 }, soundsNow = [], soundLog = [];
-const SOUND_NAME = { gull: 'gaviotas', cry: 'pregón', creak: 'jarcia que cruje', rooster: 'gallo', donkey: 'burro', salute: 'salva', hammer: 'martillos', cart: 'carreta', dog: 'perro', drum: 'tambor del pregonero', bell: 'campana de la catedral' };   // in Spanish, as the help line that offers it (Daniel, 2026-12-21, question 14)
+const SALUTE = { asked: 0, fired: 0, guns: 0, seen: 0, withdrawn: 0, cued: 0 }, soundsNow = [], soundLog = [];
+const SOUND_NAME = { gull: 'gaviotas', cry: 'pregón', creak: 'jarcia que cruje', rooster: 'gallo', donkey: 'burro', salute: 'salva', hammer: 'martillos', cart: 'carreta', dog: 'perro', drum: 'tambor del pregonero', bando: 'bando del pregonero', bell: 'campana de la catedral' };   // in Spanish, as the help line that offers it (Daniel, 2026-12-21, question 14)
 let SOUNDMAP = Q.get('sounds') === '1', smCv = null;
 window.__sound = { salute: SALUTE, log: soundLog };
 if (AMB) Ambience.onSound = (kind, inS, len, place) => {
   const from = performance.now() + inS * 1000, ship = kind === 'salute' ? salutePending || saluteShip : null;
-  if (kind === 'salute') { SALUTE.fired++; salutePending = null; place = ship ? 'ship' : 'harbour'; if (ship) for (let k = 0; k < 3; k++) gunsDue.push({ at: from + k * 2600, b: ship }); }
+  if (kind === 'salute') { SALUTE.fired++; salutePending = null; place = ship ? 'ship' : 'harbour'; if (ship) for (let k = 0; k < 3; k++) gunsDue.push({ at: from + k * 2600, b: ship }); if (MUSIC && Music.cue && Music.cue(inS + len + 3, 30)) SALUTE.cued++; }   // the guns, then the town's music strikes up for the fleet (the music cues, VISTA_PLAN E)
   soundsNow.push({ kind, place, from, to: from + len * 1000, ship });
   if (soundsNow.length > 12) soundsNow.shift();
   const nr = window.__sound.near || {}, side = place === 'ship' ? nr.salutePan : place === 'market' ? nr.marketPan : place === 'harbour' ? nr.harbourPan : nr.places && nr.places[place] ? nr.places[place][1] : null;
@@ -5748,10 +5748,11 @@ async function boot() {
     }
   });
   if (MUSIC) { Music.start(Q.get('vol') === null ? undefined : parseFloat(Q.get('vol'))); if (Q.get('rest') !== null) Music.setRest(parseFloat(Q.get('rest'))); }
-  if (AMB) { if (Q.get('sfx') !== null) Ambience.mix({ sfx: parseFloat(Q.get('sfx')) }); Ambience.start(Q.get('amb') === null ? ((VOX.weather || {}).sound || {}).volume : parseFloat(Q.get('amb')));   // ?sfx=: the short sounds against the bed, 0..2 (the mixer: vol the music, amb the ambience)
+  if (AMB) { if (Q.get('sfx') !== null) Ambience.mix({ sfx: parseFloat(Q.get('sfx')) }); if (/^[1-9]$/.test(Q.get('murmur') || '')) Ambience.mix({ murmur: 'murmur_' + Q.get('murmur') });   // ?murmur=N: which market murmur (to choose by ear)
+    Ambience.start(Q.get('amb') === null ? ((VOX.weather || {}).sound || {}).volume : parseFloat(Q.get('amb')));   // ?sfx=: the short sounds against the bed, 0..2 (the mixer: vol the music, amb the ambience)
     let was = ''; setInterval(() => { const st = (MUSIC ? Music : Ambience).state(); if (st !== was) { was = st; renderHud(); } }, 500);   // the top line says when the sound waits for a click
     const TRY = (Q.get('try') || '').split(',').filter(Boolean);     // ?try=drum,hammer,cart: each played once, 8 s apart, once the sound has started (to judge them by ear without the console)
-    if (TRY.length) { const go = setInterval(() => { if (Ambience.state() !== 'on') return; clearInterval(go); const gap = TRY.some(k => k === 'bell' || /_\d+$/.test(k)) ? 17000 : 8000; TRY.forEach((k, i) => setTimeout(() => Ambience.hear(k), 1500 + i * gap)); }, 300); }   // a recording (the bell) rings longer: 17 s apart
+    if (TRY.length) { const go = setInterval(() => { if (Ambience.state() !== 'on') return; clearInterval(go); const gap = TRY.some(k => k === 'bell' || k === 'bando' || /_\d+$/.test(k)) ? 17000 : 8000; TRY.forEach((k, i) => setTimeout(() => Ambience.hear(k), 1500 + i * gap)); }, 300); }   // a recording (the bell) rings longer: 17 s apart
   }
   showHelp();
   document.body.dataset.ready = '1';

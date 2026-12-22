@@ -164,9 +164,9 @@ This is the list the ruling of 2026-12-17 turns into work. "In 3D" was read from
 | A fixed camera from the URL (`cam`) | the page | `view=`, `shot=`, `follow=1` | done |
 | The Caribbean fleet map | the game page | Not part of the 3D page | question 2 |
 
-Never built in either view, carried over from `FX_PLAN.md`: the market's murmur (it wants a recording), a dog,
-the crier's voice (carts, hammers near a works, the crier's drum and the mixer's `sfx` built in E, 2026-12-21),
-music cues for the fleet and festivals; long shadows at sunset; roofs that darken in the wet; people out on the piers (the piers are not
+Never built in either view, carried over from `FX_PLAN.md` (carts, hammers near a works, the crier's drum and the mixer's `sfx`
+built in E, 2026-12-21; the market's murmur, a dog and the crier's voice on 2026-12-22):
+music cues for festivals (the fleet's built in E; the simulation has no festivals); long shadows at sunset; roofs that darken in the wet; people out on the piers (the piers are not
 walkable ground in the map); the notables' lines taking notice of the hour. Its stage 5, the animals and the
 trades, was built in E (2026-12-21).
 
@@ -250,7 +250,16 @@ All go in out of market hours, each at its own moment; the cart goes in only at 
 
 Measured at the page's output in a laptop speaker's band (a 300 Hz high-pass), their loudest moments stand 8 to 14 dB over the wind and sea (Daniel first heard none: they sat 1-2 dB over it, partly below 300 Hz). **The cathedral's bell** ("only missing some church bells for the cathedral"; the bell made in code was dropped on 2026-12-07): a recording, CC0 from Wikimedia Commons, Cologne cathedral's great bell, chosen by Daniel of three ("keep bell_2"). By day every 80-200 s, from its first strike, heard across the town and louder from its side near the cathedral; only in the 3D view. The sound map names them in Spanish. `?try=drum,hammer,cart,bell` plays each once after the first click, to judge by ear. The mixer has `?sfx=` (the short sounds against the bed, 0..2) beside `vol` and `amb`. To hear one: `Ambience.hear('hammer' | 'cart' | 'drum' | 'bell')`. `tests/view/test_sounds.py`.
 
-Not yet: a dog's bark, the market's murmur and the crier's own voice. None in the public domain was fit (Wikimedia Commons has modern streets, sirens and English talk), so they would be made with SJinn like the street cries, on Daniel's word. The music cues for the fleet and festivals are also not yet built: they would want new music. Left in E: those.
+Not yet: a dog's bark, the market's murmur and the crier's own voice. None in the public domain was fit (Wikimedia Commons has modern streets, sirens and English talk), so they would be made with SJinn like the street cries, on Daniel's word.
+
+**The fleet's music cue, 2026-12-21** (`Music.cue` in `static/music.js`, asked by the 3D page's salute): when a ship salutes the town, the town's next song is brought forward, to start once the salute is over and at least 30 s after the last song ended, so the fleet's arrival is answered with music without a song on a song. With no song due (or one already on the clock) it does nothing; the sea's rests are as before after it. It uses the approved songs, no new music. Measured with `?ship=1&rest=200`: the next song moved from 205 s to 75 s. The festivals' cue cannot be built: the simulation has no festivals.
+
+**The bark, the crier's voice and the market's murmur, 2026-12-22.** Daniel: "yes" to SJinn for the two with no free recording (two clips, 100 credits each).
+- **The dog's bark** (`dog_1`, `dog_2`): from the nearest dog, by day and only near one, every 30-80 s; about 13 dB over the bed at its loudest.
+- **The crier's voice** (`bando`): after his drum, "¡Oíd, oíd! Por mandado del señor gobernador se hace saber a todos los vecinos de esta ciudad." (the words checked by transcription), from his side, as loud as he is near; the drum waits for a quiet long enough for both. About 16 dB over the bed.
+- **The market's murmur**: a public-domain recording (PDsounds on Wikimedia Commons, "Flea market in the rain"), looped without a seam under everything, by day, only near the stalls (the market's place, as the street cries), thinner in the rain, stepping back under a song or a short sound; never on the isometric page. About 12 dB over the bed at the stalls, steady. Daniel first heard none: it sat about 6 dB over, and the first readings were taken while it was still fading in. Of three offered by ear (with a restaurant's walla and a festival crowd), Daniel kept this one ("keep murmur 1", 2026-12-22); `?murmur=N` stays, to try another recording.
+
+`?try=bando,dog_1,dog_2` plays them after the first click. E is complete.
 
 ### F. Play (the old stage 5)
 

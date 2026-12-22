@@ -816,13 +816,20 @@ def household_lines(tl: dict, name: str) -> List[str]:
         return []
 
 
-def relation_lines(tl: dict, name: str) -> List[str]:
-    """The record between this agent and those it has dealt with (relations.py). Only its own pairs."""
+def relation_lines(tl: dict, name: str, rivals: Optional[Dict[str, float]] = None, by_recency: bool = False) -> List[str]:
+    """The record between this agent and those it has dealt with (relations.py). Only its own pairs.
+    Those it has business with this turn come first (relations.in_play; `rivals` is name -> price, and the cheapest
+    is one of them), then one of those in the public eye. `by_recency`: the most recent only, as the Governor's
+    page has it: nearly every house writes to him, so "in play" would say nothing."""
     try:
         if ROOT not in sys.path:
             sys.path.insert(0, ROOT)
         from c1600.systems import relations
-        return relations.lines_for(tl.get("relations") or {}, name)
+        if by_recency:
+            return relations.lines_for(tl.get("relations") or {}, name)
+        cheapest = sorted(rivals or {}, key=lambda n: (rivals[n], n))[:1]
+        return relations.lines_for(tl.get("relations") or {}, name, first=relations.in_play(tl, name, cheapest),
+                                   public=relations.in_the_public_eye(tl, name))
     except Exception:
         return []
 
@@ -2440,7 +2447,7 @@ class Cerebro:
             self.stats["memory_chars"] = self.stats.get("memory_chars", 0) + sum(len(x) + 1 for x in page)
             parts = [("memory", page), ("gremios", gremio_lines(tl, name, good, sorted(rivals))),
                      ("petitions", petition_lines(tl, name)), ("letters", inbox_lines(tl, name)),
-                     ("relations", relation_lines(tl, name)), ("household", household_lines(tl, name)),
+                     ("relations", relation_lines(tl, name, rivals)), ("household", household_lines(tl, name)),
                      ("intel", intel_lines(tl, name)), ("politics", politics_lines(tl, name))]
             self._page_sizes[name] = {k: sum(len(x) + 1 for x in v) for k, v in parts}
             sp["_tabs"] = [x for _k, v in parts for x in v]
@@ -2614,7 +2621,7 @@ class Cerebro:
             L += _res.lines(res)
         except Exception:
             pass
-        sp["_tabs"] = L + politics_lines(tl, GOVERNOR) + inbox_lines(tl, GOVERNOR) + relation_lines(tl, GOVERNOR)
+        sp["_tabs"] = L + politics_lines(tl, GOVERNOR) + inbox_lines(tl, GOVERNOR) + relation_lines(tl, GOVERNOR, by_recency=True)
         sp["_has_rival"] = False
         sp["_gremio_news"] = inbox_news(tl, GOVERNOR) + politics_news(tl, GOVERNOR)
         g = res.get("governor") or {}
