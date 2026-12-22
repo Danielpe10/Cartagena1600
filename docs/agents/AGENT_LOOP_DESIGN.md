@@ -1,0 +1,212 @@
+# The agent loop: a house that asks before it orders
+
+**Status:** design proposal of 2026-12-21, for Daniel's rulings in §12. Nothing here is built. · **Owner:** Daniel · **Part of:** the agents area (`docs/agents/STATE.md`). It turns M5 of `docs/agents/AGENT_MEMORY_DESIGN.md` §10 ("a decision in steps", named there and not designed) into the brain's main path, and carries M2 (undertakings and blockers, ruled A22) with it. · **Follows:** `docs/agents/AGENT_LOOP_AUDIT.md` (the loop measured stage by stage), `docs/agents/AGENT_ARCHITECTURE_REVIEW.md` §3 and §6 (the target shape and "the agent as a flow").
+
+**Why this page.** On 2026-12-21 the audit ranked eight fixes, most of them edits to the briefing. Daniel's answer: "we need to think really agentic, more than prompt: tools, a database... 300-turn houses need tools and real agentic magic rather than fancy prompts." This page is that design. It keeps the control side the project already has (the verb table, the gates, the preview, the decision record). It changes how a house comes to know things: it asks for them, instead of being handed a page that tries to answer every question in advance.
+
+---
+
+## 1. What the brain is today, and why a better page will not save it
+
+**The shape.** A cast house that wakes is sent one page (the briefing, up to about 9,500 tokens), answers once with a JSON object, and is asked once more if the preview would refuse an order (`Cerebro._typed_orders`). Every provider call takes one prompt string and returns one string (`call_anthropic`, `call_local` and the others in `c1600/brain/cerebro_cartagena.py`). The preview and the options table are tools in all but name, but the engine runs them and pastes their output into the page. The house never chooses to look at anything. The 2026-12-02 review called the interface "still El Cid's". It still is.
+
+**The page is being asked to be a database.** Every feature since the first briefing has added a line. `BRIEFING_TOKEN_BUDGET` went from 6,000 in early December to 7,000, 9,000, 9,350, 9,600, 9,800 and 10,000 by 2026-12-18. Its comment in the code records each raise and says "the next line must take its room from another". PR #162 (A30) won back 564 tokens and set a ceiling. A page that must say in advance everything a house might need has only three ways to go: it grows, it is cut, or it says the same thing three ways.
+
+**The audit's findings, read as symptoms of that shape.** The audit (`docs/agents/AGENT_LOOP_AUDIT.md` §1 and §2) found five behaviours behind the losses. Each one traces back to the push page or to the single pass:
+
+| Audit finding | Cause in the shape | In the loop (this page) |
+|---|---|---|
+| "How many price cuts have you ordered?" read right 39% of the time; the page gives three counts under one word | the page pre-answers questions, in prose, three times over | `orders(kind="PRICE")` returns the orders, each with its result; one count, by construction |
+| The projection ranks FIRE above HIRE (cash only) | the engine chose the measure and the candidate moves | `project(orders)` on any moves the house names, reported on cash *and* worth as the ledger counts it |
+| HIRE 4 in 187 of 194 hires; STOCK max 9 under the market in 88 of 109 | example values in a menu are read as advice | tool parameters carry types, bounds and the house's own figures, never a sample value |
+| Politics left undone; votes for a rival | an election is one line on a long page; voting is a chore the house must remember | an **agenda** the engine keeps (what is owed this turn: a vote, an answer, a candidacy), shown first and checked at the end of the loop |
+| A HIRE dropped in the repair at turn 1 is never asked again | a refusal lives one retry inside one decision, then is gone | the refusal is a tool result inside the loop, then a **blocker** on an undertaking that the engine lifts when its cause clears |
+| A new plan in 55% of decisions; forecasts no better than "always HOLD" | the plan is a paragraph the model rewrites at will | undertakings with measures the engine checks (M2); `expect` dropped |
+
+**Why 300 turns settles it.** A turn is a season (`config.TURNS_PER_YEAR` = 4), so 300 turns is 75 years: heads of house die and are succeeded (`Cerebro._succession`), guilds form and break, a seat is held across several terms. A page of fixed size cannot carry that history. Today it folds older turns ten to a line and drops what does not fit. A store the house can query keeps everything. Each decision costs about the same at turn 290 as at turn 10, because the page stays the same size and the history stays in the store.
+
+## 2. What stays
+
+The design changes the interface, not the control. These are kept as they are:
+
+- **The engine is the only source of truth.** Every fact in the store is written by the engine from the turn log. A house writes only its orders, its letters, its undertakings and its words (`docs/agents/AGENT_SYSTEM_DESIGN.md` §1).
+- **One verb table and the gates.** Every order, from any actor, still goes through `agent_actions.apply_orders` and its gates. The loop adds no way round them.
+- **The preview and the projection** become tools. Their code stays where it is in `c1600/orders/agent_actions.py`.
+- **Waking.** The audit found waking sound (§2.6). The wake gate, the check-in and the news that wakes are unchanged. The loop is what happens once a house is awake.
+- **The record.** `RunLog` gains one stream (each tool call and its answer). Nothing else changes.
+- **The single-pass brain** stays as a fallback and as the yardstick (§10, step L3), until the loop beats it in a paid sitting.
+- **Stdlib only** (A5): the store is `sqlite3`; the providers stay plain HTTP.
+
+## 3. The shape
+
+```
+             wake (unchanged)
+                  │
+                  ▼
+   ┌───────── the page: short and fixed ─────────┐
+   │ how the game is played (M6)  ◄── cached      │
+   │ the house card · the agenda · undertakings   │
+   └──────────────────┬───────────────────────────┘
+                      ▼
+        ┌──►  model turn  ──── tool calls ───►  read tools ──► the books (store, one per play)
+        │          │                             check / project ──► the live city, dry run
+        │          │                                        │
+        └──────────┴──────── tool results ◄─────────────────┘
+                   │  (at most N looks)
+                   ▼
+           decide(orders, letters, undertakings, say)
+                   │
+             preview ─► one fix inside the loop ─► gates ─► the city
+                   │
+                   ▼
+   record (decision, every look) ─► the engine updates the books, undertakings and blockers
+```
+
+One **look** is one model round trip. A look may carry several tool calls; current providers can issue them in parallel, and the brain runs them all before the next look. The loop ends when the model calls `decide`, or when the cap on looks is reached; then it is asked to decide with what it has.
+
+## 4. The books: one store per play
+
+**What.** One SQLite file per play, written by the engine from each turn's log. It holds the same facts the run record already keeps (`run_log.world_row` writes most of them to `turns.jsonl.gz` today), arranged so they can be queried:
+
+| Table | One row per | Written from |
+|---|---|---|
+| `house_turn` | house × turn: cash, worth (cash plus half the stock, as the ledger counts it), hands by building, made, sold, unsold, input held, price and margin per good, ledgers (Caudal, Mando, Honra, Sombra) | the turn log, every house, the rule houses included |
+| `market_turn` | good × turn: price, sold, supply, who sold at what price | the turn log's market |
+| `orders` | each order given, by anyone: turn, house, verb, arguments, applied or refused, a typed reason, warning, via (`model`, `standing`, `rule`), the undertaking it served | the gates' results (`apply_orders`) |
+| `letters` | each message: from, to, kind, terms, outcome | `turn_log["messages"]` |
+| `politics` | each election, candidacy, ballot, seat, motion and vote | the Cabildo's book in the turn log |
+| `events` | the memorable events the engine chooses (A29, 4) | the turn log's events |
+| `undertakings` | each undertaking: house, aim, measure, opened, state, blocker, closed and why | the brain, checked by the engine (§7) |
+
+**Who sees what.** A house sees its own rows in full. Of the others, it sees what a merchant of the time could: public prices, who sells what, offices, elections, letters addressed to it, and what it bought through intel (`docs/core/INTEL_AND_LIES.md`). The tools enforce this, so the model never sees a rival's books. Principle 4 of `docs/agents/AGENT_SYSTEM_DESIGN.md` §1 is kept by code, not by asking the model to respect it.
+
+**Fed every turn, not by the brain's thread.** In the server the brain runs on its own thread and drops a turn it is too busy for (`Cerebro.submit`). The store must not drop turns, so it is written in the step itself, beside the run record, and the brain only reads it. This also keeps the rule "the brain has no way into the simulation but its hooks".
+
+**Kept with the save.** The file is written beside `memory.json` and the world save. It is loaded under the same check (turn, seed and scenario must match). A recorded play's store goes to the records repository with the rest of its folder.
+
+**The model does not write SQL.** The tools are fixed, parameterised queries. Free SQL would undo the visibility rule, cost tokens on schema, and invite errors. Both books the project has read say that accuracy falls as tools and parameters multiply (`docs/agents/GUIDE_model_patterns_for_us.md`, pattern 21). A query the houses keep needing becomes a new tool.
+
+## 5. The tools
+
+Eight to start, each tested alone before any model uses it.
+
+**Read (they change nothing):**
+
+| Tool | Answers | Built on |
+|---|---|---|
+| `books(figures, turns)` | the house's own figures over a span, as a small table: cash, worth, made, sold, unsold, input, hands, price, margin, ledgers | `house_turn` |
+| `orders(kind, since)` | the house's own orders of a kind, each with what came of it and, when refused, the reason whole | `orders` |
+| `market(good, turns)` | a good's price path, how much sold, and who sold it at what price | `market_turn` |
+| `house(name)` | another house's public card: what it makes and holds publicly (A29, 2), its offices, its letters with this house, what intel says, and the relation | `politics`, `letters`, intel |
+| `rules(topic)` | the game's rules on one subject: a verb, the guild, elections, credit, building and repair. Written once, from the verb table and the design documents | the verb table, M6 |
+
+**Look ahead (dry runs on the live city; nothing is kept):**
+
+| Tool | Answers | Built on | Cost measured |
+|---|---|---|---|
+| `check(orders, letters)` | what the gates would do now: passed, trimmed or refused, and why | `agent_actions.preview` | about 1 ms |
+| `project(orders, turns)` | these orders played up to 3 turns ahead on a copy of the city, against changing nothing: cash, worth, made, sold, unsold, and a rival's answer if asked for | `agent_actions.options` (one move instead of its six) | the six-move table: 0.8 to 1.3 s a house (1600 scenario, seed 1700, turn 20; this laptop, 2026-12-21). One move is about a sixth of that. The 1586 start was not measured |
+
+**Act (they end or shape the decision):**
+
+| Tool | Does |
+|---|---|
+| `undertake(aim, measure, until)` / `close(id, why)` | opens or closes an undertaking (M2). At most three open (A22, 1) |
+| `decide(orders, letters, say, mood)` | the answer. Orders are previewed. A refusal comes back as a tool result, and the model may fix it once inside the loop. Then the gates apply what passed |
+
+**Parameters, not examples.** Each tool's parameters come from `orders_open` and the verb table: the goods, buildings and houses open to this house now, with bounds (a HIRE's size from the free hands and the input on hand; a STOCK cap from the market price). A schema states what is allowed. It never shows a sample value for the model to copy. This is fix 4 of the audit, done by construction.
+
+## 6. The page that remains
+
+What the house is shown before its first look, in a target of about 3,000 tokens against today's ~9,500:
+
+1. **How the game is played** (M6, `docs/agents/AGENT_MEMORY_DESIGN.md` §10). The goal and the four ledgers, how the chain from field to shop makes money, the usual ways to lose, and how each ledger is won (Mando is won at elections: stand and vote for yourself). The same for every house, at the head of the page, so the provider bills it at the cached rate.
+2. **The house card.** Cash, worth (labelled as the ledger counts it), hands, stock, prices, place on each ledger, the head and its want. Every figure appears once.
+3. **The agenda.** Why the house was woken, and what is owed this turn: a vote in an election it can vote in, a candidacy it may declare, an offer awaiting an answer, a motion before its seat, a contract cried. This replaces the long tabs (letters, debts, censos, the Fiel, the abasto): the agenda gives the item and its count, and the tools give the detail. At the end of the loop, an owed item the house left untouched is named back to it once ("the election is next turn; you have not voted").
+4. **Undertakings,** each with its measure, its state and any blocker, as the engine keeps them.
+5. **The tools,** sent as the provider's tool definitions, not as prose.
+
+The briefing budget then bounds this page plus the tool definitions. A new system adds a tool or an agenda item, not a tab.
+
+## 7. Memory over many turns
+
+- **Facts** are in the store and are never re-sent: a house asks for what it needs.
+- **Purpose** is the undertakings (M2, ruled in A22). An order may name the undertaking it serves. The engine checks each measure every turn and closes what is met.
+- **Blockers.** A refusal with a typed reason (the hiring gate already gives one: input, use, unsold stock, a ruin) becomes a blocker on its undertaking. The engine lifts it when the cause clears (cloth arrives, the ruin is rebuilt) and the lifting wakes the house. This is fix 6 of the audit, and what would have saved the Haiku house that kept 3 hands for 100 turns.
+- **Lessons** (M3) are drawn at reflection over undertakings that have ended. Reflection uses the same read tools. A lesson is a condition the engine can test against the store, and it is shown only when its condition holds.
+- **What does not carry over:** the conversation of one decision. Its looks and answers go to the record. The next decision starts from the page, the store and the undertakings, plus one line on the last decision ("turn 41: cut paño 5% for undertaking 2; takings since: ..."). Nothing accumulates in the prompt, so there is nothing to compact.
+- **`expect` is dropped.** It scored no better than always saying HOLD (audit §2.5). A house that wants to know what a rival will do can ask `project` with the rival's answer.
+- **Succession.** A new head inherits the undertakings and the store. Only the creed is the new head's to write.
+
+## 8. Providers
+
+A provider call takes a list of messages and a list of tool definitions, and returns text, tool calls or both. Every provider the brain uses can do this, through its own API:
+
+| Provider | Tool calling | To check in step L2 |
+|---|---|---|
+| Anthropic | native `tools` and `tool_use` blocks; tool calls can be issued in parallel; thinking can be kept between tool calls | the brain sends no `cache_control` today (`call_anthropic`). The loop needs a cache point after the fixed head and after each look, or each look re-buys the page. Tool input schemas may also get round today's refusal of the decision schema (`docs/agents/STATE.md`, "What the runs showed") |
+| Local (llama.cpp) | OpenAI-format `tools`; the server already runs with `--jinja` (`docs/agents/LOCAL_MODELS.md` §3), which llama.cpp needs for tool calls | whether Qwen4's chat template emits tool calls reliably on this build; the 32k context (`--ctx-size 32768`) against a loop of several looks |
+| xAI, Gemini | OpenAI-format tools; Gemini function calling | xAI cannot be reached from this laptop; both are checked when next used |
+| Offline / scripted | a fixed policy that calls the tools in a set order, then decides | free, and it exercises every tool and every branch of the loop in the tests |
+
+A provider that cannot call tools gets today's single-pass page. That page is kept, frozen, and no longer grown.
+
+## 9. Time, cost and the live stream
+
+**Time.** In tests, the evaluation tools and the bake-off, the simulation waits for the brain (`background=False`), so the loop changes nothing there. In the live server the page drives the turns and the brain thinks on its own thread, and a loop takes several calls. Proposed: `check` and `project` take the step lock, as the hooks do today, and see the live city. The read tools see the books up to the turn the house was woken on. An answer lands at the next step; one whose turn is more than two turns old is dropped and recorded as dropped.
+
+**Cost.** Not measured: step L3 measures it. What is known:
+- today's 100-turn Haiku sitting of 16 December cost about 1.20 USD (the audit session's figure);
+- a decision today is one call on a page of up to ~9,500 tokens, plus a repair in a fifth to a third of decisions (`docs/agents/AGENT_ARCHITECTURE_REVIEW.md` §8);
+- in the loop, a decision is one call per look on a ~3,000-token page that grows by each look's results, with the head cached.
+
+Whether a decision with three looks costs more or less than today's depends on the caching (§8), and is measured before any paid sitting. The spend ceiling of a 100-turn run stays 10 USD for a cast of eight (A27); the cap on looks is the brake.
+
+**The stream.** The houses' tool calls are worth watching. "Casa Aguirre opens its books: paño sold, last ten turns" and "projects hiring six hands" are the visible thinking the December focus asks for (agents that play and can be watched). The view can show each look as a line in the house's panel, from the same record.
+
+## 10. Order of work
+
+Each step is a pull request with its tests, useful on its own, behind a switch until step L5.
+
+| Step | What | Area and level | Proof | Cost |
+|---|---|---|---|---|
+| L0 | **The books.** The store, written in the step from each turn's log, for every house including the rule houses; saved and loaded with the world; a test that it agrees with the turn log turn by turn | agents (reads the turn log; writes no simulation state) | money and counts agree with `turns.jsonl.gz` on a recorded play; the save round trip | free |
+| L1 | **The tools** as plain functions over the store, the preview and the projection; the visibility rule tested (no tool returns a rival's private figure); `project` on any moves, reported on cash and worth (this is fix 3's measure, built once for the tool) | agents; `project`'s worth column touches `agent_actions._measure` (level 3) | each tool alone; the audit's reading test (`tools/agent_quiz.py`) asked again with the tools in place of the page: the 39% question should go to ~100% | free |
+| L2 | **Providers with messages and tools,** local and Anthropic first; the scripted provider plays tool calls; caching for Anthropic | agents | a local model answers through tools on the frozen cases (`tools/agent_cases.py`); cached share of input reported per look | free (local) |
+| L3 | **The loop** behind `CEREBRO_LOOP=tools` (off by default): the short page, the agenda, the cap on looks, the fix inside the loop, the record of each look | agents | frozen cases and the reading test, loop against single pass, local Qwen4, several asks a case; behaviour counts of the audit (votes for self, HIRE sizes, STOCK caps) on a 30-turn local play | free |
+| L4 | **Undertakings and blockers** (M2) as write tools; blockers from typed refusals; the lifting wake | agents; typed reasons from more gates (level 3) | the starving-house case: a HIRE refused for want of cloth at turn 1 is ordered again when cloth arrives | free |
+| L5 | **One paid sitting:** 100 turns, Haiku with thinking, new seeds, loop against single pass, the score named before the runs (Caudal, A28, with Mando and balance beside it) | — | `tools/bake_off.py` | estimated from L3's cost per decision before it is asked for (the 16 December sitting cost about 1.20 USD); Daniel's word first |
+| L6 | **The long game:** 300 turns, the local model first, then one paid run if L5 says so | — | behaviour counts per 50 turns: do undertakings last, are blockers lifted, does the cost per decision stay flat | free, then Daniel's word |
+
+**What happens to the audit's fixes.**
+
+| Audit fix | In this design |
+|---|---|
+| 1. The standing vote never repeats a rival's vote when the house stands | Being built now on branch `vote-fixes` (with fix 2). Kept: the no-call vote outlives the page |
+| 2. The VOTE form names the house itself | Same branch. In the loop, the agenda says "you stand; you have not voted" |
+| 3. The projection by worth | Built once, as `project`'s report (L1) |
+| 4. Menu examples without bait | By construction: parameters, no samples (L1, L3) |
+| 5. Rules and labels that agree with the figures | The page shrinks to figures stated once (L3). The worth label and the building table's tools should still be fixed in the single-pass page while it is the one that plays |
+| 6. A refusal told, not hidden | Tool results inside the loop, and blockers after it (L3, L4) |
+| 7. Plans checked, the forecast dropped | Undertakings (L4); `expect` dropped (L3) |
+| 8. A candidacy lasts until withdrawn | A game rule, independent of this design; ruling 7 below |
+
+## 11. Risks
+
+- **Looks without use.** A model may query a lot and still decide by habit. The guard is the audit's behaviour counts, measured in L3 on the same cases, not the number of looks.
+- **Cost runs away.** The cap on looks per decision, the cache, and the spend ceiling bound it. The record shows looks per decision, so a house that always uses the cap is visible.
+- **The local model calls tools badly.** Then the local contestant stays on the single pass, and the loop is judged on Haiku. The free steps lose some of their value, so L2 checks this first.
+- **The store and the city disagree.** One writer, in the step, tested against the turn log (L0), and loaded only when turn, seed and scenario match.
+- **Layers.** The store reads turn logs and lives in `c1600/brain`; it must be listed in `studio/ontology.json`'s `code_layout`. The writer called in the step is the run layer's (`c1600/server`, `tools`), as the run record is today.
+- **Two brains to keep.** While the switch is off, the single-pass page is frozen: no new tabs. A new system goes to the agenda and a tool.
+
+## 12. Rulings asked of Daniel
+
+1. **Direction.** The loop of this page becomes the brain's main path, built in the order of §10. The single-pass page is frozen (no new lines) and kept as a fallback and a yardstick until the loop wins the paid sitting (L5).
+2. **The store.** One SQLite file per play (stdlib), written by the engine every turn for every house including the rule houses, saved beside the world and the memory.
+3. **Fixed queries.** The model calls named tools. It never writes SQL.
+4. **Looks per decision.** Proposed: at most 4, each able to carry several tool calls, then a decision. Measured in L3 and changed by Daniel's word only.
+5. **Visibility.** No tool returns a rival's private figure. Only public facts, the house's own letters and offices, and what intel bought.
+6. **The audit's fixes 3 to 7** are built as parts of L1 to L4, not as edits to the page, except the two labels named in §10 (worth, and tools in the building table).
+7. **Fix 8, the audit's ruling:** a candidacy lasts until the house withdraws it (or loses its standing), as a rule house's does in effect. Proposed: yes. It turns a chore repeated every election into one decision, and the agenda then owes only the vote.
+8. **The live server:** an answer from the loop may land at the next step, and one more than two turns old is dropped.

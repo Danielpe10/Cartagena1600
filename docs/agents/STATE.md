@@ -113,7 +113,8 @@ Read in `c1600/brain/cerebro_cartagena.py` and `c1600/orders/agent_actions.py`. 
 
 ## What is next
 
-0. The agent loop's audit (`docs/agents/AGENT_LOOP_AUDIT.md`, 2026-12-21): eight fixes ranked, for Daniel to choose; the first two (the standing vote, the VOTE form's example) are small and touch Mando and Honra directly. Its fix 6 (a refusal told, not hidden) overlaps M2's blockers below.
+0. The agent loop's audit (`docs/agents/AGENT_LOOP_AUDIT.md`, 2026-12-21): eight fixes ranked, for Daniel to choose; the first two (the standing vote, the VOTE form's example) are small and touch Mando and Honra directly. Its fix 6 (a refusal told, not hidden) overlaps M2's blockers below. Fixes 1 and 2 are being built on branch `vote-fixes` (2026-12-21).
+0b. The agent loop's design (`docs/agents/AGENT_LOOP_DESIGN.md`, 2026-12-21): the brain as a house that queries a store of its books and calls tools, carrying M2 and M5; it proposes building the audit's fixes 3 to 7 inside that loop rather than as edits to the page. Eight rulings asked (§12; `docs/project/DECISIONS.md` O30). Its first steps (L0 to L3) cost nothing.
 1. The blockers step of M2 before the feature freeze of 2026-12-24, then M2's undertakings, M3 and M4 (`docs/project/DECISIONS.md` A27; `docs/agents/AGENT_MEMORY_DESIGN.md` §7).
 2. Ask a model the frozen cases and keep the table as the "before" for M2 (`docs/agents/AGENT_LITERATURE_REVIEW.md` §6, item 1).
 3. Get Daniel's three answers, then open `memorable-events` as a draft on top of PR #92, have `c16-qa` review it, and merge #92 first (the handoff note on that branch).

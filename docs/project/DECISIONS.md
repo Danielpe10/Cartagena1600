@@ -247,6 +247,7 @@ Note on A10. This register first listed "A10: one order per decision, tried and 
 | O22 | The style decisions still listed as needed: tile size, palette, outline, language of on-screen text. The view itself was settled later (V2) | `WORKSTREAM_ART.md` §4 |
 | O23 | SJinn's terms for streaming use, and the platform's rules for this content, to be checked before a public stream | `WORKSTREAM_ART.md` §7; `studio/README.md`, "Hard rules"; `SOCIETY_FAITH_INQUISITION.md` §7; Daniel, 2026-12-05: he checks by 2026-12-14; it blocks a public link, not the private demo |
 | O24 | `crew/ACKNOWLEDGED.md` is proposed, line by line: it counts once Daniel has read it | `crew/ACKNOWLEDGED.md` |
+| O30 | The agent loop's design: the loop as the brain's main path, with the single-pass page frozen; one store of the books per play; fixed queries, never SQL from the model; at most 4 looks a decision; no tool shows a rival's private figure; the audit's fixes 3 to 7 built inside the loop; a candidacy lasts until withdrawn (the audit's fix 8); a live answer may land a step late | `AGENT_LOOP_DESIGN.md` §12 (2026-12-21) |
 | O29 | **Ruled 2026-12-08 (A24, 3): record the two senses.** The chain ids `stone` and `timber` also name materials: rename the chains, or record the two senses | definitions note 2026-12-04, Ask 5 |
 
 ## Still open: two questions that rulings pull on
