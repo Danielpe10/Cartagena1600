@@ -1423,7 +1423,7 @@ Which flow pushes his chest under its line is not traced. Ruled out or measured 
   - the store kept less spoilage;
   - the council judging wheat against its landed price, both in `trigo` and through a seated miller;
   - in a run: maize from the towns and the holders, the mill working wheat from the ships, and no peso unexplained.
-- Four older tests named the poor's bread; they now name maize, with the same claims (`test_needs.py`, `test_needs_n3.py`).
+- Four older tests named the poor's bread; they now name maize, with the same claims (`test_needs.py`, `test_needs_n3.py`). The offer-elasticity test named bread, which no longer shows the curve in eight turns; it now reads cured meat (`test_needs_other.py`).
 - Four depended on which house a seed's draws kill or which councillor's input happens to be dear on turn 3, and now set those apart:
   - no deaths in the two memory tests (`test_memory_persistence.py`, `test_brain.py`);
   - a calm market for the tax motion (`test_cabildo.py`);
