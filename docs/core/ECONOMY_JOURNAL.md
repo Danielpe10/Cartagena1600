@@ -1634,3 +1634,52 @@ Unexplained money is 0 on every turn of every run. The golden run moved (content
 **The town is smaller at the end although fed better** (QA, `docs/archive/reviews/2026-12/2026-12-22_c16-qa_holy-week-grain.md`, finding 1; a first reading here blamed the Governor's dwellings, wrongly: his built stock ends larger, 7,200 places on seed 1700 against 6,900). The town fills the housing there is, in both rules. Its own houses wear in both; it gains housing only on turns the Governor is in investment mode, the turns his sanitation is over 25 (the slum term, `engine.py`, about lines 2650-2677: E79's mechanism). On 24 seeds he has 6.5 ± 2.8 fewer such turns with Holy Week eating, and the town ends 789 ± 439 smaller; the town follows those turns closely (r 0.93, about 125 people a turn). Upstream, the alcabala falls by 3,488 ± 464 over 200 turns, about 17 pesos a turn: the money of Holy Week now goes to the staples, which pay none (likely, not traced in full: r 0.41). More houses failing at the end is not this change: on 24 seeds 0.71, 0.67, 0.71; on the default roster 3.38 against 3.54 (+0.17 ± 0.23); the six-seed rises are seeds.
 
 **Open:** the town's housing and the Governor's investment turns, which the staples' exemption from the alcabala now moves (accept, or look at the investment line or the exemption: for Daniel); the merchants that fail late (La Casa Flamenca and La Compañía Sevillana on seed 1700 in both rules); whether the growth bar (`NEEDS_GROWTH_MET`) and the leaving bar, set when Holy Week read as hunger, are still where they should be. Review: QA AMBER, findings 1-5 handled (the texts the agents read say Holy Week stops work and trade and food still sells; the tests catch the three defects they missed).
+
+**Decision (Daniel, 2026-12-22, after the merge):** "Accept it": the smaller town and the alcabala lost on Holy Week's food are the ruling's cost; the town's growth is left for the health design.
+
+## 2026-12-22 — Idle money: the rule houses found again, patiently (E82; branch `idle-money`)
+
+**Question.** Item 4's last part (`docs/core/STATE.md`): investment of idle profit. The houses hold about 92% of the city's money, and the one outlet built for it, the rule houses' founding (E38, A3), has been off since 2026-12-10, when it doubled the houses that failed (18 to 39 on six seeds; the entry of that day). Much has changed since: the needs are the demand, the staple works grow, wheat comes by sea, Holy Week no longer reads as hunger. Does founding still fail houses?
+
+**Change.** `config.RULE_FOUND_ON` is True, and the rule waits longer: a good must have averaged 1.5 × its base for `RULE_FOUND_TURNS` 12 turns (6 before), and no trade is founded again within `RULE_FOUND_COOLDOWN` 24 turns (12 before). The code is as built on 2026-12-10. `RULE_FOUND_ON = False` gives back the city before this change. `tests/core/test_licences.py` checks the new defaults; its other tests set the switch themselves and still pass.
+
+**Evidence.** 1586 start, 200 turns, `cartagena_1600`; the six usual seeds and twelve more (9, 10, 12-20, 1), so 18 seeds in all. The commands: `python tools/econ_scorecard.py [--seeds 9,10,12,13,14,15,16,17,18,19,20,1] [--set RULE_FOUND_ON=True[,RULE_FOUND_TURNS=12,RULE_FOUND_COOLDOWN=24]] --label <name>`, on `main` 33fe574 before the switch moved.
+
+| 18 seeds (six + twelve) | Off (`idle-baseline`, `-12`) | On as built: 6 turns, 12 cooldown (`rule-found-on-now`, `-12`) | On, patient: 12 turns, 24 cooldown (`rule-found-patient`, `-12`) |
+|---|---|---|---|
+| Houses failed at the end, a run | 0.83 (1.00 / 0.75) | 1.22 (1.33 / 1.17) | 0.72 (0.50 / 0.83) |
+| Houses failed at turn 100, a run | 0.17 (0.00 / 0.25) | 0.22 (0.17 / 0.25) | 0.17 (0.00 / 0.25) |
+| Contentment from turn 50 | 0.678 / 0.690 | 0.705 / 0.706 | 0.702 / 0.703 |
+| Poor / middle / high, six seeds | 0.641 / 0.867 / 0.576 | 0.668 / 0.909 / 0.597 | 0.671 / 0.849 / 0.612 |
+| Basic food met, poor (six / twelve) | 0.907 / 0.927 | 0.918 / 0.915 | 0.907 / 0.916 |
+| Houses' share of the money | 0.928 / 0.917 | 0.924 / 0.918 | 0.934 / 0.916 |
+| Hands at work ÷ room | 0.259 / 0.251 | 0.165 / 0.179 | 0.176 / 0.184 |
+| The town at the end | 22,571 / 22,214 | 23,613 / 23,669 | 23,551 / 22,721 |
+| Unexplained money | 0 | 0 | 0 |
+
+Two figures pair the six seeds with the twelve; one figure is over all 18. "Hands ÷ room" falls because a new works counts as empty room until it hires; the journal of 2026-12-10 found the same.
+
+The other starts, six seeds, 150 turns, off against on (patient):
+
+| | 1600 start, `cartagena_1600` (`idle-1600-off`, `idle-1600-on`) | Default roster, 1600 start (`idle-default-off`, `idle-default-on`) |
+|---|---|---|
+| Houses failed at the end | 0.00 → 0.17 | 3.83 → 3.17 |
+| Contentment from turn 50 | 0.697 → 0.723 | 0.718 → 0.737 |
+| Basic food met, poor / middle / high | 0.927 / 0.963 / 0.941 → 0.907 / 0.943 / 0.917 | 0.932 / 0.920 / 0.885 → 0.939 / 0.919 / 0.885 |
+| The town at the end | 22,034 → 21,761 | 20,457 → 19,943 |
+| Houses' share of the money | 0.952 → 0.951 | 0.963 → 0.963 |
+
+**What is founded** (`logs/_founds.py`, not kept: the grants of the politics book; patient rule, 1586 start, 200 turns). Seed 1700: 12 foundings; six in turns 13 to 18 (a cistern, a mill, a fishery, a sausage works, a bakery, a smithy), then one every 20 turns or so (cisterns, smithies, a sweet works). Seed 123: 11; six in turns 13 to 18, then one at turns 30, 37, 68, 167 and 191; no house fails. As built (6 turns), seeds 1700, 123, 11 and 10 had 17 to 22 foundings, the first six or seven in turns 7 to 16, and the same trade founded again (seed 1700: two bakeries, two mills, two fisheries, two sausage works by turn 34). The richest founders end with 28,000 to 41,000 pesos.
+
+**Seed 15's small town** (patient rule: 14,703 at the end, against 20,003 with the rule off). Its people are not hungry and not unhappy: contentment from turn 120 is 0.71 against 0.60 to 0.68 with the rule off. The town has stood at its housing (about 14,000 places) since turn 140, and housing grows only on the Governor's investment turns, the line the entries above found (E79, E81). Not traced further.
+
+**The golden run** (1600 start, 40 turns) moved: contentment on seed 1700 0.781 to 0.732, the households' money up 921; the rule city founds from turn 13. Updated with the reason.
+
+**Decision.** Daniel's (E82), 2026-12-22: "On, patient"; and on the money the houses still hold, "Not now": founding is the outlet for now, and the houses' share is the merchants' capital.
+
+**Open.**
+- The houses keep about 92% of the money on every rule: founding moves fees to the Real Caja and money into works, and the houses earn it back.
+- Patience moves the bunching but does not remove it: whatever has been dear since the fire qualifies at once at turn 13, so six works are founded in turns 13 to 18 on both seeds traced.
+- A smithy is founded on every seed traced: no house makes tools, so their price always reads dear (the entry of 2026-12-10).
+- Seed 15's town, at its housing from turn 140, and the town's growth on the Governor's investment turns in general (for the health design).
+- Basic food on the 1600 start falls by about 0.02 for every class with the rule on, while contentment rises.
