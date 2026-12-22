@@ -83,6 +83,39 @@ class CabildoBook:
         self._canvassed = 0                         # the election the rule-driven houses last declared for
         self._granted: Dict[str, list] = {}         # "TAX|" or "SPEND|line" -> [the turn the grant to the city ends, the value granted]
         self.events: List[dict] = []
+        self.book: Dict[str, dict] = {}             # house -> what the Cabildo's book holds on it (book_of)
+
+    def book_of(self, house: str) -> dict:
+        """The Cabildo's book on one house: candidacies stood and withdrawn, seats won (as alcalde or regidor) and
+        lost, its motions by how they ended, and its votes for and against as a councillor on others' motions (the
+        mover's own aye, set when it moves, is not counted: as laurels' motion_voted; QA #187, F5). Counts and turns only,
+        one entry per house, so it is bounded; it outlives the seat (ruling A29 (3): after the guild, the Cabildo)."""
+        if "book" not in self.__dict__:          # a world saved before the book was kept
+            self.book = {}
+        return self.book.setdefault(house, {})
+
+    def _write_book(self, e: dict, turn: int) -> None:
+        def add(house: str, key: str, n: int = 1) -> dict:
+            b = self.book_of(house)
+            b[key] = b.get(key, 0) + n
+            return b
+        k = e.get("kind")
+        if k in ("stood", "withdrew"):
+            add(e["house"], k)
+        elif k == "elected":
+            for h, office in (e.get("seats") or {}).items():
+                b = add(h, "alcalde" if office == "alcalde" else "regidor")
+                b.setdefault("first_seated", turn)
+                b["last_seated"] = turn
+        elif k == "unseated":
+            add(e["house"], "unseated")["unseated_why"] = e.get("why")
+        elif k in ("carried", "failed", "vetoed", "enacted", "lapsed"):
+            add(e["by"], "motions_" + k)
+            for h, aye in (e.get("votes") or {}).items():
+                if h != e["by"]:
+                    add(h, "aye" if aye else "nay")
+        elif k == "moved":
+            add(e["by"], "motions_moved")
 
     def _ev(self, turn: int, kind: str, **kw: Any) -> dict:
         e = dict(kw, turn=turn, kind=kind)
@@ -213,11 +246,11 @@ class CabildoBook:
             ayes, nays = sum(1 for v in seated.values() if v), sum(1 for v in seated.values() if not v)
             if n and ayes * 2 > n:
                 m["status"], m["passed"], m["closed"] = "passed", turn, turn
-                self._ev(turn, "carried", id=m["id"], by=m["by"], text=m["text"], ayes=ayes, nays=nays)
+                self._ev(turn, "carried", id=m["id"], by=m["by"], text=m["text"], ayes=ayes, nays=nays, votes=dict(seated))
                 carried.append(m)
             elif (n and nays * 2 >= n) or turn - m["filed"] >= int(_cfg("CABILDO_MOTION_TTL")):
                 m["status"], m["closed"] = "failed", turn
-                self._ev(turn, "failed", id=m["id"], by=m["by"], text=m["text"], ayes=ayes, nays=nays)
+                self._ev(turn, "failed", id=m["id"], by=m["by"], text=m["text"], ayes=ayes, nays=nays, votes=dict(seated))
         return carried
 
     def veto(self, m: dict, turn: int, shielded: Optional[List[str]] = None) -> None:
@@ -274,7 +307,9 @@ class CabildoBook:
 
     def snapshot(self, turn: int) -> dict:
         ev, self.events = self.events, []
-        return {"seats": dict(self.seats), "term_from": self.term_from, "next_election": self.next_election(turn + 1) if self.holds(self.next_election(turn + 1)) else None,
+        for e in ev:                                 # the book takes the turn's events, stamped with the log's turn
+            self._write_book(e, turn)
+        return {"book": {h: dict(b) for h, b in self.__dict__.get("book", {}).items() if b},"seats": dict(self.seats), "term_from": self.term_from, "next_election": self.next_election(turn + 1) if self.holds(self.next_election(turn + 1)) else None,
                 "candidates": list(self.candidates), "ballots": dict(self.ballots), "last_result": dict(self.last_result),
                 **({"lasting": list(self.lasting)} if self.__dict__.get("lasting") else {}),
                 "motions": [dict(m, votes=dict(m["votes"])) for m in self.motions.values()
