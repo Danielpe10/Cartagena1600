@@ -98,6 +98,9 @@ def test_the_player_gate_refuses_a_wheat_farm_and_passes_the_new_ones():
     assert not ok and gate == "legality" and msg == trigo.NOT_GROWN_MSG
     for key in ("farm:maize", "farm:cassava", "processor:cassava"):
         assert player_gates.building(e, p, key, 100)[0], key
+    for key in ("processor:maize", "finisher:cassava"):                  # not in the catalogue: the engine would refuse
+        ok, gate, _msg, _ = player_gates.building(e, p, key, 100)        # it, so the gate does (QA 2026-12-22, finding 6)
+        assert not ok and gate == "shape", key
 
 
 @pytest.mark.parametrize("key,kind,good", [("farm:maize", "farm", "maize"), ("farm:cassava", "farm", "cassava"),
@@ -139,3 +142,20 @@ def test_wheat_has_one_name_in_every_label_table():
     page = open(os.path.join(root, "static", "game.js"), encoding="utf-8").read()
     assert '"grain":"Trigo"' in server and "grain:'Trigo'" in page and "'Grano'" not in page and '"Grano"' not in server
     assert chronicle.GOOD_ES["grain"] == "trigo"
+
+
+def test_the_players_casaberia_buys_yuca_and_sells_casabe_and_the_milpa_sells_maize():
+    """QA 2026-12-22, finding 7: the new buildings work, not only stand."""
+    e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+    p = e.add_player("Don Diego", "hacendado")
+    p.gold = 5000.0
+    milpa = p.add_player_building(e, "farm:maize", operating_budget=200).agent.name
+    casaberia = p.add_player_building(e, "processor:cassava", operating_budget=200).agent.name
+    seen = set()
+    for _ in range(24):
+        for t in e.run_turn()["trades"]:
+            if t["qty"] > 0:
+                seen.add((t["seller"], t["resource"]))
+                seen.add((t["buyer"], "bought " + t["resource"]))
+    assert (milpa, "maize") in seen
+    assert (casaberia, "bought cassava") in seen and (casaberia, "casabe") in seen

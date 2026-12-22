@@ -15,6 +15,6 @@ def test_the_brain_calls_wheat_trigo():
 
 def test_the_brain_is_told_the_poor_eat_maize_and_casabe_and_wheat_comes_by_sea():
     text = cc.WORLD_KNOWLEDGE
-    assert "Maize, casabe, fish and meat are what the poor buy first" in text
+    assert "Maize, casabe and fish are what the poor buy first" in text      # meat is about 1% of the poor's food
     assert "Bread, fish and meat are what the poor buy first" not in text
-    assert "wheat (by sea) -> flour -> bread" in text and "yuca -> casabe" in text
+    assert "wheat (grain, by sea) -> flour -> bread" in text and "yuca -> casabe" in text   # grain is wheat (QA)

@@ -169,7 +169,7 @@ VERBS: Dict[str, dict] = {
                          "A seized building: at least its floor, the cash in hand; a second bid only higher; the highest bid wins",
                 "es": "puja en el remate de una obra pública, del abasto de la ciudad o de un edificio embargado"},
     # A new business, by licence (ruling E38; docs/archive/ECONOMY_REVIEW_2026-12-09.md §8). Same gate for every house.
-    "FOUND":   {"args": "<the new building's own name: panadería, telar, labranza...> [thatch|timber|stone]",
+    "FOUND":   {"args": "<the new building's own name: panadería, telar, milpa...> [thatch|timber|stone]",
                 "standing": "a live house with buildings of its own; a trade of this era",
                 "limit": "the Governor's favour at GOV_RULE_FAVOUR_LICENCE or more (gifts); the licence costs LICENCE_FEE_MULT x the "
                          "building's work at base prices, paid at once to the Real Caja and not returned; cash for the licence and "
@@ -1640,7 +1640,7 @@ def order_from_json(o: Any, good_aliases: Optional[Dict[str, str]] = None) -> Tu
         found = _place_word(o.get("where"))
         raw_mat = " ".join(str(o.get("material") or "").lower().split())
         if not found or not found[1]:
-            return None, "FOUND necesita where: el nombre propio del negocio nuevo (panadería, telar, labranza...)"
+            return None, "FOUND necesita where: el nombre propio del negocio nuevo (panadería, telar, milpa...)"
         if raw_mat and raw_mat not in _MATERIAL_WORDS:
             return None, "FOUND material: thatch, timber o stone (o nada)"
         return {"verb": "FOUND", "place": found[1], "material": _MATERIAL_WORDS[raw_mat] if raw_mat else None}, ""

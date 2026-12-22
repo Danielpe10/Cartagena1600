@@ -2,7 +2,7 @@
 
 **Status:** ruled by Daniel on 2026-12-03 (E11 men, E12 grain, E13 two clocks) and 2026-12-04 (E14 to E21). Of the nine places in the last table, rows 1 to 6 and 8 are built, row 7 is left as a balance choice (E19), row 9 is open. Reviewed by the crew on 2026-12-04 (six notes in `reviews/`); the corrections are in the rows below · **Owner:** Daniel · **Evidence:** `docs/archive/reviews/2026-12/2026-12-03_c16-definitions_time-inventory.md` (every clock in the code), `docs/archive/reviews/2026-12/2026-12-03_c16-bridge_a-year-measured.md` (a year of the city, measured), `docs/archive/reviews/2026-12/2026-12-03_sources_benchmarks-read.md` (figures read in the documents, with page and quote).
 
-**Since E80 (2026-12-21, `STAPLES_DESIGN.md`):** the price anchor below is maize's. In the game `grain` is now wheat, which comes only by sea; maize took grain's numbers (its base price and yield), so a unit of maize is the fanega of the anchor, and a unit of grain a fanega of wheat.
+**Since E80 (2026-12-21, `STAPLES_DESIGN.md`):** the price anchor below is maize's. In the game `grain` is now wheat, which comes only by sea; maize took grain's base price (1.0), so a unit of maize is the fanega of the anchor, and a unit of grain a fanega of wheat. Maize's yield is its own: 9.0 a field against wheat's 1.5 (`resources.MAIZE_CHAIN`).
 
 ## The finding in one paragraph
 

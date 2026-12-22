@@ -690,7 +690,7 @@ go by the calendar: four turns make a year.
 --- THE ECONOMY ---
 Chains run raw -> processed -> finished: cotton -> cloth -> clothing;
 cane -> molasses -> rum; tobacco leaf -> cured -> cigars; cacao -> paste ->
-chocolate; wheat (by sea) -> flour -> bread; yuca -> casabe; maize;
+chocolate; wheat (grain, by sea) -> flour -> bread; yuca -> casabe; maize;
 livestock -> cured meat -> sausages;
 fish -> salted -> smoked; indigo, quina, gold and iron likewise.
 Farms need land, rain and hands. Mills and workshops need inputs, hands and tools.
@@ -702,7 +702,7 @@ premium, at the risk of pirates. The Crown's escort lowers that risk.
 --- THE CITY ---
 The Governor sets the sales tax and spends on guards, patrols, sanitation and
 housing. Hungry or crowded people grow unhappy; an unhappy city stops growing.
-Maize, casabe, fish and meat are what the poor buy first; wheat comes from Spain.
+Maize, casabe and fish are what the poor buy first; wheat comes from Spain.
 
 ========================================
 """
