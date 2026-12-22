@@ -2,8 +2,9 @@
 """c1600/brain/books.py -- the books of one play, in a store a house can query (the agent loop, step L0).
 
 docs/agents/AGENT_LOOP_DESIGN.md §4 (ruled A31). One SQLite file per play, written by the host after every turn from
-the turn log the engine already wrote, for every house, the rule houses included; and one row for every order that
-passes the gates, from any actor (agent_actions.DECISION_LISTENERS). The brain only reads it: from step L1 its tools
+the turn log the engine already wrote, for every house in the turn log (the rule houses included; a player's casa is
+not among them); and one row for every order the gates decide, passed or refused, from any actor
+(agent_actions.DECISION_LISTENERS). The brain only reads it: from step L1 its tools
 answer a house's questions from here, so the briefing no longer has to carry every figure on every turn.
 
     house_turn     house x turn: cash, worth as the score sheet counts it, hands, takings and costs, the four ledgers
@@ -26,6 +27,8 @@ import weakref
 from typing import Any, Dict, Iterable, List, Optional
 
 SCHEMA_VERSION = 1
+BUSY_WAIT_S = 0.05   # how long a write waits for a file another connection holds; then it is counted failed and
+                     # the play goes on (QA 2026-12-21, F1: sqlite's own 5 s stalled a turn for 96 s under the step lock)
 
 _TABLES = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
@@ -90,25 +93,39 @@ class Books:
         if path != ":memory:":
             os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
         self._lock = threading.Lock()
-        self.db = sqlite3.connect(path, check_same_thread=False)
+        self.db = sqlite3.connect(path, check_same_thread=False, timeout=BUSY_WAIT_S)
         self.failed = 0
         self._sim: Optional[Any] = None           # a weak reference to the simulation heard
+        if path != ":memory:":
+            try:          # a reader with a read left open then no longer holds the writer up (F1)
+                self.db.execute("PRAGMA journal_mode=WAL")
+            except sqlite3.Error:
+                pass
         with self._lock, self.db:
             self.db.executescript(_TABLES)
             have = dict(self.db.execute("SELECT key, value FROM meta").fetchall())
             if not have:
                 self.db.executemany("INSERT INTO meta VALUES (?, ?)", [
                     ("schema", str(SCHEMA_VERSION)), ("seed", _j(seed)), ("scenario", _j(scenario))])
-            elif have.get("schema") != str(SCHEMA_VERSION):
-                self.db.close()
-                raise BooksRefused("the store {} is of schema {}, this code writes {}".format(
-                    path, have.get("schema"), SCHEMA_VERSION))
+        why = ""
+        if have and have.get("schema") != str(SCHEMA_VERSION):
+            why = "the store {} is of schema {}, this code writes {}".format(path, have.get("schema"), SCHEMA_VERSION)
+        elif have and ((seed is not None and have.get("seed") != _j(seed))
+                       or (scenario is not None and have.get("scenario") != _j(scenario))):
+            # another world's file is never written into (F4); open_for, which names no world, checks it itself
+            why = "the store {} is of seed {} and scenario {}, not seed {} and scenario {}".format(
+                path, have.get("seed"), have.get("scenario"), _j(seed), _j(scenario))
+        if why:
+            self.db.close()
+            raise BooksRefused(why)
 
     # -- opening a kept store for a world -------------------------------------------------------------------------
     @classmethod
     def open_for(cls, path: str, seed: Any, scenario: Any, turn: int) -> "Books":
         """A kept store, for a world loaded at `turn`: refused unless seed and scenario match and the store reaches
-        that turn; the turns written after it are struck out, as the memory is (Cerebro.load_memory)."""
+        that turn; the turns written after it are struck out, as the memory is (Cerebro.load_memory). A letter
+        sent by then keeps only what was known by then (F2). Orders given at `turn` itself after the world was
+        saved are struck too when the save was marked (mark(); F3); a store never marked keeps the whole turn."""
         if not os.path.exists(path):
             raise BooksRefused("no store at {}".format(path))
         b = cls(path)
@@ -125,7 +142,25 @@ class Books:
             for t in _BY_TURN + ("orders",):
                 b.db.execute("DELETE FROM {} WHERE turn > ?".format(t), (int(turn),))
             b.db.execute("DELETE FROM letters WHERE turn > ?", (int(turn),))
+            b.db.execute("UPDATE letters SET outcome = NULL, answered = NULL WHERE answered > ?", (int(turn),))
+            row = b.db.execute("SELECT value FROM meta WHERE key = ?", ("saved:{}".format(int(turn)),)).fetchone()
+            if row is not None:
+                b.db.execute("DELETE FROM orders WHERE turn = ? AND rowid > ?", (int(turn), int(row[0])))
+            for (key,) in b.db.execute("SELECT key FROM meta WHERE key LIKE 'saved:%'").fetchall():
+                if int(key.split(":")[1]) > int(turn):            # saves of a future that is no longer played
+                    b.db.execute("DELETE FROM meta WHERE key = ?", (key,))
         return b
+
+    def mark(self, turn: int) -> None:
+        """The world was saved at `turn`: remember how far the orders had reached, so a world loaded from that save
+        gets back the books it had (open_for). The host calls it with each save."""
+        try:
+            with self._lock, self.db:
+                top = self.db.execute("SELECT COALESCE(MAX(rowid), 0) FROM orders").fetchone()[0]
+                self.db.execute("INSERT INTO meta VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                                ("saved:{}".format(int(turn)), str(int(top))))
+        except Exception:
+            self.failed += 1
 
     def meta(self) -> Dict[str, str]:
         with self._lock:

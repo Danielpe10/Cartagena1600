@@ -153,7 +153,7 @@ GOOD_ES = {
     "sugar_cane": "caña", "molasses": "melaza", "rum": "ron",
     "tobacco_leaf": "hoja de tabaco", "cured_tobacco": "tabaco curado", "cigars": "cigarros",
     "cacao_beans": "cacao", "cacao_paste": "pasta de cacao", "chocolate": "chocolate",
-    "grain": "grano", "flour": "harina", "bread": "pan",
+    "grain": "grano", "flour": "harina", "bread": "pan", "maize": "maíz",
     "livestock": "ganado", "cured_meat": "cecina", "sausages": "embutidos",
     "fresh_fish": "pescado", "salted_fish": "pescado salado", "smoked_fish": "pescado ahumado",
     "raw_indigo": "añil", "indigo_cake": "pan de añil", "indigo_dye": "tinte de añil",
@@ -679,9 +679,9 @@ def build_governor_context(tl: dict, city: dict) -> Dict[str, Any]:
 # =============================================================================
 
 WORLD_KNOWLEDGE = """
-================================================================================
+========================================
 CARTAGENA DE INDIAS, c. 1600 -- HOW THIS WORLD WORKS
-================================================================================
+========================================
 Walled Spanish port on the Caribbean. Money is the peso de ocho (PoE).
 A turn is one week of trade and one season of the calendar. Wages, costs, sales
 and voyages are a week's worth each turn. Ages, terms of office and interest
@@ -703,12 +703,7 @@ The Governor sets the sales tax and spends on guards, patrols, sanitation and
 housing. Hungry or crowded people grow unhappy; an unhappy city stops growing.
 Bread, fish and meat are what the poor buy first.
 
---- WHAT A HOUSE CAN ACTUALLY DO ---
-Hire or dismiss hands. Raise or cut its asking price. Dump stock. Set how much of
-its input to keep in store and the most it will pay for it. Or change nothing.
-Nothing else: a house cannot yet build, borrow or send ships by order.
-More hands make more goods, but only up to what the inputs and the buyers allow.
-================================================================================
+========================================
 """
 
 
@@ -742,17 +737,17 @@ def gremio_lines(tl: dict, name: str, good: Optional[str], rivals: List[str]) ->
     if g:
         mine = name in g["members"]
         L.append("  In force since turn {}. Postura (floor price): {:.2f}. Members: {}. You are {}.".format(
-            g["since"], g["floor"], _names(g["members"]), "a member" if mine else "NOT a member"))
+            g["since"], g["floor"], _names(g["members"], _brief_cap("BRIEFING_MAX_GREMIO_NAMES", 3)), "a member" if mine else "NOT a member"))
         L.append("  Rule: members who keep the floor share the city's buying equally. A member's own PRICE order "
                  "under the floor sells first but is a breach: fined, and expelled at the third.")
         if g["breaches"]:
             worst = sorted(g["breaches"].items(), key=lambda kv: (-kv[1], kv[0]))
             L.append("  Breaches so far: " + _names(["{} {} (fined {:.0f} PoE)".format(
-                k, v, (g.get("fines") or {}).get(k, 0.0)) for k, v in worst], sep="; ") + ".")
+                k, v, (g.get("fines") or {}).get(k, 0.0)) for k, v in worst], _brief_cap("BRIEFING_MAX_GREMIO_NAMES", 3), sep="; ") + ".")
         if g.get("motion"):
             mo = g["motion"]
             L.append("  Motion open: {} moves a new floor of {:.2f}. Agreed so far: {}. JOIN {} supports it.".format(
-                mo["by"], mo["floor"], _names(mo["agreed"]), good))
+                mo["by"], mo["floor"], _names(mo["agreed"], _brief_cap("BRIEFING_MAX_GREMIO_NAMES", 3)), good))
     elif p:
         if p["by"] == name:
             L.append("  Your proposal stands: floor {:.2f}, made turn {}. It forms when another maker answers JOIN.".format(
@@ -876,6 +871,7 @@ def election_notice(tl: dict, name: str) -> Optional[dict]:
         return None
     when = int(cab["next_election"])
     return {"election": when, "eve": when - int(tl.get("turn", 0)) <= 1, "candidates": cands,
+            "stands": name in (cab.get("candidates") or []),       # the house is a candidate itself
             "line": "{}: the election is turn {} and you have not voted".format(ELECTION_NEWS, when)}
 
 
@@ -972,11 +968,14 @@ def intel_lines(tl: dict, name: str) -> List[str]:
 
 def inbox_news(tl: dict, name: str) -> List[str]:
     out = []
+    cap = _max_open_offers()
+    mine = sorted(x["id"] for x in (tl.get("messages") or {}).get("open") or [] if x.get("to") == name)
+    lettered = set(mine[-cap:]) if cap > 0 else set()      # the offers the letters show, with their terms
     for e in (tl.get("messages") or {}).get("events") or []:
         if e.get("to") != name:
             continue
-        if e.get("kind") == "OFFER":
-            out.append("{} sends you an offer (#{}): {}".format(e["from"], e["id"], e["terms_text"]))
+        if e.get("kind") == "OFFER":                         # by number where the letters carry it (A30); else its terms (QA r2 F1)
+            out.append("{} sends you an offer (#{}){}".format(e["from"], e["id"], "" if e["id"] in lettered else ": " + e["terms_text"]))
         elif e.get("kind") == "OUTCOME":
             out.append("{} answered your offer #{}: {}".format(e["from"], e["id"], e["outcome"]))
     for e in (tl.get("intel") or {}).get("events") or []:
@@ -1026,9 +1025,9 @@ def action_grammar(who: Optional[str] = None) -> str:
 def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deque], lang: str,
                          fmt: str = "text") -> str:
     lines = [WORLD_KNOWLEDGE.strip(), ""]
-    lines.append("=" * 80)
+    lines.append("=" * 40)
     lines.append("CITY STATE -- TURN {} -- LIVE DATA".format(city["turn"]))
-    lines.append("=" * 80)
+    lines.append("=" * 40)
     lines.append("City:             {} of {:,} souls".format(city["tier"], city["population"]))
     lines.extend(_calendar_outlook(city["turn"]))
     lines.extend(_water_line(city.get("agua")))
@@ -1047,9 +1046,9 @@ def build_unified_prompt(city: dict, speakers: List[dict], memory: Dict[str, deq
     _news = [x for x in (city["events"] or []) if not (_cast_only and x.startswith(("CROWN:", "PENALTY:", "INVEST:", "GROWTH:")))]
     lines.extend(_news or ["(nothing of note)"])
     lines.append("")
-    lines.append("=" * 80)
+    lines.append("=" * 40)
     lines.append("SPEAKERS")
-    lines.append("=" * 80)
+    lines.append("=" * 40)
     for sp in speakers:
         lines.append("### {}".format(sp["name"]))
         lines.append("Who:        {} -- {}".format(who_label(sp["archetype"]), sp["persona"]))
@@ -1299,7 +1298,7 @@ def _orders_phrase() -> str:
 MAX_MESSAGES_PER_DECISION = 2   # must equal agent_actions.MAX_MESSAGES
 # Cost guard (tests/agents/test_briefing_budget.py, tests/agents/test_briefing_bound.py): the most one briefing and one answer schema may weigh, in tokens
 # (estimated at 4 characters each). A new tab must fit inside, or something else must give way.
-BRIEFING_TOKEN_BUDGET = 10000    # 2026-12-21 (the needs' line, N5): unchanged. With the needs on (the town's demand since N6) each good a cast house makes has a Usual need met line (~20 tokens a line, ~10 a need, at most BRIEFING_MAX_NEEDS needs and BRIEFING_MAX_NEED_LINES lines a briefing); the bound now runs with the needs on too, at that cap: 9979 (9887 with them off, a case the bound no longer runs since N6 retired the switch), so 21 tokens are left. QA F1 and R2-1: one more output building takes the worst case to 9982 off and 10074 on (over), a second to 10087 off; nothing caps a house's buildings (~95 tokens each), which was so before N5: the budget's review must take it up. It measured 10007 with the first wording and was cut, not the budget raised (Daniel, 2026-12-18: review the budget before the next raise). Before, 2026-12-21 (the bodegas' line, E68; QA F3): unchanged. The worst case now carries the stock in the bodegas at its longest (three goods, the longest names, six figures): 9928, so 72 tokens (0.7%) are left; the next line must take its room from another. Before, 2026-12-18 (water in the abasto, abasto.py; QA loose-ends, F1): 9800 -> 10000. The worst case missed the abasto: a house may found a cistern and the meat mill, and while it holds both contracts and they are cried again its briefing carries two contract lines and two bid lines (meat alone measured 9828 on main). The bound now has them (tests/agents/test_briefing_bound.py, _abasto_for_the_bound): 9979, 9905 after the four lines were trimmed; with none of them about 9730. 95 tokens (0.95%) are left. Before, 2026-12-18 (the Fiel Ejecutor, fiel.py): 9600 -> 9800. The worst case now carries his three lines at their longest (a tasa on every good, so an OVERCHARGE with FIEL_BRIEF_MAX caps; the newest open acta's BRIBE, the others counted in it; INSPECT with FIEL_BRIEF_MAX sellers, the house the only regidor so it holds the office on every turn of the bound: QA 2026-12-18, F3): 9697, after the lines were trimmed (they measured 9798 untrimmed, before the bound held the office every turn). 1.0% is left. Before, 2026-12-17 (censos, censos.py; QA F1): 9350 -> 9600. The convent's lines are capped (CENSO_BRIEF_MAX censos with their REDIMIR, the rest in one line; CENSO_OFFER_MAX remates) and the worst case carries them at their longest (every cast building pledged, ruins too, interest unpaid; more remates open than shown): 9476 with them, 9326 without; trimmed from 9503 by telling each censo once. Caps of 1 would still measure ~9380. 1.3% is left. Before, 2026-12-17 (water, agua.py; QA F5): 9000 -> 9350. The worst case's news was a sample (1 to 3 of the 6 a briefing keeps); the test now fills it to the cap, and measures 9209 without water (so 9000 was not a bound on main either) and 9240 with it (the water line, ~20 tokens): 1% is left. A bound, not a sample (QA 2026-12-04, finding 4): every list a briefing reads is capped in config (BRIEFING_MAX_OPEN_OFFERS, _DEBTS, _CASES, _RECORDS, _NAMES; the letters' 3 answers and 3 words; the partners' 4), and the worst case -- tests/agents/test_briefing_bound.py, test_the_briefing_with_every_list_full_stays_inside_its_budget: the 1586 start with every cast building razed or damaged, a stretch of the wall cried all run, offers from 12 houses with the longest words, and every capped list filled far past its cap with the longest names -- measured 8271 on seed 1700 when written (2026-12-04); on 2026-12-08, with the council, the head's want and the ledgers shown to a seated cast house, the test measures 8911: 1% is left, so the next tab must take its room from another. Even caps of 1 leave it at 7666: most of the bound is the letters (3 offers, 3 answers, 3 words of up to 220 characters) and the fixed sections. Was 7000 over a sample with the debts, cases and gremio lists uncapped (45 open debts measured 7439), and 6000 before that.
+BRIEFING_TOKEN_BUDGET = 10000    # 2026-12-21 (the audit's fixes 1 and 2): the STAND line may say the head wants an office, the VOTE line that the house stands (never both): at most ~14 tokens; the bound measures 9520 (its cast heads want no office); with heads that do, 9533 (QA 2026-12-21, F3). Before, 2026-12-21 (the budget's review, A30): a ceiling, not raised again without a review first (tools/agent_briefings.py measures one). The review trimmed the worst case from 9981 to 9520 (the FOUND variant): 480 tokens (4.8%) are the room for the next lines. Its QA (2026-12-21, F1, F2; round 2, F1) kept the answer forms' terms, the VOTE form's full list and the terms of a waking offer the letters do not show: 9417 without them. Before, 2026-12-21 (the needs' line, N5): unchanged. With the needs on (the town's demand since N6) each good a cast house makes has a Usual need met line (~20 tokens a line, ~10 a need, at most BRIEFING_MAX_NEEDS needs and BRIEFING_MAX_NEED_LINES lines a briefing); the bound now runs with the needs on too, at that cap: 9979 (9887 with them off, a case the bound no longer runs since N6 retired the switch), so 21 tokens are left. QA F1 and R2-1: one more output building takes the worst case to 9982 off and 10074 on (over), a second to 10087 off; nothing caps a house's buildings (~95 tokens each), which was so before N5: the budget's review must take it up. It measured 10007 with the first wording and was cut, not the budget raised (Daniel, 2026-12-18: review the budget before the next raise). Before, 2026-12-21 (the bodegas' line, E68; QA F3): unchanged. The worst case now carries the stock in the bodegas at its longest (three goods, the longest names, six figures): 9928, so 72 tokens (0.7%) are left; the next line must take its room from another. Before, 2026-12-18 (water in the abasto, abasto.py; QA loose-ends, F1): 9800 -> 10000. The worst case missed the abasto: a house may found a cistern and the meat mill, and while it holds both contracts and they are cried again its briefing carries two contract lines and two bid lines (meat alone measured 9828 on main). The bound now has them (tests/agents/test_briefing_bound.py, _abasto_for_the_bound): 9979, 9905 after the four lines were trimmed; with none of them about 9730. 95 tokens (0.95%) are left. Before, 2026-12-18 (the Fiel Ejecutor, fiel.py): 9600 -> 9800. The worst case now carries his three lines at their longest (a tasa on every good, so an OVERCHARGE with FIEL_BRIEF_MAX caps; the newest open acta's BRIBE, the others counted in it; INSPECT with FIEL_BRIEF_MAX sellers, the house the only regidor so it holds the office on every turn of the bound: QA 2026-12-18, F3): 9697, after the lines were trimmed (they measured 9798 untrimmed, before the bound held the office every turn). 1.0% is left. Before, 2026-12-17 (censos, censos.py; QA F1): 9350 -> 9600. The convent's lines are capped (CENSO_BRIEF_MAX censos with their REDIMIR, the rest in one line; CENSO_OFFER_MAX remates) and the worst case carries them at their longest (every cast building pledged, ruins too, interest unpaid; more remates open than shown): 9476 with them, 9326 without; trimmed from 9503 by telling each censo once. Caps of 1 would still measure ~9380. 1.3% is left. Before, 2026-12-17 (water, agua.py; QA F5): 9000 -> 9350. The worst case's news was a sample (1 to 3 of the 6 a briefing keeps); the test now fills it to the cap, and measures 9209 without water (so 9000 was not a bound on main either) and 9240 with it (the water line, ~20 tokens): 1% is left. A bound, not a sample (QA 2026-12-04, finding 4): every list a briefing reads is capped in config (BRIEFING_MAX_OPEN_OFFERS, _DEBTS, _CASES, _RECORDS, _NAMES; the letters' 3 answers and 3 words; the partners' 4), and the worst case -- tests/agents/test_briefing_bound.py, test_the_briefing_with_every_list_full_stays_inside_its_budget: the 1586 start with every cast building razed or damaged, a stretch of the wall cried all run, offers from 12 houses with the longest words, and every capped list filled far past its cap with the longest names -- measured 8271 on seed 1700 when written (2026-12-04); on 2026-12-08, with the council, the head's want and the ledgers shown to a seated cast house, the test measures 8911: 1% is left, so the next tab must take its room from another. Even caps of 1 leave it at 7666: most of the bound is the letters (3 offers, 3 answers, 3 words of up to 220 characters) and the fixed sections. Was 7000 over a sample with the debts, cases and gremio lists uncapped (45 open debts measured 7439), and 6000 before that.
 SCHEMA_TOKEN_BUDGET = 1550       # 2026-12-18 (the Fiel Ejecutor, fiel.py; QA F3): 1500 -> 1550. OVERCHARGE, INSPECT and BRIBE in the verb list take the worst case from 1457 to 1493; 1550 leaves 3.7%. Before, 2026-12-17 (censos, censos.py): 1450 -> 1500. The worst case measured 1449 with water and before censos; with them (CENSO and REDIMIR in the verb list, the pledged places in where, CENSO_OFFER_MAX remates in the obras list), the briefing's worst case, which now reaches REDIMIR and the remates (QA 2026-12-17, F5), measures 1457. 1500 leaves 3%. Before: 1100, +150 for the intel forms (SPY, INTEL, claims), +100 for loans, gifts and debts (politics.py), +100: the worst case above (BID fields while a stretch is cried, the capped offer refs) measures 1352; 1450 leaves 7%; cached
 
 
@@ -2008,8 +2007,10 @@ class Cerebro:
 
         - News in RIDING_NEWS is kept and told at the house's next decision; it asks for none.
         - An election is told when the house next decides for another reason. If the names come out and it has not
-          been told, the vote it cast at the last election stands, when that candidate stands again: the brain casts
-          it through the gates and the house rests. Only a house with no such vote is asked, then, not on the eve.
+          been told, a house that stands itself votes for itself; any other keeps the vote it cast at the last
+          election, when that candidate stands again: the brain casts it through the gates and the house rests. Only
+          a house with neither is asked, then, not on the eve. A house that stands never keeps a vote for a rival
+          with no call (the agent loop's audit of 2026-12-21: 14 such votes in the 100-turn sitting).
         """
         name, turn = sp["name"], int(tl.get("turn", 0))
         news = list(sp.get("_gremio_news") or []) if (m and m.orders) else []
@@ -2030,9 +2031,10 @@ class Cerebro:
                 if not done or not set(el["candidates"]) <= set(was.get("candidates") or []):
                     why.append(el["line"])
             elif not done and stood.get(name) != el["election"] and turn >= opened:
-                # Decided when the names come out, so an answer has a turn to spare: the vote of the last election
-                # stands if that candidate stands again (cast with no call); any other house is asked.
-                if has_vote and self._standing_vote(name, m, el, turn):
+                # Decided when the names come out, so an answer has a turn to spare: a house that stands votes for
+                # itself, unless it has voted since the last election; any other keeps the vote of the last election
+                # if that candidate stands again (both cast with no call); any other house is asked.
+                if (has_vote or el.get("stands")) and self._standing_vote(name, m, el, turn):
                     stood[name] = el["election"]
                 else:
                     why = [el["line"]]
@@ -2047,13 +2049,24 @@ class Cerebro:
         return why
 
     def _standing_vote(self, name: str, m, el: dict, turn: int) -> bool:
-        """Cast again the vote the house gave at the last election, if that candidate stands. True when it was cast."""
+        """With no call: a house that stands votes for itself; any other casts again the vote it gave at the last
+        election, if that candidate stands. True when it was cast."""
         if not (self.actions_enabled and self.on_orders):
             return False
-        last = next((o["action"][5:].strip() for o in reversed(m.orders)
-                     if o.get("applied") and str(o.get("action", "")).startswith("VOTE ")), None)
-        if not last or last not in el["candidates"]:
-            return False
+        if el.get("stands"):
+            # The turn log may be a turn behind the house's own orders (the background brain): a vote the house chose
+            # itself since the last election is its choice, and no self-vote replaces it (QA 2026-12-21, F1).
+            from c1600.systems import cabildo as _cabildo
+            since = int(el["election"]) - int(_cabildo._cfg("CABILDO_TERM"))
+            if any(o.get("applied") and not o.get("standing") and str(o.get("action", "")).startswith("VOTE ")
+                   and int(o.get("turn", 0)) > since for o in m.orders):
+                return True
+            last = name                     # its own candidacy, never a rival's vote kept for it (audit 2026-12-21, fix 1)
+        else:
+            last = next((o["action"][5:].strip() for o in reversed(m.orders)
+                         if o.get("applied") and str(o.get("action", "")).startswith("VOTE ")), None)
+            if not last or last not in el["candidates"]:
+                return False
         try:
             results = self.on_orders(name, [{"verb": "VOTE", "house": last}], turn)
         except Exception as e:
@@ -2062,7 +2075,8 @@ class Cerebro:
         r = results[0] if results else None
         if not r or not r.get("applied"):
             return False
-        m.record_order(turn, r["text"], True, r["message"] + " (su voto de la elección pasada, mantenido)", standing=True)
+        m.record_order(turn, r["text"], True, r["message"] + (" (se presenta: se vota a sí misma)" if last == name
+                                                              else " (su voto de la elección pasada, mantenido)"), standing=True)
         if self.recorder is not None:
             try:
                 self.recorder.write("orders", {"turn": turn, "house": name, "why": ["standing vote, no call"], "first_answer": None,
@@ -2071,8 +2085,8 @@ class Cerebro:
                 pass
         try:
             with open(JOURNAL_FILE, "a", encoding="utf-8") as f:
-                f.write("\n[STANDING VOTE] TURN {} | no call: {} keeps its vote for {} (election of turn {})\n".format(
-                    turn, name, last, el["election"]))
+                f.write("\n[STANDING VOTE] TURN {} | no call: {} {} (election of turn {})\n".format(
+                    turn, name, "stands and votes for itself" if last == name else "keeps its vote for " + last, el["election"]))
         except OSError:
             pass
         self.stats["actions_applied"] += 1

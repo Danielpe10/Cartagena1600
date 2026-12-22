@@ -6,9 +6,17 @@ sys.path.insert(0, ROOT)
 from c1600.brain import cerebro_cartagena as c
 from c1600.brain.house_memory import HouseMemory, OfficeMemory, memory_from_dict
 from tests.agents.test_brain import _memory_after
+from c1600.sim import config
 
 
-def test_memory_round_trips_through_json():
+def _no_deaths(monkeypatch):
+    """No one dies in these runs: a new head's blank plan (succession) is the world's doing, not the memory's,
+    and which seed brings a death moves with any change to the economy (E80 brought two to Casa Aguirre)."""
+    monkeypatch.setattr(config, "MORTALITY_BY_AGE", [(200, 0.0)])
+
+
+def test_memory_round_trips_through_json(monkeypatch):
+    _no_deaths(monkeypatch)
     brain, _ = _memory_after(22)
     m = brain.mem["Casa Aguirre"]
     assert m.rows and m.orders and m.plan and m.reflections == 2
@@ -66,7 +74,8 @@ def _full_memory():
     return brain
 
 
-def test_no_saved_field_is_lost(tmp_path):
+def test_no_saved_field_is_lost(tmp_path, monkeypatch):
+    _no_deaths(monkeypatch)
     brain = _full_memory()
     brain.__dict__.setdefault("_tempers", {})["Casa Aguirre"] = "Cautious Merchant"     # a new head took the seat
     brain.memory["Casa Aguirre"].append("Una línea ya dicha")
