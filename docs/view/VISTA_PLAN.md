@@ -164,11 +164,11 @@ This is the list the ruling of 2026-12-17 turns into work. "In 3D" was read from
 | A fixed camera from the URL (`cam`) | the page | `view=`, `shot=`, `follow=1` | done |
 | The Caribbean fleet map | the game page | Not part of the 3D page | question 2 |
 
-Never built in either view, carried over from `FX_PLAN.md`: the market's murmur (it wants a recording), carts,
-a dog, hammers heard near a works, the town crier, music cues for the fleet and festivals, a volume mixer with
-`sfx`; long shadows at sunset; roofs that darken in the wet; people out on the piers (the piers are not
-walkable ground in the map); the notables' lines taking notice of the hour; and all of its stage 5, animals and
-trades.
+Never built in either view, carried over from `FX_PLAN.md`: the market's murmur (it wants a recording), a dog,
+the crier's voice (carts, hammers near a works, the crier's drum and the mixer's `sfx` built in E, 2026-12-21),
+music cues for the fleet and festivals; long shadows at sunset; roofs that darken in the wet; people out on the piers (the piers are not
+walkable ground in the map); the notables' lines taking notice of the hour. Its stage 5, the animals and the
+trades, was built in E (2026-12-21).
 
 ## 7. The work, in order
 
@@ -241,7 +241,16 @@ mixer. In 3D these are block figures from specs, not sprite sheets; each kind wa
 - **At the quay's edge:** the fisherman, his throwing net hanging from his fist in a cone of mesh, and the fish seller at his board, holding a fish up by the tail.
 - **The bread women:** women with cassava bread on their heads, walking the streets round the market and the plaza. The concept's back row works the streets and the quay, not the plaza's paving.
 
-All go in out of market hours, each at its own moment; the cart goes in only at a halt. `?trades=0`: none; a fixed shot has none unless `?trades=1`. Cost: about a millisecond a frame over the plaza, within the noise on the whole city (`node tools/qa/fps3d.mjs <server> trades`). Studio QA: `docs/archive/reviews/2026-12/2026-12-21_studio-qa_vista3d-trades.md`. Left in E: the sounds.
+All go in out of market hours, each at its own moment; the cart goes in only at a halt. `?trades=0`: none; a fixed shot has none unless `?trades=1`. Cost: about a millisecond a frame over the plaza, within the noise on the whole city (`node tools/qa/fps3d.mjs <server> trades`). Studio QA: `docs/archive/reviews/2026-12/2026-12-21_studio-qa_vista3d-trades.md`.
+
+**The sounds of the animals and trades, first part, 2026-12-21** (`static/ambience.js`, shared with the isometric page; the 3D page's `placeNear`). The ambience has four moving places that the 3D page reports each frame: the cart, the nearest busy works, the crier and the nearest dog. Each is reported with how near it is, which side of the picture it is on, and whether it is busy. A sound that belongs to one of them is heard only near it, so the isometric page, which reports none, sounds exactly as before. Like the sea and the salute, these are made in code:
+- **Hammers** near a busy works, by day: a few blows, each a click, a ring and a thud, sometimes two quick chisel taps.
+- **The ox-cart** while it rolls: the solid wheels' rumble, a knock as a flat comes round, and the ungreased axle's squeal.
+- **The crier's drummer:** a roll and three strokes when the crier begins to read, if he is near. It waits for the next quiet, as the salute does, and never plays over a song or a salute; it is dropped if no quiet comes within 25 s, and plays at most once a minute.
+
+The sound map names them in Spanish. The mixer has `?sfx=` (the short sounds against the bed, 0..2) beside `vol` and `amb`. To hear one: `Ambience.hear('hammer' | 'cart' | 'drum')`. `tests/view/test_sounds.py`.
+
+Not yet: a dog's bark, the market's murmur and the crier's own voice. None in the public domain was fit (Wikimedia Commons has modern streets, sirens and English talk), so they would be made with SJinn like the street cries, on Daniel's word. The music cues for the fleet and festivals are also not yet built: they would want new music. Left in E: those.
 
 ### F. Play (the old stage 5)
 

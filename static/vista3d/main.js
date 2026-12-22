@@ -3092,6 +3092,8 @@ function updateTrades(now, dt, MOVE) {
     } else if (a.trade === 'crier') {                                // from stop to stop; at each, the paper held up to read
       if (MOVE && !a.path.length && !a.plan.length) { a.leg = (a.leg + 1) % a.stops.length; a.plan.push({ to: a.stops[a.leg], dwell: (TR.crier.dwell || 18) * 1000 }); }
       const reading = !a.path.length && (now < a.wait || !MOVE);     // held still (move=0), he reads on
+      if (reading && !a.wasReading && MOVE && AMB && FX && Ambience.state() === 'on') Ambience.crier();   // he begins to read: his drummer's roll, in the ambience's next quiet, if he is near enough to hear
+      a.wasReading = reading;
       if (U.paper) U.paper.scale.setScalar(reading ? 1 : 1e-4);
       if (reading) { U.shL.rotation.x = -1.9; U.shR.rotation.x = -1.9; }
       const last = a.trail[a.trail.length - 1]; if (Math.hypot(a.x - last[0], a.z - last[1]) > 0.08) { a.trail.push([a.x, a.z]); if (a.trail.length > 60) a.trail.shift(); }
@@ -3459,7 +3461,10 @@ function sideOf(x, z) {                                             // on which 
   v3.set(x, 0, z).project(camera);
   return Math.max(-1, Math.min(1, v3.z > 1 ? -v3.x : v3.x));
 }
-function placeAt(k) {                                                // where a sound's place is, in the world: the dock, the stalls' middle, the ship that salutes
+let placeSpots = {};
+const MOVING_PLACES = { cart: 'carreta', works: 'obra', crier: 'pregonero', dogs: 'perro' };   // the sounds' moving places (VISTA_PLAN E), as the sound map names them
+function placeAt(k) {                                                // where a sound's place is, in the world: the dock, the stalls' middle, the ship that salutes, and the moving places
+  if (k in MOVING_PLACES) return placeSpots[k] || null;
   if (k === 'ship' && saluteShip) return [saluteShip.x + 0.5, saluteShip.y + 0.5];
   if (k === 'market') { const st = stallsMid(); if (st) return st; }
   const q = (MAP.landmarks || {})[k === 'market' ? 'market' : 'dock'];
@@ -3478,6 +3483,14 @@ function placeNear() {                                              // for the s
   }
   const s = saluteShip ? placeAt('ship') : null;                     // the salute comes from the ship that fires it (A6)
   out.salute = s ? near(s) : null; out.salutePan = s ? sideOf(s[0], s[1]) : null;
+  const tx = controls.target.x, tz = controls.target.z, spots = {};   // the moving places: the cart, the nearest busy works, the crier, the nearest dog; the third value: busy (the cart rolling, the works by day)
+  const cart = beasts.find(b => b.cart && !b.hidden); if (cart) spots.cart = [cart.x, cart.z, cart.moving > 0.3];
+  const cr = trades.find(a => a.trade === 'crier' && !a.home3); if (cr) spots.crier = [cr.x, cr.z, true];
+  const workDay = DAYP > 0.08 && DAYP < 0.82 && RAIN < 0.35;           // as the crews' dust and blows
+  let bd = Infinity; for (const w of workSites) { const x = w.p.c + w.p.w / 2, z = w.p.r + w.p.d / 2, d = Math.hypot(x - tx, z - tz); if (d < bd) { bd = d; spots.works = [x, z, workDay]; } }
+  bd = Infinity; for (const b of beasts) if (b.kind === 'dog' && !b.hidden) { const d = Math.hypot(b.x - tx, b.z - tz); if (d < bd) { bd = d; spots.dogs = [b.x, b.z, true]; } }
+  placeSpots = spots; out.places = {};
+  for (const k in spots) out.places[k] = [near(spots[k]), sideOf(spots[k][0], spots[k][1]), spots[k][2]];
   return out;
 }
 const DAY_FORCED = Q.get('day');
@@ -4402,7 +4415,7 @@ function moveActor(a, dt, now, t) {
    if its place is off the picture; rooster and donkey at the foot), the harbour and the market ringed, and a corner
    saying how near the view is to each and on which side it is heard. Numbers in voxels.json, weather.boats.salute. */
 const SALUTE = { asked: 0, fired: 0, guns: 0, seen: 0, withdrawn: 0 }, soundsNow = [], soundLog = [];
-const SOUND_NAME = { gull: 'gaviotas', cry: 'pregón', creak: 'jarcia que cruje', rooster: 'gallo', donkey: 'burro', salute: 'salva' };   // in Spanish, as the help line that offers it (Daniel, 2026-12-21, question 14)
+const SOUND_NAME = { gull: 'gaviotas', cry: 'pregón', creak: 'jarcia que cruje', rooster: 'gallo', donkey: 'burro', salute: 'salva', hammer: 'martillos', cart: 'carreta', dog: 'perro', drum: 'tambor del pregonero' };   // in Spanish, as the help line that offers it (Daniel, 2026-12-21, question 14)
 let SOUNDMAP = Q.get('sounds') === '1', smCv = null;
 window.__sound = { salute: SALUTE, log: soundLog };
 if (AMB) Ambience.onSound = (kind, inS, len, place) => {
@@ -4410,7 +4423,7 @@ if (AMB) Ambience.onSound = (kind, inS, len, place) => {
   if (kind === 'salute') { SALUTE.fired++; salutePending = null; place = ship ? 'ship' : 'harbour'; if (ship) for (let k = 0; k < 3; k++) gunsDue.push({ at: from + k * 2600, b: ship }); }
   soundsNow.push({ kind, place, from, to: from + len * 1000, ship });
   if (soundsNow.length > 12) soundsNow.shift();
-  const nr = window.__sound.near || {}, side = place === 'ship' ? nr.salutePan : place === 'market' ? nr.marketPan : place === 'harbour' ? nr.harbourPan : null;
+  const nr = window.__sound.near || {}, side = place === 'ship' ? nr.salutePan : place === 'market' ? nr.marketPan : place === 'harbour' ? nr.harbourPan : nr.places && nr.places[place] ? nr.places[place][1] : null;
   soundLog.push([kind, Math.round(from), Math.round(len * 1000), place || null, side == null ? null : +side.toFixed(2)]);   // the side it was heard on, -1..1 (tools/qa/sound3d.mjs)
   if (soundLog.length > 600) soundLog.shift();
 };
@@ -4470,7 +4483,8 @@ function drawSoundMap(t) {
   g.font = 'bold 16px monospace'; g.textAlign = 'left'; g.textBaseline = 'middle';
   const shipLine = pn.salutePan !== null && BOATS_ON ? ['nave    ' + pn.salute.toFixed(2) + '  ' + sideWord(pn.salutePan)] : [];
   const lines = ['MAPA DEL SONIDO (n lo oculta)'].concat(!AMB ? ['sin sonido en esta página (amb=0)'] : !FX ? ['sin lugares (fx=0): se oye como antes'].concat(shipLine)
-    : ['puerto  ' + pn.harbour.toFixed(2) + '  ' + sideWord(pn.harbourPan), 'mercado ' + pn.market.toFixed(2) + '  ' + sideWord(pn.marketPan)].concat(shipLine));
+    : ['puerto  ' + pn.harbour.toFixed(2) + '  ' + sideWord(pn.harbourPan), 'mercado ' + pn.market.toFixed(2) + '  ' + sideWord(pn.marketPan)].concat(shipLine)
+      .concat(Object.keys(MOVING_PLACES).filter(k => pn.places[k] && pn.places[k][0] > 0.05).map(k => MOVING_PLACES[k].padEnd(8) + pn.places[k][0].toFixed(2) + '  ' + sideWord(pn.places[k][1]))));   // the moving places, when near
   const foot0 = H - 44, panelTop = foot0 - 24 - lines.length * 22, panelR = 12 + 360;   // above the help line
   g.fillStyle = 'rgba(12,10,16,0.72)'; g.fillRect(12, panelTop, 360, lines.length * 22 + 12);
   lines.forEach((l, i) => { g.fillStyle = i ? '#f3ead2' : '#e8b04a'; g.fillText(l, 22, foot0 - 12 - (lines.length - i) * 22 + 4); });
@@ -5733,7 +5747,8 @@ async function boot() {
     }
   });
   if (MUSIC) { Music.start(Q.get('vol') === null ? undefined : parseFloat(Q.get('vol'))); if (Q.get('rest') !== null) Music.setRest(parseFloat(Q.get('rest'))); }
-  if (AMB) { Ambience.start(Q.get('amb') === null ? ((VOX.weather || {}).sound || {}).volume : parseFloat(Q.get('amb'))); let was = ''; setInterval(() => { const st = (MUSIC ? Music : Ambience).state(); if (st !== was) { was = st; renderHud(); } }, 500); }   // the top line says when the sound waits for a click
+  if (AMB) { if (Q.get('sfx') !== null) Ambience.mix({ sfx: parseFloat(Q.get('sfx')) }); Ambience.start(Q.get('amb') === null ? ((VOX.weather || {}).sound || {}).volume : parseFloat(Q.get('amb')));   // ?sfx=: the short sounds against the bed, 0..2 (the mixer: vol the music, amb the ambience)
+    let was = ''; setInterval(() => { const st = (MUSIC ? Music : Ambience).state(); if (st !== was) { was = st; renderHud(); } }, 500); }   // the top line says when the sound waits for a click
   showHelp();
   document.body.dataset.ready = '1';
   document.body.dataset.boxes = String(boxes.length);
