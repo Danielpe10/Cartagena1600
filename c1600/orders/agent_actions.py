@@ -3996,7 +3996,7 @@ def _bid(sim: Any, agent: Any, name: str, act: dict, turn: int) -> Tuple[bool, s
 
 def _found_what(sim: Any, place: str) -> Optional[Tuple[str, Any, str]]:
     """(kind, chain, the good it makes) for a building's own name, or None: no such trade, or not of this era."""
-    from c1600.sim.resources import COMMODITY_CHAINS
+    from c1600.sim.resources import COMMODITY_CHAINS, in_era, producer_era
     stage, chain_name = _PLACE_CHAIN.get(place, (None, None))
     chain = COMMODITY_CHAINS.get(chain_name) if chain_name else None
     if chain is None or stage not in _OUTPUT_ATTR:
@@ -4005,6 +4005,8 @@ def _found_what(sim: Any, place: str) -> Optional[Tuple[str, Any, str]]:
     allowed = getattr(sim, "goods_allowed", None)
     if not good or (allowed is not None and good not in allowed):
         return None
+    if not in_era(producer_era(good), getattr(sim, "era", None)):   # sold here but not yet made here: tools and
+        return None                                   # ingots before 1650 (the player's gate already held it; E82, QA)
     from c1600.systems import agua as _agua
     if not _agua.good_on(good):                       # water while WATER_ON is off: no cistern (QA 2026-12-17, F3)
         return None
