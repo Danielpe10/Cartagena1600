@@ -17,6 +17,17 @@ from c1600.systems import cabildo as _cabildo
 
 GOVERNOR = "El Gobernador"
 KEEP_EVENTS = 6
+# Deeds kept for good, the gravest first (ruling A29 (4): the engine alone chooses what is memorable). A pair's last
+# events age out (KEEP_EVENTS); a mark does not: who, what, on what subject, first and last turn, how often. Written to
+# the turn log for any reader (the agent loop's books, A31); the single-pass page does not show them (A31 (1), Daniel,
+# 2026-12-22: the engine half only).
+MEMORABLE = ("was_expelled", "broke_floor", "defaulted", "accused_falsely", "denounced", "failed_to_keep", "told_false",
+             "forgave", "married_into", "left_guild")
+
+
+def gravity(what: str) -> int:
+    """A memorable deed's place in MEMORABLE: the lower, the graver."""
+    return MEMORABLE.index(what)
 
 
 def _key(a: str, b: str) -> str:
@@ -35,12 +46,17 @@ class RelationBook:
                              "deals": 0, "deal_value": 0.0, "by": {a: {}, b: {}}, "events": []}
         return self.pairs[k]
 
-    def _count(self, actor: str, other: str, what: str, turn: int, text: str = "", n: float = 1) -> None:
+    def _count(self, actor: str, other: str, what: str, turn: int, text: str = "", n: float = 1, subject: str = "") -> None:
         if not actor or not other or actor == other:
             return
         p = self._pair(actor, other, turn)
         p["by"].setdefault(actor, {})
         p["by"][actor][what] = p["by"][actor].get(what, 0) + n
+        if what in MEMORABLE:                    # one mark per doer, deed and subject: bounded, and never dropped
+            m = p.setdefault("marks", {}).setdefault("{}|{}|{}".format(actor, what, subject), {
+                "by": actor, "what": what, "subject": subject, "first": turn, "n": 0})
+            m["n"] += 1
+            m["last"], m["text"] = turn, text
         if text:
             p["events"] = (p["events"] + [{"turn": turn, "by": actor, "text": text}])[-KEEP_EVENTS:]
 
@@ -83,13 +99,13 @@ class RelationBook:
             others = [m for m in members if m != by]
             if kind == "breach":
                 for o in others:
-                    self._count(by, o, "broke_floor", turn, "vendió bajo la postura del gremio de {}".format(good))
+                    self._count(by, o, "broke_floor", turn, "vendió bajo la postura del gremio de {}".format(good), subject=good)
             elif kind == "left":
                 for o in others:
-                    self._count(by, o, "left_guild", turn, "salió del gremio de {}".format(good))
+                    self._count(by, o, "left_guild", turn, "salió del gremio de {}".format(good), subject=good)
             elif kind == "expelled":
                 for o in others:
-                    self._count(by, o, "was_expelled", turn, "fue expulsado del gremio de {}".format(good))
+                    self._count(by, o, "was_expelled", turn, "fue expulsado del gremio de {}".format(good), subject=good)
             elif kind in ("formed", "joined"):
                 for o in others:
                     self._count(by, o, "joined_guild", turn, "entró en gremio de {} con {}".format(good, o))
@@ -117,7 +133,8 @@ class RelationBook:
 
     def snapshot(self) -> dict:
         return {k: {"a": p["a"], "b": p["b"], "since": p["since"], "guild_turns": p["guild_turns"], "deals": p["deals"], "kin": bool(p.get("kin")),
-                    "by": {n: dict(v) for n, v in p["by"].items()}, "events": list(p["events"])}
+                    "by": {n: dict(v) for n, v in p["by"].items()}, "events": list(p["events"]),
+                    "marks": [dict(m) for m in (p.get("marks") or {}).values()]}
                 for k, p in self.pairs.items()}
 
 
