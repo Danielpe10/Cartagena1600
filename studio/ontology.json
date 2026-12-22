@@ -2105,6 +2105,11 @@
           "layer": "brain",
           "about": "c1600/brain/house_memory.py -- what a model-driven house remembers"
         },
+        "c1600.brain.loop_providers": {
+          "file": "c1600/brain/loop_providers.py",
+          "layer": "brain",
+          "about": "The agent loop, L2: the providers speak in tool calls, and a house looks before it decides."
+        },
         "c1600.brain.loop_tools": {
           "file": "c1600/brain/loop_tools.py",
           "layer": "brain",

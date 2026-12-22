@@ -221,9 +221,63 @@ def _house(sim: Any, wanted: str) -> str:
 
 
 # --------------------------------------------------------------------------- asking
+def _books_for(sim: Any) -> Any:
+    """The case's books, rebuilt from the turns the engine kept (the recipe's hold, or a loaded run's log): the
+    loop's read tools answer from them.  Orders given before the case are in them only when the engine's log is."""
+    from c1600.brain import books as books_mod
+    return books_mod.from_turns(getattr(sim, "log", None) or [], ":memory:", sim.seed, getattr(sim, "scenario", None))
+
+
+def _ask_loop(brain: Any, brain_mod: Any, name: str, city: dict, text: str, schema: dict, books: Any,
+              provider: str, out: dict) -> Optional[dict]:
+    """One decision through the agent loop (c1600/brain/loop_providers.py): the house looks through the Desk, at most
+    --looks rounds, and decides.  Each model call is charged to the brain as a call of its own (kind "case-loop").
+    Returns the decision, or None (the answer's verdict is then written here)."""
+    from c1600.brain import loop_providers as lp
+    from c1600.brain.loop_tools import Desk
+    desk = Desk(name, city["turn"], books, brain.on_preview, getattr(brain, "on_project", None),
+                schema["properties"]["orders"]["items"])
+    chat = lp.Chat(provider, brain.model or None, lp.system_text(LOOKS[0]),
+                   desk.definitions() + [lp.decide_tool(schema)], script=_script_for(provider, schema))
+
+    def charge(step: dict) -> None:
+        brain_mod.LAST_USAGE.clear()
+        brain_mod.LAST_USAGE.update(step["usage"], stop=step["stop"], thinking=step.get("thinking") or "")
+        acct = brain._account("", step.get("text") or "")
+        brain.stats["calls"] += 1
+        brain._record("case-loop", [name], time.time() - step["usage"].get("latency_s", 0.0), acct)
+
+    got = lp.run_loop(chat, desk, text, LOOKS[0], charge)
+    out["looks"].append(got["looks"])
+    out["ended"][got["ended"]] = out["ended"].get(got["ended"], 0) + 1
+    out["tokens_in"] += got["in"]
+    out["tokens_cached"] += got["cached"]
+    out["tokens_out"] += got["out"]
+    out["seconds"] = round(out["seconds"] + sum(s.get("latency_s", 0.0) for s in got["steps"]), 1)
+    for c in got["calls"]:
+        out["tools"][c["name"]] = out["tools"].get(c["name"], 0) + 1
+    if got["decision"] is None:
+        out["answers"].append({"verdict": "error" if got["ended"] == "error" else "invalid",
+                               "why": [got["error"] or "no decision ({})".format(got["ended"])]})
+    return got["decision"]
+
+
+LOOKS = [4]                       # --looks: the most rounds of tool calls a decision may take
+
+
+def _script_for(provider: str, schema: dict) -> Optional[list]:
+    """The free stand-in for the loop: one look at its own books and the rules of HIRE, then hold."""
+    if provider != "script":
+        return None
+    return [[("books", {"figures": ["cash", "hands", "sold"], "turns": 3}), ("rules", {"verb": "HIRE"})],
+            [("decide", {"plan": "hold", "avoid": "", "orders": [], "messages": [], "expect": None,
+                         "mood": (schema["properties"]["mood"].get("enum") or [""])[0], "say": "Nada."})]]
+
+
 def run_case(case: dict, provider: str, asks: int, runs_dir: str = RUNS_DIR, budget: float = 1.0,
-             show: bool = False) -> dict:
-    """Ask the case's house for its decision `asks` times.  Returns the counts and every answer's verdict."""
+             show: bool = False, loop: bool = False) -> dict:
+    """Ask the case's house for its decision `asks` times.  Returns the counts and every answer's verdict.
+    With `loop` the house decides through the agent loop (tools, then decide) instead of the single pass."""
     import seat_desk
     out = {"id": case["id"], "house": case["house"], "asks": 0, "passed": 0, "broke": 0, "invalid": 0,
            "errors": 0, "skipped": "", "note": "", "answers": [], "cost_usd": 0.0}
@@ -242,13 +296,24 @@ def run_case(case: dict, provider: str, asks: int, runs_dir: str = RUNS_DIR, bud
     out["turn"], out["briefing_chars"] = city["turn"], len(text)
     if show:
         print(text)
+    books = _books_for(sim) if loop else None
+    if loop:
+        out.update(looks=[], ended={}, tokens_in=0, tokens_cached=0, tokens_out=0, seconds=0.0, tools={})
     for _ in range(asks):
         if brain.stats.get("cost_usd", 0.0) >= budget:
             out["note"] = (out["note"] + "; " if out["note"] else "") + "stopped at the budget of {} USD".format(budget)
             break
         errors = brain.stats.get("errors", 0)
-        _raw, parsed, _source = brain._ask(text, [name], schema, kind="case")
-        out["asks"] += 1
+        if loop:
+            got = _ask_loop(brain, brain_mod, name, city, text, schema, books, provider, out)
+            out["asks"] += 1
+            if got is None:
+                out["errors" if out["answers"] and out["answers"][-1].get("verdict") == "error" else "invalid"] += 1
+                continue
+            parsed = {name: got}
+        else:
+            _raw, parsed, _source = brain._ask(text, [name], schema, kind="case")
+            out["asks"] += 1
         if brain.stats.get("errors", 0) > errors:
             out["errors"] += 1
             out["answers"].append({"verdict": "error", "why": [str(brain.stats.get("last_error", ""))[:200]]})
@@ -291,6 +356,23 @@ def table(results: List[dict], provider: str, model: str, asks: int) -> str:
     return "\n".join(lines) + "\n"
 
 
+def loop_table(results: List[dict]) -> str:
+    """How the loop went: looks a decision, how decisions ended, the tools reached for, the cached share of input."""
+    lines = ["", "## The loop", "",
+             "| Case | Looks a decision | Ended | Tools | Input tokens | Cached | Output | Seconds |",
+             "|---|---|---|---|---|---|---|---|"]
+    for r in results:
+        if r["skipped"] or "looks" not in r:
+            continue
+        looks = r["looks"]
+        lines.append("| {} | {} | {} | {} | {} | {:.0%} | {} | {} |".format(
+            r["id"], "{:.1f} ({})".format(sum(looks) / len(looks), ",".join(map(str, looks))) if looks else "",
+            ", ".join("{} {}".format(k, v) for k, v in sorted(r["ended"].items())),
+            ", ".join("{} {}".format(k, v) for k, v in sorted(r["tools"].items(), key=lambda x: -x[1])),
+            r["tokens_in"], (r["tokens_cached"] / r["tokens_in"]) if r["tokens_in"] else 0.0, r["tokens_out"], r["seconds"]))
+    return "\n".join(lines) + "\n"
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(description="Ask one decision many times in a frozen moment, and count.")
     ap.add_argument("--provider", default="script", help="script (free stand-in) | local | xai | anthropic | gemini")
@@ -300,6 +382,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--cases-file", default=CASES_FILE)
     ap.add_argument("--runs-dir", default=RUNS_DIR, help="where recorded runs are kept")
     ap.add_argument("--budget", type=float, default=1.0, help="USD ceiling for each case")
+    ap.add_argument("--loop", action="store_true", help="decide through the agent loop: tools, then decide (L2)")
+    ap.add_argument("--looks", type=int, default=4, help="with --loop: the most rounds of tool calls a decision takes")
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--show-briefing", action="store_true", help="print the briefing each case builds")
     args = ap.parse_args(argv)
@@ -320,14 +404,16 @@ def main(argv: Optional[List[str]] = None) -> int:
             print("{:28} {:24} {}".format(c["id"], c["house"], c["about"]))
         return 0
     from c1600.brain import cerebro_cartagena as brain_mod
-    if args.provider == "script":
+    LOOKS[0] = max(0, args.looks)
+    if args.provider == "script" and not args.loop:
         import agent_eval                                # registers the scripted stand-in
-    elif args.provider not in brain_mod.PROVIDER_CALLS:
+    elif args.provider not in brain_mod.PROVIDER_CALLS and not (args.loop and args.provider == "script"):
         raise SystemExit("No provider {!r}. Known: script, {}".format(args.provider, ", ".join(sorted(brain_mod.PROVIDER_CALLS))))
     if args.model:
         os.environ["CEREBRO_MODEL"] = args.model
-    results = [run_case(c, args.provider, args.asks, args.runs_dir, args.budget, args.show_briefing) for c in cases]
-    text = table(results, args.provider, args.model or "", args.asks)
+    results = [run_case(c, args.provider, args.asks, args.runs_dir, args.budget, args.show_briefing, args.loop)
+               for c in cases]
+    text = table(results, args.provider, args.model or "", args.asks) + (loop_table(results) if args.loop else "")
     print(text)
     out_dir = os.path.join(ROOT, "scriptoutputs")
     os.makedirs(out_dir, exist_ok=True)
@@ -335,7 +421,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     with open(os.path.join(out_dir, "agent_cases_{}.md".format(stamp)), "w", encoding="utf-8") as f:
         f.write(text)
     with open(os.path.join(out_dir, "agent_cases_{}.json".format(stamp)), "w", encoding="utf-8") as f:
-        json.dump({"provider": args.provider, "model": args.model, "asks": args.asks, "results": results}, f,
+        json.dump({"provider": args.provider, "model": args.model, "asks": args.asks, "loop": args.loop,
+                   "looks": LOOKS[0], "results": results}, f,
                   ensure_ascii=False, indent=1)
     print("Written: scriptoutputs/agent_cases_{}.md".format(stamp))
     return 0
