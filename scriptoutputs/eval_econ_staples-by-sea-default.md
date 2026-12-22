@@ -1,6 +1,6 @@
 # Economy scorecard: staples-by-sea-default
 
-2026-12-21 · commit `2098fd0` · scenario `default`, 1600 start, 150 turns, seeds 1700,42,7,11,99,123 · `python tools/econ_scorecard.py --seeds 1700,42,7,11,99,123 --turns 150`
+2026-12-21 · commit `f473b15` · scenario `default`, 1600 start, 150 turns, seeds 1700,42,7,11,99,123 · `python tools/econ_scorecard.py --seeds 1700,42,7,11,99,123 --turns 150`
 
 | Target (WORKSTREAM_ECONOMY_REVIEW.md §5) | Threshold | Mean | Each seed |
 |---|---|---|---|
