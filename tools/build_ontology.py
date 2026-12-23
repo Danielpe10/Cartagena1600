@@ -28,6 +28,33 @@ from c1600.brain import cerebro_cartagena as brain
 from c1600.houses.profile import ARCHETYPE_PRESETS
 
 
+_ADDS = ("append", "extend", "insert", "add", "update", "setdefault", "pop", "popitem", "clear", "remove", "discard")
+
+
+def _written_in_functions(tree) -> set:
+    """Module-level names a function writes into: NAME[k] = v, del NAME[k], NAME.update(...), NAME.append(...)."""
+    out = set()
+    for fn in [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]:
+        for n in ast.walk(fn):
+            targets = n.targets if isinstance(n, (ast.Assign, ast.Delete)) else [n.target] if isinstance(n, ast.AugAssign) else []
+            for t in targets:
+                if isinstance(t, ast.Subscript) and isinstance(t.value, ast.Name):
+                    out.add(t.value.id)
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in _ADDS \
+                    and isinstance(n.func.value, ast.Name):
+                out.add(n.func.value.id)
+    return out
+
+
+def _empty(v) -> bool:
+    """An empty list, dict or set written at module level: state that code fills, whatever its name's case."""
+    if isinstance(v, (ast.List, ast.Set, ast.Tuple)) and not isinstance(v, ast.Tuple):
+        return not v.elts
+    if isinstance(v, ast.Dict):
+        return not v.keys
+    return isinstance(v, ast.Call) and getattr(v.func, "id", "") in ("dict", "set", "list") and not v.args and not v.keywords
+
+
 def _literal_from_source(path, name):
     """Read a module-level dict literal without importing the module (flask)."""
     tree = ast.parse(open(os.path.join(ROOT, path), encoding="utf-8").read())
@@ -304,6 +331,7 @@ def systems_map() -> dict:
             continue
         tree, found = _tree(path), {}
         rebound = sorted({name for n in ast.walk(tree) if isinstance(n, ast.Global) for name in n.names})
+        written = _written_in_functions(tree)
         setters = {}
         for fn in [n for n in tree.body if isinstance(n, ast.FunctionDef)]:
             for g in [n for n in ast.walk(fn) if isinstance(n, ast.Global)]:
@@ -322,6 +350,10 @@ def systems_map() -> dict:
                     elif env:
                         found[t.id] = "read from the environment when the module loads"
                     elif (isinstance(n.value, mutable) or call) and not t.id.isupper() and not t.id.strip("_").isupper():
+                        found[t.id] = "a table that code adds to"
+                    elif _empty(n.value) or (t.id in written and (isinstance(n.value, mutable) or call)):
+                        # upper case, but empty (DECISION_LISTENERS) or written by a function (_PROJ): a constant is
+                        # neither (QA 2026-12-21, books-l0 F10 and round 2, N7)
                         found[t.id] = "a table that code adds to"
             elif isinstance(n, ast.ClassDef):
                 for c in n.body:

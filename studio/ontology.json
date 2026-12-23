@@ -1967,6 +1967,10 @@
           "kind": "read from the environment when the module loads",
           "put_back_by": []
         },
+        "DECISION_LISTENERS": {
+          "kind": "a table that code adds to",
+          "put_back_by": []
+        },
         "PERSISTENT_HOUSES": {
           "kind": "rebound by a function (global)",
           "put_back_by": [
@@ -1979,6 +1983,22 @@
         },
         "_DRY": {
           "kind": "rebound by a function (global)",
+          "put_back_by": []
+        },
+        "_ON_COPY": {
+          "kind": "rebound by a function (global)",
+          "put_back_by": []
+        },
+        "_PLACE_CHAIN": {
+          "kind": "a table that code adds to",
+          "put_back_by": []
+        },
+        "_POOL": {
+          "kind": "a table that code adds to",
+          "put_back_by": []
+        },
+        "_PROJ": {
+          "kind": "a table that code adds to",
           "put_back_by": []
         },
         "_overrides": {
@@ -2046,6 +2066,10 @@
         },
         "JOURNAL_FILE": {
           "kind": "read from the environment when the module loads",
+          "put_back_by": []
+        },
+        "LAST_USAGE": {
+          "kind": "a table that code adds to",
           "put_back_by": []
         },
         "_STOCK_FACTOR": {
@@ -2140,16 +2164,16 @@
       }
     ],
     "imports_between_layers": {
-      "brain -> foundations": 6,
-      "brain -> orders": 1,
+      "brain -> foundations": 10,
+      "brain -> orders": 5,
       "brain -> run": 1,
-      "brain -> world": 9,
+      "brain -> world": 10,
       "orders -> foundations": 6,
       "orders -> world": 24,
       "run -> foundations": 11,
       "run -> orders": 2,
       "run -> world": 49,
-      "view -> brain": 2,
+      "view -> brain": 4,
       "view -> foundations": 14,
       "view -> orders": 3,
       "view -> run": 2,
@@ -2176,6 +2200,11 @@
           "layer": "brain",
           "about": "c1600/brain/behaviour.py -- how an agent behaved, counted from its saved memory"
         },
+        "c1600.brain.books": {
+          "file": "c1600/brain/books.py",
+          "layer": "brain",
+          "about": "c1600/brain/books.py -- the books of one play, in a store a house can query (the agent loop, step L0)."
+        },
         "c1600.brain.cerebro_cartagena": {
           "file": "c1600/brain/cerebro_cartagena.py",
           "layer": "brain",
@@ -2185,6 +2214,21 @@
           "file": "c1600/brain/house_memory.py",
           "layer": "brain",
           "about": "c1600/brain/house_memory.py -- what a model-driven house remembers"
+        },
+        "c1600.brain.loop_brain": {
+          "file": "c1600/brain/loop_brain.py",
+          "layer": "brain",
+          "about": "c1600/brain/loop_brain.py -- the agent loop, L3: what a cast house is shown when it decides through the loop."
+        },
+        "c1600.brain.loop_providers": {
+          "file": "c1600/brain/loop_providers.py",
+          "layer": "brain",
+          "about": "The agent loop, L2: the providers speak in tool calls, and a house looks before it decides."
+        },
+        "c1600.brain.loop_tools": {
+          "file": "c1600/brain/loop_tools.py",
+          "layer": "brain",
+          "about": "c1600/brain/loop_tools.py -- the tools a house reaches for before it orders (the agent loop, step L1)."
         },
         "c1600.brain.run_log": {
           "file": "c1600/brain/run_log.py",

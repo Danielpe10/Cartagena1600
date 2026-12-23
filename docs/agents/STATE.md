@@ -12,10 +12,14 @@ Any trading house, and the Governor, can be handed to a language model. This are
 | What each house and the Governor remember | `c1600/brain/house_memory.py` (`HouseMemory`, `OfficeMemory`) |
 | How a cast behaved, counted from its saved memory | `c1600/brain/behaviour.py` |
 | The record of one play: calls, decisions, journal, orders, messages, memory | `c1600/brain/run_log.py` (`RunLog`) |
+| The books of one play, a store the agent loop's tools will read (L0 of `docs/agents/AGENT_LOOP_DESIGN.md`) | `c1600/brain/books.py` (`Books`) |
+| The tools a house reaches for before it orders (L1) | `c1600/brain/loop_tools.py` (`Desk`); `agent_actions.project` behind the `on_project` hook |
+| A decision in looks: the conversation with a provider that calls the tools (L2) | `c1600/brain/loop_providers.py` (`Chat`, `run_loop`) |
+| The loop in a play: the head, the house's page and agenda, the fix (L3) | `c1600/brain/loop_brain.py`; `Cerebro.loop_decision`, `_decide_by_loop` |
 | The verbs, gates, preview, options table, answer schema (read, not owned) | `c1600/orders/agent_actions.py` |
 | Trial, score sheet, frozen cases, bake-off | `tools/agent_trial.py`, `tools/agent_eval.py`, `tools/agent_cases.py` (cases in `tests/agent_cases/`), `tools/bake_off.py` |
 | The briefings of fixed worlds and what a change takes from them; a reading test of the model on them | `tools/agent_briefings.py` (on PR #162), `tools/agent_quiz.py` |
-| Tests | `tests/agents/` (22 files) |
+| Tests | `tests/agents/` (26 files) |
 
 **How a brain meets a simulation.** `agent_actions.wire(brain, sim, GOOD_ES)` is the brain's only way in. It sets text orders, typed orders, the preview, letters, and the per-house help, options table and schema. The tools call it; the server calls it through `spectate._wire`. The brain never touches the world: it returns orders and the gates apply them.
 
@@ -52,6 +56,7 @@ Read in `c1600/brain/cerebro_cartagena.py` and `c1600/orders/agent_actions.py`. 
 | `CEREBRO_MAX_ORDERS` | 3 | Orders one decision may carry, 1 to 3 (for measuring) |
 | `CEREBRO_BUDGET_USD` | 2.0 | Spend ceiling of one brain; then the offline writer |
 | `CEREBRO_PRICE_IN`, `_CACHED`, `_OUT` | 1.25, 0.20, 2.50 (0 for `local`) | USD per million tokens for the spend counter (grok-4.20's list prices) |
+| `CEREBRO_PRICE_WRITE` | 1.25 times `CEREBRO_PRICE_IN` | USD per million tokens written to a provider's cache (the loop on Anthropic) |
 | `CEREBRO_THINKING`, `CEREBRO_EFFORT`, `CEREBRO_THINKING_DISPLAY` | unset | Anthropic only: `off` or `adaptive`; effort low to max |
 | `CEREBRO_MAX_TOKENS` | 1200 with thinking off, else 16000 | Anthropic answer room |
 | `CEREBRO_TEMPERATURE` | unset | xAI and local only |
@@ -68,6 +73,10 @@ Read in `c1600/brain/cerebro_cartagena.py` and `c1600/orders/agent_actions.py`. 
 | Options table | Candidate moves played three turns ahead on a copy of the city; houses only | `docs/agents/AGENTS_AND_WORLD.md` §9 (session 24) |
 | Lesson check | A lesson carries a WHEN/DO tag and is counted against the house's books; the Governor's are not checked | `docs/agents/AGENTS_AND_WORLD.md` §9 (session 25) |
 | Memory M0, M1 | M0: behaviour measures on every sheet, `agent_eval.py --score-run`. M1: orders by kind with the refusal's reason whole; margin per piece. Price-bound part of M2 built (A27) | `docs/agents/AGENT_MEMORY_DESIGN.md` §7 |
+| The books (loop step L0) | One SQLite store a play (`c1600/brain/books.py`): the figures of every house in the turn log each turn (rule houses included, a player's casa not), the market, trades, letters, the council, events, and every order the gates decide from any actor (`agent_actions.DECISION_LISTENERS`). Written by the server's run record (`books.sqlite` in the run folder) and by `agent_trial.py` when a play is recorded; a store refuses another world's file; `Books.open_for` drops what came after a save (no host loads one yet). Nothing reads it yet: the tools are L1 | `docs/agents/AGENT_LOOP_DESIGN.md` §4, §10 |
+| The tools (loop step L1) | `loop_tools.Desk`: `books`, `orders`, `market`, `house`, `rules` read the store, and `affairs` reads the house's petitions, household, relations and intel as the host wrote them up to the house's turn; `check` (the preview) and `project` (`agent_actions.project`: any orders up to 3 turns ahead, on cash and worth, against changing nothing) go through the hooks. No tool shows another house's books. Called by the loop of L2; nothing in a play calls them yet (L3) | `docs/agents/AGENT_LOOP_DESIGN.md` §5, §10 |
+| The loop in a play (loop step L3) | Behind `CEREBRO_LOOP=tools` (off by default) with the play's books: a cast house decides on a page of about 1,000-1,600 tokens (its card, buildings, memory, affairs, open orders and agenda of what is owed) in up to 4 looks, its decision checked once inside the conversation, then gated as in the single pass; with no decision it falls back to the single pass. In the live server an answer more than 2 turns behind the city is dropped and recorded as dropped, the single pass's stand-in included (A31, 8). Recorded in the run's `looks` stream. Local Qwen4: eleven frozen cases once, 11 of 11 passed, 2.1 looks and 149 s a decision (thinking cap 1,500); a 30-turn play, 58 decisions all through the loop, 135 orders passed and 2 refused | `docs/agents/AGENT_LOOP_DESIGN.md` §10 (L3 as built) |
+| A decision in looks (loop step L2) | `loop_providers.run_loop`: up to 4 looks of tool calls, then `decide`; Anthropic (cache points, thinking kept, `strict` with a fallback), the local server and xAI (OpenAI form), and a scripted provider for tests. `tools/agent_cases.py --loop`: local Qwen4, eleven frozen cases, two asks each, 22 of 22 passed, 1.1 looks and 126 s an ask, 77% of input cached | `docs/agents/AGENT_LOOP_DESIGN.md` §10 |
 | Memory saved | `memory.json` beside the world save; `play_server.py --memory FILE`, refused unless turn, seed and scenario match | `docs/agents/AGENTS_AND_WORLD.md` §8 |
 | Wake gate and cast | Business and political triggers wake a cast house; check-in every 8 turns; an election vote is cast again without a call where it can be (A27); a cast house's hands are held by `hold_cast_hands` | `docs/agents/TOKEN_ECONOMY.md` §7 |
 | Score sheet | `tools/agent_eval.py`: seeds, repeats, the four ledgers against the rules, balance by A28, behaviour counts | `docs/agents/TOKEN_ECONOMY.md` §8 |
@@ -114,7 +123,7 @@ Read in `c1600/brain/cerebro_cartagena.py` and `c1600/orders/agent_actions.py`. 
 ## What is next
 
 0. The agent loop's audit (`docs/agents/AGENT_LOOP_AUDIT.md`, 2026-12-21): eight fixes ranked, for Daniel to choose; the first two (the standing vote, the VOTE form's example) are small and touch Mando and Honra directly. Its fix 6 (a refusal told, not hidden) overlaps M2's blockers below. Fixes 1 and 2 are being built on branch `vote-fixes` (2026-12-21).
-0b. The agent loop's design (`docs/agents/AGENT_LOOP_DESIGN.md`, 2026-12-21): the brain as a house that queries a store of its books and calls tools, carrying M2 and M5; it proposes building the audit's fixes 3 to 7 inside that loop rather than as edits to the page. Eight rulings asked (§12; `docs/project/DECISIONS.md` O30). Its first steps (L0 to L3) cost nothing.
+0b. The agent loop's design (`docs/agents/AGENT_LOOP_DESIGN.md`, 2026-12-21): the brain as a house that queries a store of its books and calls tools, carrying M2 and M5; it proposes building the audit's fixes 3 to 7 inside that loop rather than as edits to the page. Ruled 2026-12-21: yes to all eight (`docs/project/DECISIONS.md` A31). L0, the books, is built (branch `books-l0`), L1, the tools (branch `loop-tools`), L2, providers that call them (branch `loop-providers`: local Qwen4 passed 22 of 22 frozen asks through the tools), and L3, the loop in a play behind `CEREBRO_LOOP=tools` (branch `loop-l3`: 11 of 11 frozen cases, and a 30-turn local play); next is the reading test with tools, then L4, undertakings and blockers. Steps L0 to L4 cost nothing.
 1. The blockers step of M2 before the feature freeze of 2026-12-24, then M2's undertakings, M3 and M4 (`docs/project/DECISIONS.md` A27; `docs/agents/AGENT_MEMORY_DESIGN.md` §7).
 2. Ask a model the frozen cases and keep the table as the "before" for M2 (`docs/agents/AGENT_LITERATURE_REVIEW.md` §6, item 1).
 3. Done 2026-12-22: #92 merged after its fourth QA round; the dealings line capped and ordered (#176, #178, #181); `memorable-events` built engine-only (#184), its page half handed to the loop (A31).

@@ -96,6 +96,8 @@ def test_two_runs_in_one_second_never_share_a_folder(out):
     sim = _sim()
     a, b = _rec(sim, out), _rec(sim, out)
     assert a.folder != b.folder and os.path.isdir(a.folder) and os.path.isdir(b.folder)
+    a.finish("test over")             # a recorder never finished keeps its books.sqlite open (QA 2026-12-21, F5)
+    b.finish("test over")
 
 
 def test_the_game_page_end_run_is_a_checkpoint_and_turns_stop_at_max(out, monkeypatch):
@@ -255,3 +257,54 @@ def test_an_ending_cut_off_after_a_checkpoint_is_finished_not_refused(out, monke
     assert meta["files"] and meta["ended"] == ended                # finished, and when it ended is kept
     assert os.path.getmtime(path("run.txt")) >= os.path.getmtime(path("world_final.sav"))
     assert not os.path.exists(path("report.html"))                 # the report is retired (V20)
+
+
+def test_the_record_keeps_the_plays_books_and_closes_them_at_the_end(out):
+    """The agent loop's store (c1600/brain/books.py, step L0 of docs/agents/AGENT_LOOP_DESIGN.md): written after
+    every turn and at every order the gates decide, beside the world; finished with the record."""
+    import sqlite3
+    from c1600.orders import agent_actions
+    sim = _sim()
+    rec = _rec(sim, out)
+    for _ in range(3):
+        rec.turn(sim.run_turn())
+    agent_actions.apply_orders(sim, "Casa Aguirre", [{"verb": "PRICE", "good": "clothing", "pct": -5}], sim.turn)
+    listener = rec.books._on_decision
+    folder = rec.finish("test")
+    assert listener not in agent_actions.DECISION_LISTENERS                  # finished: the gates are no longer heard
+    db = sqlite3.connect(os.path.join(folder, "books.sqlite"))
+    try:
+        assert [t for (t,) in db.execute("SELECT DISTINCT turn FROM house_turn ORDER BY turn")] == [1, 2, 3]
+        orders = db.execute("SELECT house, verb, passed FROM orders").fetchall()
+        assert ("Casa Aguirre", "PRICE", 1) in orders
+        assert any(v == "STAND" for _, v, _ in orders)                     # the rule houses' orders through the gates too
+    finally:
+        db.close()
+    meta = json.load(open(os.path.join(folder, "run.json"), encoding="utf-8"))
+    assert "books.sqlite" in meta["files"] and not any(e.startswith("books.sqlite") for e in meta["errors"])
+
+
+def test_each_save_marks_the_books(out, monkeypatch):
+    """The recorder marks the store at each save, by the file saved, so a world loaded from it can get its books."""
+    import sqlite3
+    from c1600.sim import config
+    monkeypatch.setattr(config, "RECORD_SAVE_EVERY", 2)
+    sim = _sim()
+    rec = _rec(sim, out)
+    for _ in range(2):
+        rec.turn(sim.run_turn())
+    rec.finish("test over")
+    db = sqlite3.connect(os.path.join(rec.folder, "books.sqlite"))
+    keys = {k for (k,) in db.execute("SELECT key FROM meta WHERE key LIKE 'saved:%'")}
+    db.close()
+    assert keys == {"saved:2:world_latest.sav", "saved:2:world_final.sav"}
+
+
+def test_the_record_keeps_each_loop_decision_as_it_is_taken(out):
+    """looks.jsonl: the server's brain has no RunLog, so the recorder takes each loop decision (Cerebro.on_looks)."""
+    rec = _rec(_sim(), out)
+    rec.looks({"turn": 3, "house": "Casa Aguirre", "looks": 2, "calls": [{"name": "books"}]})
+    rec.looks({"turn": 4, "house": "Casa Aguirre", "looks": 0, "calls": []})
+    folder = rec.finish("test")
+    rows = [json.loads(l) for l in open(os.path.join(folder, "looks.jsonl"), encoding="utf-8")]
+    assert [r["turn"] for r in rows] == [3, 4] and rows[0]["calls"][0]["name"] == "books"
