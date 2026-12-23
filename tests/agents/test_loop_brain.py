@@ -242,3 +242,44 @@ def test_a_decision_that_reaches_the_spend_ceiling_is_kept(city, monkeypatch):
     _turn(e, b, brain)
     made = list(brain.thoughts)[-1]
     assert not brain.stats.get("loop_fell_back") and made["action"].startswith("PRICE") and made["action_applied"], made
+
+
+def test_a_cache_write_is_billed_above_plain_input(city):
+    """Anthropic bills a token written to the cache at 1.25 times a plain input token; the loop writes at every look."""
+    e, b, brain = city
+    brain.price_in, brain.price_cached, brain.price_out, brain.price_write = 1.0, 0.1, 0.0, 1.25
+    brain.budget_usd, before = 1e9, brain.stats["cost_usd"]
+    cb.LAST_USAGE.clear()
+    cb.LAST_USAGE.update({"in": 1_000_000, "out": 0, "cached": 200_000, "cache_written": 400_000})
+    brain._account("", "")
+    cb.LAST_USAGE.clear()
+    assert brain.stats["cost_usd"] - before == pytest.approx(0.4 * 1.0 + 0.2 * 0.1 + 0.4 * 1.25)
+    assert brain.stats["tokens_cache_written"] == 400_000
+
+
+def test_an_answer_more_than_two_turns_behind_the_city_is_dropped(city, monkeypatch):
+    """A31 (8): in the live server the city plays on while the house thinks. Nothing of a late answer is carried out,
+    the single pass is not asked in its place, and the record says it was dropped."""
+    e, b, brain = city
+    monkeypatch.setenv("CEREBRO_LOOP", "tools")
+    brain.books = b
+    cut = {"verb": "PRICE", "good": "clothing", "pct": -5}
+    brain.loop_script = lambda name, turn: [[(lp.DECIDE, dict(DECISION, orders=[cut], say=SAY))]]
+    brain._latest_turn = e.turn + 1 + 3                       # the city is three turns past the one it decides on
+    seen = len(brain.thoughts)
+    _turn(e, b, brain)
+    row = brain.recorder.of("looks")[-1]
+    assert brain.stats["loop_dropped"] == 1 and row["dropped"] and row["late"] == 3 and row["ended"].startswith("dropped")
+    assert not brain.stats.get("loop_fell_back") and not [t for t in list(brain.thoughts)[seen:] if t["name"] == A]
+    brain._latest_turn = e.turn + 1 + 2                       # two turns late is still carried out
+    _turn(e, b, brain)
+    assert brain.stats["loop_dropped"] == 1 and list(brain.thoughts)[-1]["action"].startswith("PRICE")
+
+
+def test_the_page_counts_the_affairs_and_the_tool_holds_them():
+    tl = {"turn": 9, "petitions": {"open": {A: {"text": "TAX cloth 5", "turn": 8}}}}
+    got = lb.affairs(tl, A)
+    assert set(got) == set(lb.AFFAIRS) and any("TAX cloth 5" in l for l in got["petitions"])
+    page = lb.page({"name": A}, tl, None, [], 9, got)
+    assert "the affairs tool reads each in full" in page and "petitions (" in page and "TAX cloth 5" not in page
+    assert "affairs tool" not in lb.page({"name": A}, tl, None, [], 9, {k: [] for k in lb.AFFAIRS})

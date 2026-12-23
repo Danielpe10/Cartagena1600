@@ -165,16 +165,20 @@ def test_a_bad_call_comes_back_as_an_error_and_a_desk_without_hooks_has_no_look_
                        ("orders", {"kind": "PILLAGE"}), ("market", "clothing"), ("check", {"orders": []})):
         assert "error" in d.call(name, args)
     bare = _desk(play, hooks=False)
-    assert {t["name"] for t in bare.definitions()} == {"books", "orders", "market", "house", "rules"}
+    assert {t["name"] for t in bare.definitions()} == {"books", "orders", "market", "house", "rules", "affairs"}
     assert "error" in bare.call("project", {"orders": []})
 
 
 def test_the_tools_are_described_in_a_bounded_and_narrowed_schema(play):
     e, b, _ = play
     defs = _desk(play).definitions()
-    assert [t["name"] for t in defs] == ["books", "orders", "market", "house", "rules", "check", "project"]
+    assert [t["name"] for t in defs] == ["books", "orders", "market", "house", "rules", "affairs", "check", "project"]
     by = {t["name"]: t for t in defs}
-    assert A not in by["house"]["input_schema"]["properties"]["name"]["enum"]
+    # the same for every house (a provider's cache matches on the prefix, and the tools come first in it): the
+    # house's own name is in the list, and `house` answers it with an error
+    other = Desk("Obraje de Getsemaní", e.turn, b, lambda *a: [], lambda *a: {}, {"type": "object", "properties": {"x": {}}})
+    assert other.definitions() == defs
+    assert A in by["house"]["input_schema"]["properties"]["name"]["enum"] and "error" in _desk(play).call("house", {"name": A})
     assert "clothing" in by["market"]["input_schema"]["properties"]["good"]["enum"]
     size = len(json.dumps(defs, ensure_ascii=False))
     assert size < 9000, "the tool definitions travel with every look: {} characters".format(size)
@@ -341,3 +345,13 @@ def test_a_check_or_projection_that_fails_spends_no_look(play):
     for tool in ("check", "project"):
         got = d.call(tool, {"orders": [gift]})
         assert "error" in got and d.probe_room == 2 and d.probes == 0, tool
+
+
+def test_the_affairs_tool_reads_the_lines_the_host_wrote_one_subject_at_a_time(play):
+    e, b, _ = play
+    d = Desk(A, e.turn, b, affairs={"intel": ["  You asked after the Obraje: its price is 9."], "petitions": []})
+    assert d.call("affairs", {"subject": "intel"}) == {"subject": "intel", "lines": ["  You asked after the Obraje: its price is 9."]}
+    assert d.call("affairs", {"subject": "petitions"})["note"] and d.call("affairs", {"subject": "household"})["lines"] == []
+    assert "error" in d.call("affairs", {"subject": "gossip"})
+    many = Desk(A, e.turn, b, affairs={"relations": ["line {}".format(i) for i in range(50)]}).call("affairs", {"subject": "relations"})
+    assert len(many["lines"]) == 30 and many["more_not_shown"] == 20

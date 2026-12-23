@@ -56,6 +56,7 @@ Read in `c1600/brain/cerebro_cartagena.py` and `c1600/orders/agent_actions.py`. 
 | `CEREBRO_MAX_ORDERS` | 3 | Orders one decision may carry, 1 to 3 (for measuring) |
 | `CEREBRO_BUDGET_USD` | 2.0 | Spend ceiling of one brain; then the offline writer |
 | `CEREBRO_PRICE_IN`, `_CACHED`, `_OUT` | 1.25, 0.20, 2.50 (0 for `local`) | USD per million tokens for the spend counter (grok-4.20's list prices) |
+| `CEREBRO_PRICE_WRITE` | 1.25 times `CEREBRO_PRICE_IN` | USD per million tokens written to a provider's cache (the loop on Anthropic) |
 | `CEREBRO_THINKING`, `CEREBRO_EFFORT`, `CEREBRO_THINKING_DISPLAY` | unset | Anthropic only: `off` or `adaptive`; effort low to max |
 | `CEREBRO_MAX_TOKENS` | 1200 with thinking off, else 16000 | Anthropic answer room |
 | `CEREBRO_TEMPERATURE` | unset | xAI and local only |

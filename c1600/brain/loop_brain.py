@@ -125,7 +125,28 @@ def _int(v: Any) -> Optional[int]:
 
 
 # --------------------------------------------------------------------------- the page
-def page(sp: dict, tl: dict, memory: Any, items: List[dict], turn: int) -> str:
+AFFAIRS = ("petitions", "household", "relations", "intel")     # the single pass's tabs the loop keeps behind a tool
+
+
+def affairs(tl: dict, name: str) -> Dict[str, List[str]]:
+    """The house's standing business the single pass carries as tabs and the loop's page does not: its petitions to
+    the Governor, its household, its record with the houses it has dealt with, and what its intelligence says. The
+    page gives each subject's count (§6: the item and its count); the `affairs` tool gives the lines (loop_tools)."""
+    from c1600.brain import cerebro_cartagena as cb
+    out: Dict[str, List[str]] = {}
+    for key, fn in (("petitions", cb.petition_lines), ("household", cb.household_lines),
+                    ("relations", cb.relation_lines), ("intel", cb.intel_lines)):
+        try:
+            out[key] = [str(l).rstrip() for l in fn(tl, name) or [] if str(l).strip()]
+        except Exception:
+            out[key] = []
+    if len(out["petitions"]) <= 1:         # its heading alone (that a house may petition): the rules tool says that
+        out["petitions"] = []
+    return out
+
+
+def page(sp: dict, tl: dict, memory: Any, items: List[dict], turn: int,
+         affairs_: Optional[Dict[str, List[str]]] = None) -> str:
     """The house's page for one decision: what it needs before its first look, each figure once."""
     from c1600.brain import cerebro_cartagena as cb
     name = sp["name"]
@@ -152,6 +173,11 @@ def page(sp: dict, tl: dict, memory: Any, items: List[dict], turn: int) -> str:
     if affairs:
         L.append("")
         L += affairs
+    held = [(k, len(v)) for k, v in (affairs_ or {}).items() if v]
+    if held:
+        L.append("")
+        L.append("Also on your desk (the affairs tool reads each in full): {}.".format(
+            ", ".join("{} ({} line{})".format(k, n, "" if n == 1 else "s") for k, n in held)))
     forms = _forms(sp)
     if forms:
         L.append("")
