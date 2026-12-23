@@ -143,7 +143,29 @@ try {
     await click('#dkBar [data-tab="casa"]');
     if (!await js(`document.querySelector('#dock').classList.contains('open')`)) await click('#dkBar [data-tab="casa"]');
     const own = await js(`(() => { const b = document.querySelector('#dkSubs .dk-sub.own'); if (!b) return ''; b.click(); return b.dataset.sub; })()`);
-    const picked = own && await js(`(() => { const c = document.querySelector('#dkSheet [data-card]'); if (!c) return ''; c.querySelector('b').click(); return c.querySelector('b').textContent; })()`);
+    // T2: a works' orders are settings. Move the price slider down ten, as a person would, and read what the sheet says of it.
+    const picked = own && await js(`(() => { const r = document.querySelector('#dkSheet [data-mprice]');
+      if (!r) { const c = document.querySelector('#dkSheet [data-card]'); if (!c) return ''; c.querySelector('b').click(); return c.querySelector('b').textContent; }
+      r.value = -10; r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true }));
+      return 'precio ' + document.querySelector('#dkSheet [data-mread]').textContent; })()`);
+    if (k === 0 && own) {                                                     // the hands stepper and the input boxes pick and unpick their orders
+      const count = () => js(`(document.querySelector('#dkCount') || {}).textContent || ''`);
+      const m = await js(`(() => { const q = s => document.querySelector('#dkSheet ' + s); return { slider: !!q('[data-mprice]'), plus: !!q('[data-mhands="1"]'), stock: !!q('[data-m="stock"][data-num]') }; })()`);
+      if (!m.slider || !m.plus) fail.push('the works has no settings: ' + JSON.stringify(m));
+      if (!/^1 de/.test(await count())) fail.push('the price slider did not count as one order: ' + await count());
+      await click('#dkSheet [data-mhands="1"]'); await click('#dkSheet [data-mhands="1"]');
+      if (!/^2 de/.test(await count())) fail.push('two more hands did not count as one order: ' + await count());
+      if (!/→/.test(await js(`document.querySelector('#dkSheet [data-mhands="1"]').closest('.dk-m').querySelector('.dk-m-r').textContent`))) fail.push('the hands row does not say the change');
+      await click('#dkSheet [data-mhands="-1"]'); await click('#dkSheet [data-mhands="-1"]');
+      if (!/^1 de/.test(await count())) fail.push('hands put back did not undo the order: ' + await count());
+      if (m.stock) {
+        await js(`(() => { const i = document.querySelector('#dkSheet [data-m="stock"][data-num]'); i.value = 12; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+        if (!/^2 de/.test(await count())) fail.push('an input level did not count as an order: ' + await count());
+        await shot('mandos');
+        await js(`(() => { const i = document.querySelector('#dkSheet [data-m="stock"][data-num]'); i.value = 0; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+        if (!/^1 de/.test(await count())) fail.push('the input level put back did not undo the order: ' + await count());
+      }
+    }
     if (k === 0) await shot('casa_elegida');
     await click('#dkSeal');
     if (picked) { await until(`!!document.querySelector('#dkSheet .dk-card.on, #dkSheet .dk-card.no') || /no responde/.test(document.querySelector('#dkSheet').textContent)`, 30, 'the scribe');

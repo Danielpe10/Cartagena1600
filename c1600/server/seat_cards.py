@@ -140,6 +140,7 @@ def card(example: Dict[str, Any], note: str, others: List[str]) -> Dict[str, Any
             c["facts"] = ["ahora pides {} pesos".format(num(m[1])), "la ciudad admite de {} a {}".format(num(m[4]), num(m[5])),
                           "como mucho ±{}% por vuelta".format(m[3])]
             c["preview"] = {"kind": "pct", "base": float(m[1]), "say": "quedaría en {} pesos"}
+            c["bounds"] = [float(m[4]), float(m[5])]             # what the city admits, for the price slider's ends
         else:
             miss()
     elif v == "DUMP":

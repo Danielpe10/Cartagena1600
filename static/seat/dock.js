@@ -36,6 +36,19 @@
   #dkSheet h3 { margin: 12px 0 6px; font-size: 12px; letter-spacing: 1.5px; color: #6b4a24; } #dkSheet h3:first-child { margin-top: 0; }
   .dk-two { display: grid; grid-template-columns: minmax(250px, 1fr) minmax(0, 2fr); gap: 18px; align-items: start; }
   .dk-two.wide { grid-template-columns: minmax(0, 1fr); }
+  .dk-mandos { background: #fbf3df; border: 2px solid #c9b48a; border-radius: 8px; padding: 6px 12px 8px; }
+  .dk-m { display: grid; grid-template-columns: 150px minmax(200px, 1.3fr) minmax(170px, 1fr); gap: 2px 14px; align-items: center; padding: 7px 0; border-bottom: 1px solid #e3d3ad; font-size: 14px; }
+  .dk-m-l { font-weight: 700; color: #4a3a22; } .dk-m-r small, .dk-m-c small { color: #6b5a40; font-size: 12px; } .dk-m-n { grid-column: 2 / 4; font-size: 12px; color: #6b5a40; line-height: 1.35; }
+  .dk-track { position: relative; height: 22px; } .dk-track input[type=range] { width: 100%; margin: 0; height: 22px; accent-color: #b8860b; cursor: pointer; }
+  .dk-mk { position: absolute; top: -1px; width: 3px; height: 24px; margin-left: -1px; border-radius: 2px; pointer-events: none; z-index: 1; } .dk-mk.pz { background: #d4a017; box-shadow: 0 0 0 1px #7a5a00; } .dk-mk.fl { background: #8a1f1f; }
+  .dk-ends { display: flex; justify-content: space-between; font-size: 11px; color: #8a7a5c; }
+  .dk-step { width: 26px; height: 26px; border: 1px solid #b59a5e; background: #f3e3b8; border-radius: 5px; font-size: 16px; line-height: 1; cursor: pointer; color: #3a2a12; } .dk-step:disabled { opacity: .35; cursor: default; }
+  .dk-num { display: inline-block; min-width: 34px; text-align: center; font-size: 17px; } .dk-in { width: 62px; padding: 3px 5px; border: 1px solid #b59a5e; border-radius: 5px; background: #fffaf0; font: inherit; }
+  .dk-chg, input.dk-chg { color: #2f6b2f; } input.dk-chg { border-color: #2f6b2f; background: #eef6e6; }
+  .dk-m-b { padding: 8px 0 4px; display: flex; gap: 8px; flex-wrap: wrap; } .dk-mbtn { padding: 5px 12px; border: 1px solid #b59a5e; background: #f3e3b8; border-radius: 6px; font: inherit; font-size: 13.5px; cursor: pointer; color: #3a2a12; }
+  .dk-mbtn.on { background: #dcecc8; border-color: #2f6b2f; color: #2f6b2f; font-weight: 700; } .dk-mbtn:disabled { opacity: .45; cursor: default; } .dk-mbtn small { color: #6b5a40; }
+  .dk-m-f { font-size: 12px; color: #6b5a40; padding-top: 6px; } .dk-m-f.bad { color: #a12a2a; font-weight: 700; } .dk-rest { margin-top: 10px; }
+  @media (max-width: 1500px) { .dk-m { grid-template-columns: 110px minmax(0, 1fr); } .dk-m-r { grid-column: 2; } .dk-m-n { grid-column: 1 / 3; } }
   .dk-two.obra { grid-template-columns: minmax(430px, 1.25fr) minmax(0, 1.6fr); }
   .dk-stand { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(190px, 1fr); gap: 10px; align-items: start; }
   .dk-flow { display: flex; align-items: stretch; gap: 6px; background: #fbf3df; border: 2px solid #c9b48a; border-radius: 8px; padding: 8px 10px; }
@@ -136,11 +149,13 @@
     const put = (path, v) => { let t = o; for (const k of path.slice(0, -1)) t = t[k]; t[path[path.length - 1]] = v; };
     if (c.field && e.num != null && e.num !== '') put(c.field.path, Number(e.num));
     if (c.choose) put(c.choose.path, e.house != null ? e.house : c.choose.value);
+    if (e.max != null && e.max !== '' && 'max_price' in o) o.max_price = Number(e.max);     // the input's ceiling, from the works' settings
     return o;
   }
   function said(c) {                  // "Precio de la ropa · -20 %", "Hacer un regalo · 40 pesos · a Minas del Chocó"
     const e = edits[c.id] || {}, f = c.field, ch = c.choose, out = [c.title];
     if (f) out.push((e.num != null ? e.num : f.value) + ' ' + f.after);
+    if (e.max != null && e.max !== '' && 'max_price' in c.order) out.push('hasta ' + e.max + ' pesos');
     if (ch) { const v = e.house != null ? e.house : ch.value, o = ch.options.find(x => x.value === v); out.push((ch.label ? ch.label + ' ' : '') + (o ? o.label : v)); }
     return out.join(' · ');
   }
@@ -176,6 +191,57 @@
   }
   const orders = (list, none) => '<h3>ÓRDENES · elige hasta ' + st.max_orders + ' por vuelta</h3>' +
     (list.length ? '<div class="dk-ords">' + list.map(cardHtml).join('') + '</div>' : '<p class="dk-line dk-dim">' + esc(none || 'Nada que ordenar aquí esta vuelta.') + '</p>');
+
+  /* ------------------------------------------------------------ a works' settings (SEAT_STORY_PLAN, T2) */
+  // The same orders as the cards, given as settings that stay: a change picks its card with the number in it, and putting the
+  // setting back where it was unpicks it.  Nothing is sent that a card could not send.
+  let capWarn = false;
+  function setPick(id, on) {
+    if (!on) { picked.delete(id); return true; }
+    if (picked.has(id)) return true;
+    if (picked.size >= st.max_orders) { capWarn = true; return false; }
+    picked.add(id); return true;
+  }
+  const priceAt = (c, pct) => { const b = c.bounds || [0, Infinity]; return Math.min(b[1], Math.max(b[0], c.preview.base * (1 + pct / 100))); };
+  const priceRead = c => { const e = edits[c.id] || {}, pct = picked.has(c.id) ? Number(e.num) || 0 : 0;
+    return pct ? '<b class="dk-chg">' + p2(c.preview.base) + ' → ' + p2(priceAt(c, pct)) + ' pesos</b> <small>' + (pct > 0 ? '+' : '−') + Math.abs(pct) + ' %</small>' : '<b>' + p2(c.preview.base) + ' pesos</b> <small>sin cambio</small>'; };
+  function mandos(list, bs) {
+    const w = (bs[0] && bs[0].b.standing) || null, by = v => list.filter(c => c.verb === v && c.read !== false);
+    if (!w || !w.makes) return orders(list);
+    const hands = bs.reduce((n, x) => n + (x.b.standing ? x.b.standing.hands : 0), 0), room = bs.reduce((n, x) => n + (x.b.standing ? x.b.standing.room : 0), 0);
+    const wage = bs.reduce((n, x) => n + ((x.b.standing && x.b.standing.wage) || 0), 0);
+    const rows = [], used = new Set(), row = (label, ctl, read, note) => rows.push('<div class="dk-m"><span class="dk-m-l">' + label + '</span><div class="dk-m-c">' + ctl + '</div><div class="dk-m-r">' + read + '</div>' + (note ? '<div class="dk-m-n">' + note + '</div>' : '') + '</div>');
+    for (const c of by('PRICE')) { if (!c.preview || !c.field) continue; used.add(c.id);
+      const f = c.field, e = edits[c.id] || {}, pct = picked.has(c.id) ? Number(e.num) || 0 : 0, good = c.order.good, pz = good === w.makes ? w.plaza.makes : null;
+      const at = v => 100 * ((v / c.preview.base - 1) * 100 - f.min) / (f.max - f.min), g = (st.gremios || []).find(x => x.good === good && x.floor);
+      const mark = (v, cls, tip) => v == null ? '' : at(v) < 0 || at(v) > 100 ? '' : '<span class="dk-mk ' + cls + '" style="left:' + at(v).toFixed(1) + '%" title="' + esc(tip) + '"></span>';
+      const far = pz == null ? '' : at(pz) > 100 ? 'la plaza corre a ' + p2(pz) + ', más arriba de lo que puedes subir esta vuelta' : at(pz) < 0 ? 'la plaza corre a ' + p2(pz) + ', más abajo de lo que puedes bajar esta vuelta' : 'la marca dorada es la plaza: ' + p2(pz);
+      row('Precio de ' + esc(gname(good)), '<div class="dk-track">' + mark(pz, 'pz', 'la plaza') + (g ? mark(g.floor, 'fl', 'el suelo del gremio') : '') +
+        '<input type="range" data-mprice="' + esc(c.id) + '" min="' + f.min + '" max="' + f.max + '" step="1" value="' + pct + '"></div><div class="dk-ends"><span>' + p2(priceAt(c, f.min)) + '</span><span>' + p2(priceAt(c, f.max)) + '</span></div>',
+        '<span data-mread="' + esc(c.id) + '">' + priceRead(c) + '</span>', far + (g ? ' · suelo del gremio ' + p2(g.floor) : '') + (w.set.price != null ? ' · fijado por ti' : '')); }
+    const hire = by('HIRE')[0], fire = by('FIRE')[0];
+    if (hire || fire) { [hire, fire].forEach(c => c && used.add(c.id));
+      const d = hire && picked.has(hire.id) ? Number((edits[hire.id] || {}).num) || 0 : fire && picked.has(fire.id) ? -(Number((edits[fire.id] || {}).num) || 0) : 0, t = hands + d, each = hands ? wage / hands : null;
+      const up = hire ? Math.min(room, hands + (hire.field.max || 10)) : hands, dn = fire ? 0 : hands;
+      row('Brazos', '<button class="dk-step" data-mhands="-1"' + (t <= dn ? ' disabled' : '') + '>−</button><b class="dk-num' + (d ? ' dk-chg' : '') + '">' + t + '</b><button class="dk-step" data-mhands="1"' + (t >= up ? ' disabled' : '') + '>+</button> <small>de ' + room + '</small>',
+        d ? '<b class="dk-chg">' + hands + ' → ' + t + ' brazos</b>' + (each != null ? ' <small>jornales ' + p2(wage) + ' → ' + p2(each * t) + '</small>' : '') : '<b>' + hands + ' brazos</b>' + (wage ? ' <small>jornales ' + p2(wage) + ' por vuelta</small>' : ''),
+        (w.idle && w.idle.cause === 'input' && d >= 0 ? 'más brazos no harán más hasta que haya ' + esc(gname(w.uses)) : w.can_make != null ? 'con ' + hands + ' pueden hacer ' + w.can_make + ' por vuelta' : '') + (hire && hire.field.max ? ' · como mucho ' + hire.field.max + ' más por vuelta' : '')); }
+    for (const c of by('STOCK')) { if (!c.field) continue; used.add(c.id);
+      const si = c.order.good === w.uses ? w.set.input : null, e = edits[c.id] || {}, on = picked.has(c.id), cur = (si && si.stock) || 0, curMax = si && si.max_price != null ? si.max_price : c.order.max_price;
+      const v = on && e.num != null ? e.num : cur, mx = on && e.max != null ? e.max : (curMax != null ? curMax : '');
+      row(cap(esc(gname(c.order.good))) + ' en almacén', 'tener <button class="dk-step" data-mstock="-5" data-id="' + esc(c.id) + '">−</button><input type="number" class="dk-in' + (on ? ' dk-chg' : '') + '" data-m="stock" data-num="' + esc(c.id) + '" min="0" step="1" value="' + esc(v) + '"><button class="dk-step" data-mstock="5" data-id="' + esc(c.id) + '">+</button>' +
+        ' pagando hasta <input type="number" class="dk-in' + (on ? ' dk-chg' : '') + '" data-m="stock" data-mmax="' + esc(c.id) + '" min="0" step="0.5" value="' + esc(mx) + '"> p',
+        on ? '<b class="dk-chg">' + dec(cur) + ' → ' + dec(v) + '</b>' : cur ? '<b>mandado: ' + dec(cur) + '</b>' : '<b class="dk-bad">sin orden de compra</b>',
+        (c.order.good === w.uses ? 'hay ' + dec(w.on_hand) + ' en casa' + (w.takes ? ' · una pieza pide ' + dec(w.takes) : '') + (w.plaza.uses != null ? ' · en la plaza a ' + p2(w.plaza.uses) : '') : '') +
+        (mx !== '' && c.order.good === w.uses && w.plaza.uses != null && Number(mx) < w.plaza.uses ? ' · <span class="dk-bad">tu tope queda por debajo de la plaza: puede que no compre</span>' : '')); }
+    const btns = by('DUMP').map(c => { used.add(c.id); const on = picked.has(c.id), n = c.order.good === w.makes ? w.stock : null;
+      return '<button class="dk-mbtn' + (on ? ' on' : '') + '" data-mtoggle="' + esc(c.id) + '"' + (n === 0 && !on ? ' disabled title="no hay nada en almacén"' : '') + '>' + (on ? '✓ ' : '') + 'Liquidar ' + (n != null ? dec(n) + ' de ' : '') + esc(gname(c.order.good)) + (c.facts[0] ? ' <small>' + esc(c.facts[0].replace('pides el', 'al').replace(' del precio de la plaza', ' de la plaza')) + '</small>' : '') + '</button>'; }).join('');
+    const rest = list.filter(c => !used.has(c.id));
+    const n = picked.size, warn = capWarn; capWarn = false;
+    return '<h3>MANDOS · quedan puestos hasta que los cambies</h3><div class="dk-mandos">' + rows.join('') + (btns ? '<div class="dk-m-b">' + btns + '</div>' : '') +
+      '<div class="dk-m-f' + (warn ? ' bad' : '') + '">' + (warn ? 'Solo ' + st.max_orders + ' órdenes por vuelta: deshaz un cambio para hacer otro' : n + ' de ' + st.max_orders + ' órdenes · lo cambiado, en verde') + '</div></div>' +
+      (rest.length ? '<div class="dk-ords dk-rest">' + rest.map(cardHtml).join('') + '</div>' : '');
+  }
   const kv = rows => '<div class="dk-facts-box"><div class="dk-kv">' + rows.filter(Boolean).map(r => '<span>' + esc(r[0]) + '</span><b>' + r[1] + '</b>').join('') + '</div></div>';
   const two = (left, right) => '<div class="dk-two">' + '<div>' + left + '</div><div>' + right + '</div></div>';
   const lines = (l, none) => (l || []).length ? l.map(x => '<p class="dk-line">' + esc(String(x).trim()) + '</p>').join('') : '<p class="dk-line dk-dim">' + esc(none) + '</p>';
@@ -281,7 +347,7 @@
         const facts = bs.map(({ b, n }, k) => (many ? '<h3>' + esc(name.toUpperCase()) + ' ' + (k + 1) + '</h3>' : '') + (b.standing && b.standing.makes ? stand(b) : old(b)) + links(n)).join('');
         return '<div class="dk-two obra">' + '<div>' + (many ? '' : '<h3>' + esc(name.toUpperCase()) + '</h3>') + (facts || '<p class="dk-line dk-dim">Sin cifras de esta obra.</p>') +
           (many ? '<p class="dk-line dk-dim">Tu casa tiene ' + bs.length + ' obras con este nombre, y una orden nombra la obra, no una de ellas: los brazos nuevos van a la que tiene más sitio y los despidos salen de la que tiene más brazos. ' +
-            '<button class="dk-link" data-head="1">Seguir a la cabeza de la casa</button></p>' : '') + '</div><div>' + orders(cardsAt('casa', key)) + '</div></div>'; },
+            '<button class="dk-link" data-head="1">Seguir a la cabeza de la casa</button></p>' : '') + '</div><div>' + mandos(cardsAt('casa', key), bs) + '</div></div>'; },
     },
     gremio: {
       mio() { const mine = (st.gremios || []).filter(g => g.mine);
@@ -496,6 +562,14 @@
     if (t.id === 'dkSend') { send(); return; }
     if (t.id === 'dkBack') { ui.mode = ''; render(); return; }
     if (t.id === 'dkSkip') { skip(Number(sheet.querySelector('#dkSkipN').value)); return; }
+    if (t.dataset.mtoggle) { setPick(t.dataset.mtoggle, !picked.has(t.dataset.mtoggle)); dirty(); render(); return; }
+    if (t.dataset.mhands) { const list = cardsAt('casa', curSub()), hire = list.find(c => c.verb === 'HIRE'), fire = list.find(c => c.verb === 'FIRE');
+      const d0 = hire && picked.has(hire.id) ? Number((edits[hire.id] || {}).num) || 0 : fire && picked.has(fire.id) ? -(Number((edits[fire.id] || {}).num) || 0) : 0, d = d0 + Number(t.dataset.mhands);
+      if (hire) picked.delete(hire.id); if (fire) picked.delete(fire.id);
+      const c = d > 0 ? hire : d < 0 ? fire : null;
+      if (c) { if (setPick(c.id, true)) (edits[c.id] = edits[c.id] || {}).num = Math.abs(d); else { const back = d0 > 0 ? hire : d0 < 0 ? fire : null; if (back) picked.add(back.id); } }
+      dirty(); render(); return; }
+    if (t.dataset.mstock) { const id = t.dataset.id, inp = sheet.querySelector('[data-num="' + CSS.escape(id) + '"]'); inp.value = Math.max(0, (Number(inp.value) || 0) + Number(t.dataset.mstock)); syncStock(id); dirty(); render(); return; }
     if (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'OPTION' || t.tagName === 'BUTTON') return;
     const card = t.closest('[data-card]');
     if (card) {
@@ -505,14 +579,27 @@
       dirty(); render();
     }
   });
+  function syncStock(id) {            // the input's two boxes against what is set now: any difference is the order
+    const c = cardOf(id), w = ((st.casa.buildings.find(b => b.standing && b.standing.uses === c.order.good) || {}).standing) || { set: {} }, si = w.set.input;
+    const lv = sheet.querySelector('[data-num="' + CSS.escape(id) + '"]').value, mx = sheet.querySelector('[data-mmax="' + CSS.escape(id) + '"]').value;
+    const cur = (si && si.stock) || 0, curMax = si && si.max_price != null ? si.max_price : c.order.max_price;
+    const diff = Number(lv) !== cur || (mx !== '' && Number(mx) !== Number(curMax));
+    const e = edits[id] = edits[id] || {}; e.num = lv; e.max = mx;
+    if (diff && lv !== '') { if (!setPick(id, true)) { delete e.num; delete e.max; } } else picked.delete(id);
+  }
   dock.addEventListener('input', e => {
     const d = e.target.dataset;
+    if (d.mprice != null) { const id = d.mprice, c = cardOf(id), v = Number(e.target.value);
+      if (v && !setPick(id, true)) { e.target.value = 0; } else { (edits[id] = edits[id] || {}).num = Number(e.target.value); if (!v) picked.delete(id); }
+      const el = sheet.querySelector('[data-mread="' + CSS.escape(id) + '"]'); if (el) el.innerHTML = priceRead(c); scribe = null; return; }
+    if (d.m === 'stock') { syncStock(d.num != null ? d.num : d.mmax); scribe = null; return; }
     if (d.num != null) { (edits[d.num] = edits[d.num] || {}).num = e.target.value; const c = cardOf(d.num), el = sheet.querySelector('[data-prev="' + CSS.escape(d.num) + '"]'); if (c && c.preview && el) el.textContent = prevText(c); scribe = null; }
   });
   dock.addEventListener('change', e => {
     const d = e.target.dataset;
     if (e.target.id === 'dkKind') { letterMsg = ''; kindHint(); return; }
     if (d.house != null) { (edits[d.house] = edits[d.house] || {}).house = e.target.value; scribe = null; }
+    if (d.mprice != null || d.m === 'stock') { dirty(); render(); return; }                    // a setting let go: the bar and the chips say it
     if ((d.num != null && picked.has(d.num)) || (d.house != null && picked.has(d.house))) render();   // the chip says the new figure
   });
 

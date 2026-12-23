@@ -155,3 +155,14 @@ def test_the_seat_alone_is_sent_its_works_standing():
     assert "standing" not in room.split("def _house_room")[1].split("\ndef ")[0]                    # the spectator's room carries none of it
     dock = open(os.path.join(ROOT, "static", "seat", "dock.js"), encoding="utf-8").read()
     assert "b.standing" in dock and "dk-idle" in dock
+
+
+def test_a_works_orders_are_settings_that_send_the_cards_own_orders():
+    """T2: the slider, the steppers and the button pick the card they stand for; none builds an order of its own."""
+    dock = open(os.path.join(ROOT, "static", "seat", "dock.js"), encoding="utf-8").read()
+    assert all(k in dock for k in ("function mandos(", "data-mprice", "data-mhands", 'data-m="stock"', "data-mtoggle", "function setPick("))
+    assert "mandos(cardsAt('casa', key), bs)" in dock
+    assert dock.count("orders: [...picked].map(cardOf).filter(Boolean).map(orderOf)") == 1       # one way out for every order
+    assert "picked.size >= st.max_orders" in dock                                              # a setting counts against the cap (V22)
+    cards = open(os.path.join(ROOT, "c1600", "server", "seat_cards.py"), encoding="utf-8").read()
+    assert 'c["bounds"] = [float(m[4]), float(m[5])]' in cards
