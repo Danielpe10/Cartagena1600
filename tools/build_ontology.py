@@ -81,16 +81,31 @@ def _engine_files() -> list:
 
 
 def _engine_methods() -> dict:
-    """Every method of SimEngine by name, its base classes' too: its own first, in their order in engine.py, then each
-    base's (a method of SimEngine's own wins, as in Python). The order says which method is the first to write a key of
-    the turn log, so run_turn, which makes the log, comes before a step moved out of the file."""
-    out = {}
+    """Every method of SimEngine by name, its base classes' too (a method of SimEngine's own wins, as in Python), in
+    the order a turn reaches them: run_turn, then each method the first time a call from run_turn leads to it (the
+    calls in the order they are written), then the methods a turn never calls, by name. The order says which method
+    is named the first to write a key of the turn log; it does not hang on which file a method is in, so moving a
+    group of steps out of engine.py changes nothing here (PARTITION_PLAN.md, phase 5)."""
+    found = {}
     for path in _engine_files():
         for n in _tree(path).body:
             if isinstance(n, ast.ClassDef) and (n.name == "SimEngine" or path != "c1600/sim/engine.py"):
                 for m in n.body:
                     if isinstance(m, ast.FunctionDef):
-                        out.setdefault(m.name, m)
+                        found.setdefault(m.name, m)
+    out = {}
+
+    def reach(name):
+        if name in out or name not in found:
+            return
+        out[name] = found[name]
+        calls = [c for c in ast.walk(found[name]) if isinstance(c, ast.Attribute) and isinstance(c.value, ast.Name)
+                 and c.value.id == "self" and c.attr in found]
+        for c in sorted(calls, key=lambda c: (c.lineno, c.col_offset)):
+            reach(c.attr)
+    reach("run_turn")
+    for name in sorted(found):
+        out.setdefault(name, found[name])
     return out
 
 

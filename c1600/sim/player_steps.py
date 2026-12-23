@@ -18,10 +18,6 @@ from c1600.sim import config
 from c1600.systems import politics as _politics
 from c1600.systems import obras as _obras
 from c1600.systems import agua as _agua
-from c1600.houses.profile import make_preset
-from c1600.houses.casa import Casa
-from c1600.buildings.mill import Mill
-from c1600.buildings.workshop import Workshop
 from c1600.buildings.base import note_out as _note_out
 from c1600.buildings.aljibe import make_farm
 from c1600.houses.player import PlayerBuilding, PlayerCasa
