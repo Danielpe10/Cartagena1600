@@ -8,6 +8,7 @@ docs/agents/AGENT_LOOP_DESIGN.md §5 (ruled A31). A `Desk` is what one house can
                 market    one good's price and trade, and who sold it at what price (the plaza is public)
                 house     another house's public face: its buildings, what it sells and asks, its office, letters
                 rules     what one order does, who may give it, and its limits (the verb table)
+                affairs   its own standing business: petitions, household, its record with other houses, intel
     look ahead  check     what the gates would do with some orders now (the preview: nothing is kept)
                 project   some orders played a few turns ahead on a copy of the city, on cash and worth
 
@@ -41,10 +42,12 @@ class Desk:
     """One house's tools for one decision. `turn` is the turn it was woken on: the books are read up to it."""
 
     def __init__(self, house: str, turn: int, books: Any, on_preview: Optional[Callable] = None,
-                 on_project: Optional[Callable] = None, order_schema: Optional[dict] = None):
+                 on_project: Optional[Callable] = None, order_schema: Optional[dict] = None,
+                 affairs: Optional[Dict[str, List[str]]] = None):
         self.house, self.turn, self.books = house, int(turn), books
         self.on_preview, self.on_project = on_preview, on_project
-        self.order_schema = order_schema or {"type": "object"}
+        self.order_schema = order_schema or {"type": "object"}    # the house's own; kept for hosts, not sent (below)
+        self.affairs = dict(affairs or {})            # subject -> the lines the host wrote for this house (loop_brain)
         self.probe_room: Optional[int] = None       # looks left for probes; None: no limit (the loop sets it, A32)
         self.probes = 0                              # probes answered in this decision
         self._roster: Optional[set] = None           # the other houses in play, names folded (probes_in)
@@ -97,17 +100,25 @@ class Desk:
         return [g for (g,) in self.books.query("SELECT DISTINCT good FROM market_turn WHERE turn <= ? ORDER BY good",
                                                (self.turn,))]
 
-    def _others(self) -> List[str]:
+    def _houses(self) -> List[str]:
         last = self.books.query("SELECT MAX(turn) FROM house_turn WHERE turn <= ?", (self.turn,))[0][0]
-        return [h for (h,) in self.books.query("SELECT house FROM house_turn WHERE turn = ? AND house != ? ORDER BY house",
-                                               (last or 0, self.house))]
+        return [h for (h,) in self.books.query("SELECT house FROM house_turn WHERE turn = ? ORDER BY house", (last or 0,))]
 
     def definitions(self) -> List[dict]:
         """The tools as the providers take them: name, description and a JSON schema for the arguments, narrowed to
-        what this house may ask now (the goods traded, the houses in play, the verbs)."""
+        the play (the goods traded, the houses in play, the verbs) and the SAME FOR EVERY HOUSE: nothing here names
+        the house or what it alone may do. A provider's cache matches on the prefix and the tools are its first part
+        (Anthropic: tools, then system, then messages), so one house's name in a definition would have every house
+        pay for these again (the review of 2026-12-22). The house's own limits are in the `decide` tool's schema,
+        which is sent after these, and on its page; `house` answers a house asking after itself with an error."""
         from c1600.orders.agent_actions import VERBS
         turns = {"type": "integer", "minimum": 1, "maximum": int(config.LOOP_READ_MAX_TURNS), "description": "how many turns back"}
-        orders = {"type": "array", "items": self.order_schema, "minItems": 1, "maxItems": _max_orders()}
+        # The order's other fields are open: the local server builds a grammar from these schemas and takes a missing
+        # additionalProperties as false, which would let the model send only {"verb": ...} (QA, 2026-12-23).
+        order = {"type": "object", "description": "one order, written as in the decide tool",
+                 "properties": {"verb": {"type": "string", "enum": sorted(VERBS)}}, "required": ["verb"],
+                 "additionalProperties": True}
+        orders = {"type": "array", "items": order, "minItems": 1, "maxItems": _max_orders()}
         tools = [
             ("books", "Your own figures turn by turn: cash, worth (cash and stock at half the market price, as you are "
                       "scored), hands, takings, costs, your four ledgers; and for each good you make, sell or hold: made, "
@@ -122,9 +133,13 @@ class Desk:
              {"good": {"type": "string", "enum": self._goods() or ["none"]}, "turns": turns}, ["good"]),
             ("house", "Another house as the city sees it: its buildings, what it sells and asks, its seat or "
                       "candidacy on the Cabildo, and the letters between it and you. Never its books.",
-             {"name": {"type": "string", "enum": self._others() or ["none"]}}, ["name"]),
+             {"name": {"type": "string", "enum": self._houses() or ["none"]}}, ["name"]),
             ("rules", "What one order does: its arguments, who may give it, and its limits.",
              {"verb": {"type": "string", "enum": sorted(VERBS)}}, ["verb"]),
+            ("affairs", "Your own standing business, one subject at a time: your petitions to the Governor, your "
+                        "household (kin, marriages, heirs), your record with the houses you have dealt with, and what "
+                        "your intelligence has told you and found.",
+             {"subject": {"type": "string", "enum": list(AFFAIRS)}}, ["subject"]),
         ]
         if self.on_preview:
             tools.append(("check", "What the gates would do with these orders now: passed, trimmed or refused, and why. "
@@ -147,7 +162,8 @@ class Desk:
         if not isinstance(name, str):
             return {"error": "a tool is named by a string"}
         fn = {"books": self.read_books, "orders": self.read_orders, "market": self.read_market, "house": self.read_house,
-              "rules": self.read_rules, "check": self.check, "project": self.project}.get(name)
+              "rules": self.read_rules, "affairs": self.read_affairs, "check": self.check,
+              "project": self.project}.get(name)
         if fn is None or (name == "check" and not self.on_preview) or (name == "project" and not self.on_project):
             return {"error": "no tool called {!r}".format(name)}
         if not isinstance(args, dict):
@@ -270,6 +286,19 @@ class Desk:
         return {"verb": v, "arguments": e.get("args", ""), "who_may": e.get("standing", ""), "limits": e.get("limit", ""),
                 "in_spanish": e.get("es", "")}
 
+    def read_affairs(self, subject: str) -> dict:
+        """The house's own lines on one subject, as the host wrote them for this decision (the single pass's tabs)."""
+        s = str(subject or "").strip().lower()
+        if s not in AFFAIRS:
+            return {"error": "subject must be one of: {}".format(", ".join(AFFAIRS))}
+        lines, most = list(self.affairs.get(s) or []), int(config.LOOP_AFFAIRS_LINES_MAX)
+        out: Dict[str, Any] = {"subject": s, "lines": lines[:most]}
+        if not lines:
+            out["note"] = "nothing on this subject now"
+        if len(lines) > most:
+            out["more_not_shown"] = len(lines) - most
+        return out
+
     def check(self, orders: List[Any]) -> dict:
         if not isinstance(orders, list) or not orders:
             return {"error": "orders must be a list of one to {} orders".format(_max_orders())}
@@ -305,6 +334,7 @@ class Desk:
         return dict(out, looks_spent_on_other_houses=n) if n and isinstance(out, dict) else out
 
 
+AFFAIRS = ("petitions", "household", "relations", "intel")     # as loop_brain.AFFAIRS (the host writes the lines)
 _PARTY_KEYS = ("to", "house", "son_of", "about")      # the fields the gates resolve to a house (agent_actions._canon)
 
 

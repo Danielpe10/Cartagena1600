@@ -15,6 +15,8 @@ play_server.py makes one RunRecorder per run.  The folder is logs/runs/<date>_<t
     books.sqlite      the books of the play, written after every turn and at every order the gates decide: every
                       house's figures, the market, trades, letters, the council, events (c1600/brain/books.py; the
                       store the agent loop's tools read, docs/agents/AGENT_LOOP_DESIGN.md §4)
+    looks.jsonl       with CEREBRO_LOOP=tools: each decision a house took through the agent loop, a line each: its
+                      agenda, every tool call, the fix, the first and last decisions, the tokens
 
 and when the run ends (the server stopped with Ctrl+C, or --turns reached), and also at every checkpoint (the game
 page's "Guardar log" button, /end_run: the files below are written as they stand and the record goes on):
@@ -194,6 +196,16 @@ class RunRecorder:
                 if getattr(self, "books", None) is not None:
                     self.books.mark(t, "world_latest.sav")   # a world loaded from it gets these books back (open_for)
                 self._try("memory.json", self._memory)
+
+    def looks(self, row: dict) -> None:
+        """One decision of the agent loop (Cerebro.on_looks), from the brain's thread, as it is taken. Its own file
+        and no lock: a slow ending must not hold the brain, and a line lost is noted once."""
+        try:
+            with open(os.path.join(self.folder, "looks.jsonl"), "a", encoding="utf-8") as f:
+                f.write(json.dumps(row, ensure_ascii=False, default=str) + "\n")
+        except Exception as e:
+            if not any(x.startswith("looks.jsonl") for x in self.meta["errors"]):
+                self.meta["errors"].append("looks.jsonl: {}: {}".format(type(e).__name__, e))
 
     # -- at the end --------------------------------------------------------------------------------------------
     def _try(self, name: str, fn: Callable[[str], Any]) -> None:
