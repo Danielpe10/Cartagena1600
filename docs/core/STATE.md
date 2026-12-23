@@ -8,7 +8,7 @@ The core is the simulation: no view, no model. Its folders:
 
 | Folder | Holds |
 |---|---|
-| `c1600/sim` | the engine, `config.py`, the ledger, resources, events, saves (`worldstate.py`), the prologue's reset |
+| `c1600/sim` | the engine (with two base classes of `SimEngine` moved out of it: the sea trade, `sea_trade.py`, and the printing and text log, `reporter.py`), `config.py`, the ledger, resources, events, saves (`worldstate.py`), the prologue's reset |
 | `c1600/systems` | market, town, Governor, guilds, Cabildo, politics, intel, people, works, the wall, water, abasto, Fiel Ejecutor, censos, fleets, shops, return cargo; one line for each file in `c1600/systems/CLAUDE.md` |
 | `c1600/houses` | rule-driven houses (`casa.py`), merchants, the player's house (`player.py`) |
 | `c1600/buildings` | farm, mill, workshop, bodega, cistern (`aljibe.py`), the Governor's housing tiers |
@@ -130,7 +130,7 @@ No one document orders all of these. Items 1 and 2 come from the newest journal 
 3. **Needs, N6:** done 2026-12-21 (the switch on, E77; the old tables and the switch retired, E78). Left: the questions above (the poor's food and the growth bar; the works whose buyers come in bursts). 2026-12-22: most of the poor's short food was Holy Week counted as hunger; Holy Week now halts work, not eating (E81), and basic food met reads about 0.91 (journal, 2026-12-22).
 4. **Left from the 2026-12-10 list:** grain, staples by sea, investment of idle profit. The tasa and the obligado on that list are built (`docs/archive/HANDOFF_2026-12-10_economy.md` §5). Started 2026-12-21: the staple works grow (E79). Grain probed and left as it is (Daniel: more grain fills the town but does not feed the poor more). Staples by sea became E80: wheat only by trade, maize and casabe for the poor (`docs/core/STAPLES_DESIGN.md`, steps S1-S4, built by 2026-12-22; the art and casabe as the ships' provision left for later; the river measured and not built, Sevilla's grain trimmed). Idle money done 2026-12-22: the rule houses found again (E82); the houses' share of the money left as it is. Left: the art for maize, yuca and casabe; casabe as the ships' provision.
 5. **The licence pieces** (`docs/project/DECISIONS.md` E38, E83), all three built 2026-12-22, in Daniel's order: the player's licence (the fee and the favour, the archetype's own trade licensed, gifts to the Governor), revocation (for cause only, the building to the Crown's remate), and a model Governor's own say (licence requests he grants or refuses; the rule decides those he leaves). Left: the estanco (not in the first build, E38).
-6. **Cut `run_turn` into named phases**, a few at a time, each a pure move proved by `tools/turn_fingerprint.py` (ruling C20). Started 2026-12-21 (`docs/project/PARTITION_PLAN.md`, phase 5).
+6. **Cut `run_turn` into named phases**, each a pure move proved by `tools/turn_fingerprint.py` (ruling C20): done 2026-12-21, `run_turn` is 91 lines, one call a step. Since 2026-12-22 groups of the steps move out of `engine.py` into base classes of `SimEngine`, a few a pull request (Daniel: "move groups out"): the sea trade (`sea_trade.py`) and the printing and text log (`reporter.py`) first, `engine.py` from 3,748 lines to 2,812. Next: the player's methods, the bodegas, credit (`docs/project/PARTITION_PLAN.md`, phase 5).
 
 ## Read for a task
 

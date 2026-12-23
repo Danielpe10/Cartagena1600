@@ -2146,9 +2146,9 @@
       "brain -> world": 9,
       "orders -> foundations": 6,
       "orders -> world": 24,
-      "run -> foundations": 9,
+      "run -> foundations": 11,
       "run -> orders": 2,
-      "run -> world": 47,
+      "run -> world": 49,
       "view -> brain": 2,
       "view -> foundations": 14,
       "view -> orders": 3,
@@ -2392,6 +2392,11 @@
           "file": "c1600/sim/prologue.py",
           "layer": "run",
           "about": "c1600/sim/prologue.py  --  a season's opening: the prologue of 1585, then the reset to 1586"
+        },
+        "c1600.sim.reporter": {
+          "file": "c1600/sim/reporter.py",
+          "layer": "run",
+          "about": "c1600/sim/reporter.py  --  what the engine prints and the run's text log, part of SimEngine"
         },
         "c1600.sim.resources": {
           "file": "c1600/sim/resources.py",
