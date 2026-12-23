@@ -140,6 +140,8 @@ def test_anthropic_caches_the_head_returns_thinking_whole_and_answers_a_look_in_
     assert first["system"][0]["cache_control"] == {"type": "ephemeral"} and first["cache_control"] == {"type": "ephemeral"}
     assert [t["name"] for t in first["tools"]][-1] == lp.DECIDE and first["tools"][-1]["strict"] is True
     assert not any(t.get("strict") for t in first["tools"][:-1]), "only decide is held strictly"
+    marks = [i for i, t in enumerate(first["tools"]) if t.get("cache_control")]
+    assert marks == [len(first["tools"]) - 2], "the tools every house shares are one cached prefix, ending before decide"
     assert first["tools"] == second["tools"] and first["system"] == second["system"], "the cached prefix does not move"
     assert second["messages"][:len(first["messages"])] == first["messages"], "only ever added to"
     assert second["messages"][1] == {"role": "assistant", "content": look}, "thinking and tool use go back as they came"

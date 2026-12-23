@@ -1818,6 +1818,9 @@ class Cerebro:
         self.price_in     = float(os.environ.get("CEREBRO_PRICE_IN",  "0" if _free else "1.25"))
         self.price_cached = float(os.environ.get("CEREBRO_PRICE_CACHED", "0" if _free else "0.20"))
         self.price_out    = float(os.environ.get("CEREBRO_PRICE_OUT", "0" if _free else "2.50"))
+        # Tokens a call writes to the provider's cache (Anthropic: cache_creation_input_tokens) cost more than plain
+        # input, 1.25 times there. Only the loop writes any: its requests carry cache marks, the single pass's none.
+        self.price_write  = float(os.environ.get("CEREBRO_PRICE_WRITE") or CACHE_WRITE_FACTOR * self.price_in)
         self.model = os.environ.get("CEREBRO_MODEL") or DEFAULT_MODELS.get(self.provider, "")
         self.lang = os.environ.get("CEREBRO_LANG", "Spanish")
         self.speakers_per_turn = speakers_per_turn or int(os.environ.get("CEREBRO_SPEAKERS", "4"))
@@ -1892,6 +1895,7 @@ class Cerebro:
             if self._pending is not None:
                 self.stats["turns_skipped"] += 1
             self._pending = turn_log
+            self._latest_turn = max(getattr(self, "_latest_turn", 0), int(turn_log.get("turn") or 0))   # the city's turn now
         self._wake.set()
 
     def thoughts_since(self, last_id: int = 0) -> List[dict]:
@@ -2010,10 +2014,18 @@ class Cerebro:
             if fmt == "json" and len(batch) == 1 and self._loop_for(batch[0]):
                 made_one = self._decide_by_loop(batch[0], city, tl, schema)
                 if made_one is not None:
-                    new.append(made_one)
+                    if made_one:                 # False: the answer came too late and was dropped (A31, 8)
+                        new.append(made_one)
                     continue
+                stood_in = True                  # the loop gave no decision: the single pass stands in for it
+            else:
+                stood_in = False
             prompt = build_unified_prompt(city, batch, self.memory, self.lang, fmt)
             raw, parsed, source = self._ask(prompt, [sp["name"] for sp in batch], schema if fmt == "json" else None)
+            if stood_in and self._too_late(city["turn"]):       # the stand-in is the loop's answer too (A31, 8)
+                self.stats["loop_dropped"] = self.stats.get("loop_dropped", 0) + 1
+                self.stats["loop_standin_dropped"] = self.stats.get("loop_standin_dropped", 0) + 1
+                continue
             made = [self._take(sp, parsed, source, city, prompt if fmt == "json" else None, schema) for sp in batch]
             new.extend(made)
             self._journal(city["turn"], made, prompt, raw)
@@ -2333,12 +2345,23 @@ class Cerebro:
         return bool(loop_brain.wanted(self.provider) and self.books is not None and sp.get("_cast")
                     and not sp.get("_governor") and self.on_preview and not self.stats.get("budget_stopped"))
 
+    def _turns_late(self, turn: int) -> int:
+        """How many turns the city has played past `turn` (the live server; 0 where the brain keeps step)."""
+        return max(0, int(getattr(self, "_latest_turn", 0) or 0) - int(turn))
+
+    def _too_late(self, turn: int) -> bool:
+        from c1600.sim import config
+        return self._turns_late(turn) > int(config.LOOP_ANSWER_MAX_TURNS_LATE)
+
     def _decide_by_loop(self, sp: dict, city: dict, tl: dict, schema: dict) -> Optional[dict]:
         """One decision through the loop (`loop_decision`), then the orders through the gates as in the single pass.
-        None when the loop gave no decision: the house then decides in the single pass (A31, 1)."""
+        None when the loop gave no decision: the house then decides in the single pass (A31, 1). False when the
+        loop ended too late for the city, with a decision or without: nothing is carried out and no one stands in."""
         source = self.provider             # the spend ceiling, reached in the loop, turns the provider to offline
         got, text = self.loop_decision(sp, city, tl, schema)
         name, turn = sp["name"], city["turn"]
+        if got.get("dropped"):
+            return False                   # too late for the city it was written for: nothing is carried out (A31, 8)
         if got["decision"] is None:
             self.stats["loop_fell_back"] = self.stats.get("loop_fell_back", 0) + 1
             if got["error"]:
@@ -2361,9 +2384,11 @@ class Cerebro:
         name, turn = sp["name"], city["turn"]
         m = self.mem.get(name)
         items = loop_brain.agenda(tl, name, list(sp.get("_why") or []))
-        text = loop_brain.page(sp, tl, m, items, turn)
+        affairs = loop_brain.affairs(tl, name)
+        text = loop_brain.page(sp, tl, m, items, turn, affairs)
         sch = loop_brain.loop_schema(schema)
-        desk = Desk(name, turn, self.books, self.on_preview, self.on_project, sch["properties"]["orders"]["items"])
+        desk = Desk(name, turn, self.books, self.on_preview, self.on_project, sch["properties"]["orders"]["items"],
+                    affairs=affairs)
         looks = lp.MAX_LOOKS if max_looks is None else int(max_looks)
         chat = lp.Chat(self.provider, self.model or None, loop_brain.system_text(self.lang, looks),
                        desk.definitions() + [lp.decide_tool(sch)],
@@ -2440,6 +2465,13 @@ class Cerebro:
         got = lp.run_loop(chat, desk, text, looks, charge, on_decide)
         if got["decision"] is not None:       # the decision after a fix is not checked: its empty entries go too
             self.stats["loop_blank_dropped"] = self.stats.get("loop_blank_dropped", 0) + loop_brain.drop_blank(got["decision"])
+        # A31 (8): the live server plays on while the house thinks. An answer more than LOOP_ANSWER_MAX_TURNS_LATE
+        # turns behind the city is dropped, and recorded as dropped; the house is asked again when it next wakes.
+        late = self._turns_late(turn)
+        got["late"], got["dropped"] = late, self._too_late(turn)       # with a decision or without
+        if got["dropped"]:
+            self.stats["loop_dropped"] = self.stats.get("loop_dropped", 0) + 1
+            got["ended"] = "dropped"
         self.stats["loop_decisions"] = self.stats.get("loop_decisions", 0) + 1
         self.stats["loop_looks"] = self.stats.get("loop_looks", 0) + got["looks"]
         self.stats["loop_probes"] = self.stats.get("loop_probes", 0) + got["probes"]
@@ -2451,7 +2483,7 @@ class Cerebro:
                "calls": got["calls"], "fix": got["fix"],
                "first_decision": got["first_decision"], "decision": got["decision"],
                "tokens_in": got.get("in", 0), "tokens_cached": got.get("cached", 0),
-               "tokens_out": got.get("out", 0), "error": got["error"]}
+               "tokens_out": got.get("out", 0), "error": got["error"], "late": late, "dropped": got["dropped"]}
         try:
             if self.recorder is not None:
                 self.recorder.write("looks", row)
@@ -2843,8 +2875,13 @@ class Cerebro:
             self.stats["truncated"] = self.stats.get("truncated", 0) + 1
         elif stop == "refusal":
             self.stats["refused"] = self.stats.get("refused", 0) + 1
-        fresh =self.stats["tokens_in"] - self.stats["tokens_cached"]
+        cached_now = min(t_in, int(LAST_USAGE.get("cached", 0) or 0))
+        self.stats["tokens_cache_written"] = self.stats.get("tokens_cache_written", 0) + max(0, min(
+            t_in - cached_now, int(LAST_USAGE.get("cache_written", 0) or 0)))
+        written = self.stats["tokens_cache_written"]
+        fresh = self.stats["tokens_in"] - self.stats["tokens_cached"] - written
         self.stats["cost_usd"] = round(fresh * self.price_in / 1e6 + self.stats["tokens_cached"] * self.price_cached / 1e6
+                                       + written * getattr(self, "price_write", self.price_in) / 1e6
                                        + self.stats["tokens_out"] * self.price_out / 1e6, 5)
         if self.stats["cost_usd"] >= self.budget_usd:
             self.stats["budget_stopped"] = True
@@ -2917,6 +2954,9 @@ def _main() -> None:
             print("       ORDEN | {} -> {} {}".format(t["action"], "OK" if t["action_applied"] else "NO", t["action_result"]))
     print(json.dumps(brain.status(), ensure_ascii=False))
     print(format_run_report(brain.run_report(turns=args.turns)))
+
+
+CACHE_WRITE_FACTOR = 1.25      # a token written to Anthropic's five-minute cache, against a plain input token
 
 
 def _look_line(call: dict) -> str:

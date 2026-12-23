@@ -7,9 +7,12 @@ model's blocks are valid only in the conversation that produced them, so nothing
 `run_loop` gives the house its briefing, answers its looks with the Desk (c1600/brain/loop_tools.py) and ends on
 the `decide` tool, whose arguments are the decision schema the single pass already uses.
 
-    anthropic   Messages API.  The tools and the fixed head are one cached prefix (a breakpoint on the system
-                text); the request's own cache_control moves the second breakpoint to the newest message, so each
-                look reads the one before it from the cache.  The assistant's content goes back exactly as it came,
+    anthropic   Messages API.  The prefix is tools, then system, then messages. The Desk's tools are the same for
+                every house and carry a breakpoint of their own (on the last tool before `decide`), so one house's
+                decision reads them from the cache another house wrote; `decide`, narrowed to the house, and the
+                head come after and are cached within the decision (a breakpoint on the system text); the
+                request's own cache_control moves the last breakpoint to the newest message, so each look reads
+                the one before it from the cache.  The assistant's content goes back exactly as it came,
                 thinking blocks included; the tool results of one look go back in one user message.
     local, xai  The OpenAI chat format: tools as functions, the answer's tool_calls, one "tool" message per call.
     script      A list of steps played in order, for tests: free, and the same every time.
@@ -111,6 +114,9 @@ class Chat:
             if strict and t.get("strict"):
                 d["strict"] = True
             tools.append(d)
+        shared = next((i for i, t in enumerate(tools) if t["name"] == DECIDE), len(tools)) - 1
+        if shared >= 0:              # the tools every house shares end here: cached across houses and decisions
+            tools[shared]["cache_control"] = {"type": "ephemeral"}
         return dict({"model": self.model, "max_tokens": int(os.environ.get("CEREBRO_MAX_TOKENS") or (2000 if off else 16000)),
                      # tools then system is one prefix: this breakpoint caches both, unchanged across the looks
                      "system": [{"type": "text", "text": self.system, "cache_control": {"type": "ephemeral"}}],
