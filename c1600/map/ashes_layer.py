@@ -100,6 +100,34 @@ def _share(schedule, year: float) -> float:
     return float(pts[-1][1])
 
 
+def _thatch_draw(layer: dict, o: dict, pc: float, pr: float) -> float:
+    """A house's draw against its area's thatch share (thatched when below it). With the layer's 'housing' block
+    the draw rises toward the Plaza Mayor, so the houses nearest it are the last thatched and the first rebuilt
+    in brick and tile as the share falls (Daniel, 2026-12-23: "progress to brick stone as middle income families
+    grow"); 'near' is how much of the draw nearness makes, the rest a fixed chance."""
+    u = _u("thatch", o["c"], o["r"])
+    hz = layer.get("housing") or {}
+    centre, near = hz.get("centre"), float(hz.get("near", 0.0))
+    if not centre or near <= 0:
+        return u
+    d = math.hypot(pc - centre[0], pr - centre[1]) / max(1.0, float(hz.get("reach", 120)))
+    return near * (1.0 - min(1.0, d)) + (1.0 - near) * u
+
+
+def thatch_left(layer: dict, start_people: float, people: float) -> Optional[float]:
+    """The share of each area's thatch of the start that is left when the families of middle income and up have
+    grown from *start_people* to *people*: all of it at the start, none at 'none_at' times as many, straight between,
+    in steps of 'step' so a turn's small change does not move a house back and forth. None without a 'housing' block."""
+    hz = layer.get("housing") or {}
+    if not hz or start_people <= 0:
+        return None
+    g = float(people) / float(start_people)
+    none_at = max(1.01, float(hz.get("none_at", 2.0)))
+    left = max(0.0, min(1.0, 1.0 - (g - 1.0) / (none_at - 1.0)))
+    step = float(hz.get("step", 0.02))
+    return round(round(left / step) * step, 4) if step > 0 else left
+
+
 def _first_year(schedule, u: float) -> int:
     """The first whole year in which an item with draw u is within the share (u < share)."""
     pts = sorted(schedule)
@@ -238,7 +266,9 @@ def _recovered(stage0: str, year: int, start: int, rec: dict, key) -> str:
 
 
 def show(placements: List[dict], plan: dict, world: dict, year: int, turn: Optional[int] = None,
-         seed: Any = None) -> Dict[str, Any]:
+         seed: Any = None, thatch: Optional[float] = None) -> Dict[str, Any]:
+    """What the plan map shows in *year*. *thatch*, from a running simulation (thatch_left): the share of each
+    area's thatch of the start year that is left; without it the areas' thatch goes by their years."""
     layer = world.get("ashes") or {}
     start = int(layer.get("start_year", 1586))
     seed = layer.get("seed", 0) if seed is None else seed
@@ -256,6 +286,7 @@ def show(placements: List[dict], plan: dict, world: dict, year: int, turn: Optio
     wall_now = {t: _by_year(wall_rules.get(t) or {"0": "acabada"}, year, "none") for t in ("city", "getsemani")}
 
     items, start_houses = [], []
+    thatchable: Dict[str, List[Tuple[float, int, str, float]]] = {}
     for i, o in enumerate(placements):
         pc, pr = o["c"] + o["w"] / 2.0 - ox, o["r"] + o["d"] / 2.0 - oy     # the middle of its ground, plan tiles
         town = places.town(pc, pr)
@@ -277,11 +308,10 @@ def show(placements: List[dict], plan: dict, world: dict, year: int, turn: Optio
                 it["area"] = a["name"]
                 first = max(first, _first_year(a["built"], _u("grow", a["name"], o["sprite"], o["c"], o["r"])))
                 th = a.get("thatch")
-                if kind == "house" and th and _u("thatch", o["c"], o["r"]) < _share(th, year):
-                    alt = layer.get("thatch_sprite") or {}
-                    swap = alt.get("%dx%d" % (o["w"], o["d"]))
-                    if swap:
-                        it["sprite"] = swap
+                swap = (layer.get("thatch_sprite") or {}).get("%dx%d" % (o["w"], o["d"]))
+                if kind == "house" and th and swap:                # thatched below, once the area's houses are all seen
+                    share = _share(th, year) if thatch is None else _share(th, start) * thatch
+                    thatchable.setdefault(a["name"], []).append((_thatch_draw(layer, o, pc, pr), i, swap, share))
         if kind == "wall":
             wt = town or min(places.towns, key=lambda k: _poly_dist(places.towns[k], (pc, pr)))
             it["town"] = wt
@@ -305,6 +335,11 @@ def show(placements: List[dict], plan: dict, world: dict, year: int, turn: Optio
         items.append(it)
         if kind == "house" and first <= start:
             start_houses.append({"i": i, "pc": pc, "pr": pr})
+
+    for cands in thatchable.values():                       # each area: its share of the houses that can be, the lowest draws, in thatch
+        cands.sort()
+        for _d, i, swap, _s in cands[:int(round(cands[0][3] * len(cands)))]:
+            items[i]["sprite"] = swap
 
     burn0 = _burn(start_houses, layer, places, seed)
     for h in start_houses:

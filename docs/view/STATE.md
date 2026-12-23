@@ -71,6 +71,8 @@ python play_server.py --replay tests/view/fixtures/view_1586_s1700.jsonl.gz --vi
 
 ## What is open
 
+- **The Plaza Mayor recomposed (ruling V22, 2026-12-23)**, merged on Daniel's word the same day: the cabildo across the square from the palace, the stalls on the Plaza de la Aduana, nine casonas round the square as the richest houses' seats (`studio/README.md`, log of 2026-12-23).
+- **Thatch that follows the middle class (ruling V23, 2026-12-23)**, merged the same day; not yet watched over a long run: most of the 1586 town outside the stone core in thatch, rebuilt from the plaza outward as the families of middle income and up grow (`studio/README.md`, log of 2026-12-23).
 - **A6 and A7** wait for Daniel to listen and look. A6's one-hour soak in a real browser is not recorded as run (`docs/view/VISTA_PLAN.md` §7 A).
 - **B1, the people:** the line-up concept was approved with QA's notes on 2026-12-18 and María is built. The plan does not mark B1 done; the people were a stand-in, not approved for a stream (§5, §7 B).
 - **B2:** landmarks, the wall and harbour, and poor housing are first cuts with no approved concept picture. Each needs a paid run that Daniel starts (§5, question 6).

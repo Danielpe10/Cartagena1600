@@ -532,7 +532,7 @@
    ]
   },
   "plaza_set": {
-   "about": "2026-12-02 the Plaza Mayor composed by hand (Daniel: 'this was the beating heart'). Plan coordinates. Only the west (low c) and north (low r) sides can show a front to the square in this view, so the grand buildings stand there: the cathedral (front +c, as drawn) and an arcaded row on the west; the governor's palace (front +r) and the cabildo (turned to face +r) on the north, either side of the Calle Real. 'ground' is [along c, along r] as it stands. 2026-12-07: the square made bigger over the blocks south and east of it (plan [62, 214, 24, 19]), with three rows of stalls (Daniel: 'make plaza bigger ... add more market stalls').",
+   "about": "2026-12-02 the Plaza Mayor composed by hand (Daniel: 'this was the beating heart'). Plan coordinates. Only the west (low c) and north (low r) sides can show a front to the square in this view, so the grand buildings stand there: the cathedral (front +c, as drawn) and an arcaded row on the west; the governor's palace (front +r) and the cabildo (turned to face +r) on the north, either side of the Calle Real. 'ground' is [along c, along r] as it stands. 2026-12-07: the square made bigger over the blocks south and east of it (plan [62, 214, 24, 19]), with three rows of stalls (Daniel: 'make plaza bigger ... add more market stalls'). 2026-12-23 (Daniel, from a 3D look): the stalls and their goods moved whole to the Plaza de la Aduana (+19, -21); the cabildo across the square from the palace, facing it; nine casonas ring the square, the seats of the richest houses (north 1-2, east 3-6, south 7-9). The ceiba stays on the square's centre.",
    "items": [
     {
      "sprite": "catedral_sin_torre|catedral_mayor|catedral",
@@ -576,8 +576,8 @@
     {
      "sprite": "cabildo_mayor|cabildo",
      "at": [
-      76,
-      210
+      60,
+      235
      ],
      "ground": [
       8,
@@ -585,6 +585,137 @@
      ],
      "flip": true,
      "landmark": "Cabildo",
+     "margin": 1,
+     "face": "n",
+     "note": "2026-12-23 (Daniel: 'move cabildo building on opposite side as the governor house'): across the square from the palace, on the block south of it, its front to the square (face 'n': the 3D view turns it; the isometric view draws it as before). The avenue at plan c 69-71 keeps it from standing exactly opposite."
+    },
+    {
+     "sprite": "casona",
+     "at": [
+      76,
+      211
+     ],
+     "ground": [
+      4,
+      3
+     ],
+     "seat": 1,
+     "margin": 1,
+     "note": "2026-12-23 (Daniel: 'align circling main plaza with big houses belonging to the most important houses by the most important families'): the casas principales round the square, wall to wall. 'seat' n: the spectator view gives seat n to the n-th richest house when it first sees the houses (spectate._assign_seats), and that house's head lives there. 'face': the side the front looks to (n, w, e; none is the camera's +r); the 3D view builds it turned, the isometric view mirrors by 'flip' alone."
+    },
+    {
+     "sprite": "casona",
+     "at": [
+      80,
+      211
+     ],
+     "ground": [
+      4,
+      3
+     ],
+     "seat": 2,
+     "margin": 1
+    },
+    {
+     "sprite": "casona",
+     "at": [
+      88,
+      216
+     ],
+     "ground": [
+      3,
+      4
+     ],
+     "flip": true,
+     "face": "w",
+     "seat": 3,
+     "margin": 1
+    },
+    {
+     "sprite": "casona",
+     "at": [
+      88,
+      220
+     ],
+     "ground": [
+      3,
+      4
+     ],
+     "flip": true,
+     "face": "w",
+     "seat": 4,
+     "margin": 1
+    },
+    {
+     "sprite": "casona",
+     "at": [
+      88,
+      224
+     ],
+     "ground": [
+      3,
+      4
+     ],
+     "flip": true,
+     "face": "w",
+     "seat": 5,
+     "margin": 1
+    },
+    {
+     "sprite": "casona",
+     "at": [
+      88,
+      228
+     ],
+     "ground": [
+      3,
+      4
+     ],
+     "flip": true,
+     "face": "w",
+     "seat": 6,
+     "margin": 1
+    },
+    {
+     "sprite": "casona",
+     "at": [
+      73,
+      235
+     ],
+     "ground": [
+      4,
+      3
+     ],
+     "face": "n",
+     "seat": 7,
+     "margin": 1
+    },
+    {
+     "sprite": "casona",
+     "at": [
+      77,
+      235
+     ],
+     "ground": [
+      4,
+      3
+     ],
+     "face": "n",
+     "seat": 8,
+     "margin": 1
+    },
+    {
+     "sprite": "casona",
+     "at": [
+      81,
+      235
+     ],
+     "ground": [
+      4,
+      3
+     ],
+     "face": "n",
+     "seat": 9,
      "margin": 1
     },
     {
@@ -641,17 +772,22 @@
     {
      "sprite": "ceiba",
      "at": [
-      72,
-      222
+      71,
+      221
      ],
      "ground": [
-      4,
-      3
+      6,
+      6
      ],
      "margin": 0,
-     "note": "A big ceiba in the middle of the square, drawn half as big again (Daniel 2026-12-07). A picture choice: no source puts a tree on the colonial Plaza Mayor, which was kept open for the market and processions. 2026-12-07, later: on the square's centre line (the square is 24 wide, so the ground is 4 wide and 'scale' keeps the tree at 1.5); the middle row of stalls moved one tile east to clear it (Daniel: 'centre the ceiba')",
+     "note": "A big ceiba in the middle of the square, drawn half as big again (Daniel 2026-12-07). A picture choice: no source puts a tree on the colonial Plaza Mayor, which was kept open for the market and processions. 2026-12-07, later: on the square's centre line (the square is 24 wide, so the ground is 4 wide and 'scale' keeps the tree at 1.5); the middle row of stalls moved one tile east to clear it (Daniel: 'centre the ceiba') 2026-12-23 (Daniel: 'make the ceiba x2 in size all around'): scale 3, on ground 6 by 6 at the square's middle; the 3D tree's crown, trunk and tiers grow with the scale too; 'walk': its ground stays paved square (as building ground it showed as a dark patch round the tree), and people may stand in its shade 2026-12-23, later (Daniel: 'make ceiba 1.5x wider and .25x shorter'): 'stretch' [1.5, 0.75], the 3D tree's crown and trunk half as wide again and all of it a quarter lower",
      "centre": true,
-     "scale": 1.5
+     "scale": 3.0,
+     "walk": true,
+     "stretch": [
+      1.5,
+      0.75
+     ]
     },
     {
      "sprite": "portales_b|casa_balcon",
@@ -705,8 +841,8 @@
     {
      "sprite": "puesto_portal",
      "at": [
-      74,
-      218
+      93,
+      197
      ],
      "ground": [
       2,
@@ -717,8 +853,8 @@
     {
      "sprite": "puesto_fruta",
      "at": [
-      77,
-      218
+      96,
+      197
      ],
      "ground": [
       1,
@@ -729,8 +865,8 @@
     {
      "sprite": "puesto_pan",
      "at": [
-      79,
-      218
+      98,
+      197
      ],
      "ground": [
       1,
@@ -741,8 +877,8 @@
     {
      "sprite": "puesto_tela",
      "at": [
-      81,
-      218
+      100,
+      197
      ],
      "ground": [
       1,
@@ -753,8 +889,8 @@
     {
      "sprite": "puesto_portal",
      "at": [
-      83,
-      218
+      102,
+      197
      ],
      "ground": [
       2,
@@ -765,8 +901,8 @@
     {
      "sprite": "puesto_portal",
      "at": [
-      77,
-      223
+      96,
+      202
      ],
      "ground": [
       2,
@@ -777,8 +913,8 @@
     {
      "sprite": "puesto_fruta",
      "at": [
-      80,
-      223
+      99,
+      202
      ],
      "ground": [
       1,
@@ -789,8 +925,8 @@
     {
      "sprite": "puesto_pan",
      "at": [
-      82,
-      223
+      101,
+      202
      ],
      "ground": [
       1,
@@ -801,8 +937,8 @@
     {
      "sprite": "puesto_fruta",
      "at": [
-      84,
-      223
+      103,
+      202
      ],
      "ground": [
       1,
@@ -813,8 +949,8 @@
     {
      "sprite": "puesto_portal",
      "at": [
-      74,
-      228
+      93,
+      207
      ],
      "ground": [
       2,
@@ -825,8 +961,8 @@
     {
      "sprite": "puesto_tela",
      "at": [
-      77,
-      228
+      96,
+      207
      ],
      "ground": [
       1,
@@ -837,8 +973,8 @@
     {
      "sprite": "puesto_fruta",
      "at": [
-      79,
-      228
+      98,
+      207
      ],
      "ground": [
       1,
@@ -849,8 +985,8 @@
     {
      "sprite": "puesto_portal",
      "at": [
-      82,
-      228
+      101,
+      207
      ],
      "ground": [
       2,
@@ -861,8 +997,8 @@
     {
      "sprite": "sacos",
      "at": [
-      78,
-      220
+      97,
+      199
      ],
      "ground": [
       1,
@@ -873,8 +1009,8 @@
     {
      "sprite": "barriles",
      "at": [
-      85,
-      219
+      104,
+      198
      ],
      "ground": [
       1,
@@ -885,8 +1021,8 @@
     {
      "sprite": "cajas",
      "at": [
-      75,
-      226
+      94,
+      205
      ],
      "ground": [
       1,
@@ -897,8 +1033,8 @@
     {
      "sprite": "fardos",
      "at": [
-      80,
-      230
+      99,
+      209
      ],
      "ground": [
       1,
@@ -909,8 +1045,8 @@
     {
      "sprite": "cajas",
      "at": [
-      84,
-      225
+      103,
+      204
      ],
      "ground": [
       1,
@@ -921,8 +1057,8 @@
     {
      "sprite": "puesto_fruta",
      "at": [
-      74,
-      231
+      93,
+      210
      ],
      "ground": [
       1,
@@ -933,8 +1069,8 @@
     {
      "sprite": "puesto_pan",
      "at": [
-      76,
-      231
+      95,
+      210
      ],
      "ground": [
       1,

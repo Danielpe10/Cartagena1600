@@ -262,6 +262,19 @@ class Driver:
             seen[id(b)] = j + 1
             self.ties[i] = (b, j, count[id(b)])
 
+    def thatch(self, layer: dict) -> Optional[float]:
+        """How much of the start's thatch is left (ashes_layer.thatch_left), by the families of middle income and
+        up: the town's people times its middle and high shares. Their number at the start is kept on the world
+        (sim.ashes_middle0) the first time the view sees it, so a save and load keeps the same start."""
+        town = getattr(self.sim, "town", None)
+        fr = getattr(town, "strata_fracs", None)
+        if town is None or not fr or not (layer.get("housing") or {}):
+            return None
+        people = float(getattr(town, "population", 0) or 0) * (float(fr.get("middle", 0)) + float(fr.get("high", 0)))
+        if getattr(self.sim, "ashes_middle0", None) is None:
+            self.sim.ashes_middle0 = people
+        return ashes_layer.thatch_left(layer, float(self.sim.ashes_middle0), people)
+
     def _seen_sound(self, b: Any) -> Tuple[set, Any]:
         """Where 'b has stood sound since the fire' is kept, and b's key there.  On the world (sim.ashes_recovered,
         by b's place in sim.burned_1586) so a save and load keeps it (QA 2026-12-04 re-check, 3); else here, by id()."""
@@ -283,7 +296,7 @@ class Driver:
         layer = world.get("ashes") or {}
         start = int(layer.get("start_year", 1586))
         year = year_of(turn, start)
-        res = ashes_layer.show(placements, plan, world, year, turn=max(1, int(turn)))
+        res = ashes_layer.show(placements, plan, world, year, turn=max(1, int(turn)), thatch=self.thatch(layer))
         if self.ties is None:
             self._tie(res["items"] if year == start else ashes_layer.show(placements, plan, world, start, turn=1)["items"])
 

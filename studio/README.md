@@ -975,3 +975,40 @@ sides still reading as a road, no visible quay edge, one prop five times.
   task `411a3efe`, 150 credits (balance 15,745 to 15,595), recorded with `concept.py people record`. This machine's
   shell reaches SJinn's file host (`curl` of the result link), so no `sync` was needed to look at it; the picture is
   kept in the git-ignored `art_raw/concept/`. Studio QA next, then Daniel.
+
+### 2026-12-23 — the Plaza Mayor recomposed (branch `plaza-mayor-ring`; ruling V22, awaits Daniel's look)
+
+- Asked from a marked-up 3D picture: the cabildo opposite the governor's house, the stalls to another plaza, big
+  houses of the most important houses round the square. `plaza_set` in `studio/maps/cartagena_real.world.json`:
+  the cabildo at plan [60, 235], across the street south of the square, its front to the square (the avenue at
+  c 69-71 keeps it from standing exactly opposite); the stalls and their goods moved whole (+19, -21) onto the
+  Plaza de la Aduana, so the market crowd gathers there; nine casonas wall to wall, two beside the palace, four
+  on the east side, three on the south, each with a `seat` and the side its front looks to (`face`). The ceiba
+  stays in the middle.
+- The 3D view turns a set item with `face` (`turnBuilt` in `static/vista3d/main.js`): built facing +r on a plot of
+  the same centre, then its boxes and lamps turned a half or quarter turn. The isometric view (frozen, V19) draws
+  them as before, fronts to the camera.
+- The seats: when the view first sees the houses it gives seat n to the n-th richest (`_assign_seats` in
+  `c1600/server/spectate.py`); that house's head lives there, its works keep their own site in its district. On
+  the 1586 start, seed 1700: the six Grande Haciendas, then Saladero El Ancla, Aserradero del Río, Molino del Río.
+- 1586: the spared box of the fire (`burn.spared`) widened over the new fronts, so none is razed; some are shown
+  scorched or under works, as the simulation's buildings they are tied to are. The view's fixture recorded again.
+
+### 2026-12-23 (later) — the ceiba twice as big; thatch that follows the middle class (ruling V23, awaits Daniel's look)
+
+- The Plaza Mayor's ceiba at scale 3 on ground 6 by 6 at the square's middle ("x2 in size all around"). The 3D
+  tree's crown, trunk and tiers now grow with its scale (only its height did), and a centred set item stands on
+  its ground's middle in 3D too (it stood a tile off). Its ground stays paved (`walk`): as building ground it
+  showed as a dark square under the tree.
+- Thatch ("downgrade most of the city housing to thatch ... progress to brick stone as middle income families
+  grow"; Daniel chose the middle-class head count as the driver and a stone core with thatch round it). In the
+  1586 layer the areas outside the stone core start 85-95% thatch, and a thatch hut now stands on plots of 2 by 3
+  (bohío) and 3 by 2 (rancho) as well as 2 by 2; casonas never. With the simulation driving, what is left of
+  each area's thatch is `ashes_layer.thatch_left`: all of it at the start, none when the town's people of middle
+  income and up are twice their number at the start (kept on the world as `sim.ashes_middle0`), in steps of
+  2%. Each area thatches exactly its share, the houses farthest from the Plaza Mayor first, so the town is rebuilt
+  from the plaza outward. Measured on 1586, seed 1700 (449 houses standing): 50% thatch at the start (core 8 of
+  191, the rest 215 of 258). In a rule-driven run of 100 turns (seed 1700) those families grow with the town, not
+  by promotion (the middle and high shares stay near 40%): a fifth more by turn 40, half again by about turn 65,
+  twice by turn 100. So a fifth of the thatch is rebuilt by turn 40, two fifths by turn 60, three quarters by
+  turn 80, all of it by turn 100. Not yet watched over a long run.
