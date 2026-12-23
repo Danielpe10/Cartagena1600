@@ -138,6 +138,10 @@ VERBS: Dict[str, dict] = {
                  "es": "manda hacer probanza de limpieza de sangre"},
     "STAND":   {"args": "", "standing": "any live house", "limit": "once; it lasts, election after election, until WITHDRAW (A31)", "es": "se presenta a la elección del Cabildo"},
     "WITHDRAW": {"args": "", "standing": "the house stands, or its candidacy lasts", "limit": "-", "es": "retira su candidatura al Cabildo"},
+    # "loop": not on the single-pass page, which is frozen (A31 (1)); the agent loop offers it
+    "SEEK":    {"args": "<one line: what your house seeks>", "standing": "any live house",
+                "limit": "one line a turn, at most CARD_SEEK_MAX_CHARS characters; it stands until the next; never checked against the books",
+                "es": "dice en su tarjeta qué busca", "loop": True},
     "VOTE":    {"args": "<candidate>", "standing": "the candidate stands for the next election", "limit": "one vote per house",
                 "es": "vota en la elección del Cabildo"},
     "TASA":    {"args": "<good> <price cap>", "standing": "holds a seat in the Cabildo", "limit": "one open motion per councillor; within the price bounds",
@@ -392,6 +396,8 @@ def parse_action(text: str, good_aliases: Optional[Dict[str, str]] = None) -> Op
         return {"verb": "OFFER", "to": parts[0], "terms": terms, "words": "|".join(parts[2:]).strip()} if terms else None
     if verb in ("STAND", "WITHDRAW"):
         return {"verb": verb}
+    if verb == "SEEK":
+        return {"verb": "SEEK", "text": rest.strip(" \"'")} if rest.strip(" \"'") else None
     if verb in WORKS_VERBS:
         # Exactly: REPAIR <building>  |  REBUILD <building> <material>  (REBUILD mill stone, REPAIR taller,
         # REBUILD taller cal y canto). A leftover word, a second building or material: not an order.
@@ -886,6 +892,15 @@ def _execute(sim: Any, agent: Any, name: str, act: dict, turn: int,
 
     if act["verb"] == "PETITION":
         return _petition(sim, name, act, turn, label)
+
+    if act["verb"] == "SEEK":           # the house's line on its public card (A29, 2): a house with no works may write one
+        from c1600.systems import cards
+        ok, said, gate = cards.book(sim).write(name, act["text"], turn)
+        if not ok:
+            act["_gate"] = gate
+            return False, said
+        act["text"] = said
+        return True, "su tarjeta dice ahora que busca: {}".format(said)
 
     if act["verb"] == "SMUGGLE":
         return _smuggle(sim, agent, name, act, turn, label)
@@ -1392,6 +1407,8 @@ def order_text(act: dict) -> str:
         return "{} {} {}".format(v, act["house"], act["licence"])
     if v in ("STAND", "WITHDRAW"):
         return v
+    if v == "SEEK":
+        return "SEEK {}".format(act["text"])
     if v == "PROBANZA":
         return "PROBANZA" + (" {:g}".format(act["amount"]) if act.get("amount") else "")
     if v == "SMUGGLE":
@@ -1630,6 +1647,11 @@ def order_from_json(o: Any, good_aliases: Optional[Dict[str, str]] = None) -> Tu
         return dict({"verb": "OFFER", "to": to, "terms": terms, "words": str(o.get("words") or "")}, **({"claims": claims} if claims else {})), ""
     if verb in ("STAND", "WITHDRAW"):
         return {"verb": verb}, ""
+    if verb == "SEEK":
+        text = o.get("text")
+        if not isinstance(text, str) or not text.strip():
+            return None, "falta text en SEEK: una línea, qué busca su casa"
+        return {"verb": "SEEK", "text": text.strip()}, ""
     if verb == "PROBANZA":
         if o.get("amount") is None:               # no sum: an honest proof, nothing to the witnesses
             return {"verb": "PROBANZA", "amount": 0.0}, ""
@@ -1791,6 +1813,7 @@ def preview(sim: Any, name: str, orders: List[Any], turn: int,
     intel_ = copy.deepcopy(getattr(sim, "intel", None))
     pol = copy.deepcopy(getattr(sim, "politics", None))
     cab = copy.deepcopy(getattr(sim, "cabildo", None))
+    cards_ = copy.deepcopy(getattr(sim, "cards", None))
     lics = [(a, set(a.licenses)) for a in agents if isinstance(getattr(a, "licenses", None), set)]
     snap = (copy.deepcopy(getattr(sim, "gremios", None)), copy.deepcopy(getattr(sim, "petitions", None)),
             copy.deepcopy(getattr(sim, "directives", None)), dict(_overrides),
@@ -1820,6 +1843,8 @@ def preview(sim: Any, name: str, orders: List[Any], turn: int,
             sim.cabildo = cab
             if getattr(sim, "market", None) is not None:
                 sim.market.tasas = cab.tasas
+        if cards_ is not None:
+            sim.cards = cards_
         for a, ls in lics:
             a.licenses.clear(); a.licenses.update(ls)
         g, pt, d, ov, bs = snap

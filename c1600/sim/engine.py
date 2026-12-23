@@ -60,6 +60,7 @@ from c1600.systems import people as _people
 from c1600.systems import intel as _intel
 from c1600.systems import politics as _politics
 from c1600.systems import cabildo as _cabildo
+from c1600.systems import cards as _cards
 from c1600.systems import residencia as _residencia
 from c1600.systems import obras as _obras
 from c1600.systems import muralla as _muralla
@@ -401,6 +402,7 @@ class SimEngine(SeaTradeSteps, Reporter, PlayerSteps, BodegaSteps, CreditSteps):
         self.intel      = _intel.IntelBook(seed)          # what agents know of one another, and whether it was true
         self.politics   = _politics.PoliticsBook()        # debts, gifts, cases before the Governor, licences granted
         self.cabildo    = _cabildo.CabildoBook()          # the city council: seats, elections, motions, tasas
+        self.cards      = _cards.CardBook()               # each house's public card: what it makes and holds, what it seeks (A29, 2)
         self.market.tasas = self.cabildo.tasas
         self.residencia = _residencia.Residencia(seed)    # the Crown's audit of the Governor
         self.obras      = _obras.WorksBook()              # the book of works: every building takes materials and time
@@ -1730,6 +1732,7 @@ class SimEngine(SeaTradeSteps, Reporter, PlayerSteps, BodegaSteps, CreditSteps):
         turn_log["governor"]       = self.governor.snapshot()
         _bodega_mod.note_stored(self.bodegas, [a for a in self.agents if not a.bankrupt])   # as the turn ends: deposits, the fleet, seizures (E68; QA F1)
         turn_log["agents"]         = [a.snapshot() for a in self.agents]
+        turn_log["cards"]          = _cards.book(self).snapshot(self.agents)   # A29 (2); a world saved before them gets an empty book
         # Works (obras.py; docs/core/REBUILDING_SYSTEM.md (branch art-ashes) §7): additive keys
         turn_log["city"]           = {"rebuilt_share": _obras.rebuilt_share(self.agents)}
         turn_log["works"]          = self.obras.snapshot()

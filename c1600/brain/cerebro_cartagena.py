@@ -1024,13 +1024,14 @@ GOVERNOR = "El Gobernador"      # must equal agent_actions.GOVERNOR
 
 def action_grammar(who: Optional[str] = None) -> str:
     """The ACTION grammar, built from the one verb table (agent_actions.VERBS).
-    who = "house" or "governor" gives that actor's verbs; None gives all."""
+    who = "house" or "governor" gives that actor's verbs, less those only the agent loop offers (A31 (1): this
+    page is frozen); None gives all."""
     try:
         if ROOT not in sys.path:
             sys.path.insert(0, ROOT)
         from c1600.orders import agent_actions
         return "  |  ".join((v + " " + d["args"]).strip() for v, d in agent_actions.VERBS.items()
-                            if who is None or v == "HOLD" or d.get("who", "house") == who)
+                            if who is None or v == "HOLD" or (d.get("who", "house") == who and not d.get("loop")))
     except Exception:
         return "HOLD  |  PRICE <good> <+N or -N>%  |  DUMP <good>  |  HIRE <n>  |  FIRE <n>"
 
