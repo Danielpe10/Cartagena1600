@@ -8,7 +8,7 @@ The core is the simulation: no view, no model. Its folders:
 
 | Folder | Holds |
 |---|---|
-| `c1600/sim` | the engine, `config.py`, the ledger, resources, events, saves (`worldstate.py`), the prologue's reset |
+| `c1600/sim` | the engine (with two base classes of `SimEngine` moved out of it: the sea trade, `sea_trade.py`, and the printing and text log, `reporter.py`), `config.py`, the ledger, resources, events, saves (`worldstate.py`), the prologue's reset |
 | `c1600/systems` | market, town, Governor, guilds, Cabildo, politics, intel, people, works, the wall, water, abasto, Fiel Ejecutor, censos, fleets, shops, return cargo; one line for each file in `c1600/systems/CLAUDE.md` |
 | `c1600/houses` | rule-driven houses (`casa.py`), merchants, the player's house (`player.py`) |
 | `c1600/buildings` | farm, mill, workshop, bodega, cistern (`aljibe.py`), the Governor's housing tiers |
@@ -48,7 +48,7 @@ Switches are in `c1600/sim/config.py` unless named; each default below was read 
 | The situado through the treasury (E8) | `SITUADO_VIA_TREASURY` (True) | `docs/agents/AGENT_SYSTEM_DESIGN.md` §26 |
 | Loans to houses in distress | `CREDIT_ENABLED` (True) | design document not checked |
 | Debt book, favour, Cabildo, contraband, residencia | no switch found | `docs/core/POLITICS_DESIGN.md` |
-| The Cabildo's brake on bread (A27) | `CABILDO_ABASTO_GOODS` (`("bread",)`, default in `cabildo.py`) | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-13 |
+| The Cabildo's brake on the poor's loaf (A27): casabe since E80, S3; bread before | `CABILDO_ABASTO_GOODS` (`("casabe",)`, default in `cabildo.py`) | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-13; `docs/core/STAPLES_DESIGN.md` §9 |
 | Guilds, petitions, letters | no switch found | `docs/agents/AGENT_SYSTEM_DESIGN.md` §21, §22 |
 | Intel and lies | no switch found | `docs/core/INTEL_AND_LIES.md` |
 | People, families, calidad (S0, S1) | no switch found | `docs/core/SOCIETY_FAITH_INQUISITION.md` §9-10 |
@@ -70,8 +70,13 @@ Switches are in `c1600/sim/config.py` unless named; each default below was read 
 | The estates and the bodegas: hiring counts the stock in store (E68), a bodega keeps what it seizes (E69), an owner's goods in its own bodega pay no storage | `FARM_COUNTS_STORED_STOCK`, `BODEGA_KEEPS_SEIZED`, `BODEGA_OWNER_STORAGE_EXEMPT` (True) | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-21 (the estates) |
 | The fleet's return cargo (E70) | `RETORNO_ON` (True) | same entry |
 | Shops built to rent (E73) | `TIENDAS_ON` (True) | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-21 (building demand) |
+| The player's licence: a new building off the archetype's own trade pays the licence and needs the Governor's favour; gifts to the Governor (E83) | `PLAYER_LICENCE_ON` (True) | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-22 (the player's licence) |
+| A model Governor's own say: while a model holds the office, FOUND and the player's new building file a licence request he grants or refuses; unanswered in 4 turns, the rule decides on favour; his briefing lists 3 requests and 3 houses he may revoke from (E83) | `LICENCE_REQUESTS_ON` (True), `LICENCE_REQUEST_TURNS` (4), `GOV_BRIEF_REQUESTS` (3), `GOV_BRIEF_CAUSES` (3) | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-22 (the Governor's say) |
+| Revocation for cause: REVOKE needs a conviction within 8 turns or a fine unpaid 6; a revoked building goes to the Crown's remate, which keeps the price; the rule-driven Governor revokes for a fine unpaid 6 turns (E83) | `CROWN_REVOKE_ON` (True), `REVOKE_CONVICTION_TURNS` (8), `REVOKE_DEBT_TURNS` (6) | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-22 (revocation) |
+| Rule houses found new works where a good stays dear: 6 turns dear, 12 before a trade again (E82) | `RULE_FOUND_ON` (True), `RULE_FOUND_TURNS` (6), `RULE_FOUND_COOLDOWN` (12) | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-22 (idle money) |
 | Maize, the poor's staple, from the encomiendas: a tasa to the holders and the Crown, the towns' own maize sold in the city, milpas that grow (E80, S1) | `ENCOMIENDA_ON` (True) | `docs/core/STAPLES_DESIGN.md` §8 |
 | Wheat only by sea: Sevilla's standing order with each fleet, the households first (E80, S2) | `SEA_WHEAT_ON` (True) | `docs/core/STAPLES_DESIGN.md` §8 |
+| Casabe, a third of the poor's starch: a yuca farm and a casabe-maker, part of the towns' tribute and surplus in casabe (E80, S3) | no own switch: the two houses in the roster; `ENCOMIENDA_TASA`, `ENCOMIENDA_SURPLUS` | `docs/core/STAPLES_DESIGN.md` §9 |
 | Storage decay (slower in a bodega) | `STORAGE_DECAY_ENABLED` (True) | design document not checked |
 | The cotton farm's first sale pays no alcabala | `ALCABALA_EXEMPT_FIRST_SALE` (True) | design document not checked |
 | The Crown's endowment shrinks with a small town | `CROWN_ENDOWMENT_SCALES_DOWN` (True) | design document not checked |
@@ -89,7 +94,6 @@ Switches are in `c1600/sim/config.py` unless named; each default below was read 
 
 | System | Switch (default) | Described in |
 |---|---|---|
-| Rule houses found businesses | `RULE_FOUND_ON` (False) | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-10 |
 | Skill of the hands (open question O1) | `SKILLS_ENABLED` (False) | `docs/project/DECISIONS.md` O1 |
 | The 1586 start by thirds (E23) | `START_1586_THIRDS` (False); set by `--start 1586` and by the scorecard | `docs/core/REBUILDING_SYSTEM.md` §3 |
 | One purse and one ransom share for every house | `START_1586_SAME_FOR_ALL` (False) | `docs/world/PROLOGUE_1585.md` §6-7 |
@@ -108,8 +112,8 @@ Switches are in `c1600/sim/config.py` unless named; each default below was read 
 | **The middle class's money sits unspent** under class purses; the goods it wants are short | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-09; `docs/core/NEEDS_DESIGN.md` N4 |
 | **Housing capacity.** The root `CLAUDE.md` called it a stub until 2026-12-21 (`docs/archive/BALANCE_DIAGNOSIS_2026-12.md`). In the code the Governor's housing tiers wait for timber, brick, stone, lime and tile in the royal depot, and are then built at once, not as a work (E27). Measured 2026-12-21 on the default roster (24 seeds, 150 turns, QA): unhoused on about 100 turns of 150; the Governor's tiers add about 6,500 places, the slum term that follows his sanitation about 11,000, and ruin takes about 4,000 | `docs/archive/BALANCE_DIAGNOSIS_2026-12.md`; `c1600/systems/governor.py`; `docs/project/DECISIONS.md` E21, E27 |
 | **The needs are the town's demand** since N6 (E77); the old tables are retired (E78). The poor get 0.71 of their basic food since the staple works grow (E79, 24 seeds; 0.58 before), and the town ends about 800 to 900 smaller: the town's growth hangs on the Governor's chest at a sharp line (the slum term), left for the health design. The growth bar does not bind (the city reaches 25,000 on three seeds of six) | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-21 (N6; the staple works) |
-| **Rule founding stays off:** entry into staples fails houses; waiting for Daniel | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-10 (licences) |
-| **Licences, not built:** a model Governor's own say, revocation to the Crown, the player's licence | `docs/project/DECISIONS.md` E38 |
+| **Idle money:** the houses keep about 90% of the money with founding on (92% off); Daniel, 2026-12-22: left as the merchants' capital for now (E82). The rule's foundings bunch after the fire and repeat trades | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-22 (idle money) |
+| **Licences:** the three pieces of E83 built 2026-12-22. The player can be neither fined nor convicted, so the player's buildings are never revoked; the estanco is not built | `docs/project/DECISIONS.md` E38, E83 |
 | **Water:** the builder's defaults (one cistern a house; a player's cistern keeps the 25% draw) | `docs/project/DECISIONS.md` E49 |
 | **Bread:** may a cast councillor move a cap on bread while the council's stands? | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-14 |
 | **Seed 123 grows more slowly** with water's abasto row; left untraced | `docs/project/DECISIONS.md` E62 |
@@ -123,10 +127,10 @@ No one document orders all of these. Items 1 and 2 come from the newest journal 
 
 1. **Demand for building materials:** built 2026-12-21 (E72-E74: dwellings wear, shops, a longer wall with repairs). Left: the questions above.
 2. **The plantations:** built 2026-12-21 (E68-E70: hiring sees the stock in the bodegas, a bodega keeps what it seizes, the fleet's return cargo). Left: the questions above.
-3. **Needs, N6:** done 2026-12-21 (the switch on, E77; the old tables and the switch retired, E78). Left: the questions above (the poor's food and the growth bar; the works whose buyers come in bursts).
-4. **Left from the 2026-12-10 list:** grain, staples by sea, investment of idle profit. The tasa and the obligado on that list are built (`docs/archive/HANDOFF_2026-12-10_economy.md` §5). Started 2026-12-21: the staple works grow (E79). Grain probed and left as it is (Daniel: more grain fills the town but does not feed the poor more). Staples by sea became E80: wheat only by trade, maize and casabe for the poor (`docs/core/STAPLES_DESIGN.md`, steps S1-S4; S1, maize, next). Left after it: idle money (rule founding still off).
-5. **The licence pieces not built** (`docs/project/DECISIONS.md` E38).
-6. **Cut `run_turn` into named phases**, a few at a time, each a pure move proved by `tools/turn_fingerprint.py` (ruling C20). Started 2026-12-21 (`docs/project/PARTITION_PLAN.md`, phase 5).
+3. **Needs, N6:** done 2026-12-21 (the switch on, E77; the old tables and the switch retired, E78). Left: the questions above (the poor's food and the growth bar; the works whose buyers come in bursts). 2026-12-22: most of the poor's short food was Holy Week counted as hunger; Holy Week now halts work, not eating (E81), and basic food met reads about 0.91 (journal, 2026-12-22).
+4. **Left from the 2026-12-10 list:** grain, staples by sea, investment of idle profit. The tasa and the obligado on that list are built (`docs/archive/HANDOFF_2026-12-10_economy.md` §5). Started 2026-12-21: the staple works grow (E79). Grain probed and left as it is (Daniel: more grain fills the town but does not feed the poor more). Staples by sea became E80: wheat only by trade, maize and casabe for the poor (`docs/core/STAPLES_DESIGN.md`, steps S1-S4, built by 2026-12-22; the art and casabe as the ships' provision left for later; the river measured and not built, Sevilla's grain trimmed). Idle money done 2026-12-22: the rule houses found again (E82); the houses' share of the money left as it is. Left: the art for maize, yuca and casabe; casabe as the ships' provision.
+5. **The licence pieces** (`docs/project/DECISIONS.md` E38, E83), all three built 2026-12-22, in Daniel's order: the player's licence (the fee and the favour, the archetype's own trade licensed, gifts to the Governor), revocation (for cause only, the building to the Crown's remate), and a model Governor's own say (licence requests he grants or refuses; the rule decides those he leaves). Left: the estanco (not in the first build, E38).
+6. **Cut `run_turn` into named phases**, each a pure move proved by `tools/turn_fingerprint.py` (ruling C20): done 2026-12-21, `run_turn` is 91 lines, one call a step. Since 2026-12-22 groups of the steps move out of `engine.py` into base classes of `SimEngine`, a few a pull request (Daniel: "move groups out"): the sea trade (`sea_trade.py`) and the printing and text log (`reporter.py`) first, `engine.py` from 3,748 lines to 2,812. Next: the player's methods, the bodegas, credit (`docs/project/PARTITION_PLAN.md`, phase 5).
 
 ## Read for a task
 

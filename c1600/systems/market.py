@@ -350,6 +350,8 @@ class Market:
         # ── Grain food chain ─────────────────────────────────────────────
         "grain":         config.PRICE_CEIL_GRAIN,         # 2.50 × 1.00  =  2.50
         "maize":         config.PRICE_CEIL_MAIZE,         # 2.50 × 1.00  =  2.50 (E80)
+        "cassava":       config.PRICE_CEIL_CASSAVA,       # 2.50 × 1.00  =  2.50 (E80, S3)
+        "casabe":        config.PRICE_CEIL_CASABE,        # 2.50 × 6.00  = 15.0 (E80, S3)
         "flour":         config.PRICE_CEIL_FLOUR,         # 3.00 × 3.00  =  9.00
         "bread":         config.PRICE_CEIL_BREAD,         # 3.50 × 8.00  = 28.0
         # ── Meat food chain ──────────────────────────────────────────────
@@ -475,6 +477,7 @@ class Market:
         agents:      list,
         turn:        int,
         demand_mult: float = 1.0,
+        food_mult:   Optional[float] = None,
     ) -> List[TradeRecord]:
         self.turn = turn
         self.tariff_revenue = {}   # reset customs tally each turn
@@ -543,6 +546,7 @@ class Market:
         consumer_demand = town.consumer_demand(
             demand_mult=demand_mult,
             market=self,
+            food_mult=food_mult,
         )
         finished_records, unmet_demand = self._fill_consumer_demand(
             consumer_demand, agent_by_id, town, turn

@@ -1460,3 +1460,382 @@ Round 2, AMBER (`2026-12-21_c16-qa_staples-by-sea-r2.md`): the fixes held, the m
 - **The order is sized for the 1586 city:** on the default roster only 31% of the fleet's grain sells (seed 1700, 200 turns; 4,153 left in store), against 75% at the 1586 start (QA, round 2). Whether to size it by roster is Daniel's to say.
 - **A council cap on flour or grain** under the landed price would make Sevilla's shippers sell at a loss (`STAPLES_DESIGN.md` §8).
 - **S3, S4 and the river:** casabe and the bread brake's move (S3); the words, the art, the brain's lines and the 1586 stores (S4); the river after Sevilla.
+
+### 2026-12-21 — Casabe: a yuca farm, a casabe-maker, the towns' tribute in casabe (E80, S3; branch `staples-casabe`)
+
+**Question.** Step S3 of `docs/core/STAPLES_DESIGN.md`: casabe in the poor's food beside maize, and the Cabildo's brake (A27) moved from bread to casabe, as ruled ("Casabe", §7.3).
+
+**Change.** What was built is in `STAPLES_DESIGN.md` §9. Daniel's answers for this step:
+
+- "Two new small houses": the Yucal de Ternera grows yuca and the Casabería de Getsemaní bakes it, at the end of the roster.
+- "A third of the starch": the poor's basic food is maize 0.54 and casabe 0.27.
+- "Yes, part in casabe": the towns' tasa and the goods they bring are tables by good, maize and casabe.
+
+The council's brake is on casabe, and bread is left to its price.
+
+**Evidence.**
+
+- The command: `python tools/econ_scorecard.py --label staples-casabe --write` (six seeds, 1586 start, 200 turns), and with `--scenario default --start 1600 --turns 150` for the default roster.
+- Before: `eval_econ_staples-by-sea.md` and `-default.md`, which are `main` since S1 and S2. After: `eval_econ_staples-casabe.md` and `-default.md`.
+
+| Measure | 1586 start, `main` | 1586 start, branch | Default roster, `main` | Default roster, branch |
+|---|---|---|---|---|
+| Unexplained money, worst turn | 0.0 | 0.0 | 0.0 | 0.0 |
+| Houses failed at turn 100 / at the end | 0.17 / 0.67 | 0.00 / 0.50 | 1.17 / 3.17 | 0.50 / 3.33 |
+| Contentment from turn 50 | 0.655 | 0.661 | 0.687 | 0.698 |
+| Poor / middle / high | 0.629 / 0.855 / 0.534 | 0.646 / 0.849 / 0.527 | 0.650 / 0.742 / 0.663 | 0.678 / 0.726 / 0.665 |
+| Basic food met, poor / middle / high | 0.743 / 0.786 / 0.752 | 0.752 / 0.798 / 0.756 | 0.748 / 0.723 / 0.694 | 0.758 / 0.737 / 0.710 |
+| Basic needs met over the people | 0.793 | 0.795 | 0.793 | 0.799 |
+| Households' spending ÷ what they asked | 0.328 | 0.305 | 0.474 | 0.453 |
+| Hands at work ÷ room | 0.304 | 0.290 | 0.136 | 0.146 |
+| Houses' share of the money | 0.887 | 0.905 | 0.962 | 0.962 |
+| Population at the end | 22,678 | 24,074 | 20,520 | 21,233 |
+
+On 24 seeds at the 1586 start (1700, 42, 7, 11, 99, 123, 1-6, 8-10, 12-20; `main` is the S2 branch's last 24-seed run, the same code as `main`):
+
+| Measure | `main` | Branch |
+|---|---|---|
+| Poor's basic food | 0.746 | 0.757 |
+| Contentment | 0.654 | 0.667 |
+| Population at the end | 22,327 | 22,707 |
+| Failures at the end | 0.71 (17 in 24 runs) | 0.71 (17) |
+| Houses' share of the money | 0.892 | 0.905 |
+
+**Who fails.**
+
+- **1586 start, 24 seeds:** La Casa Flamenca on 10 seeds, El Armador Criollo on 3, La Compañía Sevillana on 3, Dulcería de Ibarra on 1. Neither new house fails.
+- **Default roster:** Real Casa de la Moneda on all six seeds, as on `main`, and Botica de Extractos on five (three on `main`).
+
+**What casabe does** (seeds 1700 and 99, 1586 start, turns 51-200, `logs/_cb2.py` with `START_1586_THIRDS` on; the first version of this entry gave the 1600 start's figures under the 1586 label, QA finding 1):
+
+- The maker buys about 75 yuca a turn from the farm and bakes and sells about 62 casabe (67 and 56 on seed 99): its works' productivity makes more than the recipe's one in two. (Round 1's figures halved this, dividing the yuca by the recipe; QA round 2 counted the casabe; `logs/_cb3.py`.)
+- The towns sell about 13 casabe a turn (15 on seed 99).
+- Casabe's price runs 2.02 to 6.00 over the turns measured (2.46 to 6.80 on seed 99), mostly under its base of 6.0, so the poor's mix leans to it (`NEEDS_SPLIT_POWER`). The yuca farm stays at its first 7 fields (8 by the end on seed 99).
+- **The first 50 turns are tight:** the 1586 start opens in the ashes. On seed 1700 the maker falls to 50 pesos at turn 47; on seed 99 the farm falls to 17 at turn 52 and the maker to 59 at turn 55. Both recover: on seed 1700 the farm ends at 9,139 and the maker at 4,116; on seed 99, 6,935 and 6,202.
+- The households buy about 560 maize a turn on seed 1700: 322 from the towns, 237 from the milpa, the holders and the reserve.
+
+**Tests.**
+
+- `tests/core/test_casabe.py`:
+  - the two houses and the chain;
+  - casabe a third of the poor's starch, and none of their food wheat;
+  - the towns' two goods, each priced on its own;
+  - maize alone in a world without casabe;
+  - the Crown's casabe for sale from the reserve;
+  - the brake on casabe and none on bread;
+  - in a run, the maker baking the farm's yuca and the poor buying from it and from the towns;
+  - after QA: no alcabala and no foreign quote on yuca or casabe; each of the towns' goods priced from its own market; no casabe asked where none is made; the council's table the poor's needs; an encomendero's stake in his tribute.
+- `test_staples_by_sea.py` reads the tribute tables. `test_needs_n3.py` buys each world's usual mix, without casabe where none is made.
+- Five older tests hung on the roster's size or a seed's draws, and now say so:
+  - the house count (66 to 68, `test_sim.py`);
+  - the buildings burned in 1586 (60 to 62, `test_ashes_view.py`);
+  - a bodega's material, now set by the test as its condition was (`test_live_run_1208.py`);
+  - the long-run debt test, seed 123 to seed 7, where a borrower still fails (`test_politics.py`);
+  - the election test, which checks that the two most voted are alcaldes rather than naming Casa Aguirre. The rule houses now seat the two encomenderos, 18 and 14 votes against its 7 (`test_cabildo.py`).
+- The two brake tests read casabe (`test_cabildo.py`).
+- The golden run is updated with the reason.
+
+**Review.** `docs/archive/reviews/2026-12/2026-12-21_c16-qa_staples-casabe.md`, round 1 AMBER: the money balanced on 14 runs (frontier, default, ciudad, both starts, the later eras), a save and load matched, and no test change hid a regression. Each finding and what was done:
+
+- **1, the casabe figures under the wrong start:** measured again at the 1586 start (above).
+- **2, the council's poor's table:** it was the old demand table's poor row, which named wheat bread, flour and grain and not maize. Daniel: "The needs' poor mix". It is now every good with a share in the poor's needs (`agent_actions._poor_table`). (Round 1 tied the bakery's flour cap, carried 8 to 0 on seed 42, to this table; round 2 found the councillors voted it by the mover's record and name, which the table does not touch. See round 2.)
+- **3, `POLITICS_DESIGN.md`:** brought up to date.
+- **4, the election test's reason:** it was a marriage between Cañaveral de Ríos and Rancho del Norte at turn 4, not casabe money.
+- **5, untested claims:** tests for the alcabala, for staying in the city, and for each good priced from its own market.
+- **6, the frontier's poor asked for casabe nobody sells:** Daniel: "Maize only where none is made". Casabe is left out of the needs where no works makes it and no town brings it (`encomienda.staples_absent`, `needs.allowed_of`).
+- **7, five small figures:** corrected.
+- **8, an encomendero selling tribute casabe had no stake in its price:** now he has one, as its maker has (`agent_actions._sells`).
+- **9, low:** the maker prices as a mill selling to a works, and once sold a casabe at the 15.0 ceiling against a 6.36 quote. Left open.
+- **10, low:** the scorecard's staples line does not read maize or casabe; the change was reverted.
+
+Round 2, AMBER (`2026-12-21_c16-qa_staples-casabe-r2.md`): the fixes did what was ruled, the runs repeated exactly and the money balanced. What it found, and what was done:
+
+- **1, the flour cap:** still carried 8 to 0 on seed 42, by the mover's record and name. Daniel, 2026-12-22: "Refuse it". The council's gate refuses a cap on grain or flour under what Sevilla's fleet lands it at (`agent_actions`, the TASA gate; `trigo.usual_price`).
+- **2, the casabe figures:** the maker's output was halved; measured again (above).
+- **3, rum and cigars:** the poor's table read the needs' row as written and left out rum and cigars where they exist. Daniel: "What the poor buy in that world". It is now the mix the needs give in that world (`_poor_table(sim)`).
+- **4, three behaviours no test caught:** the refresh of absent staples each turn, the towns as bringers of casabe, and the tribute stake at the brake's mover. Each now has a test that fails when its line is taken out.
+- **5, the frontier's mix:** casabe's share went to all the poor's other foods. Daniel: "To maize alone" (`STAPLES_ONLY_WHERE_MADE` is now `{staple: instead}`).
+- **6, the rulings index:** brought up to date.
+
+After round 2 the 1586 six-seed, default and 24-seed figures are again unchanged, and the frontier aldea (six seeds, 100 turns) now matches `main` exactly: failures 0.50, contentment 0.558, the town 894. Its poor eat what they ate before casabe.
+
+None of the round-1 fixes moved the scorecards' figures: the 1586 six-seed, default and 24-seed runs came out the same. The frontier aldea, six seeds, 100 turns (`--scenario frontier --start 1600 --turns 100`), against `main` at 930af3a: failures 0.67 against 0.50 (one house on four seeds against three), contentment 0.556 against 0.558, the town 918 against 894. Before the fix QA measured 4.5 failures a seed against 3.0, on its own settings.
+
+**Decision.** Daniel's, in session: "Two new small houses"; "A third of the starch"; "Yes, part in casabe"; after QA, "The needs' poor mix" and "Maize only where none is made"; after round 2 (2026-12-22), "Refuse it" (wheat caps under the landed price), "What the poor buy in that world" and "To maize alone".
+
+**Open.**
+
+- **The maker's pricing** (QA finding 9): it prices as a mill selling to a works, and once sold at the ceiling.
+- **Casabe is mostly under its base price** and the yuca farm never grows: the towns' casabe and the maker's 60 a turn cover the ask. Whether the towns should bring less is a measure to take, not taken.
+- **The grain glut on the default roster** (S2) is unchanged.
+- **S4:** the words, the art, the brain's lines, the player's archetypes, the 1586 stores, and casabe as the ships' provision (built 2026-12-22 but for the art and the provision: the entry below).
+
+## 2026-12-22 — E80, S4: no farm grows wheat; the player's milpa, yucal and casabería; the 1585 stores
+
+**Decision** (Daniel, 2026-12-22, in session): the player's buildings, "Milpa, Yucal, Casabería"; the 1585 stores, "Maize and casabe for grain"; the art, "Leave art for later"; casabe as the ships' provision, "Later, after the river". `docs/core/STAPLES_DESIGN.md` §10.
+
+**What changed:**
+
+- **No farm grows wheat while it comes by sea** (`SEA_WHEAT_NOT_GROWN`, `trigo.grown_here`). S2 took grain off the roster, but a house could still FOUND a labranza, the briefing could offer one, the rule houses could found one when grain ran dear, and the player could buy a Granja that grew grain. All four now refuse it (`agent_actions._found_what`, `player_gates.building`); the mill and the bakery stay.
+- **The player's catalogue:** a Milpa, a Yucal and a Casabería in the Granja's place; the Hacendado's licence is maize.
+- **The 1585 stores** (`PROLOGUE_STORES`): maize and casabe for grain, beside salted fish, cured meat and flour.
+- **The words:** *trigo* for grain everywhere; the brain is told the poor buy maize, casabe and fish first, and wheat (grain) comes from Spain.
+
+**Scorecard** (`scriptoutputs/eval_econ_staples-s4.md`, six seeds, 1586 start): the same as S3's to the last figure (poor / middle / high food 0.752 / 0.798 / 0.756, contentment 0.661, the town 24,074, failures 0.00 at turn 100 and 0.50 at the end, unexplained money 0). The golden run is unchanged: the rule city founds nothing (`RULE_FOUND_ON` is off) and builds no player building.
+
+**The prologue** (seeds 1700, 42, 99; `logs/_pro.py`, the stores of before set by hand for the comparison):
+
+| | maize bought | casabe bought | grain | flour | houses' cash on the eve |
+|---|---|---|---|---|---|
+| Before (grain hoarded) | 4,131 / 4,133 / 4,234 | 396 / 441 / 396 | 144 each | 173 / 173 / 166 | 62,688 / 64,767 / 69,163 |
+| S4 (maize and casabe) | 5,078 / 4,963 / 5,041 | 441 / 488 / 445 | 144 each | 173 / 173 / 166 | 63,840 / 65,401 / 69,518 |
+
+Hoarding grain never sold more: the fleet's cargo capped it. Maize's price stays at 1.19 through the hoarding (the towns and the milpa keep up); casabe's rises to about 6.2, as before. Act I is the same in every figure measured (20 turns: no failure, the same contentment), as the prologue resets to the same 1586 start. Money balances on every turn.
+
+**Review** (c16-qa, `docs/archive/reviews/2026-12/2026-12-22_c16-qa_staples-s4.md`): AMBER. Every claim held: on `main` with rule founding on, the rule houses founded one or two labranzas in 60 turns, on the branch none; the player's milpa, yucal and casabería work and sell; Act I is the same in the prologue; the briefings grow 16 tokens (worst 9,561 of 10,000). What it found, and what was done:
+
+- **1:** `UNITS_AND_TIME.md` and E12 said maize took grain's yield as well as its price; it took the price only (9.0 a field against 1.5). Corrected, with the stale comment in `resources.py`.
+- **2:** FOUND's help and its error named the labranza as the example: now the milpa.
+- **3, 4:** the brain's knowledge no longer tied grain to wheat, and said the poor buy meat first (it is about 1% of their food): "wheat (grain, by sea)", "maize, casabe and fish".
+- **5, 6:** the player's gate passed types the catalogue lacks (`processor:maize`, `finisher:cassava`; and `farm:grain` with the switch off), which the engine then refused; the decisions log kept an "ok" for a build that never happened. The gate now refuses them.
+- **7:** a test that the player's casabería buys yuca and sells casabe and the milpa sells maize.
+- **Seen, left:** a save from `main` holding a player's wheat farm loads only with `force` and keeps growing grain; the player's casabería's cash falls from 374 to 47 in 24 turns, not looked into.
+
+**Open:** the art for maize, yuca and casabe (a room draws them as its default box); casabe as the ships' provision, after the river; the grain glut on the default roster (S2).
+
+## 2026-12-22 — Holy Week halts work, not eating (E81); the river measured and not built; Sevilla's grain trimmed (E80)
+
+**Decision** (Daniel, 2026-12-22, in session): Holy Week, "Halts work, not eating"; the river, "Skip it, trim the grain". Both the recommended options.
+
+**What was found.** The river (flour by Mompox, `STAPLES_DESIGN.md` §7) was to fill the gaps between Sevilla's fleets. Measured on the 1586 start (seeds 1700, 42, 99, turns 21 to 200, the rules of before; a probe of the turn log's `sea_wheat`, not kept): grain and flour were never out of the fleet's store together, even through 28 turns between fleets. Grain alone ran out on 0, 10 and 33 of 180 turns, flour on 76, 22 and 42, and the mill made flour from the grain. Grain piled up: 1,337, 362 and 409 on average, up to 3,213, while the mill bought 16 to 40 a turn and the households 4 to 7.
+
+The same runs showed every class's basic food met at about 0.30 on one turn in four, the poor's too, and 0.85 to 0.97 on the others. That turn is Holy Week (E14: every year, in season 2, and a year is four turns). Its event multiplies all the town's buying by 0.3, food included, and the needs measure what was bought against the usual need with no events (`needs.met`), so the cut read as hunger. The households had the money (seed 1700, turns 21 to 32: the poor held 4,500 to 6,000 pesos); what fell was what they asked. Most of the poor's "basic food 0.75" in every scorecard since N3 was this.
+
+**What changed:**
+
+- **Holy Week** (`config.HOLY_WEEK_FOOD_MULT` 1.0, `EVENT_FOOD_NEEDS` `("basic_food",)`): an event may carry a `food_mult` (`events.WorldEvent`), which stands for its demand cut in the needs of `EVENT_FOOD_NEEDS` (`needs.asked`); only Holy Week has one. Its demand cut (0.3) stays on every other need and good, and its labour cut (0.4) stays. Other events (an earthquake, settlers) move food as before. Water already followed the bodies (E43).
+- **Sevilla's grain** (`SEA_WHEAT_PER_TURN`): 25 to 18 a turn of each fleet's standing order. Probed at 25, 18 and 12 on the three seeds, with Holy Week's change in: at 18 the store holds 200 to 300 on average and runs out on 22 to 46 of 180 turns; the middle's and the high's basic food move by 0.02 at most; bread costs 0.2 to 2 more; the mill and the bakery end with 10,000 and 18,000 or more. At 12 the store is empty half the time and the high's food falls further.
+
+**Scorecard** (`scriptoutputs/eval_econ_holy-week-eats*.md`, `eval_econ_grain-18*.md`; each step on its own, the second on top of the first):
+
+| | S4 (before) | Holy Week eats | and grain 18 |
+|---|---|---|---|
+| 1586, six seeds: basic food met, poor / middle / high | 0.752 / 0.798 / 0.756 | 0.908 / 0.964 / 0.924 | 0.907 / 0.963 / 0.915 |
+| contentment, turn 50 on | 0.661 | 0.681 | 0.678 |
+| houses failed at turn 100 / at the end | 0.00 / 0.50 | 0.00 / 0.67 | 0.00 / 1.00 |
+| the town at the end | 24,074 | 23,140 | 22,571 |
+| houses' share of the money; spending ÷ asked; hands ÷ room | 0.905; 0.305; 0.290 | 0.925; 0.333; 0.264 | 0.928; 0.330; 0.259 |
+| goods held at a bound 10 turns running (1586, six seeds) | 0.17 (flour, seed 42) | 0.00 | 0.17 (grain at its ceiling, seed 11, with Sevilla's store empty) |
+| 24 seeds: poor's food; contentment; the town; failures at the end | 0.757; 0.667; 22,707; 0.71 | 0.921; 0.689; 21,918; 0.67 | 0.921; 0.686; 21,931; 0.71 |
+| default, 1600, 150 turns: poor's food; contentment; the town; failures 100 / end | 0.758; 0.698; 21,233; 0.50 / 3.33 | 0.930; 0.715; 20,897; 0.83 / 3.67 | 0.932; 0.718; 20,457; 0.83 / 3.83 |
+
+Unexplained money is 0 on every turn of every run. The golden run moved (contentment 0.811 to 0.781 on the 1600 start, the houses' money up 2,291); updated with the reason.
+
+**The town is smaller at the end although fed better** (QA, `docs/archive/reviews/2026-12/2026-12-22_c16-qa_holy-week-grain.md`, finding 1; a first reading here blamed the Governor's dwellings, wrongly: his built stock ends larger, 7,200 places on seed 1700 against 6,900). The town fills the housing there is, in both rules. Its own houses wear in both; it gains housing only on turns the Governor is in investment mode, the turns his sanitation is over 25 (the slum term, `engine.py`, about lines 2650-2677: E79's mechanism). On 24 seeds he has 6.5 ± 2.8 fewer such turns with Holy Week eating, and the town ends 789 ± 439 smaller; the town follows those turns closely (r 0.93, about 125 people a turn). Upstream, the alcabala falls by 3,488 ± 464 over 200 turns, about 17 pesos a turn: the money of Holy Week now goes to the staples, which pay none (likely, not traced in full: r 0.41). More houses failing at the end is not this change: on 24 seeds 0.71, 0.67, 0.71; on the default roster 3.38 against 3.54 (+0.17 ± 0.23); the six-seed rises are seeds.
+
+**Open:** the town's housing and the Governor's investment turns, which the staples' exemption from the alcabala now moves (accept, or look at the investment line or the exemption: for Daniel); the merchants that fail late (La Casa Flamenca and La Compañía Sevillana on seed 1700 in both rules); whether the growth bar (`NEEDS_GROWTH_MET`) and the leaving bar, set when Holy Week read as hunger, are still where they should be. Review: QA AMBER, findings 1-5 handled (the texts the agents read say Holy Week stops work and trade and food still sells; the tests catch the three defects they missed).
+
+**Decision (Daniel, 2026-12-22, after the merge):** "Accept it": the smaller town and the alcabala lost on Holy Week's food are the ruling's cost; the town's growth is left for the health design.
+
+## 2026-12-22 — Idle money: the rule houses found again (E82); FOUND held to what is made in the era (branch `idle-money`)
+
+**Question.** Item 4's last part (`docs/core/STATE.md`): investment of idle profit. The houses hold about 92% of the city's money, and the one outlet built for it, the rule houses' founding (E38, A3), has been off since 2026-12-10, when it doubled the houses that failed (18 to 39 on six seeds; the entry of that day). Much has changed since: the needs are the demand, the staple works grow, wheat comes by sea, Holy Week no longer reads as hunger. Does founding still fail houses?
+
+**Change.**
+- `config.RULE_FOUND_ON` is True, with the settings of 2026-12-10 (a good dear at 1.5 × base over `RULE_FOUND_TURNS` 6 turns; no trade again within `RULE_FOUND_COOLDOWN` 12). `RULE_FOUND_ON = False` gives back the city before this change.
+- **A fault found on the way:** `agent_actions._found_what` let a house found the works of a good that is sold in the era but not yet made here. Tools and iron ingots are import-only before 1650 (`resources.IMPORT_ONLY_BEFORE`), yet the rule founded a smithy on every seed of the 1600 era, and an agent's FOUND could too; the player's gate already refused it. `_found_what` now asks `in_era(producer_era(good), sim.era)`, so the order, the briefing and the rule all refuse it. The default roster has no era and is unchanged.
+- Tests: `tests/core/test_licences.py`, the new defaults; a smithy refused in 1600 by the order, the briefing and the rule (it fails with the old gate); the test of one house's own founding pins the rule off, as the rule would found more. Three tests elsewhere had failed with the smithy in their world (`test_sim`'s 1600 era, `test_contracts`' player bakery, `test_staples_s4`'s casabería) and pass with the fix.
+
+**Evidence.** 1586 start, 200 turns, `cartagena_1600`; the six usual seeds and twelve more (9, 10, 12-20, 1), 18 in all. `python tools/econ_scorecard.py [--seeds 9,10,12,13,14,15,16,17,18,19,20,1] [--set RULE_FOUND_ON=False | RULE_FOUND_TURNS=12,RULE_FOUND_COOLDOWN=24] --label <name>`. Off is `main` 33fe574; the two "on" columns are with the era fix. The twelve-seed tables (`-12`) were saved from the printed output.
+
+| 18 seeds (six / twelve) | Off (`idle-baseline`, `-12`) | On, as built: 6 turns, 12 cooldown (`rule-found-on-now`, `-12`) | On, patient: 12 turns, 24 cooldown (`rule-found-patient`, `-12`) |
+|---|---|---|---|
+| Houses failed at the end, a run (all 18) | 0.83 (1.00 / 0.75) | 0.72 (0.83 / 0.67) | 1.17 (1.00 / 1.25) |
+| Houses failed at turn 100, a run (all 18) | 0.17 | 0.22 | 0.22 |
+| Contentment from turn 50 | 0.678 / 0.690 | 0.700 / 0.701 | 0.694 / 0.700 |
+| Poor / middle / high, six seeds | 0.641 / 0.867 / 0.576 | 0.672 / 0.916 / 0.581 | 0.655 / 0.873 / 0.602 |
+| Basic food met, poor | 0.907 / 0.927 | 0.925 / 0.924 | 0.910 / 0.924 |
+| Houses' share of the money | 0.928 / 0.917 | 0.891 / 0.903 | 0.920 / 0.911 |
+| Hands at work ÷ room | 0.259 / 0.251 | 0.216 / 0.226 | 0.239 / 0.220 |
+| The town at the end | 22,571 / 22,214 | 24,865 / 24,303 | 23,101 / 22,093 |
+| Unexplained money | 0 | 0 | 0 |
+
+With the as-built rule, 16 of 18 towns reach 25,000 or close to it (the lowest 20,486). "Hands ÷ room" falls because a new works counts as empty room until it hires (as on 2026-12-10). The failure counts are within the seeds' noise; the town and the money's share are not. QA ran 54 seeds (`docs/archive/reviews/2026-12/2026-12-22_c16-qa_idle-money.md`): failures 0.81 off, 0.83 as built, 0.87 patient, so founding neither saves nor costs houses; the town about 1,800 larger (± 345) and the houses' share 0.028 lower (± 0.004) as built.
+
+Before the fix the smithy was in every "on" run, and the order was the other way: as built 1.22 failures a run and patient 0.72. Daniel's first answer ("On, patient") was given on those figures; asked again on these, he chose as built.
+
+The other starts, six seeds, 150 turns, off against on as built:
+
+| | 1600 start, `cartagena_1600` (`idle-1600-off`, `idle-1600-on`) | Default roster, 1600 start (`idle-default-off`, `idle-default-on`) |
+|---|---|---|
+| Houses failed at the end | 0.00 → 0.00 | 3.83 → 3.00 |
+| Contentment from turn 50 | 0.697 → 0.732 | 0.718 → 0.748 |
+| Basic food met, poor / middle / high | 0.927 / 0.963 / 0.941 → 0.928 / 0.962 / 0.940 | 0.932 / 0.920 / 0.885 → 0.943 / 0.935 / 0.907 |
+| The town at the end | 22,034 → 22,949 | 20,457 → 20,763 |
+| Houses' share of the money | 0.952 → 0.950 | 0.963 → 0.964 |
+
+**What is founded** (a probe reading the politics book's grants, not kept; as built with the fix, 1586 start, 200 turns). Seed 1700: 20 foundings; five in turns 7 to 11 (a cistern, a mill, a fishery, a bakery, a sausage works), the same four trades again in turns 27 to 30, cisterns at 43, 55 and 88, then from turn 147 five sweet works, a mill, a bakery and a cattle ranch. Two houses fail (La Casa Flamenca at 75, El Armador Criollo at 136), merchants that also fail with the rule off. Seed 123: 26 foundings, none failing; four mills and three bakeries over the run. The richest founders end with 21,000 to 46,000 pesos.
+
+**The golden run** (1600 start, 40 turns) moved: contentment 0.781 → 0.821 (seed 1700) and 0.774 → 0.843 (seed 42), the scripted run's 0.751 → 0.823; the houses' money down 2,400 and 6,100, the households' down 800 and 1,600. Updated with the reason.
+
+**Review.** c16-qa, `docs/archive/reviews/2026-12/2026-12-22_c16-qa_idle-money.md`.
+
+**Decision.** Daniel's (E82), 2026-12-22: on, as built ("On, as built", asked again after the smithy was found; his first answer, "On, patient", was on the faulty figures); and on the money the houses still hold, "Not now": founding is the outlet for now, and the houses' share is the merchants' capital.
+
+**Open.**
+- The houses keep about 90% of the money even with founding on.
+- The foundings bunch after the fire (turns 7 to 20) and repeat trades: four mills on one seed, five sweet works late on another. The rule founds a trade again the turn after the first new works serves, before its price has seen it (QA's re-check of 2026-12-10, finding 3: seed 1700, the same four trades at turns 27 to 30, the first works done at 26); the 12-turn cooldown does not bind. On 54 seeds it costs no failures (QA, 2026-12-22, finding 5).
+- The town's growth hangs on the Governor's investment turns (the entries above, E79, E81); left for the health design.
+
+## 2026-12-22 — The player's licence: the fee, the Governor's favour, the archetype's own trade (E38, E83; branch `licences-rest`)
+
+**Question.** Item 5 of `docs/core/STATE.md`: the licence pieces E38 left unbuilt. Daniel's order (E83): the player's licence first, then revocation, then a model Governor's own say. Daniel, 2026-12-09: "the player pays the same as a house". Before this, the player's new building cost only its work, the player could give no gift, and so had no favour.
+
+**Change.**
+- `SimEngine.add_player_building` charges the licence, `houses/player.licence_fee`: the same figure as a house's FOUND, `LICENCE_FEE_MULT` × the work at base prices, so 150 for a farm, 300 for a cistern, 350 for a processor and 500 for a finisher. The fee goes to the Real Caja, the Governor's treasury. The building needs the Governor's favour at `GOV_RULE_FAVOUR_LICENCE` (60), as FOUND does. The building carries its licence, and the politics book records the grant.
+- No fee and no favour for a building that makes a good on the archetype's own list, the list `ARCHETYPES` has always carried, unused until now (Daniel, 2026-12-22: "Archetype goods are licensed"):
+  - hacendado: maize, raw cotton, livestock (the Milpa, the Hacienda Algodón, the Rancho);
+  - artesano: flour, cloth, salted fish (the mill, the weaving shop, the saladero);
+  - pescador: fresh and salted fish.
+  - The comerciante and the contrabandista hold none.
+- The player gives the Governor gifts through a house's GIFT gates: no more than a quarter of the cash, one a turn (`player_gates.gift`, `SimEngine.player_gift`). The money goes to the high households, as a house's gift does.
+- `POST /api/player/gift` and `GET /api/player/licence` (the favour, what the Governor asks, the gift's limits, the goods licensed). The Construir page shows the licence in the price line and the catalogue, the favour, and a gift form.
+- `player_gates.building` asks for the favour (gate "legality") and counts the fee in its means.
+- `config.PLAYER_LICENCE_ON = False` gives back the old charge.
+
+**Evidence.**
+- The rule-only runs have no player, so neither the scorecard nor the golden run moves (golden run unchanged).
+- `tests/core/test_player_licence.py`, 8 tests:
+  - the player's fee equals a house's for every building;
+  - the archetype's goods need no licence;
+  - without favour nothing is paid;
+  - with favour the fee reaches the Real Caja, the house gets the work and the budget, the worth counts the work, the licence is recorded, and no money goes unexplained;
+  - the means gate counts the fee;
+  - the switch off;
+  - the gift's gates and its named flow.
+- `tests/view/test_player_gates.py`: the two routes.
+- The tests that build for a player about something else pin the switch off: `test_agua`, `test_contracts`, `test_obras`, `test_staples_s4`, and one test of `test_worldstate`. With the licence forced on, 20 of them fail, all on favour (QA). `tools/turn_fingerprint.py`'s player builds a farm of the hacendado's own trade.
+
+**Review.** c16-qa, `docs/archive/reviews/2026-12/2026-12-22_c16-qa_player-licence.md`: AMBER. Every fee equals a house's, and the exemption has no hole. An abandoned work keeps its fee in the Caja. A save keeps the favour, the grant and the licence. Nothing else read the old charge. What it found, and what was done:
+- **F1, a money fault.** The gift was credited to the process's current ledger, which between turns may be another world's. It now goes to this world's ledger (`Ledger.household_between`), and a test with two worlds holds it.
+- **F2.** The gift was named in no turn's flows. It is now named in the next turn's (`Ledger.begin_turn` carries what was paid between turns).
+- **F3, F4, F5.** The tests missed a gift that destroyed its money and a fee that ignored the cistern's stone. They now catch both, and the page's figure is checked against the engine's charge for every archetype with the licence on; each defect put back fails a test.
+- **F6.** The page's favour went stale after a turn; the player panel now fetches it again.
+- **F7.** This entry corrected.
+- **F8.** The gift's gate without a politics book is now tested.
+- **F9.** `player.building_good` renamed `catalogue_good`, so it no longer shares its name with `resources.building_good`.
+
+**Decision.** Daniel, 2026-12-22 (E83): the player's licence first; fee and favour, with a gift; the archetype's goods licensed. For the next step: a revoked building is auctioned by the Crown, and revoked for cause only.
+
+**Open.** Revocation (next); a model Governor's own say on licences; the hacendado's, artesano's and pescador's descriptions still say they "start with" a building, which they do not. Older than this change (QA F10): the engine accepts a rum distillery that the player's gate refuses on era; the route passes the gate first.
+
+## 2026-12-22 — Revocation for cause: a building to the Crown's remate (E38, E83; branch `licence-revoke`)
+
+**Question.** The second of the licence pieces (E83). Daniel, 2026-12-09: the Governor can revoke a licence, and the building then passes to the Crown. Daniel, 2026-12-22: the Crown auctions it, and the Governor revokes for cause only (a conviction, a fine unpaid, a debt to the Crown). Before this, REVOKE took a house's old trade, industry or farm licence at the Governor's will, and no building could be taken.
+
+**Measured first.** Three rule runs, 150 turns, the 1586 start on the default roster (seeds 1700, 42, 9): 6, 8 and 9 fines to the Crown a run, every one paid in the turn it was laid; no conviction (rule houses do not smuggle). On cartagena_1600, the roster `play_server` uses for the 1586 start, 1, 3 and 3 (QA F7). The only debts to the Crown are fines: the FINE order, a conviction for contraband, a false denunciation, the wall's default. So a cause stands mostly for model houses and under a model Governor.
+
+**Change.**
+- **The cause** (`PoliticsBook.cause`): a conviction for contraband within `REVOKE_CONVICTION_TURNS` (8, two years) not yet answered, or a fine to the Crown unpaid `REVOKE_DEBT_TURNS` (6) turns past its due turn. The book now keeps its convictions (`convicted`, from `agent_actions._convict`); a book saved before has none. REVOKE without a cause is refused (gate "standing"), for the old licences too (Daniel, 2026-12-22: "Cause for both"). Each revocation answers its cause: it spends the oldest open conviction, or else a debt allows the next revocation only `REVOKE_DEBT_TURNS` turns later (Daniel, 2026-12-22, after QA F3: "One every 6 turns").
+- **REVOKE <house> building** (`licence: "building"` in the JSON form; `edificio` in the text form; never GRANT). The Crown takes a farm, mill or workshop of the house: not a cistern, not pledged to the convent, not a ruin, not a player's. One under works is taken too, and its work stops, what was spent on it lost (Daniel, after QA F4: "Take it, work stops"). It takes the smallest whose appraisal covers what the house owes the Crown, or else its largest; with nothing owed (a conviction alone), its smallest (`agent_actions._crown_pick`). The house's fines to the Crown are cleared then, the oldest first, up to the building's appraisal; the rest stays owed (Daniel, 2026-12-22: "Crown keeps all"; after QA F6: "Up to its value").
+- **The Crown's remate.** The building leaves its house and is cried at the convent's remates (`censos.CensoBook.cry_for_crown`; a remate's `seller` is now the convent or the Crown). It has the same floor (two thirds of its appraisal), turns, bids, second cries and rule bidders as a building the convent seizes. The whole price goes to the Real Caja; the old house gets nothing and may not bid for it (after QA F6: "no buy-back"). A house's briefing lists it as "Real Hacienda's remate", inside the same cap as the convent's (`CENSO_OFFER_MAX`), so the briefing's worst case does not grow. The run's report counts the Crown's buildings and their price apart from the convent's.
+- **The rule-driven Governor** revokes one building a turn from a house whose fine has stood unpaid 6 turns (Daniel, 2026-12-22: "Fine unpaid N turns"). A conviction he answers with the fine, as before.
+- **A house the Crown emptied** may still FOUND (with licence and favour) and bid at remates; a rule-driven one bids for a building no house of that kind can pay for, and founds as the others do (Daniel, after QA F5: "May found and bid").
+- **Mine, not ruled.** A debt is a cause only after 6 turns for a model Governor too, not at once: otherwise he could fine a house at will and take its building the same turn.
+- `config.CROWN_REVOKE_ON = False` gives back the old REVOKE, at his will and with no building.
+
+**Evidence.**
+- `tests/core/test_crown_revoke.py`, 17 tests:
+  - no cause, no revocation;
+  - a conviction answers one revocation, and only for 8 turns;
+  - a fine is a cause only once it has stood 6 turns;
+  - which building the Crown takes, for 0, 400 and 600 owed;
+  - the building goes to the Crown's remate, and the fines are cleared;
+  - a bid wins, the whole price reaches the Real Caja, nothing goes back, and no money goes unexplained;
+  - no pledged building and no cistern is taken;
+  - the rule-driven Governor revokes at 6 turns and not at 5, and not for a conviction;
+  - the switch off;
+  - GRANT takes no building;
+  - the briefing names the Crown;
+  - a book saved before.
+- `tests/core/test_politics.py`'s test of the Governor's acts pins the switch off: it revokes with no cause.
+- QA's round: `test_crown_revoke.py` grew to 30 tests, for the defects its first 17 missed (the price paid to the old house, the filters, one a turn, the rate gate, the orders and hands dropped, one conviction at a time, the record's seller) and for Daniel's four answers.
+
+**Review.** c16-qa, `docs/archive/reviews/2026-12/2026-12-22_c16-qa_revocation.md`: AMBER. Money held on every turn through seven takes, seven sales and an unsold second cry, on two rosters; a save in mid-run repeats exactly; the convent's remates are unchanged; the worst-case briefing is unchanged (the Governor's own grew about 28 tokens). What it found, and what was done:
+- **F1.** A world saved by older code and loaded with force failed at the first building taken, half changed. The Crown's two counts now default, and the cause is answered after the building is cried.
+- **F2.** The tests missed 9 of 22 defects put back; 13 tests added.
+- **F3 to F6.** Put to Daniel: a debt allows one revocation every 6 turns; fines are cleared up to the building's value and the old house may not buy it back; an emptied house may found and bid; a building under works is taken. Built.
+- **F7.** The measured figure above names its roster.
+- **F8.** The briefing said "your edificio: algodonal"; it now says "your building, the algodonal (to the Crown)", and the chronicle that it passes to the Real Hacienda. A refused bid on a closed Crown remate names the Crown.
+- **F9, low, open.** A preview (`_DRY`) of a second revocation on one conviction says it would pass; applied, it is refused.
+
+**Decision.** Daniel, 2026-12-22: as above; every answer the recommended option but "Crown keeps all".
+
+**Open.** The player can be neither fined nor convicted, so the player's buildings are never revoked. The 6-turn wait for a debt holds for a model Governor too: mine, not ruled. Revocation needs `CENSOS_ON` (the remates). QA's hand-offs: E38's wording (one REVOKE form) against the two built, for Danilo; the Crown's sale income against the Governor's income lines, for Bruno. Next: a model Governor's own say.
+
+## 2026-12-22 — A model Governor's own say on licences (E38, E83; branch `governor-say`)
+
+**Question.** The third licence piece (E83). E38's review (`docs/archive/ECONOMY_REVIEW_2026-12-09.md` §8): "a rule Governor grants at or above a favour threshold; a model Governor decides". Until now every FOUND passed at once on favour 60, whoever held the office. In the usual cast the Governor is a model and speaks every 4th turn (`docs/agents/STATE.md`).
+
+**Change.**
+- **The request.** While a model holds the office (`agent_actions._model_licences`: `config.LICENCE_REQUESTS_ON` and no rule-driven Governor), FOUND files a licence request in the politics book (`PoliticsBook.request`) instead of founding. It passes every other gate when filed (the trade of this era, the house's standing, one new building and one request at a time, the means for the fee and the work's first turn), asks no favour, and pays nothing yet (Daniel, 2026-12-22: "Requests on his docket").
+- **His answer.** `GRANT <house> request` runs FOUND again through its gates, the favour excepted, and the fee and the work are paid then. A house that has spent its cash meanwhile is answered `failed`, and nothing moves. `DENY <house> request` refuses it; a DENY without `request` still answers a petition. Each answer is one of his acts a turn (`GOV_ACTS_PER_TURN`). In the JSON form the field `licence` takes `request`.
+- **The rule's answer.** A request he has not answered within `LICENCE_REQUEST_TURNS` (4) turns, and every open request once the rule holds the office again, is decided by the rule (`licence_requests_step`, each turn beside the rule Governor's docket). It grants at favour 60 and refuses below, reading the favour the house stood at when it asked: gifts fade while a request waits (Daniel, after QA F1: "Favour at filing"). A rule-driven house with a request waiting neither gives nor asks again, and no other rule house asks for the same trade meanwhile.
+- **The player too** (Daniel: "Player too"). A building off the archetype's own trade files the same request (`SimEngine.player_request_licence`; `POST /api/player/building` answers `pending`), and the grant builds it (`player_build_granted`). The Construir page shows the request and the last answer. Under the rule-driven Governor nothing changes.
+- **His briefing** lists at most `GOV_BRIEF_REQUESTS` (3) requests, each with its fee, the house's favour and the turn the rule decides, and at most `GOV_BRIEF_CAUSES` (3) houses he may revoke from, with the cause and the building the Crown would take (Daniel: "Yes, capped"). A request waits for his own turn and does not wake him (Daniel, after QA F7: "Wait for his turn"); a refusal or a failed grant wakes the house (`politics_news`).
+- **A house's briefing:** a pending request takes the place of its FOUND lines. With a model Governor the favour line is not shown (he may grant without it), so a house with the cash and no favour sees up to two FOUND lines where it saw one favour line, about 45 tokens more (QA F5). The worst case is unchanged: 9,863 of 10,000 (QA), since the bound already carries its FOUND lines. The Governor's own briefing measures about 5,510, and about 310 more past both caps.
+- `config.LICENCE_REQUESTS_ON = False`: FOUND passes on favour whoever the Governor is, as before.
+
+**Evidence.**
+- `tests/core/test_governor_say.py`, 20 tests:
+  - the rule-driven Governor changes nothing;
+  - a request pays nothing and needs the means;
+  - a grant founds and pays, and no money goes unexplained;
+  - a grant to a house without the cash fails and moves nothing;
+  - DENY with and without `request`;
+  - the rate gate;
+  - the rule's answer at 4 turns, on favour, both ways, and through the turn;
+  - back under the rule;
+  - the switch off;
+  - the forms;
+  - his briefing, capped, with a cause;
+  - a house's pending line;
+  - a book saved before;
+  - the player: the request, no going around it, the grant, the archetype's own trade, under the rule.
+- `tests/agents/test_governor_say_wake.py`: the wake lines. `tests/view/test_player_gates.py`: the build route under a model Governor.
+- The golden run does not move (no model Governor in rule runs).
+
+**Measured** (after QA's round; a model Governor who never answers, 60 turns, rule-driven houses' foundings against the rule Governor's):
+
+| World | Silent model Governor | Rule Governor |
+|---|---|---|
+| cartagena_1600, seed 1700 | 2 (2 granted) | 3 |
+| cartagena_1600, seed 42 | 3 (3 granted) | 5 |
+| default, seed 1700 | 3 (3 granted) | 6 |
+| default, seed 42 | 7 (7 granted, 1 waiting) | 5 |
+
+Before the fixes it was 0 against 3 (seed 1700) and 0 against 5 (default, seed 42): every request refused, a gift every turn. Now every request is granted and no gift is repeated. Fewer foundings in 60 turns, because each waits 4 turns and its trade is held meanwhile.
+
+**Review.** c16-qa, `docs/archive/reviews/2026-12/2026-12-22_c16-qa_governor-say.md`: RED. Money held through every kind of grant; a save with a request open replays the same; nothing is filed, granted or left open twice. What it found, and what was done:
+- **F1, RED.** The rule read the favour at the turn it decided, and gifts fade (half-life 8 turns): every rule house's request was refused, so with a silent model Governor no house founded. Put to Daniel: the favour at filing. Built.
+- **F2.** A rule house with a request waiting gave a gift and asked again every turn. It now waits, and the trade it asked for is held from other rule houses as a recent founding is.
+- **F3.** 6 of 16 defects put back passed the tests. Nine tests added:
+  - the favour line;
+  - the causes' cap;
+  - the one-new-building gate at grant;
+  - a broken house;
+  - DENY's house;
+  - the switch off for an answer;
+  - the favoured player and the player's second request;
+  - the favour at filing;
+  - the waiting rule house.
+- **F4.** Two numbers moved into config: `LICENCE_REQUESTS_KEPT` (30), `PLAYER_ANSWERS_SHOWN` (3).
+- **F5.** The claim that a house's briefing does not grow corrected (above).
+- **F6.** E38's row no longer opens "Ruled, not yet built".
+- **F7.** A request woke him: 19 calls against 15 in a 40-turn cast run. Put to Daniel: it waits for his turn. Built.
+- **F8, outside this change.** `tests/view/test_seat_cards.py` fails alone or in reverse order: it leans on an earlier file loading the Spanish names. Left for its own session.
+- `SimEngine.player_request_licence` now refuses a second open request itself.
+
+**Decision.** Daniel, 2026-12-22: "Requests on his docket", "Player too", "Yes, capped"; after QA, "Favour at filing" and "Wait for his turn". All the recommended options.
+
+**Open.** The estanco (not in the first build, E38). A live model Governor answering requests has not been run (it costs a model's calls).

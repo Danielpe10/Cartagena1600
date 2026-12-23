@@ -164,9 +164,9 @@ This is the list the ruling of 2026-12-17 turns into work. "In 3D" was read from
 | A fixed camera from the URL (`cam`) | the page | `view=`, `shot=`, `follow=1` | done |
 | The Caribbean fleet map | the game page | Not part of the 3D page | question 2 |
 
-Never built in either view, carried over from `FX_PLAN.md`: the market's murmur (it wants a recording), a dog,
-the crier's voice (carts, hammers near a works, the crier's drum and the mixer's `sfx` built in E, 2026-12-21),
-music cues for the fleet and festivals; long shadows at sunset; roofs that darken in the wet; people out on the piers (the piers are not
+Never built in either view, carried over from `FX_PLAN.md` (carts, hammers near a works, the crier's drum and the mixer's `sfx`
+built in E, 2026-12-21; the market's murmur, a dog and the crier's voice on 2026-12-22):
+music cues for festivals (the fleet's built in E; the simulation has no festivals); long shadows at sunset; roofs that darken in the wet; people out on the piers (the piers are not
 walkable ground in the map); the notables' lines taking notice of the hour. Its stage 5, the animals and the
 trades, was built in E (2026-12-21).
 
@@ -250,12 +250,44 @@ All go in out of market hours, each at its own moment; the cart goes in only at 
 
 Measured at the page's output in a laptop speaker's band (a 300 Hz high-pass), their loudest moments stand 8 to 14 dB over the wind and sea (Daniel first heard none: they sat 1-2 dB over it, partly below 300 Hz). **The cathedral's bell** ("only missing some church bells for the cathedral"; the bell made in code was dropped on 2026-12-07): a recording, CC0 from Wikimedia Commons, Cologne cathedral's great bell, chosen by Daniel of three ("keep bell_2"). By day every 80-200 s, from its first strike, heard across the town and louder from its side near the cathedral; only in the 3D view. The sound map names them in Spanish. `?try=drum,hammer,cart,bell` plays each once after the first click, to judge by ear. The mixer has `?sfx=` (the short sounds against the bed, 0..2) beside `vol` and `amb`. To hear one: `Ambience.hear('hammer' | 'cart' | 'drum' | 'bell')`. `tests/view/test_sounds.py`.
 
-Not yet: a dog's bark, the market's murmur and the crier's own voice. None in the public domain was fit (Wikimedia Commons has modern streets, sirens and English talk), so they would be made with SJinn like the street cries, on Daniel's word. The music cues for the fleet and festivals are also not yet built: they would want new music. Left in E: those.
+Not yet: a dog's bark, the market's murmur and the crier's own voice. None in the public domain was fit (Wikimedia Commons has modern streets, sirens and English talk), so they would be made with SJinn like the street cries, on Daniel's word.
+
+**The fleet's music cue, 2026-12-21** (`Music.cue` in `static/music.js`, asked by the 3D page's salute): when a ship salutes the town, the town's next song is brought forward, to start once the salute is over and at least 30 s after the last song ended, so the fleet's arrival is answered with music without a song on a song. With no song due (or one already on the clock) it does nothing; the sea's rests are as before after it. It uses the approved songs, no new music. Measured with `?ship=1&rest=200`: the next song moved from 205 s to 75 s. The festivals' cue cannot be built: the simulation has no festivals.
+
+**The bark, the crier's voice and the market's murmur, 2026-12-22.** Daniel: "yes" to SJinn for the two with no free recording (two clips, 100 credits each).
+- **The dog's bark** (`dog_1`, `dog_2`): from the nearest dog, by day and only near one, every 30-80 s; about 13 dB over the bed at its loudest.
+- **The crier's voice** (`bando`): after his drum, "¡Oíd, oíd! Por mandado del señor gobernador se hace saber a todos los vecinos de esta ciudad." (the words checked by transcription), from his side, as loud as he is near; the drum waits for a quiet long enough for both. About 16 dB over the bed.
+- **The market's murmur**: a public-domain recording (PDsounds on Wikimedia Commons, "Flea market in the rain"), looped without a seam under everything, by day, only near the stalls (the market's place, as the street cries), thinner in the rain, stepping back under a song or a short sound; never on the isometric page. About 12 dB over the bed at the stalls, steady. Daniel first heard none: it sat about 6 dB over, and the first readings were taken while it was still fading in. Of three offered by ear (with a restaurant's walla and a festival crowd), Daniel kept this one ("keep murmur 1", 2026-12-22); `?murmur=N` stays, to try another recording.
+
+`?try=bando,dog_1,dog_2` plays them after the first click. E is complete.
 
 ### F. Play (the old stage 5)
 
 The human seat in 3D: walk your own head of house, give orders at your own desk. Done when a seat game is
 played through in 3D.
+
+**F1, the desk over the 3D view, built 2026-12-22.** `python tools/seat_play.py --view 3d` opens `/play3d`: the 3D page with
+the seat's own desk (`static/seat.js`, the same cards, letters, preview and seal as `/play`, the isometric seat, which is
+unchanged). The turn passes only through the desk: the city never steps by itself, space and the right arrow do nothing,
+and a key typed in a desk field is not the city's. The hour holds at mid-morning while the desk is open, and each sealed
+turn plays one day through. The follow camera keeps to the seat's own head of house, whoever speaks (`c` lets the eye go
+and brings it back). `i` or a double-click opens a house or a hall as in the spectator view, and Esc leads back to `/play3d`.
+A new seat game now starts in 1586, after Drake's fire (Act I, `--start 1600` for the other city); a continued game keeps
+the start it was saved with, and a save from before counts as 1600. `tests/view/test_seat.py` plays both pages' routes and
+a 1586 game to its end and on from its save.
+
+Walking: Daniel chose follow for now (question 17, "follow is fine for now", 2026-12-22); sending him stays a possible F2. The order cards, rebuilt 2026-12-22 after Daniel found them "disorganised, sloppy and unintelligible": `tools/seat_cards.py` gives each kind of order a Spanish card (a section, a title, one sentence on what it does, the figure or choice set as a sentence, the facts read from the engine's note, the risk in red), in six sections (Tu taller; Dinero y deudas; Gremio, abastos y obras; Cabildo y Gobernador; Favores y honra; En la sombra). The engine's help lines stay as the model reads them; the order sent is still the engine's own example with the person's figure in it. A choice lists only what the order takes (the candidates for a vote, never the Governor for a denunciation), a motion's yes and no are one card, a price change shows the price it leaves, and the scribe's check uses the cards' words. `tests/view/test_seat_cards.py` fails if a note stops being read.
+
+**A seat game played through in 3D, 2026-12-22.** A browser (Chrome on the graphics chip) played a new 1586 game as Casa
+Aguirre on `/play3d` from turn 1 to the end of Act I: each turn it answered letters, chose up to three cards with its own
+figures (149 orders of 18 kinds over the act), checked them with the scribe and sealed. 96 turns in 18 minutes, the end
+screen reached ("Casa laureada", the laurel of Sombra; second in Caudal), no page error. Frame time at every eighth turn:
+16.7 ms median, the 95th percentile at most 50 ms (once, turn 88) and mostly 17; the page's memory 56 to 146 MB, with no
+climb. The scribe refused 5 of the 149 before they were sent, all of them orders the engine's help offered: hands for a
+workshop with no cloth (twice), a guild floor equal to the one standing (twice), a wall bid above the house's own. Those
+are the engine's offers (`c1600/orders/agent_actions.py`, core), left as they are here. The desk's line for the last turn
+now gives the orders in the cards' words too (`seat_cards.said`). F is done; sending the head of house (question 17) stays
+a possible F2.
 
 ### When the isometric view is retired
 
@@ -302,6 +334,7 @@ as long as building heights are read from them (question 5).
 | 14 | The sound map is in English, as the isometric page's, but the Spanish help line offers it to viewers. Spanish, or off the help line? | Spanish **Daniel, 2026-12-21: "si": the sound map is in Spanish.** |
 | 15 | `panel=0` on the 3D page also hides the top bar, the ticker and the money numbers; on `/spectate` it hides only the side panel. Which? | As `/spectate`: the side panel only **Daniel, 2026-12-21: "ok": `panel=0` hides only the side panel.** |
 | 16 | A1 still lacks from the isometric page: the mood mark over a speaker, bankrupt houses' people faded, the followed person's errand in the tag, lines of speakers off the picture as a caption at the foot (QA A1-A2, finding 4). All four? | All four, with the label fixes. **Daniel, 2026-12-18: all four; the help line to fade after a few seconds (finding 8); of the stock sentences (finding 9), only the grammar slip mended.** Done the same day |
+| 17 | F, "walk your own head of house": the eye follows him as he goes about by himself (built in F1), or the person sends him (click a place, he walks there), and a place opens its part of the desk (his house: the whole desk; the market: prices and stock; the Cabildo: standing and motions; another house's door: a letter to it)? The simulation does not know where he is: places would only order the desk | Follow first (F1); sending him, if wanted, as F2. **Answered 2026-12-22: follow for now** |
 
 ## 10. How to see it and check it
 

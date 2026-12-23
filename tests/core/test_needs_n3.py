@@ -50,7 +50,7 @@ def test_the_usual_mix_bought_in_full_meets_the_need_whole(monkeypatch, scenario
     t.class_substituted = {c: {} for c in needs.CLASSES}
     for c in needs.CLASSES:
         for n in needs.needs_of(c):
-            shares = needs.mix(c, n, None, t.allowed_goods)
+            shares = needs.mix(c, n, None, needs.allowed_of(t))      # the world's goods: no casabe where none is made (E80, S3)
             if not shares:
                 continue
             _buy(t, c, n, shares)
@@ -62,7 +62,7 @@ def test_a_shortage_of_the_good_most_of_the_food_came_from_bites_hardest(town):
     tot = sum(mix.values())
     mix = {g: s / tot for g, s in mix.items()}
     without = lambda gone: {g: s for g, s in mix.items() if g != gone}        # noqa: E731
-    _buy(town, "poor", "basic_food", without("maize"))                         # maize carries 0.81 (E80; bread 0.56 before)
+    _buy(town, "poor", "basic_food", without("maize"))                         # maize carries 0.54 (0.81 before casabe, E80 S3; bread 0.56 before E80)
     no_maize = _fill(town, "poor", "basic_food")
     _buy(town, "poor", "basic_food", without("fresh_fish"))                    # fresh fish 0.04
     no_fish = _fill(town, "poor", "basic_food")
