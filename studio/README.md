@@ -993,3 +993,22 @@ sides still reading as a road, no visible quay edge, one prop five times.
   the 1586 start, seed 1700: the six Grande Haciendas, then Saladero El Ancla, Aserradero del Río, Molino del Río.
 - 1586: the spared box of the fire (`burn.spared`) widened over the new fronts, so none is razed; some are shown
   scorched or under works, as the simulation's buildings they are tied to are. The view's fixture recorded again.
+
+### 2026-12-23 (later) — the ceiba twice as big; thatch that follows the middle class (ruling V22, awaits Daniel's look)
+
+- The Plaza Mayor's ceiba at scale 3 on ground 6 by 6 at the square's middle ("x2 in size all around"). The 3D
+  tree's crown, trunk and tiers now grow with its scale (only its height did), and a centred set item stands on
+  its ground's middle in 3D too (it stood a tile off). Its ground stays paved (`walk`): as building ground it
+  showed as a dark square under the tree.
+- Thatch ("downgrade most of the city housing to thatch ... progress to brick stone as middle income families
+  grow"; Daniel chose the middle-class head count as the driver and a stone core with thatch round it). In the
+  1586 layer the areas outside the stone core start 85-95% thatch, and a thatch hut now stands on plots of 2 by 3
+  (bohío) and 3 by 2 (rancho) as well as 2 by 2; casonas never. With the simulation driving, what is left of
+  each area's thatch is `ashes_layer.thatch_left`: all of it at the start, none when the town's people of middle
+  income and up are twice their number at the start (kept on the world as `sim.ashes_middle0`), in steps of
+  2%. Each area thatches exactly its share, the houses farthest from the Plaza Mayor first, so the town is rebuilt
+  from the plaza outward. Measured on 1586, seed 1700 (449 houses standing): 50% thatch at the start (core 8 of
+  191, the rest 215 of 258). In a rule-driven run of 100 turns (seed 1700) those families grow with the town, not
+  by promotion (the middle and high shares stay near 40%): a fifth more by turn 40, half again by about turn 65,
+  twice by turn 100. So a fifth of the thatch is rebuilt by turn 40, two fifths by turn 60, three quarters by
+  turn 80, all of it by turn 100. Not yet watched over a long run.
