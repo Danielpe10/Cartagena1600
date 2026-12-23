@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""tools/seat_town.py -- the rule-played houses come alive toward the person's seat (docs/world/GAME_CONCEPT.md, section 15).
+"""c1600/server/seat_town.py -- the rule-played houses come alive toward the person's seat (docs/world/GAME_CONCEPT.md, section 15).
 
 Three things, none of which changes a file of the simulation:
 

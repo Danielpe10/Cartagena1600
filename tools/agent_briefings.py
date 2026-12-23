@@ -149,7 +149,8 @@ def write(path: str) -> None:
 
 
 def _cases(out: list) -> None:
-    import agent_cases, seat_desk
+    import agent_cases
+    from c1600.server import seat_desk
     for case in agent_cases.load_cases():
         try:
             with contextlib.redirect_stdout(io.StringIO()):

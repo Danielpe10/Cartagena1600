@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""The seat host (tools/seat_play.py): the person's desk over the spectator view (/play) and the 3D view (/play3d).
+"""The seat host (c1600/server/seat_play.py): the person's desk over the spectator view (/play) and the 3D view (/play3d).
 
 The host keeps its game in module globals and adds routes and a request guard to play_server's app,
 so it runs in a process of its own: nothing here can leak into the other tests. Its files go to
@@ -14,8 +14,8 @@ DIR = os.path.join(ROOT, "runs", "_test_seat")
 DRIVER = r'''
 import json, os, sys
 ROOT, DIR, NEW = sys.argv[1], sys.argv[2], sys.argv[3] == "new"
-sys.path.insert(0, os.path.join(ROOT, "tools"))
-import seat_play
+sys.path.insert(0, ROOT)
+from c1600.server import seat_play
 args = ["--no-browser", "--dir", DIR, "--turns", "8"] + (["--new"] if NEW else ["--start", "1600"])
 app = seat_play.main(args, serve=False)
 c = app.test_client()
@@ -115,8 +115,8 @@ def test_seat_host_end_to_end():
 PLAY = r'''
 import hashlib, json, os, sys
 ROOT, DIR, MODE, UPTO = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
-sys.path.insert(0, os.path.join(ROOT, "tools"))
-import seat_play
+sys.path.insert(0, ROOT)
+from c1600.server import seat_play
 args = ["--no-browser", "--dir", DIR, "--turns", "20"] + (["--new"] if MODE == "new" else [])
 app = seat_play.main(args, serve=False)
 c = app.test_client()

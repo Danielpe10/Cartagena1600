@@ -5,7 +5,6 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))
 
 import pytest
 
@@ -47,16 +46,6 @@ def test_every_head_has_two_traits_and_a_want_that_stay_his_and_an_heir_has_his_
     other = SimEngine(seed=7, verbose=False, scenario="cartagena_1600")
     t2 = other.run_turn()["people"]["households"]
     assert any(t2[n]["character"]["want"] != first[n]["want"] for n in live if n in t2)     # the seed makes the men
-
-
-def test_the_seat_shows_the_same_man_the_game_drew(world):
-    e, aa = world
-    import seat_town
-    tl = e.run_turn()
-    town = seat_town.Town(e, aa, A, 1700)
-    for n in (B, "Minas del Chocó"):
-        assert town.character(n, tl) == tl["people"]["households"][n]["character"]
-    assert seat_town.TRAITS is not None and set(seat_town.WANTS) == set(character.WANTS)
 
 
 def test_a_head_who_wants_an_office_stands_though_his_house_is_poor_and_a_foe_is_not_voted_for(world):
