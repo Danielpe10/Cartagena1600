@@ -37,6 +37,7 @@ CHAIN_GROUPS = [
     ("Tabaco",    ["tobacco_leaf",  "cured_tobacco","cigars"       ]),
     ("Cacao",     ["cacao_beans",   "cacao_paste",  "chocolate"    ]),
     ("Cereales",  ["grain",         "flour",        "bread",       "maize"]),
+    ("Casabe",    ["cassava",       "casabe"                       ]),
     ("Carne",     ["livestock",     "cured_meat",   "sausages"     ]),
     ("Pesca",     ["fresh_fish",    "salted_fish",  "smoked_fish"  ]),
     ("Tinturas",  ["raw_indigo",    "indigo_cake",  "indigo_dye"   ]),
@@ -54,7 +55,7 @@ GOOD_NAMES = {
     "sugar_cane":"Caña de azúcar","molasses":"Melaza","rum":"Ron",
     "tobacco_leaf":"Hoja de tabaco","cured_tobacco":"Tabaco curado","cigars":"Cigarros",
     "cacao_beans":"Granos de cacao","cacao_paste":"Pasta de cacao","chocolate":"Chocolate",
-    "grain":"Grano","flour":"Harina","bread":"Pan","maize":"Maíz",
+    "grain":"Trigo","flour":"Harina","bread":"Pan","maize":"Maíz","cassava":"Yuca","casabe":"Casabe",
     "livestock":"Ganado","cured_meat":"Carne curada","sausages":"Embutidos",
     "fresh_fish":"Pescado fresco","salted_fish":"Pescado salado","smoked_fish":"Pescado ahumado",
     "raw_indigo":"Índigo crudo","indigo_cake":"Índigo cake","indigo_dye":"Tinte índigo",
@@ -525,10 +526,37 @@ def player_buy_building():
     if not ok:
         return jsonify({"error": msg, "gate": gate}), 422
     try:
+        if _sim.player_licence_asks(btype):           # a model Governor decides the licence (E83): the request waits for him
+            r = _sim.player_request_licence(btype, budget)
+            return jsonify({"ok": True, "pending": True, "message": msg, "request": r, "player": player.to_dict()})
         pb = player.add_player_building(_sim, btype, operating_budget=budget)
         return jsonify({"ok": True, "building": pb.to_dict(), "player": player.to_dict()})
     except (KeyError, ValueError) as exc:
         return jsonify({"error": str(exc)}), 400
+
+
+@app.route('/api/player/licence', methods=['GET'])
+def player_licence():
+    """The licence a new building asks (E38): the player's favour with the Governor, what he asks, the gifts' limits
+    and the goods the archetype holds licensed (the page reads the fees from building_catalogue)."""
+    player, err = _require_player()
+    if err: return err
+    return jsonify(_sim.player_licence())
+
+
+@app.route('/api/player/gift', methods=['POST'])
+def player_gift():
+    """A gift to the Governor (player_gates.gift): the favour the player's licence asks."""
+    player, err = _require_player()
+    if err: return err
+    ok, gate, msg, amount = player_gates.gift(_sim, player, _json_body().get("amount"))
+    if not ok:
+        return jsonify({"error": msg, "gate": gate}), 422
+    try:
+        _sim.player_gift(amount)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"ok": True, "message": msg, "licence": _sim.player_licence(), "player": player.to_dict()})
 
 
 # -- Player fleet endpoints ---------------------------------------------------

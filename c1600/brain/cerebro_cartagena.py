@@ -153,7 +153,7 @@ GOOD_ES = {
     "sugar_cane": "caña", "molasses": "melaza", "rum": "ron",
     "tobacco_leaf": "hoja de tabaco", "cured_tobacco": "tabaco curado", "cigars": "cigarros",
     "cacao_beans": "cacao", "cacao_paste": "pasta de cacao", "chocolate": "chocolate",
-    "grain": "grano", "flour": "harina", "bread": "pan", "maize": "maíz",
+    "grain": "trigo", "flour": "harina", "bread": "pan", "maize": "maíz", "cassava": "yuca", "casabe": "casabe",
     "livestock": "ganado", "cured_meat": "cecina", "sausages": "embutidos",
     "fresh_fish": "pescado", "salted_fish": "pescado salado", "smoked_fish": "pescado ahumado",
     "raw_indigo": "añil", "indigo_cake": "pan de añil", "indigo_dye": "tinte de añil",
@@ -690,7 +690,8 @@ go by the calendar: four turns make a year.
 --- THE ECONOMY ---
 Chains run raw -> processed -> finished: cotton -> cloth -> clothing;
 cane -> molasses -> rum; tobacco leaf -> cured -> cigars; cacao -> paste ->
-chocolate; grain -> flour -> bread; livestock -> cured meat -> sausages;
+chocolate; wheat (grain, by sea) -> flour -> bread; yuca -> casabe; maize;
+livestock -> cured meat -> sausages;
 fish -> salted -> smoked; indigo, quina, gold and iron likewise.
 Farms need land, rain and hands. Mills and workshops need inputs, hands and tools.
 Every worker costs upkeep each turn whether or not anything sells.
@@ -701,7 +702,7 @@ premium, at the risk of pirates. The Crown's escort lowers that risk.
 --- THE CITY ---
 The Governor sets the sales tax and spends on guards, patrols, sanitation and
 housing. Hungry or crowded people grow unhappy; an unhappy city stops growing.
-Bread, fish and meat are what the poor buy first.
+Maize, casabe and fish are what the poor buy first; wheat comes from Spain.
 
 ========================================
 """
@@ -815,13 +816,20 @@ def household_lines(tl: dict, name: str) -> List[str]:
         return []
 
 
-def relation_lines(tl: dict, name: str) -> List[str]:
-    """The record between this agent and those it has dealt with (relations.py). Only its own pairs."""
+def relation_lines(tl: dict, name: str, rivals: Optional[Dict[str, float]] = None, by_recency: bool = False) -> List[str]:
+    """The record between this agent and those it has dealt with (relations.py). Only its own pairs.
+    Those it has business with this turn come first (relations.in_play; `rivals` is name -> price, and the cheapest
+    is one of them), then one of those in the public eye. `by_recency`: the most recent only, as the Governor's
+    page has it: nearly every house writes to him, so "in play" would say nothing."""
     try:
         if ROOT not in sys.path:
             sys.path.insert(0, ROOT)
         from c1600.systems import relations
-        return relations.lines_for(tl.get("relations") or {}, name)
+        if by_recency:
+            return relations.lines_for(tl.get("relations") or {}, name)
+        cheapest = sorted(rivals or {}, key=lambda n: (rivals[n], n))[:1]
+        return relations.lines_for(tl.get("relations") or {}, name, first=relations.in_play(tl, name, cheapest),
+                                   public=relations.in_the_public_eye(tl, name))
     except Exception:
         return []
 
@@ -916,6 +924,9 @@ def politics_news(tl: dict, name: str) -> List[str]:
             out.append("the Crown has taken goods from you")
         elif k in ("granted", "revoked") and e.get("house") == name:
             out.append("the Governor {} a licence of yours".format("granted" if k == "granted" else "revoked"))
+        elif k in ("licence_refused", "licence_failed") and e.get("house") == name:      # E83
+            out.append("your licence request was refused" if k == "licence_refused" else
+                       "your licence was granted, but the founding failed")
         elif k in ("demanded", "denounced") and e.get("against") == name:
             out.append("{} has {} you before the Governor".format(e["by"], "sued" if k == "demanded" else "denounced"))
     # Candidates declare some turns before the vote (cabildo.py, CABILDO_CANVASS_TURNS). Asked once, on the turn
@@ -1304,7 +1315,7 @@ def _orders_phrase() -> str:
 MAX_MESSAGES_PER_DECISION = 2   # must equal agent_actions.MAX_MESSAGES
 # Cost guard (tests/agents/test_briefing_budget.py, tests/agents/test_briefing_bound.py): the most one briefing and one answer schema may weigh, in tokens
 # (estimated at 4 characters each). A new tab must fit inside, or something else must give way.
-BRIEFING_TOKEN_BUDGET = 10000    # 2026-12-21 (A31 (7), a candidacy lasts): the STAND form says "it lasts until you WITHDRAW", the tab says a candidacy lasts, a lasting house sees WITHDRAW. The bound now holds, turn about, the cast's candidacies lasting and their heads wanting an office (QA 2026-12-21, candidacy F5): 9395 against main's 9367 that day; nothing lost in the other worlds (tools/agent_briefings.py). Before, 2026-12-21 (the audit's fixes 1 and 2): the STAND line may say the head wants an office, the VOTE line that the house stands (never both): at most ~14 tokens; the bound measures 9520 (its cast heads want no office); with heads that do, 9533 (QA 2026-12-21, F3). Before, 2026-12-21 (the budget's review, A30): a ceiling, not raised again without a review first (tools/agent_briefings.py measures one). The review trimmed the worst case from 9981 to 9520 (the FOUND variant): 480 tokens (4.8%) are the room for the next lines. Its QA (2026-12-21, F1, F2; round 2, F1) kept the answer forms' terms, the VOTE form's full list and the terms of a waking offer the letters do not show: 9417 without them. Before, 2026-12-21 (the needs' line, N5): unchanged. With the needs on (the town's demand since N6) each good a cast house makes has a Usual need met line (~20 tokens a line, ~10 a need, at most BRIEFING_MAX_NEEDS needs and BRIEFING_MAX_NEED_LINES lines a briefing); the bound now runs with the needs on too, at that cap: 9979 (9887 with them off, a case the bound no longer runs since N6 retired the switch), so 21 tokens are left. QA F1 and R2-1: one more output building takes the worst case to 9982 off and 10074 on (over), a second to 10087 off; nothing caps a house's buildings (~95 tokens each), which was so before N5: the budget's review must take it up. It measured 10007 with the first wording and was cut, not the budget raised (Daniel, 2026-12-18: review the budget before the next raise). Before, 2026-12-21 (the bodegas' line, E68; QA F3): unchanged. The worst case now carries the stock in the bodegas at its longest (three goods, the longest names, six figures): 9928, so 72 tokens (0.7%) are left; the next line must take its room from another. Before, 2026-12-18 (water in the abasto, abasto.py; QA loose-ends, F1): 9800 -> 10000. The worst case missed the abasto: a house may found a cistern and the meat mill, and while it holds both contracts and they are cried again its briefing carries two contract lines and two bid lines (meat alone measured 9828 on main). The bound now has them (tests/agents/test_briefing_bound.py, _abasto_for_the_bound): 9979, 9905 after the four lines were trimmed; with none of them about 9730. 95 tokens (0.95%) are left. Before, 2026-12-18 (the Fiel Ejecutor, fiel.py): 9600 -> 9800. The worst case now carries his three lines at their longest (a tasa on every good, so an OVERCHARGE with FIEL_BRIEF_MAX caps; the newest open acta's BRIBE, the others counted in it; INSPECT with FIEL_BRIEF_MAX sellers, the house the only regidor so it holds the office on every turn of the bound: QA 2026-12-18, F3): 9697, after the lines were trimmed (they measured 9798 untrimmed, before the bound held the office every turn). 1.0% is left. Before, 2026-12-17 (censos, censos.py; QA F1): 9350 -> 9600. The convent's lines are capped (CENSO_BRIEF_MAX censos with their REDIMIR, the rest in one line; CENSO_OFFER_MAX remates) and the worst case carries them at their longest (every cast building pledged, ruins too, interest unpaid; more remates open than shown): 9476 with them, 9326 without; trimmed from 9503 by telling each censo once. Caps of 1 would still measure ~9380. 1.3% is left. Before, 2026-12-17 (water, agua.py; QA F5): 9000 -> 9350. The worst case's news was a sample (1 to 3 of the 6 a briefing keeps); the test now fills it to the cap, and measures 9209 without water (so 9000 was not a bound on main either) and 9240 with it (the water line, ~20 tokens): 1% is left. A bound, not a sample (QA 2026-12-04, finding 4): every list a briefing reads is capped in config (BRIEFING_MAX_OPEN_OFFERS, _DEBTS, _CASES, _RECORDS, _NAMES; the letters' 3 answers and 3 words; the partners' 4), and the worst case -- tests/agents/test_briefing_bound.py, test_the_briefing_with_every_list_full_stays_inside_its_budget: the 1586 start with every cast building razed or damaged, a stretch of the wall cried all run, offers from 12 houses with the longest words, and every capped list filled far past its cap with the longest names -- measured 8271 on seed 1700 when written (2026-12-04); on 2026-12-08, with the council, the head's want and the ledgers shown to a seated cast house, the test measures 8911: 1% is left, so the next tab must take its room from another. Even caps of 1 leave it at 7666: most of the bound is the letters (3 offers, 3 answers, 3 words of up to 220 characters) and the fixed sections. Was 7000 over a sample with the debts, cases and gremio lists uncapped (45 open debts measured 7439), and 6000 before that.
+BRIEFING_TOKEN_BUDGET = 10000    # 2026-12-22 (debts repaid beside them, Daniel): the bound's full line counts loans made, debts repaid and defaults and names "its word checked" (what the other said that matched the books) instead: 9866 against main's 9863 that day (#180 had taken it from 9860); nothing in the other worlds moved. 134 tokens are left. Before, 2026-12-22 (loans made and defaults right after the offers in a dealings line, Daniel, #178): the bound's full line now counts them and names its spying instead: 9860 against main's 9858 that day (#177, the staples' river, had taken it from 9882 to 9858); nothing in the other worlds moved. 140 tokens are left. Before, 2026-12-22 (the dealings line's bound, #176; QA PR 92 r4, F1): the bound never filled "Who you deal with"; with every count a line prints it measured 10631, over. A line's counts now fit config.BRIEFING_DEALINGS_COUNTS_CHARS (the kinds past them named, not counted) and its last event BRIEFING_DEALINGS_LAST_CHARS, and the bound fills the tab to both: 9882 against main's 9555 that day (9906 with the event at 120; QA cut it to 100, live events reach 88); nothing in the other worlds moved. 118 tokens are left. Before, 2026-12-21 (A31 (7), a candidacy lasts): the STAND form says "it lasts until you WITHDRAW", the tab says a candidacy lasts, a lasting house sees WITHDRAW. The bound now holds, turn about, the cast's candidacies lasting and their heads wanting an office (QA 2026-12-21, candidacy F5): 9395 against main's 9367 that day; nothing lost in the other worlds (tools/agent_briefings.py). Before, 2026-12-21 (the audit's fixes 1 and 2): the STAND line may say the head wants an office, the VOTE line that the house stands (never both): at most ~14 tokens; the bound measures 9520 (its cast heads want no office); with heads that do, 9533 (QA 2026-12-21, F3). Before, 2026-12-21 (the budget's review, A30): a ceiling, not raised again without a review first (tools/agent_briefings.py measures one). The review trimmed the worst case from 9981 to 9520 (the FOUND variant): 480 tokens (4.8%) are the room for the next lines. Its QA (2026-12-21, F1, F2; round 2, F1) kept the answer forms' terms, the VOTE form's full list and the terms of a waking offer the letters do not show: 9417 without them. Before, 2026-12-21 (the needs' line, N5): unchanged. With the needs on (the town's demand since N6) each good a cast house makes has a Usual need met line (~20 tokens a line, ~10 a need, at most BRIEFING_MAX_NEEDS needs and BRIEFING_MAX_NEED_LINES lines a briefing); the bound now runs with the needs on too, at that cap: 9979 (9887 with them off, a case the bound no longer runs since N6 retired the switch), so 21 tokens are left. QA F1 and R2-1: one more output building takes the worst case to 9982 off and 10074 on (over), a second to 10087 off; nothing caps a house's buildings (~95 tokens each), which was so before N5: the budget's review must take it up. It measured 10007 with the first wording and was cut, not the budget raised (Daniel, 2026-12-18: review the budget before the next raise). Before, 2026-12-21 (the bodegas' line, E68; QA F3): unchanged. The worst case now carries the stock in the bodegas at its longest (three goods, the longest names, six figures): 9928, so 72 tokens (0.7%) are left; the next line must take its room from another. Before, 2026-12-18 (water in the abasto, abasto.py; QA loose-ends, F1): 9800 -> 10000. The worst case missed the abasto: a house may found a cistern and the meat mill, and while it holds both contracts and they are cried again its briefing carries two contract lines and two bid lines (meat alone measured 9828 on main). The bound now has them (tests/agents/test_briefing_bound.py, _abasto_for_the_bound): 9979, 9905 after the four lines were trimmed; with none of them about 9730. 95 tokens (0.95%) are left. Before, 2026-12-18 (the Fiel Ejecutor, fiel.py): 9600 -> 9800. The worst case now carries his three lines at their longest (a tasa on every good, so an OVERCHARGE with FIEL_BRIEF_MAX caps; the newest open acta's BRIBE, the others counted in it; INSPECT with FIEL_BRIEF_MAX sellers, the house the only regidor so it holds the office on every turn of the bound: QA 2026-12-18, F3): 9697, after the lines were trimmed (they measured 9798 untrimmed, before the bound held the office every turn). 1.0% is left. Before, 2026-12-17 (censos, censos.py; QA F1): 9350 -> 9600. The convent's lines are capped (CENSO_BRIEF_MAX censos with their REDIMIR, the rest in one line; CENSO_OFFER_MAX remates) and the worst case carries them at their longest (every cast building pledged, ruins too, interest unpaid; more remates open than shown): 9476 with them, 9326 without; trimmed from 9503 by telling each censo once. Caps of 1 would still measure ~9380. 1.3% is left. Before, 2026-12-17 (water, agua.py; QA F5): 9000 -> 9350. The worst case's news was a sample (1 to 3 of the 6 a briefing keeps); the test now fills it to the cap, and measures 9209 without water (so 9000 was not a bound on main either) and 9240 with it (the water line, ~20 tokens): 1% is left. A bound, not a sample (QA 2026-12-04, finding 4): every list a briefing reads is capped in config (BRIEFING_MAX_OPEN_OFFERS, _DEBTS, _CASES, _RECORDS, _NAMES; the letters' 3 answers and 3 words; the partners' 4), and the worst case -- tests/agents/test_briefing_bound.py, test_the_briefing_with_every_list_full_stays_inside_its_budget: the 1586 start with every cast building razed or damaged, a stretch of the wall cried all run, offers from 12 houses with the longest words, and every capped list filled far past its cap with the longest names -- measured 8271 on seed 1700 when written (2026-12-04); on 2026-12-08, with the council, the head's want and the ledgers shown to a seated cast house, the test measures 8911: 1% is left, so the next tab must take its room from another. Even caps of 1 leave it at 7666: most of the bound is the letters (3 offers, 3 answers, 3 words of up to 220 characters) and the fixed sections. Was 7000 over a sample with the debts, cases and gremio lists uncapped (45 open debts measured 7439), and 6000 before that.
 SCHEMA_TOKEN_BUDGET = 1550       # 2026-12-18 (the Fiel Ejecutor, fiel.py; QA F3): 1500 -> 1550. OVERCHARGE, INSPECT and BRIBE in the verb list take the worst case from 1457 to 1493; 1550 leaves 3.7%. Before, 2026-12-17 (censos, censos.py): 1450 -> 1500. The worst case measured 1449 with water and before censos; with them (CENSO and REDIMIR in the verb list, the pledged places in where, CENSO_OFFER_MAX remates in the obras list), the briefing's worst case, which now reaches REDIMIR and the remates (QA 2026-12-17, F5), measures 1457. 1500 leaves 3%. Before: 1100, +150 for the intel forms (SPY, INTEL, claims), +100 for loans, gifts and debts (politics.py), +100: the worst case above (BID fields while a stretch is cried, the capped offer refs) measures 1352; 1450 leaves 7%; cached
 
 
@@ -2587,7 +2598,7 @@ class Cerebro:
             self.stats["memory_chars"] = self.stats.get("memory_chars", 0) + sum(len(x) + 1 for x in page)
             parts = [("memory", page), ("gremios", gremio_lines(tl, name, good, sorted(rivals))),
                      ("petitions", petition_lines(tl, name)), ("letters", inbox_lines(tl, name)),
-                     ("relations", relation_lines(tl, name)), ("household", household_lines(tl, name)),
+                     ("relations", relation_lines(tl, name, rivals)), ("household", household_lines(tl, name)),
                      ("intel", intel_lines(tl, name)), ("politics", politics_lines(tl, name))]
             self._page_sizes[name] = {k: sum(len(x) + 1 for x in v) for k, v in parts}
             sp["_tabs"] = [x for _k, v in parts for x in v]
@@ -2763,7 +2774,7 @@ class Cerebro:
             L += _res.lines(res)
         except Exception:
             pass
-        sp["_tabs"] = L + politics_lines(tl, GOVERNOR) + inbox_lines(tl, GOVERNOR) + relation_lines(tl, GOVERNOR)
+        sp["_tabs"] = L + politics_lines(tl, GOVERNOR) + inbox_lines(tl, GOVERNOR) + relation_lines(tl, GOVERNOR, by_recency=True)
         sp["_has_rival"] = False
         sp["_gremio_news"] = inbox_news(tl, GOVERNOR) + politics_news(tl, GOVERNOR)
         g = res.get("governor") or {}

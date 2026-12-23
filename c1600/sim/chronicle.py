@@ -13,7 +13,7 @@ from c1600.systems import politics as _politics
 from c1600.systems import cabildo as _cabildo
 
 GOOD_ES = {"clothing": "ropa", "cloth": "paño", "raw_cotton": "algodón", "rum": "ron", "bread": "pan", "cigars": "cigarros",
-           "chocolate": "chocolate", "flour": "harina", "grain": "trigo", "maize": "maíz", "sugar_cane": "caña", "molasses": "melaza",
+           "chocolate": "chocolate", "flour": "harina", "grain": "trigo", "maize": "maíz", "cassava": "yuca", "casabe": "casabe", "sugar_cane": "caña", "molasses": "melaza",
            "fresh_fish": "pescado fresco", "salted_fish": "pescado salado", "smoked_fish": "pescado ahumado",
            "cured_meat": "carne", "sausages": "embutidos"}
 

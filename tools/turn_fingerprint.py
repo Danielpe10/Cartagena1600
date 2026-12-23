@@ -9,8 +9,8 @@ for this: it keeps headline figures, not every key of every turn, and only one w
     python tools/turn_fingerprint.py --write before        # on the commit before the change
     python tools/turn_fingerprint.py --compare before      # after it: exit 0 when every hash is the same
 
-The worlds: three seeds on the 1600 start, two on the 1586 start, the default scenario, every switch that is off
-by default turned on, a player with a building, a contract and a ship, and the prologue of 1585. Each runs in a
+The worlds: three seeds on the 1600 start, two on the 1586 start, the default scenario, a set of switches turned on
+(once those off by default; some, such as RULE_FOUND_ON, are on by default now), a player with a building, a contract and a ship, and the prologue of 1585. Each runs in a
 process of its own, so nothing a world leaves in a module reaches the next, and they run side by side.
 Fingerprints go to scriptoutputs/fingerprints/ (ignored by git).
 """
@@ -62,7 +62,8 @@ with golden.clean_room():
         from c1600.houses.player import BUILDING_CATALOGUE
         p = e.add_player("Don Diego", "hacendado")
         p.gold = 5000.0                     # enough for the ship
-        p.add_player_building(e, next(k for k in sorted(BUILDING_CATALOGUE) if k.startswith("farm:")), operating_budget=50.0)
+        p.add_player_building(e, next(k for k in sorted(BUILDING_CATALOGUE) if k.startswith("farm:") and not p.licence_due(k)),
+                              operating_budget=50.0)          # a farm of the hacendado's own trade: no licence (E38)
         seller = next(a for a in e.agents if not a.bankrupt and a.inventory)
         p.add_contract(sorted(seller.inventory)[0], seller.id, seller.name, 5, 10.0)
         p.buy_ship("La Esperanza")

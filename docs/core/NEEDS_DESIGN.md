@@ -51,7 +51,7 @@ Goods are those of the 1600 era. Later eras add goods to a need without changing
 | *(Housing)* | all | rent, as today (E18) | — |
 | *(Faith)* | all | later: the Church's tithe and alms (`SOCIETY_FAITH_INQUISITION.md`) | — |
 
-Bread counts in both food needs, as meat does in Victoria 3. Flour and grain carry the food need for the poor, as they did in Cartagena (the maize and cassava of `LORE_1586.md`).
+Bread counts in both food needs, as meat does in Victoria 3. Flour and grain carry the food need for the poor, as they did in Cartagena (the maize and cassava of `LORE_1586.md`). *Since E80 (2026-12-21): maize and casabe carry it; wheat comes only by sea and is the middle's and the high's (`STAPLES_DESIGN.md`; the table in force is `config.NEEDS`).*
 
 ---
 

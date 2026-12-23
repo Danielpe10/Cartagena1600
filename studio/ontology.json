@@ -133,8 +133,8 @@
         "crown_buys": false
       },
       "grain": {
-        "label_es": "Grano",
-        "spoken_es": "grano",
+        "label_es": "Trigo",
+        "spoken_es": "trigo",
         "base_price": 1.0,
         "chain": "grain",
         "stage": "raw",
@@ -148,6 +148,26 @@
         "base_price": 1.0,
         "chain": "maize",
         "stage": "raw",
+        "era_from": 1600,
+        "made_locally_from": 1600,
+        "crown_buys": false
+      },
+      "cassava": {
+        "label_es": "Yuca",
+        "spoken_es": "yuca",
+        "base_price": 1.0,
+        "chain": "cassava",
+        "stage": "raw",
+        "era_from": 1600,
+        "made_locally_from": 1600,
+        "crown_buys": false
+      },
+      "casabe": {
+        "label_es": "Casabe",
+        "spoken_es": "casabe",
+        "base_price": 6.0,
+        "chain": "cassava",
+        "stage": "intermediate",
         "era_from": 1600,
         "made_locally_from": 1600,
         "crown_buys": false
@@ -585,6 +605,13 @@
         "intermediate": "maize",
         "finished": "maize",
         "era_from": 1600
+      },
+      "cassava": {
+        "label_es": "Casabe",
+        "raw": "cassava",
+        "intermediate": "casabe",
+        "finished": "casabe",
+        "era_from": 1600
       }
     }
   },
@@ -727,6 +754,14 @@
         "era_from": 1600,
         "wages_go_to": "poor"
       },
+      "farm:cassava": {
+        "building_type": "farm",
+        "chain": "cassava",
+        "makes": "cassava",
+        "name_es": "yucal",
+        "era_from": 1600,
+        "wages_go_to": "poor"
+      },
       "mill:textiles": {
         "building_type": "mill",
         "chain": "textiles",
@@ -847,6 +882,14 @@
         "era_from": 1600,
         "wages_go_to": "middle"
       },
+      "mill:cassava": {
+        "building_type": "mill",
+        "chain": "cassava",
+        "makes": "casabe",
+        "name_es": "casabería",
+        "era_from": 1600,
+        "wages_go_to": "middle"
+      },
       "workshop:textiles": {
         "building_type": "workshop",
         "chain": "textiles",
@@ -963,6 +1006,14 @@
         "building_type": "workshop",
         "chain": "tile",
         "makes": "teja",
+        "name_es": null,
+        "era_from": 1600,
+        "wages_go_to": "middle"
+      },
+      "workshop:cassava": {
+        "building_type": "workshop",
+        "chain": "cassava",
+        "makes": "casabe",
         "name_es": null,
         "era_from": 1600,
         "wages_go_to": "middle"
@@ -1218,10 +1269,10 @@
       },
       "DENY": {
         "who": "governor",
-        "args": "<house>",
-        "standing": "the Governor; that house has an open petition",
+        "args": "<house> [request]",
+        "standing": "the Governor; that house has an open petition, or with `request` an open licence request (E83)",
         "limit": "",
-        "es": "deniega una petición"
+        "es": "deniega una petición o una licencia pedida"
       },
       "OFFER": {
         "who": "any",
@@ -1284,17 +1335,17 @@
       },
       "GRANT": {
         "who": "governor",
-        "args": "<house> <trade|industry|farm>",
-        "standing": "the Governor; the house lacks that licence",
+        "args": "<house> <trade|industry|farm|request>",
+        "standing": "the Governor; the house lacks that licence, or with `request` it asks a new business's licence (E83)",
         "limit": "GOV_ACTS_PER_TURN acts a turn",
         "es": "concede una licencia"
       },
       "REVOKE": {
         "who": "governor",
-        "args": "<house> <trade|industry|farm>",
-        "standing": "the Governor; the house holds that licence",
-        "limit": "GOV_ACTS_PER_TURN acts a turn",
-        "es": "retira una licencia"
+        "args": "<house> <trade|industry|farm|building>",
+        "standing": "the Governor; the house holds that licence, or a building the Crown may take; a cause (E83): a conviction within REVOKE_CONVICTION_TURNS turns, or a fine unpaid REVOKE_DEBT_TURNS turns",
+        "limit": "GOV_ACTS_PER_TURN acts a turn; one revocation a conviction; a building goes to the Crown's remate",
+        "es": "retira una licencia o un edificio"
       },
       "SEIZE": {
         "who": "governor",
@@ -1429,7 +1480,7 @@
         "es": "puja en el remate de una obra pública, del abasto de la ciudad o de un edificio embargado"
       },
       "FOUND": {
-        "args": "<the new building's own name: panadería, telar, labranza...> [thatch|timber|stone]",
+        "args": "<the new building's own name: panadería, telar, milpa...> [thatch|timber|stone]",
         "standing": "a live house with buildings of its own; a trade of this era",
         "limit": "the Governor's favour at GOV_RULE_FAVOUR_LICENCE or more (gifts); the licence costs LICENCE_FEE_MULT x the building's work at base prices, paid at once to the Real Caja and not returned; cash for the licence and the work's first turn; FOUND_MAX_OPEN new building under way per house; the building is a work and serves when it is done",
         "es": "funda un negocio nuevo con licencia del Gobernador"
@@ -1678,7 +1729,7 @@
     "defined_in": "c1600/sim/engine.py: the turn_log dict and every turn_log[key] = ...; a key a system module writes into the log it is handed is set_in that module, and 'also_set_in' names other modules that write a key; a write counts when it goes through the name turn_log (=, [key] =, .append, .setdefault), not through another name; 'from' lists what the engine holds that is read where the key is written (directly; a value passed through a local name is not followed)",
     "items": {
       "events": {
-        "set_in": "engine._pirate_attacks",
+        "set_in": "engine._credit_step",
         "from": [
           "censos",
           "town",
@@ -2118,16 +2169,16 @@
       "brain -> run": 1,
       "brain -> world": 10,
       "orders -> foundations": 6,
-      "orders -> world": 21,
-      "run -> foundations": 7,
+      "orders -> world": 24,
+      "run -> foundations": 11,
       "run -> orders": 2,
-      "run -> world": 44,
+      "run -> world": 49,
       "view -> brain": 4,
       "view -> foundations": 14,
       "view -> orders": 3,
       "view -> run": 2,
       "view -> world": 5,
-      "world -> foundations": 80,
+      "world -> foundations": 81,
       "world -> orders": 2
     },
     "packages": {
@@ -2386,10 +2437,20 @@
           "layer": "run",
           "about": "c1600/sim/prologue.py  --  a season's opening: the prologue of 1585, then the reset to 1586"
         },
+        "c1600.sim.reporter": {
+          "file": "c1600/sim/reporter.py",
+          "layer": "run",
+          "about": "c1600/sim/reporter.py  --  what the engine prints and the run's text log, part of SimEngine"
+        },
         "c1600.sim.resources": {
           "file": "c1600/sim/resources.py",
           "layer": "foundations",
           "about": "c1600/sim/resources.py  --  Cartagena | Resource Definitions"
+        },
+        "c1600.sim.sea_trade": {
+          "file": "c1600/sim/sea_trade.py",
+          "layer": "run",
+          "about": "c1600/sim/sea_trade.py  --  the turn's sea trade, part of SimEngine"
         },
         "c1600.sim.worldstate": {
           "file": "c1600/sim/worldstate.py",

@@ -51,6 +51,8 @@ PRODUCT_ALCABALA: dict = {
     # Staples — exempt; géneros de primera necesidad (historical 1600 practice)
     "grain":         0.00,
     "maize":         0.00,   # E80: the poor's staple, exempt as the others
+    "cassava":       0.00,   # E80, S3: yuca and casabe, the poor's bread, exempt as wheat bread
+    "casabe":        0.00,
     "bread":         0.00,
     "flour":         0.00,
     # Domestic manufactures — slight subsidy vs ordinaria (0.04)
@@ -149,6 +151,8 @@ PRICE_CEIL_MOLASSES:       float = 2.80   # 2.80 × 10.0 = 28.0 PoE
 PRICE_CEIL_RUM:            float = 3.20   # 3.20 × 28.0 = 89.6 PoE — premium export
 PRICE_CEIL_GRAIN:          float = 2.50
 PRICE_CEIL_MAIZE:          float = 2.50   # as grain (E80)
+PRICE_CEIL_CASSAVA:        float = 2.50   # as maize (E80, S3)
+PRICE_CEIL_CASABE:         float = 2.50   # 2.50 × 6.0 = 15.0 PoE (E80, S3)
 PRICE_CEIL_FLOUR:          float = 3.00   # 3.00 × 5.0  = 15.0 PoE
 PRICE_CEIL_BREAD:          float = 3.50   # 3.50 × 14.0 = 49.0 PoE
 PRICE_CEIL_LIVESTOCK:      float = 2.50
@@ -189,7 +193,7 @@ PRICE_NUDGE_FOOD_GOODS: frozenset = frozenset({
 # WHOLESALE_GOODS: raw + intermediate goods traded between businesses (Mercado Mayor)
 WHOLESALE_GOODS: frozenset = frozenset({
     # Raw materials
-    'raw_cotton', 'grain', 'maize', 'timber_log', 'clay', 'piedra', 'livestock',
+    'raw_cotton', 'grain', 'maize', 'cassava', 'timber_log', 'clay', 'piedra', 'livestock',
     'tobacco_leaf', 'cacao_beans', 'sugar_cane', 'fresh_fish',
     'raw_indigo', 'quinine_bark', 'iron_ore', 'gold_dust',
     # Intermediates
@@ -201,7 +205,7 @@ WHOLESALE_GOODS: frozenset = frozenset({
 
 # RETAIL_GOODS: finished goods sold to city population (Plaza del Pueblo)
 RETAIL_GOODS: frozenset = frozenset({
-    'bread', 'clothing', 'rum', 'chocolate', 'cigars', 'fine_linen',
+    'bread', 'casabe', 'clothing', 'rum', 'chocolate', 'cigars', 'fine_linen',
     'sausages', 'smoked_fish', 'quina_extract', 'gold_coin', 'wine_cask',
     'indigo_dye', 'tools', 'water',
 })
@@ -249,9 +253,18 @@ ENCOMIENDAS: tuple = (
     {"town": "Mahates",  "holder": "Cañaveral de Ríos",   "people": 350},
     {"town": "Bayunca",  "holder": ENCOMIENDA_CROWN,        "people": 250},
 )
-ENCOMIENDA_TASA_MAIZE:  float = 0.20    # maize a turn per tributary: 300 a turn in all, about the 1586 city's ask
-ENCOMIENDA_SURPLUS_MAIZE: float = 0.80  # the towns' own maize brought to the city a turn per tributary, beyond the tasa
-                                        # (Daniel, 2026-12-21: "Towns also sell surplus"; 1.0 a tributary in all)
+# The tasa, a turn per tributary, by good: maize, and part in casabe (S3; Daniel, 2026-12-21: "Yes, part in casabe").
+# Maize was 0.20 alone, about the 1586 city's ask; 0.15 now, a quarter less, beside 0.01 casabe (0.06 at base).
+ENCOMIENDA_TASA:        dict  = {"maize": 0.15, "casabe": 0.01}
+# The towns' own goods brought to the city a turn per tributary, beyond the tasa (Daniel, 2026-12-21: "Towns also
+# sell surplus"; maize 0.80 before S3, 1.0 a tributary in all, 0.70 now). Casabe at 6.0: the builder's first guess,
+# meant as about half the poor's casabe; measured, the towns' own bring about a sixth of what the households buy,
+# a third with the tribute's (QA, 2026-12-21).
+ENCOMIENDA_SURPLUS:     dict  = {"maize": 0.55, "casabe": 0.02}
+# Local staples the needs leave out where no house makes them and no Indian town brings them (the frontier aldea),
+# and the good their share goes to there: {staple: instead} (Daniel, 2026-12-21: "Maize only where none is made";
+# 2026-12-22: "To maize alone").
+STAPLES_ONLY_WHERE_MADE: dict = {"casabe": "maize"}
 ENCOMIENDA_TOWNS_SPEND: dict = {"poor": 0.5, "middle": 0.5}   # where the towns' takings go: a class's share is spent in the
                                         # city (its pay: hucksters and porters, pulperos); "campo": taken home, out of the city
 ENCOMIENDA_DOCTRINA:    float = 2.0     # the doctrinero's stipend a turn for each town, from its holder
@@ -260,7 +273,7 @@ ENCOMIENDA_RECOVER:     float = 0.05    # share of what it lost that a town rega
 ENCOMIENDA_ASK_CUT:     float = 0.10    # a holder left with most of its tribute unsold asks this much under the market next turn
 ENCOMIENDA_UNSOLD_SHARE: float = 0.5   # "most of it unsold": it sold less than this share of what it offered
 ENCOMIENDA_ASK_TOWARD_MARKET: float = 0.5   # having sold, it asks base plus this share of the market's premium over base
-ENCOMIENDA_MIN_LOT:     float = 0.5     # less maize than this is not taken to market
+ENCOMIENDA_MIN_LOT:     float = 0.5     # less of a good than this is not taken to market
 # Maize farms may hold more fields than other farms: the milpas fill what the towns cannot (E80).
 LAND_MAX_FIELDS_BY_GOOD: dict = {"maize": 88}
 
@@ -269,9 +282,15 @@ LAND_MAX_FIELDS_BY_GOOD: dict = {"maize": 88}
 # the usual town (DEMAND_SCALE_POP), for SEA_WHEAT_TURNS turns, times the middle's and the high's people
 # against their usual number. Sold to the households first. The amounts are the builder's first guess.
 SEA_WHEAT_ON:        bool  = True
-SEA_WHEAT_PER_TURN:  dict  = {"grain": 25, "flour": 5}   # sized to what sold: flour landed in 2026-12-21 runs mostly spoiled (QA), the mill makes it cheaper from grain
+SEA_WHEAT_PER_TURN:  dict  = {"grain": 18, "flour": 5}   # sized to what sold: flour landed in 2026-12-21 runs mostly spoiled (QA), the mill makes it cheaper from grain;
+# grain 25 until 2026-12-22 piled up in store (362 to 1,337 on average, up to 3,213, three seeds) and spoiled: Daniel, "Skip it,
+# trim the grain" (the river not built: grain and flour were never out together). At 18, with Holy Week eating (E81), the
+# grain store holds 200 to 300 and runs out on 22 to 46 of 180 turns
 SEA_WHEAT_TURNS:     int   = 6       # about the gap between fleets: one a year (4 turns) in two of three years
 SEA_WHEAT_MIN_LOT:   float = 0.01    # less than this in store is not offered
+# What no farm here grows while SEA_WHEAT_ON (E80, S4): a house's FOUND and the player's BUILD refuse a farm
+# of it (trigo.grown_here). The mill and the bakery stay: they work what the ships bring.
+SEA_WHEAT_NOT_GROWN: tuple = ("grain",)
 FARMER_COMMIT_TURNS_BY_GOOD: dict = {"maize": 2}   # a milpa is cut and burned in a season, not cleared over years
 LAND_INVEST_THRESHOLD_BY_GOOD: dict = {"maize": 1.0}   # the tribute holds maize near base: a milpa grows while it sells at base
 TOWN_FLOUR_REGEN:           int   = 0     # no flour from the countryside: it comes by sea (E80, S2; trigo.py). 1 before
@@ -378,6 +397,7 @@ OFFER_ELASTICITY: dict = {
     "water":         DEMAND_ELASTICITY_WATER,
     "grain":         -0.10,   # very inelastic: people must eat
     "maize":         -0.10,   # E80: as grain
+    "casabe":        -0.10,   # E80, S3: as maize
     "fresh_fish":    -0.20,
     "livestock":     -0.15,
     "bread":         -0.25,
@@ -514,7 +534,7 @@ CROWN_GOLD_BUDGET_PER_TURN: float = 500.0   # PoE; keeps gold from dwarfing othe
 # 2026-12-21: "keep the old order"): in 1586 and 1600 molasses then cured tobacco, in 1650, 1780 and the
 # blended roster cured tobacco then molasses (by name). A fixed order moved the default roster (QA, round 1).
 NEEDS_FILL_ORDER: tuple = (
-    "water", "maize", "grain", "fresh_fish", "livestock", "bread", "salted_fish", "flour", "cured_meat",
+    "water", "maize", "casabe", "grain", "fresh_fish", "livestock", "bread", "salted_fish", "flour", "cured_meat",
     "sausages", "smoked_fish", "cloth", "clothing", "rum", "cigars", "chocolate", "fine_linen",
     "wine_cask", "paper_bundle", "indigo_dye", "quina_extract",
 )
@@ -537,7 +557,7 @@ NEEDS_OTHER: dict = {
 # already holds what each good is worth to it. They are for N3 (how much of a need a good meets).
 NEEDS: dict = {
     "water":           {"goods": {"water": 1.0}, "elasticity": DEMAND_ELASTICITY_WATER},   # first: people must drink (agua.py)
-    "basic_food":      {"goods": {"maize": 1.0, "grain": 1.0, "flour": 1.0, "bread": 0.9, "fresh_fish": 1.0, "salted_fish": 1.0,
+    "basic_food":      {"goods": {"maize": 1.0, "casabe": 1.0, "grain": 1.0, "flour": 1.0, "bread": 0.9, "fresh_fish": 1.0, "salted_fish": 1.0,
                                   "cured_meat": 0.8, "livestock": 0.8}, "elasticity": -0.20},
     "good_food":       {"goods": {"bread": 1.0, "smoked_fish": 1.0, "sausages": 1.0, "cured_meat": 1.0}, "elasticity": -0.65},
     "simple_clothing": {"goods": {"cloth": 1.0, "clothing": 0.8}, "elasticity": -1.05},
@@ -564,15 +584,16 @@ NEEDS_AMOUNT: dict = {
 NEEDS_MIX: dict = {
     "poor": {
         "water": {"water": 1.0},
-        # E80: wheat (grain, bread, flour: 0.078 + 0.556 + 0.055 before) is the better tables' food; the poor eat maize.
-        "basic_food": {"maize": 0.81, "grain": 0.0, "fresh_fish": 0.042, "livestock": 0.011, "bread": 0.0, "salted_fish": 0.137, "flour": 0.0, "cured_meat": 0.0},
+        # E80: wheat (grain, bread, flour: 0.078 + 0.556 + 0.055 before) is the better tables' food; the poor eat maize,
+        # and casabe for a third of it (S3; Daniel, 2026-12-21: "A third of the starch"; maize 0.81 alone before).
+        "basic_food": {"maize": 0.54, "casabe": 0.27, "grain": 0.0, "fresh_fish": 0.042, "livestock": 0.011, "bread": 0.0, "salted_fish": 0.137, "flour": 0.0, "cured_meat": 0.0},
         "simple_clothing": {"cloth": 0.154, "clothing": 0.846},
         "drink": {"wine_cask": 0.0, "molasses": 1.0},
         "tobacco": {"cured_tobacco": 1.0},
     },
     "middle": {
         "water": {"water": 1.0},
-        "basic_food": {"maize": 0.20, "grain": 0.034, "fresh_fish": 0.104, "livestock": 0.0, "bread": 0.318, "salted_fish": 0.137, "flour": 0.304, "cured_meat": 0.102},   # maize: E80, a first guess
+        "basic_food": {"maize": 0.13, "casabe": 0.07, "grain": 0.034, "fresh_fish": 0.104, "livestock": 0.0, "bread": 0.318, "salted_fish": 0.137, "flour": 0.304, "cured_meat": 0.102},   # maize: E80, a first guess; casabe a third of it (S3)
         "good_food": {"bread": 0.193, "cured_meat": 0.062, "sausages": 0.364, "smoked_fish": 0.381},
         "simple_clothing": {"cloth": 0.253, "clothing": 0.747},
         "fine_clothing": {"clothing": 1.0, "fine_linen": 0.0},
@@ -581,7 +602,7 @@ NEEDS_MIX: dict = {
     },
     "high": {
         "water": {"water": 1.0},
-        "basic_food": {"maize": 0.05, "grain": 0.039, "fresh_fish": 0.08, "livestock": 0.0, "bread": 0.381, "salted_fish": 0.125, "flour": 0.269, "cured_meat": 0.105},   # maize: E80, a first guess
+        "basic_food": {"maize": 0.03, "casabe": 0.02, "grain": 0.039, "fresh_fish": 0.08, "livestock": 0.0, "bread": 0.381, "salted_fish": 0.125, "flour": 0.269, "cured_meat": 0.105},   # maize: E80, a first guess; casabe a third of it (S3)
         "good_food": {"bread": 0.15, "cured_meat": 0.041, "sausages": 0.269, "smoked_fish": 0.539},
         "fine_clothing": {"clothing": 0.327, "fine_linen": 0.673},
         "drink": {"wine_cask": 0.926, "molasses": 0.074},
@@ -652,6 +673,41 @@ CLASS_BUYER: dict = {
 # No estanco (exclusive licence) in this build.
 LICENCES_ON:      bool  = True    # False: FOUND is refused, as before 2026-12-10 (no house could open a business)
 LICENCE_FEE_MULT: float = 1.0     # "the same as building the business" (Daniel, 2026-12-09)
+# The player's licence (E38, Daniel 2026-12-09: "the player pays the same as a house"; built 2026-12-22): a new
+# building pays the licence fee to the Real Caja and needs the Governor's favour as a house's FOUND does, unless it
+# makes a good on the player's archetype's list (houses/player.py ARCHETYPES "licenses"; Daniel, 2026-12-22: the
+# archetype's goods are licensed). The player gives gifts to win favour (POST /api/player/gift). False: the player
+# pays only the work, as before.
+PLAYER_LICENCE_ON: bool = True
+# Revocation for cause (E38, E83; Daniel, 2026-12-22). The Governor's REVOKE takes a licence (trade, industry, farm) or
+# a building only from a house with a cause: a conviction for contraband within REVOKE_CONVICTION_TURNS turns (each
+# conviction answers one revocation), or a fine owed to the Crown and unpaid REVOKE_DEBT_TURNS turns past its due turn.
+# A revoked building (a farm, mill or workshop: not a cistern, not pledged to the convent, no work open on it, not a
+# ruin, not a player's; the smallest that covers what the house owes the Crown, else its largest) passes to the Crown,
+# which cries it at a remate (censos.py: the convent's floor, turns, bids and second cries; censos must be on). The
+# Crown keeps the whole price, and the house's fines to the Crown are cleared when the building is taken (Daniel,
+# 2026-12-22: "Crown keeps all"). The rule-driven Governor revokes, one building a turn, from a house whose fine has
+# stood unpaid REVOKE_DEBT_TURNS turns; a conviction he answers with the fine, as before. False: REVOKE takes the old
+# licences at his will and no building, as before.
+CROWN_REVOKE_ON:         bool = True
+REVOKE_CONVICTION_TURNS: int  = 8     # two years (TURNS_PER_YEAR 4)
+REVOKE_DEBT_TURNS:       int  = 6     # Daniel, 2026-12-22 ("Fine unpaid N turns")
+# A model Governor's own say (E38: "a model Governor decides"; E83, Daniel 2026-12-22: "Requests on his docket",
+# "Player too"). While a model holds the office, FOUND (and the player's new building) files a licence request
+# instead of passing on favour: it passes every other gate when filed, and pays nothing yet. He answers it with
+# GRANT <house> request (FOUND's gates are passed again, the favour excepted, and the fee paid) or DENY <house>
+# request. One he has not answered within LICENCE_REQUEST_TURNS turns (he speaks every 4th turn in the usual cast)
+# is decided by the rule on the favour the house stood at when it asked (Daniel, 2026-12-22, after QA: favour
+# decays while it waits): granted at GOV_RULE_FAVOUR_LICENCE, refused below. A request waits for his own turn
+# and does not wake him (Daniel, after QA: "Wait for his turn"). His briefing lists at most
+# GOV_BRIEF_REQUESTS requests and GOV_BRIEF_CAUSES houses he may revoke from (Daniel: "Yes, capped"). False: FOUND
+# passes on favour whoever the Governor is, as before.
+LICENCE_REQUESTS_ON:   bool = True
+LICENCE_REQUEST_TURNS: int  = 4
+GOV_BRIEF_REQUESTS:    int  = 3
+GOV_BRIEF_CAUSES:      int  = 3
+LICENCE_REQUESTS_KEPT: int  = 30   # answered requests the politics book keeps (the record)
+PLAYER_ANSWERS_SHOWN:  int  = 3    # answered requests of the player's the Construir page reads (/api/player/licence)
 FOUND_MAX_OPEN:   int   = 1       # new buildings a house may have under way at once
 FOUND_OFFER_MAX:  int   = 2       # FOUND lines a house's briefing lists at most (the briefing's budget: QA 2026-12-10, finding 1)
 # Rule-driven houses found too (ruling A3: every verb an agent has, the house rule has), through the same
@@ -660,8 +716,10 @@ FOUND_OFFER_MAX:  int   = 2       # FOUND lines a house's briefing lists at most
 # and RULE_WORKS_CASH_TURNS turns of its running costs), gives the Governor what his favour asks and founds the
 # works that make the dearest such good; no second founding of a trade within RULE_FOUND_COOLDOWN turns, nor
 # while a new works of that trade is still being built anywhere in the city (QA 2026-12-10, finding 3).
-# Off: measured in docs/core/ECONOMY_JOURNAL.md (2026-12-10), waiting for Daniel's ruling.
-RULE_FOUND_ON:         bool  = False
+# On since 2026-12-22 (ruling E82), as built: measured against a patient form (12 turns, 24 cooldown), which did
+# no better (docs/core/ECONOMY_JOURNAL.md, 2026-12-22, idle money). Off from 2026-12-10, when it doubled the houses
+# that failed (journal, 2026-12-10). False: no rule house founds.
+RULE_FOUND_ON:         bool  = True
 RULE_FOUND_PRICE_MULT: float = 1.5
 RULE_FOUND_TURNS:      int   = 6
 RULE_FOUND_COOLDOWN:   int   = 12
@@ -674,7 +732,7 @@ RULE_FOUND_GIFT_MARGIN: float = 1.0   # pesos a rule house gives above what the 
 # 1.5 was the best of 1.5 / 2.0 / 3.0 on six seeds (review §5): more than that did not feed the
 # city better (grain stays the limit) and grew it less.
 STAPLE_LABOUR_MULT: dict = {
-    "grain": 1.5, "maize": 1.5, "fresh_fish": 1.5, "flour": 1.5, "bread": 1.5, "salted_fish": 1.5,
+    "grain": 1.5, "maize": 1.5, "cassava": 1.5, "casabe": 1.5, "fresh_fish": 1.5, "flour": 1.5, "bread": 1.5, "salted_fish": 1.5,
 }
 
 # ── Governor spending ratchet constants ──────────────────────────────────────
@@ -1396,7 +1454,8 @@ RANSOM_1586_FORGIVE_TURN: int   = 40
 PROLOGUE_TURNS:       int   = 10
 # Food that keeps, which the city lays in when the rumours come (§4: "powder, lead, arms and
 # food stores rise"; the game has no powder or arms, so food).
-PROLOGUE_STORES:      tuple = ("salted_fish", "cured_meat", "grain", "flour")
+PROLOGUE_STORES:      tuple = ("salted_fish", "cured_meat", "maize", "casabe", "flour")   # E80, S4: maize and casabe
+# for grain (Daniel, 2026-12-22, "Maize and casabe for grain"); casabe was the bread that kept, flour came from Sevilla
 # Prologue turn: what the households' demand for each of PROLOGUE_STORES is multiplied by when that
 # turn's news arrives (town.consumer_demand reads town.hoard; Daniel 2026-12-13, Q13: real demand,
 # paid to the sellers, so the price rises only if the stores run short). The rumours of Vigo (P4),
@@ -1853,10 +1912,11 @@ CITY_TIER_THRESHOLDS: tuple = (0, 1_500, 4_000, 8_000, 15_000)
 # ---------------------------------------------------------------------------
 
 DEFAULT_TURNS:     int = 50
-DEFAULT_COMPANIES: int = 57   # full 57-entry engine._DEFAULT_ROSTER: 15 chains
+DEFAULT_COMPANIES: int = 59   # full 59-entry engine._DEFAULT_ROSTER: 17 chains
                               # (original 7 + indigo + quina + gold + iron/tools,
                               #  plus 2nd-gen producers and integrated casas for the
-                              #  original 4 chains, plus timber, brick, stone and tile).
+                              #  original 4 chains, plus timber, brick, stone and tile,
+                              #  plus casabe: 57 before E80, S3).
                               # Was 49 while the roster grew to 54, so the herrería
                               # and the timber and brick houses never spawned.
                               # Use a lower --agents value for a leaner simulation
@@ -1886,7 +1946,7 @@ SCENARIO_CONFIGS: dict = {
         "population":       TOWN_POPULATION,           # 8,000
         "housing_capacity": TOWN_HOUSING_CAPACITY_DEFAULT,  # 9,500
         "treasury_seed":    GOV_TREASURY_SEED,         # 200.0
-        "n_agents":         DEFAULT_COMPANIES,         # 57
+        "n_agents":         DEFAULT_COMPANIES,         # 59
         "n_merchants":      5,      # F1.3 — five Merchant Casas with starting fleets
         "roster":           "default",
         "turns_hint":       DEFAULT_TURNS,
@@ -1909,7 +1969,7 @@ SCENARIO_CONFIGS["ciudad"] = {
     "population":       4_500,
     "housing_capacity": 5_000,
     "treasury_seed":    5_000.0,
-    "n_agents":         DEFAULT_COMPANIES,         # whole default roster (57)
+    "n_agents":         DEFAULT_COMPANIES,         # whole default roster (59)
     "n_merchants":      8,
     "roster":           "default",
     "turns_hint":       150,
@@ -2143,6 +2203,11 @@ TURNS_PER_YEAR:          int   = 4      # the calendar moves a season each turn 
 # ── The calendar's own events (events.py). Ruled 2026-12-04: scheduled by the year, not
 # drawn at random each turn. Seasons count 1..TURNS_PER_YEAR; turn 1 is season 1. ──
 CALENDAR_HOLY_WEEK_SEASON: int   = 2      # spring: every year
+# Holy Week halts work and trade, not eating (Daniel, 2026-12-22: "Halts work, not eating"): what the
+# households ask of the needs in EVENT_FOOD_NEEDS is multiplied by this, not by the week's demand cut (0.3).
+# Before, the cut fell on food too, and the needs counted it as hunger: basic food met 0.3 one turn in four.
+HOLY_WEEK_FOOD_MULT:       float = 1.0
+EVENT_FOOD_NEEDS:          tuple = ("basic_food",)   # the needs an event's food_mult governs (water follows the bodies)
 CALENDAR_FLEET_SEASON:     int   = 3      # left Spain mostly April-May, about seven weeks out, left Cartagena June-August:
                                           # in port in summer (sources note, S19 p. 21-22). It was 4 until the review of
                                           # 2026-12-04: that rested on a summary nobody had read. Daniel may move it
@@ -2171,6 +2236,8 @@ MARRIAGE_RULE_DOWRY_MAX: float = 0.20   # a rule-driven bride's house pays at mo
 
 MARRIAGE_RULE_PROPOSE_CHANCE: float = 0.35   # yearly chance that a rule-driven house with a son of age seeks a bride
 MARRIAGE_RULE_DOWRY_ASK:  float = 0.10       # the dowry it asks, as a share of the bride's house's cash
+BOOK_MAX_ENTRIES:         int   = 20    # the latest entries each list of the family's book keeps (marriages,
+                                        # successions, probanzas); its counts are never capped (A29 (3), 2026-12-22)
 
 # ── Calidad: nación, lineage and limpieza de sangre (people.py; docs/core/SOCIETY_FAITH_INQUISITION.md, S1). First guesses. ──
 # Drawn with the lineage's own dice: the families' births and deaths are unchanged.
@@ -2215,6 +2282,10 @@ BRIEFING_MAX_CASES:   int = 2   # cases before the Governor that name the house
 BRIEFING_MAX_RECORDS: int = 3   # other lines of one kind: contraband landings, licences granted or revoked,
                                 # Cabildo motions and tasas, goods held by the Crown, inquiries after its books,
                                 # daughters married out; the Governor's goods held, by house
+BRIEFING_DEALINGS_PUBLIC: int = 1   # lines of "Who you deal with" that candidates and movers may take from the recent (relations.lines_for)
+BRIEFING_DEALINGS_COUNTS_CHARS: int = 340   # characters of one dealings line's counts; the counts past it are named, not counted
+                                # ("also, not counted: sales, gifts"). Live lines reach 324 (the bake-offs of 14 December); QA 2026-12-22, PR 92 r4
+BRIEFING_DEALINGS_LAST_CHARS: int = 100    # characters of the last event a dealings line tells (live up to 88); cut with "..."
 BRIEFING_MAX_NAMES:   int = 6   # names in one line: Cabildo candidates, kin, children; the Governor's donors and waiting list
 BRIEFING_MAX_GREMIO_NAMES: int = 3   # names in each of the guild tab's lists (members, breaches, a motion's
                                 # supporters), the rest counted; a motion's ayes and nays are counted (A30, 2026-12-21)

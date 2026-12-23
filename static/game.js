@@ -845,7 +845,7 @@ function updateBuildingsTable(tl) {
   const mkt    = tl.market  || {};
 
   const CHAIN_NAMES = {
-    textiles:'Textiles', grain:'Cereales', fish:'Pesca', meat:'Carnes',
+    textiles:'Textiles', grain:'Trigo', maize:'Maíz', cassava:'Yuca', fish:'Pesca', meat:'Carnes',
     spirits:'Licores', tobacco:'Tabaco', cacao:'Cacao',
     indigo:'Índigo', quina:'Quina', gold:'Oro', iron:'Hierro',
   };
@@ -1235,7 +1235,7 @@ function _showEncounterToast(msg) {
 
 // ── Pixel Art City ────────────────────────────────────────────────────
 const CHAIN_COLORS = {
-  textiles:'#4a8fdd', grain:'#7cb342', spirits:'#9b59b6', fish:'#1abc9c',
+  textiles:'#4a8fdd', grain:'#7cb342', maize:'#c0a030', cassava:'#8d6e4a', spirits:'#9b59b6', fish:'#1abc9c',
   meat:'#e74c3c', tobacco:'#e67e22', cacao:'#795548', indigo:'#3f51b5',
   quina:'#009688', gold:'#f9a825', iron:'#607d8b', timber:'#795548',
   brick:'#bf360c', linen:'#80cbc4', wine:'#ad1457', paper:'#aed581',
@@ -1892,7 +1892,7 @@ function updateFacciones(tl) {
   function aSt(s) { return s<25?'⚠ Crisis':(s<50?'~ Inestable':(s<70?'◆ Moderado':'✓ Estable')); }
   function gf(g)  { return (Math.round(g)).toLocaleString() + ' PoE'; }
 
-  const GOOD_ES = {grain:'Grano',fresh_fish:'Pescado fresco',salted_fish:'Pescado salado',bread:'Pan',clothing:'Ropa',flour:'Harina',cured_meat:'Carne curada',sausages:'Embutidos',smoked_fish:'Pescado ahumado',rum:'Ron',chocolate:'Chocolate',cigars:'Cigarros',fine_linen:'Lino fino',wine_cask:'Vino'};
+  const GOOD_ES = {grain:'Trigo',maize:'Maíz',casabe:'Casabe',fresh_fish:'Pescado fresco',salted_fish:'Pescado salado',bread:'Pan',clothing:'Ropa',flour:'Harina',cured_meat:'Carne curada',sausages:'Embutidos',smoked_fish:'Pescado ahumado',rum:'Ron',chocolate:'Chocolate',cigars:'Cigarros',fine_linen:'Lino fino',wine_cask:'Vino'};
 
   function goodBars(stratum, n=4) {
     const dm = sd[stratum]||{};
@@ -2617,6 +2617,7 @@ async function updatePlayerPanel() {
     _renderPlayerBuildings(p);
     _updatePnlChart(p);
     _renderOrderBook();
+    _refreshLicence();                     // the favour fades each turn (QA 2026-12-22, F6)
     // Refresh detail tabs if currently visible
     if (document.getElementById('jEmpresas') && document.getElementById('jEmpresas').style.display !== 'none') {
       _renderEmpresasPanel();
@@ -3023,6 +3024,60 @@ async function cancelSellFloorForm() {
 /* ── Construir panel ─────────────────────────────────────────────────────── */
 // BUILDING_CATALOGUE_JS: from /api/game/page-values, at the top of this file
 
+// The licence a new building asks (E38): GET /api/player/licence. A good on the archetype's list is licensed;
+// any other pays spec.fee to the Real Caja and needs the Governor's favour (gifts).
+let _licence = null;
+function _licenceFee(spec) {
+  if (!spec || !_licence || !_licence.on) return 0;
+  return (_licence.licensed_goods || []).includes(spec.good) ? 0 : (spec.fee || 0);
+}
+async function _refreshLicence() {
+  try {
+    const r = await fetch('/api/player/licence');
+    if (!r.ok) return;
+    _licence = await r.json();
+  } catch(_) { return; }
+  _renderLicenceInfo();
+  _renderCatalogue();
+  updateBuildPrice();
+}
+function _renderLicenceInfo() {
+  const el = document.getElementById('licenceInfo');
+  if (!el || !_licence) return;
+  if (!_licence.on) { el.textContent = ''; return; }
+  const own = (_licence.licensed_goods || []).map(g => GOOD_NAMES[g] || g).join(', ') || 'ninguno';
+  el.textContent = 'Favor del Gobernador: ' + _licence.favour.toFixed(0) + ' de ' + _licence.need.toFixed(0) +
+    ' que pide para una licencia (un regalo cuenta la mitad tras ' + _licence.half_life + ' vueltas). ' +
+    'Con licencia de su oficio: ' + own + '. Regalo máximo hoy: ' + _licence.gift_max.toFixed(0) + ' PoE' +
+    (_licence.gifts_left > 0 ? '.' : ' (ya regaló esta vuelta).') +
+    // E83: a model Governor decides each licence himself; the request waits for him, then for the rule
+    (_licence.by_request ? ' El Gobernador decide cada licencia: se le pide y responde en su audiencia.' : '') +
+    (_licence.request ? ' Pedida: ' + _licence.request.text + ' (si no responde, decide la regla en la vuelta ' +
+                        _licence.request.decide_by + ').' : '') +
+    ((_licence.answered || []).length ? ' Última respuesta: ' + _licence.answered[_licence.answered.length - 1].text + ', ' +
+        ({granted: 'concedida', refused: 'denegada', failed: 'concedida, pero no se pudo fundar'}[_licence.answered[_licence.answered.length - 1].status] || '') +
+        ' (' + (_licence.answered[_licence.answered.length - 1].by === 'rule' ? 'por la regla' : 'por el Gobernador') + ').' : '');
+}
+async function submitGift() {
+  const amount = parseFloat(document.getElementById('giftAmount').value) || 0;
+  const msg = document.getElementById('giftMsg');
+  msg.textContent = ''; msg.className = 'form-msg';
+  try {
+    const r = await fetch('/api/player/gift', {
+      method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({amount}),
+    });
+    const d = await r.json();
+    if (d.ok) {
+      msg.textContent = '✓ ' + d.message + '. Favor: ' + d.licence.favour.toFixed(0) + ' de ' + d.licence.need.toFixed(0);
+      msg.className = 'form-msg ok';
+      _licence = d.licence; _playerData = d.player;
+      _renderPlayerStats(d.player);
+      _renderLicenceInfo();
+      updateBuildPrice();
+    } else { msg.textContent = d.error || 'Error.'; msg.className = 'form-msg err'; }
+  } catch(e) { msg.textContent = e.message; msg.className = 'form-msg err'; }
+}
+
 function updateBuildPrice() {
   const chain = document.getElementById('buildChain').value;
   const stage = document.getElementById('buildStage').value;
@@ -3030,24 +3085,33 @@ function updateBuildPrice() {
   const el    = document.getElementById('buildPriceInfo');
   if (spec) {
     const budget = parseFloat(document.getElementById('buildBudget').value) || 0;
-    el.textContent = 'Obra: ' + spec.work + ' PoE + capital: ' + budget + ' PoE = Total ' + (spec.work + budget) + ' PoE';
+    const fee = _licenceFee(spec);
+    el.textContent = 'Obra: ' + spec.work + ' PoE + ' + (fee > 0 ? 'licencia: ' + fee + ' PoE + ' : '') +
+      'capital: ' + budget + ' PoE = Total ' + (spec.work + fee + budget) + ' PoE';
   } else { el.textContent = 'Combinación no disponible.'; }
 }
 function updateBuildStages() { updateBuildPrice(); }
 
-function _renderConstruirPanel() {
-  const CHAINS = ['grain','textiles','fish','meat','spirits'];
+function _renderCatalogue() {
+  const CHAINS = ['maize','cassava','grain','textiles','fish','meat','spirits'];
   const STAGES = [['farm','Primaria'],['processor','Procesadora'],['finisher','Finalizadora']];
   const catRows = [];
   CHAINS.forEach(c => {
     STAGES.forEach(([st, stLabel]) => {
       const spec = BUILDING_CATALOGUE_JS[st + ':' + c];
       if (!spec) return;
-      catRows.push('<tr><td>' + (GOOD_NAMES[c]||c) + '</td><td>' + stLabel + '</td><td>' + spec.label + '</td><td style="text-align:right">' + spec.work + ' PoE</td></tr>');
+      const fee = _licenceFee(spec);
+      catRows.push('<tr><td>' + (GOOD_NAMES[c]||c) + '</td><td>' + stLabel + '</td><td>' + spec.label + '</td><td style="text-align:right">' + spec.work + ' PoE</td>' +
+        '<td style="text-align:right">' + (fee > 0 ? fee + ' PoE' : (_licence && _licence.on ? 'de su oficio' : '—')) + '</td></tr>');
     });
   });
   const catBody = document.getElementById('catalogueBody');
-  if (catBody) catBody.innerHTML = catRows.join('') || '<tr><td colspan="4">—</td></tr>';
+  if (catBody) catBody.innerHTML = catRows.join('') || '<tr><td colspan="5">—</td></tr>';
+}
+
+function _renderConstruirPanel() {
+  _renderCatalogue();
+  _refreshLicence();
 
   const bldgs = _playerData && _playerData.buildings || [];
   const titleEl = document.getElementById('ownedBldgTitle');
@@ -3124,7 +3188,8 @@ function _drawEmpresasCards() {
 
     // Output good → market price
     const outputGoodMap = {
-      'farm:grain':'grain',       'farm:textiles':'raw_cotton', 'farm:fish':'fresh_fish',
+      'farm:maize':'maize',       'farm:cassava':'cassava',     'processor:cassava':'casabe',
+      'farm:textiles':'raw_cotton', 'farm:fish':'fresh_fish',
       'farm:meat':'livestock',    'farm:spirits':'sugar_cane',
       'processor:grain':'flour',  'processor:textiles':'cloth',
       'processor:fish':'salted_fish', 'processor:meat':'cured_meat',
@@ -3575,7 +3640,11 @@ async function submitBuyBuilding() {
       body: JSON.stringify({building_type: stage+':'+chain, budget}),
     });
     const d = await r.json();
-    if (d.ok) {
+    if (d.ok && d.pending) {                      // E83: the licence request waits for the Governor
+      msg.textContent = '✉ ' + d.message;
+      msg.className = 'form-msg ok';
+      _refreshLicence();
+    } else if (d.ok) {
       msg.textContent = '✓ ' + d.building.label + ' adquirida! Oro restante: ' + d.player.gold.toFixed(2) + ' PoE';
       msg.className = 'form-msg ok';
       _playerData = d.player;

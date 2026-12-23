@@ -43,9 +43,15 @@ def test_an_election_one_vote_per_house_the_most_voted_are_alcaldes(world):
         e.cabildo.vote(h, A)
         aa.PERSISTENT_HOUSES.add(h)
     logs = [e.run_turn() for _ in range(2)]                                                             # turn 5: election
-    assert e.cabildo.seats.get(A) == "alcalde" and len(e.cabildo.seats) == len(cabildo.OFFICES)
+    assert A in e.cabildo.seats and len(e.cabildo.seats) == len(cabildo.OFFICES)
     tally = next(x for tl in logs for x in tl["cabildo"]["events"] if x["kind"] == "elected")["tally"]
     assert tally[A] >= 6 and sum(tally.values()) <= len([a for a in e.agents if not a.bankrupt])
+    # The two most voted are the alcaldes. Casa Aguirre was one of them until E80 S3 (2026-12-21): the seed's draws
+    # moved with the roster, and a marriage between Cañaveral de Ríos and Rancho del Norte at turn 4 (Honra to each)
+    # drew the rule houses' votes to them (seed 1700: 18 and 14 against its 7; QA).
+    top = sorted(tally, key=lambda h: -tally[h])[:2]
+    assert tally[top[1]] > max([v for h, v in tally.items() if h not in top] or [0])               # no tie for the second
+    assert all(e.cabildo.seats.get(h) == "alcalde" for h in top)
     assert any("Elecciones del Cabildo" in c for tl in logs for c in tl["chronicle"])
     assert all(abs(tl["flows"]["unexplained"]) < 1.0 for tl in logs)
 
@@ -398,127 +404,129 @@ def test_by_rule_the_most_honoured_councillor_moves_a_cut_when_the_alcabala_is_h
     assert m["by"] == rule[2] and m["args"]["ask"]["rate"] == pytest.approx(e.governor.tax_rate - 0.01)
 
 
-def test_the_council_moves_a_cap_on_dear_bread_and_renews_it_while_it_binds(world):
+def test_the_council_moves_a_cap_on_dear_casabe_and_renews_it_while_it_binds(world):
     """Ruling A27 (run review of 2026-12-08): the one baker held bread at its ceiling for twenty turns and no
-    councillor moved a tasa, because a rule councillor moved one only on his own input."""
+    councillor moved a tasa, because a rule councillor moved one only on his own input. The brake follows the
+    poor's loaf to casabe since E80, S3 (Daniel, 2026-12-21: "Casabe"); bread before."""
     from c1600.sim.resources import BASE_PRICES
     e, aa = world
-    baker, others = "Panadería La Hogaza", ["Rancho del Norte", "Tejar de Turbaco"]
+    baker, others = "Casabería de Getsemaní", ["Rancho del Norte", "Tejar de Turbaco"]
     e.cabildo.seats = {h: cabildo.OFFICES[i] for i, h in enumerate([baker] + others)}
-    base, at, brake = BASE_PRICES["bread"], cabildo._cfg("CABILDO_ABASTO_AT"), cabildo._cfg("CABILDO_ABASTO_TRIGGER")
+    base, at, brake = BASE_PRICES["casabe"], cabildo._cfg("CABILDO_ABASTO_AT"), cabildo._cfg("CABILDO_ABASTO_TRIGGER")
     assert at < brake
-    bread = lambda: [m for m in e.cabildo.motions.values() if m["kind"] == "TASA" and m["args"]["good"] == "bread"]
+    casabe = lambda: [m for m in e.cabildo.motions.values() if m["kind"] == "TASA" and m["args"]["good"] == "casabe"]
 
-    e.log[-1]["market"]["bread"] = base * (at + brake) / 2          # dear, not past the brake: nobody moves
+    e.log[-1]["market"]["casabe"] = base * (at + brake) / 2          # dear, not past the brake: nobody moves
     e.log[-1]["market"]["cloth"] = BASE_PRICES["cloth"] * 2.0       # cloth is the trades' business, not the abasto's
     aa.cabildo_step(e, e.turn)
-    assert not bread() and not any(m["args"].get("good") == "cloth" and m["by"] in others for m in e.cabildo.motions.values())
+    assert not casabe() and not any(m["args"].get("good") == "cloth" and m["by"] in others for m in e.cabildo.motions.values())
 
-    # a cast councillor's own failed motion on bread does not stay the council (QA, 2026-12-13)
+    # a cast councillor's own failed motion on casabe does not stay the council (QA, 2026-12-13)
     aa.PERSISTENT_HOUSES = {A}
-    e.cabildo.motions[990] = {"id": 990, "by": A, "kind": "TASA", "args": {"good": "bread", "amount": base}, "filed": e.turn,
+    e.cabildo.motions[990] = {"id": 990, "by": A, "kind": "TASA", "args": {"good": "casabe", "amount": base}, "filed": e.turn,
                               "status": "failed", "votes": {}}
-    e.log[-1]["market"]["bread"] = base * brake * 1.1
+    e.log[-1]["market"]["casabe"] = base * brake * 1.1
     aa.cabildo_step(e, e.turn)
     del e.cabildo.motions[990]
     aa.PERSISTENT_HOUSES = set()
-    (m,) = bread()
+    (m,) = casabe()
     assert m["by"] in others and m["args"]["amount"] == round(base * at, 2)      # never the baker himself
     assert m["votes"].get(baker) is not True
 
     # in force and binding, three turns from its end: moved again; not when the plaza sells under the cap
     for x in list(e.cabildo.motions.values()):
         x["status"] = "enacted"
-    e.cabildo.set_tasa("bread", round(base * at, 2), e.turn)
-    e.log[-1]["market"]["bread"] = base * at
+    e.cabildo.set_tasa("casabe", round(base * at, 2), e.turn)
+    e.log[-1]["market"]["casabe"] = base * at
     for x in e.cabildo.motions.values():
         x["filed"] = e.turn - cabildo._cfg("CABILDO_TERM")           # the first motion is a term old
     aa.cabildo_step(e, e.turn)
-    assert len(bread()) == 1                                         # eight turns left: nothing to renew
+    assert len(casabe()) == 1                                         # eight turns left: nothing to renew
     # a cap in force is lowered or left to lapse, never raised: not at the gate, and not if carried beside the council's
     aa.PERSISTENT_HOUSES = {baker}
-    ok, msg = aa.apply(e, baker, "TASA bread {:.2f}".format(aa._price_bounds("bread")[1] - 0.01), e.turn)
+    ok, msg = aa.apply(e, baker, "TASA casabe {:.2f}".format(aa._price_bounds("casabe")[1] - 0.01), e.turn)
     assert not ok and "no se sube" in msg
-    sham = {"id": 992, "by": baker, "kind": "TASA", "args": {"good": "bread", "amount": 48.99}, "text": "x"}
-    until = e.cabildo._tasa_until["bread"]
+    sham = {"id": 992, "by": baker, "kind": "TASA", "args": {"good": "casabe", "amount": aa._price_bounds("casabe")[1] - 0.01}, "text": "x"}
+    until = e.cabildo._tasa_until["casabe"]
     assert "sin efecto" in aa._enact(e, sham, e.turn + 1)
-    assert e.cabildo.tasas["bread"] == round(base * at, 2) and e.cabildo._tasa_until["bread"] == until
+    assert e.cabildo.tasas["casabe"] == round(base * at, 2) and e.cabildo._tasa_until["casabe"] == until
     aa.PERSISTENT_HOUSES = set()
     # while the cap binds a councillor with no stake keeps it, and does not agree to a higher one that would lift it
-    assert aa._abasto(e, "bread", round(base * at, 2)) and aa._abasto(e, "bread", base)
-    assert not aa._abasto(e, "bread", aa._price_bounds("bread")[1])
-    lift = {"kind": "TASA", "by": A, "args": {"good": "bread", "amount": aa._price_bounds("bread")[1]}}
+    assert aa._abasto(e, "casabe", round(base * at, 2)) and aa._abasto(e, "casabe", base)
+    assert not aa._abasto(e, "casabe", aa._price_bounds("casabe")[1])
+    lift = {"kind": "TASA", "by": A, "args": {"good": "casabe", "amount": aa._price_bounds("casabe")[1]}}
     assert not any(aa._rule_aye(e, h, lift, e.turn) for h in others)
-    e.cabildo._tasa_until["bread"] = e.turn + 2
+    e.cabildo._tasa_until["casabe"] = e.turn + 2
     for L in e.log[-int(cabildo._cfg("CABILDO_TERM")):]:              # the cap binds no more over the whole term,
-        L["market"]["bread"] = base * 0.9                               # which _peak_price reads, not one turn's quote
-    assert not aa._abasto(e, "bread", round(base * at, 2))
+        L["market"]["casabe"] = base * 0.9                               # which _peak_price reads, not one turn's quote
+    assert not aa._abasto(e, "casabe", round(base * at, 2))
     aa.cabildo_step(e, e.turn)
-    assert len(bread()) == 1                                         # the cap no longer binds: let it lapse
-    e.log[-2]["market"]["bread"] = base * at                         # judged over the term, not by one turn's dip
-    assert aa._abasto(e, "bread", round(base * at, 2))
+    assert len(casabe()) == 1                                         # the cap no longer binds: let it lapse
+    e.log[-2]["market"]["casabe"] = base * at                         # judged over the term, not by one turn's dip
+    assert aa._abasto(e, "casabe", round(base * at, 2))
     aa.cabildo_step(e, e.turn)
-    assert len(bread()) == 2 and bread()[-1]["status"] == "open" and bread()[-1]["args"]["amount"] == round(base * at, 2)
-    aa._enact(e, bread()[-1], e.turn)                                # carried again at the same price: the term runs anew
-    assert e.cabildo.tasas["bread"] == round(base * at, 2) and e.cabildo._tasa_until["bread"] == e.turn + cabildo._cfg("CABILDO_TASA_TURNS")
+    assert len(casabe()) == 2 and casabe()[-1]["status"] == "open" and casabe()[-1]["args"]["amount"] == round(base * at, 2)
+    aa._enact(e, casabe()[-1], e.turn)                                # carried again at the same price: the term runs anew
+    assert e.cabildo.tasas["casabe"] == round(base * at, 2) and e.cabildo._tasa_until["casabe"] == e.turn + cabildo._cfg("CABILDO_TASA_TURNS")
     # a cap a cent under the council's is still the council's to renew, as held; it is not left to lapse (QA, fourth pass)
-    for x in bread():
+    for x in casabe():
         x["status"], x["filed"] = "enacted", e.turn - cabildo._cfg("CABILDO_TERM")
-    e.cabildo.set_tasa("bread", round(base * at, 2) - 0.01, e.turn)
-    e.cabildo._tasa_until["bread"] = e.turn + 2
+    e.cabildo.set_tasa("casabe", round(base * at, 2) - 0.01, e.turn)
+    e.cabildo._tasa_until["casabe"] = e.turn + 2
     aa.cabildo_step(e, e.turn)
-    assert len(bread()) == 3 and bread()[-1]["args"]["amount"] == round(base * at - 0.01, 2)
-    del e.cabildo.motions[bread()[-1]["id"]]
+    assert len(casabe()) == 3 and casabe()[-1]["args"]["amount"] == round(base * at - 0.01, 2)
+    del e.cabildo.motions[casabe()[-1]["id"]]
 
-    # The council keeps its own cap and no other (QA, 2026-12-14). A cap at the ceiling is no brake: with bread past
+    # The council keeps its own cap and no other (QA, 2026-12-14). A cap at the ceiling is no brake: with casabe past
     # the trigger the council moves its own. A cap under its own is left to its mover. A motion that fell with its
     # mover's seat does not count as tried, and a cast councillor's open motion does not make the council wait.
-    hi = aa._price_bounds("bread")[1]
+    hi = aa._price_bounds("casabe")[1]
     for x in e.cabildo.motions.values():
         x["status"], x["filed"] = "lapsed", e.turn
     aa.PERSISTENT_HOUSES = {A}
     e.cabildo.motions[991] = {"id": 991, "by": A, "kind": "BREAK", "args": {"good": "cloth"}, "filed": e.turn, "status": "open",
                               "votes": {h: False for h in e.cabildo.seats}, "text": "x"}
-    e.cabildo.set_tasa("bread", hi, e.turn)
-    e.cabildo._tasa_until["bread"] = e.turn + 2
+    e.cabildo.set_tasa("casabe", hi, e.turn)
+    e.cabildo._tasa_until["casabe"] = e.turn + 2
     for l in e.log[-4:]:
-        l["market"]["bread"] = hi
-    assert not aa._abasto(e, "bread", hi) and aa._abasto(e, "bread", round(base * at, 2))
+        l["market"]["casabe"] = hi
+    assert not aa._abasto(e, "casabe", hi) and aa._abasto(e, "casabe", round(base * at, 2))
     for l in e.log[-4:]:
-        l["market"]["bread"] = base * brake * 1.1                    # dear, though far under the sham cap: a lower cap is agreed
-    assert aa._abasto(e, "bread", round(base * at, 2))
-    del e.cabildo.tasas["bread"]                                     # no cap held: only a cap under the plaza's price
-    assert aa._abasto(e, "bread", base * brake) and not aa._abasto(e, "bread", base * brake * 1.2)
-    e.cabildo.tasas["bread"] = hi
+        l["market"]["casabe"] = base * brake * 1.1                    # dear, though far under the sham cap: a lower cap is agreed
+    assert aa._abasto(e, "casabe", round(base * at, 2))
+    del e.cabildo.tasas["casabe"]                                     # no cap held: only a cap under the plaza's price
+    assert aa._abasto(e, "casabe", base * brake) and not aa._abasto(e, "casabe", base * brake * 1.2)
+    e.cabildo.tasas["casabe"] = hi
     aa.cabildo_step(e, e.turn)
-    assert len(bread()) == 3 and bread()[-1]["args"]["amount"] == round(base * at, 2) and bread()[-1]["by"] in others
-    for x in bread():
+    assert len(casabe()) == 3 and casabe()[-1]["args"]["amount"] == round(base * at, 2) and casabe()[-1]["by"] in others
+    for x in casabe():
         x["status"], x["filed"] = "enacted", e.turn - cabildo._cfg("CABILDO_TERM")
-    e.cabildo.set_tasa("bread", base, e.turn)
-    e.cabildo._tasa_until["bread"] = e.turn + 2
+    e.cabildo.set_tasa("casabe", base, e.turn)
+    e.cabildo._tasa_until["casabe"] = e.turn + 2
     aa.cabildo_step(e, e.turn)
-    assert len(bread()) == 3
+    assert len(casabe()) == 3
     del e.cabildo.motions[991]
     aa.PERSISTENT_HOUSES = set()
 
 
-def test_a_cap_on_bread_under_the_councils_own_is_moved_only_past_the_trigger(world):
-    """Daniel, 2026-12-14: one councillor who refiled a cap at bread's usual price held it there for a whole run."""
+def test_a_cap_on_casabe_under_the_councils_own_is_moved_only_past_the_trigger(world):
+    """Daniel, 2026-12-14: one councillor who refiled a cap at bread's usual price held it there for a whole run.
+    On casabe since E80, S3."""
     from c1600.sim.resources import BASE_PRICES
     e, aa = world
     _seat(e, aa, [A, B, C])
-    base, at, brake, binds = (BASE_PRICES["bread"],) + tuple(cabildo._cfg(k) for k in ("CABILDO_ABASTO_AT", "CABILDO_ABASTO_TRIGGER", "CABILDO_ABASTO_BINDS"))
-    e.log[-1]["market"]["bread"] = base * (at + brake) / 2                   # dear, not past the trigger
-    ok, msg = aa.apply(e, A, "TASA bread {:.2f}".format(base), e.turn)
+    base, at, brake, binds = (BASE_PRICES["casabe"],) + tuple(cabildo._cfg(k) for k in ("CABILDO_ABASTO_AT", "CABILDO_ABASTO_TRIGGER", "CABILDO_ABASTO_BINDS"))
+    e.log[-1]["market"]["casabe"] = base * (at + brake) / 2                   # dear, not past the trigger
+    ok, msg = aa.apply(e, A, "TASA casabe {:.2f}".format(base), e.turn)
     assert not ok and "{:.2f}".format(base * brake) in msg and aa.last_decision["gate"] == "rate"
-    assert not aa.apply(e, A, "TASA bread {:.2f}".format(base * at * binds - 0.1), e.turn)[0]    # ten cents under the council's range
-    e.log[-1]["market"]["bread"] = base * brake                              # at the trigger is not past it
-    assert not aa.apply(e, A, "TASA bread {:.2f}".format(base), e.turn)[0]
-    e.log[-2]["market"]["bread"], e.log[-1]["market"]["bread"] = base * brake * 1.5, base * (at + brake) / 2
-    assert not aa.apply(e, A, "TASA bread {:.2f}".format(base), e.turn)[0]   # today's quote, not the term's dearest
-    assert aa.apply(e, A, "TASA bread {:.2f}".format(base * at * binds), e.turn)[0]      # the council's own range is open
-    e.log[-1]["market"]["bread"] = base * brake * 1.1                        # past it: a lower cap may be moved
-    assert aa.apply(e, B, "TASA bread {:.2f}".format(base), e.turn)[0]
+    assert not aa.apply(e, A, "TASA casabe {:.2f}".format(base * at * binds - 0.1), e.turn)[0]    # ten cents under the council's range
+    e.log[-1]["market"]["casabe"] = base * brake                              # at the trigger is not past it
+    assert not aa.apply(e, A, "TASA casabe {:.2f}".format(base), e.turn)[0]
+    e.log[-2]["market"]["casabe"], e.log[-1]["market"]["casabe"] = base * brake * 1.5, base * (at + brake) / 2
+    assert not aa.apply(e, A, "TASA casabe {:.2f}".format(base), e.turn)[0]   # today's quote, not the term's dearest
+    assert aa.apply(e, A, "TASA casabe {:.2f}".format(base * at * binds), e.turn)[0]      # the council's own range is open
+    e.log[-1]["market"]["casabe"] = base * brake * 1.1                        # past it: a lower cap may be moved
+    assert aa.apply(e, B, "TASA casabe {:.2f}".format(base), e.turn)[0]
     e.log[-1]["market"]["cloth"] = BASE_PRICES["cloth"]                      # no such rule for a good the council does not brake
     assert aa.apply(e, C, "TASA cloth {:.2f}".format(BASE_PRICES["cloth"] * 0.9), e.turn)[0]
 

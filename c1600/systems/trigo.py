@@ -29,6 +29,17 @@ from c1600.sim.resources import RESOURCE_DECAY_RATES
 GOODS = ("grain", "flour")
 
 
+def grown_here(good: str) -> bool:
+    """False for what no farm here grows while wheat comes by sea (SEA_WHEAT_NOT_GROWN: grain). A house's
+    FOUND and the player's BUILD ask this before a farm (E80, S4)."""
+    if not getattr(config, "SEA_WHEAT_ON", False):
+        return True
+    return good not in getattr(config, "SEA_WHEAT_NOT_GROWN", ())
+
+
+NOT_GROWN_MSG = "el trigo no se da en esta tierra: llega de Sevilla con la flota"
+
+
 def _people_ratio(town: Any) -> float:
     """The middle's and the high's people against their usual number (DEMAND_SCALE_POP)."""
     usual = (config.STRATA_MIDDLE_SHARE + config.STRATA_HIGH_SHARE) * config.DEMAND_SCALE_POP
