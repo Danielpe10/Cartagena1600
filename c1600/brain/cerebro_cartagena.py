@@ -924,6 +924,9 @@ def politics_news(tl: dict, name: str) -> List[str]:
             out.append("the Crown has taken goods from you")
         elif k in ("granted", "revoked") and e.get("house") == name:
             out.append("the Governor {} a licence of yours".format("granted" if k == "granted" else "revoked"))
+        elif k in ("licence_refused", "licence_failed") and e.get("house") == name:      # E83
+            out.append("your licence request was refused" if k == "licence_refused" else
+                       "your licence was granted, but the founding failed")
         elif k in ("demanded", "denounced") and e.get("against") == name:
             out.append("{} has {} you before the Governor".format(e["by"], "sued" if k == "demanded" else "denounced"))
     # Candidates declare some turns before the vote (cabildo.py, CABILDO_CANVASS_TURNS). Asked once, on the turn

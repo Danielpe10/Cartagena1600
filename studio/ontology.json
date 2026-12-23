@@ -1269,10 +1269,10 @@
       },
       "DENY": {
         "who": "governor",
-        "args": "<house>",
-        "standing": "the Governor; that house has an open petition",
+        "args": "<house> [request]",
+        "standing": "the Governor; that house has an open petition, or with `request` an open licence request (E83)",
         "limit": "",
-        "es": "deniega una petición"
+        "es": "deniega una petición o una licencia pedida"
       },
       "OFFER": {
         "who": "any",
@@ -1335,8 +1335,8 @@
       },
       "GRANT": {
         "who": "governor",
-        "args": "<house> <trade|industry|farm>",
-        "standing": "the Governor; the house lacks that licence",
+        "args": "<house> <trade|industry|farm|request>",
+        "standing": "the Governor; the house lacks that licence, or with `request` it asks a new business's licence (E83)",
         "limit": "GOV_ACTS_PER_TURN acts a turn",
         "es": "concede una licencia"
       },

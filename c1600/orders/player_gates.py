@@ -303,7 +303,10 @@ def building(sim: Any, player: Any, btype: str, budget: Any) -> Verdict:
     except Exception:          # a catalogue without prices: the engine's own check still stands
         work = 0.0
     fee = float(player.licence_due(str(btype), _agua.material(chain_name))) if hasattr(player, "licence_due") else 0.0
-    if fee > 0:                                          # the licence (E38): the Governor's favour, as a house's FOUND
+    asks = fee > 0 and hasattr(sim, "player_licence_asks") and sim.player_licence_asks(str(btype))
+    if asks and sim.politics.open_request(player.name) is not None:     # a model Governor decides (E83): one request at a time
+        return _record(sim, player, text, False, "rate", "ya pide una licencia al Gobernador: espere su respuesta")
+    if fee > 0 and not asks:                             # the licence (E38): the Governor's favour, as a house's FOUND
         from c1600.systems import politics as _p
         book = getattr(sim, "politics", None)
         need_f = float(_p._cfg("GOV_RULE_FAVOUR_LICENCE"))
@@ -317,6 +320,9 @@ def building(sim: Any, player: Any, btype: str, budget: Any) -> Verdict:
         return _record(sim, player, text, False, "means",
                        "la obra cuesta {:.0f}, la licencia {:.0f} y el presupuesto {:.0f}; la caja tiene {:.0f}".format(work, fee, b, gold))
     lic = "licencia {:.0f} + ".format(fee) if fee > 0 else ""
+    if asks:
+        return _record(sim, player, text, True, "ok", "pide al Gobernador licencia para {} ({}): si la da, obra {:.0f} + {}presupuesto {:.0f}".format(
+            btype, good, work, lic, b), b)
     return _record(sim, player, text, True, "ok", "compra {} ({}): obra {:.0f} + {}presupuesto {:.0f}".format(btype, good, work, lic, b), b)
 
 
