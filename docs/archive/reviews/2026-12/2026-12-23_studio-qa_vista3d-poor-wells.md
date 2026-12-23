@@ -169,3 +169,34 @@ B, C, D, G  N/A
 
 ### Observation (not blocking)
 - **The front post and the side window:** the hammock's front post, now thick and 2.9 blocks high, stands in front of the hut's side window from the default eye (`re/ham90_d6.jpg` 1030-1080, 420-620; `re/ham90_low.jpg` 610-720, 135-600). It reads as a post before a window, not a clip.
+
+## Second re-check at `65e7d9d`
+
+*2026-12-23, the same reviewer. Finding 4 only, and anything new.*
+
+**What I reviewed**
+- The fix commit: `git show 65e7d9d`, `hammockAt` (8 segments, each hanging down to its neighbour toward the middle).
+- 8 fresh pictures and 4 crops of my own in `logs/poor_qa/re2/`, from the same places and angles as before, against port 5003, `season=dry&rain=0`. `allham_d18.jpg` uses the same patch as before.
+- The drawn boxes over all 18 hammock plots (`logs/poor_qa/boxes_65e7d9d.json`), checked with `clash.cjs` and with `logs/poor_qa/gaps.cjs`. `gaps.cjs` lists each hammock's cloth segments in order along it and measures the gap, in height and along it, between neighbours.
+- No picture logged a console error.
+
+**VERDICT: SHIP.** Finding 4 is fixed. Nothing new blocks.
+
+### Finding 4: FIXED
+- **Numbers:**
+  - On all 18 hammocks, each of the 8 segments meets its neighbours end to end along the hammock, and overlaps their heights by 0.1 block (0.025 tile). The largest gap found is 0, in height and along.
+  - Hut 117,181 runs from the ends at 0.436-0.551 tile down to the middle at 0.330-0.355 tile.
+  - The cords (0.536-0.600) reach into the end bands (top 0.551).
+  - The only box the hammock cuts is still the 0.015-tile yard plane it stands on.
+- **Pictures:**
+  - `re2/ham_side.jpg` 770-1160, 230-430: from the east it is one unbroken sling hung from the two posts by short cords. It dips to its lowest at the middle, with gathered coloured ends.
+  - `re2/ham90_low.jpg` 720-1090, 200-390: the same from the street, over the fence.
+  - `re2/c_ham_close.jpg` and `re2/c_ham_d6.jpg` (from `re2/ham117b_d4.jpg` and `re2/ham90_d6.jpg`): a continuous trough of cloth stepped in blocks, which is the kit's way of drawing a curve. The end bands read as cloth bunched at the cords.
+  - `re2/ham_top.jpg` 860-1090, 160-530: from above, a hollow sling between the posts, no longer a mat or separate plates.
+  - `re2/c_plaza_ham.jpg` (plaza distance) and `re2/c_allham.jpg` (from `re2/allham_d18.jpg` 1140-1290, 760-900): a small white sling between two posts. It reads as a hammock as far as anything that size can.
+  - At night it reads pale grey-blue and unbroken (`re2/night_ham90.jpg` 1080-1210, 390-520).
+
+### Observations (not blocking)
+- **Box count:** the two extra segments add 36 boxes. The city now holds 28,076 boxes, so the change as a whole adds 336.
+- **The end bands:** they are now short blocks about as tall as they are wide (0.115 tile by 0.11). From the default eye they read a little like small cubes at each end (`re2/c_ham_d6.jpg`, the blue ends). They read as gathered cloth, as intended. A band a shade nearer the cloth's colour, or only on the inner segment, would soften them, but this is taste.
+- **Unchanged from the first re-check:** the front post still stands before the side window from the default eye.
