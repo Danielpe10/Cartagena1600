@@ -7,6 +7,7 @@ The domain modules the engine calls each turn. The rules that hold here are in `
 | `abasto.py` | The obligado del abasto: the Cabildo auctions, for a term, the duty to supply the town with a staple (meat; water, with two prices) at no more than the price bid (E44, E60; `ABASTO_ON`, `ABASTO_WATER_ON`) |
 | `agua.py` | The city's water: the year's rain, the cisterns (aljibes) and the water-carriers. Water is a good, not a gauge (E43; `WATER_ON`) |
 | `cabildo.py` | The city council: seats, elections, motions, tasas, the Governor's veto (P3). Keeps a `DEFAULTS` table of its own |
+| `cards.py` | Each house's public card (A29 (2)): what it makes, its works take and it holds, from its buildings, never cash or stock (A32); and the line it writes with SEEK, never checked against the books, each house's latest `BOOK_MAX_ENTRIES` kept. In the turn log as `cards`; not on the single-pass page (A31 (1)) |
 | `censos.py` | The convent lends against a building, and auctions what it seizes (E41, E52; `CENSOS_ON`) |
 | `character.py` | Who the head of a house is: two traits and one want |
 | `encomienda.py` | The Indian towns round the city: their tasa in maize and casabe to the landed houses and the Crown that hold them, the doctrinero's stipend, the towns' own maize and casabe sold in the city (the takings spent there), and their people lost to fever and regained (E80; `ENCOMIENDA_ON`, `ENCOMIENDA_TASA`, `ENCOMIENDA_SURPLUS`) |

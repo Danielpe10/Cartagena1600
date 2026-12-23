@@ -168,6 +168,7 @@ What was lost when this was written (2026-12-15), from `c1600/brain/house_memory
 1. **§2.1 frozen situations.** Built 2026-12-15. Next: ask a model (the local one costs nothing, 20 asks a case) and keep that table as the "before" for M2.
 2. **§2.5 items 1 and 3**, relevance in "Who you deal with" and folding in levels. Built 2026-12-16.
 3. **§2.5 item 2**, memorable events, with **§2.4's shared books** designed in the same step, since both ask what the engine files and who may read it. Engine half built 2026-12-22 (#184, #187): the marks (a ruin among them) and the guild's, the Cabildo's and the family's books are in the turn log; showing them is the agent loop's (A31).
+   **§2.4's public card** (A29 (2)): engine half built 2026-12-23 (#196): each house's card in the turn log, the engine's part from its buildings and the house's line from the order SEEK; offering SEEK and showing the cards is the loop's.
 4. **§2.2 the city's lesson book**, with M3 and M6.
 5. **§2.3 the judge**, and **§2.4's cooperation measures**, on the score sheet.
 6. Section 3 after the release.

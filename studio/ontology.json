@@ -1412,6 +1412,13 @@
         "limit": "-",
         "es": "retira su candidatura al Cabildo"
       },
+      "SEEK": {
+        "args": "<one line: what your house seeks>",
+        "standing": "any live house",
+        "limit": "one line a turn, at most CARD_SEEK_MAX_CHARS characters; it stands until the next; never checked against the books",
+        "es": "dice en su tarjeta qué busca",
+        "loop": true
+      },
       "VOTE": {
         "args": "<candidate>",
         "standing": "the candidate stands for the next election",
@@ -1612,6 +1619,10 @@
       "cabildo": {
         "class": "CabildoBook",
         "defined_in": "c1600/systems/cabildo.py"
+      },
+      "cards": {
+        "class": "CardBook",
+        "defined_in": "c1600/systems/cards.py"
       },
       "residencia": {
         "class": "Residencia",
@@ -1821,6 +1832,12 @@
       "exports_by_good": {
         "set_in": "engine._snapshots",
         "from": []
+      },
+      "cards": {
+        "set_in": "engine._snapshots",
+        "from": [
+          "agents"
+        ]
       },
       "city": {
         "set_in": "engine._snapshots",
@@ -2145,16 +2162,16 @@
       "brain -> run": 1,
       "brain -> world": 9,
       "orders -> foundations": 6,
-      "orders -> world": 24,
+      "orders -> world": 25,
       "run -> foundations": 20,
       "run -> orders": 4,
-      "run -> world": 76,
+      "run -> world": 77,
       "view -> brain": 2,
       "view -> foundations": 14,
       "view -> orders": 3,
       "view -> run": 2,
       "view -> world": 5,
-      "world -> foundations": 81,
+      "world -> foundations": 82,
       "world -> orders": 2
     },
     "packages": {
@@ -2459,6 +2476,11 @@
           "file": "c1600/systems/cabildo.py",
           "layer": "world",
           "about": "c1600/systems/cabildo.py -- the city council: seats, elections, motions, the Governor's veto (docs/core/POLITICS_DESIGN.md, P3)."
+        },
+        "c1600.systems.cards": {
+          "file": "c1600/systems/cards.py",
+          "layer": "world",
+          "about": "c1600/systems/cards.py — a house's public card (ruling A29 (2); docs/agents/AGENT_LITERATURE_REVIEW.md §2.4)."
         },
         "c1600.systems.censos": {
           "file": "c1600/systems/censos.py",
