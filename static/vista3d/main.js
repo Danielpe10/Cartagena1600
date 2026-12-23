@@ -2088,8 +2088,9 @@ function pickShadow() {
    The boxes themselves stay as they were (the line of sight, the smoke, the probes read them). */
 let cityParts = null, moverMat = null;
 const CITY_CHUNK = 32, cityCol = new THREE.Color(), cityFrustum = new THREE.Frustum(), cityPV = new THREE.Matrix4();
-function* cityFaces(list) {                                         // yields once, between which faces are kept and the writing of them
+function* cityFaces(list) {                                         // yields between which faces are kept and the writing of them, and wherever its work has taken scale.redraw_ms (plan C3: in two halves each held a frame 40 to 75 ms at every turn of the 1586 layer)
   const n = list.length, E = 1e-4, P = 0.002, X = new Float64Array(n * 6), NT = COLS * ROWS;
+  const slice = VOX.scale.redraw_ms || 10; let tY = performance.now(); const due = () => performance.now() - tY > slice;
   for (let i = 0; i < n; i++) { const b = list[i], o = i * 6; X[o] = b[0]; X[o + 1] = b[1]; X[o + 2] = b[2]; X[o + 3] = b[3]; X[o + 4] = b[4]; X[o + 5] = b[5]; }
   // which boxes stand over each tile (a start and a count in one list), for the test of a face against its neighbours
   const R4 = new Int32Array(n * 4), cnt = new Int32Array(NT + 1);
@@ -2101,10 +2102,12 @@ function* cityFaces(list) {                                         // yields on
   for (let k = 0; k < NT; k++) cnt[k + 1] += cnt[k];
   const fill = cnt.slice(0, NT), ids = new Int32Array(cnt[NT]);
   for (let i = 0; i < n; i++) for (let r = R4[i * 4 + 2]; r <= R4[i * 4 + 3]; r++) for (let c = R4[i * 4]; c <= R4[i * 4 + 1]; c++) ids[fill[r * COLS + c]++] = i;
+  if (due()) { yield; tY = performance.now(); }
   const CW = Math.ceil(COLS / CITY_CHUNK), CH = Math.ceil(ROWS / CITY_CHUNK), NC = CW * CH;
   const faces = new Int32Array(n * 6), key = new Int32Array(n * 6), bucket = new Int32Array(6 * NC + 1), hidden = new Int32Array(n * 6);
   let m = 0, h = 0;
   for (let i = 0; i < n; i++) {
+    if ((i & 511) === 511 && due()) { yield; tY = performance.now(); }
     const o = i * 6, mx = (X[o] + X[o + 3]) / 2, my = (X[o + 1] + X[o + 4]) / 2, mz = (X[o + 2] + X[o + 5]) / 2;
     const ch = Math.min(CW - 1, Math.max(0, Math.floor(mx / CITY_CHUNK))) + Math.min(CH - 1, Math.max(0, Math.floor(mz / CITY_CHUNK))) * CW;
     for (let a = 0; a < 3; a++) for (let s = 0; s < 2; s++) {
@@ -2132,7 +2135,7 @@ function* cityFaces(list) {                                         // yields on
   const at = bucket.slice(0, 6 * NC), order = new Int32Array(m + h);
   for (let t = 0; t < m; t++) order[at[key[t]]++] = faces[t];
   order.set(hidden.subarray(0, h), m);                               // the faces no eye sees go last: drawn only when the shadow is, so it falls as it did from whole boxes (without them, light came through where a box met another)
-  yield;
+  yield; tY = performance.now();
   // each box's colour once (its jitter on its own colour), as the instanced boxes had it
   const shade = new Uint16Array(n * 3), shades = new Map(), grains = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
@@ -2160,6 +2163,7 @@ function* cityFaces(list) {                                         // yields on
     const d = (k / NC) | 0, ax = d >> 1;
     let lo = Infinity, hi = -Infinity, x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
     for (let t = s0; t < s1; t++) {
+      if ((t & 2047) === 2047 && due()) { yield; tY = performance.now(); }
       const f = order[t], o = f - (f % 6), a = ((f % 6) / 2) | 0, v = f % 2 ? X[o + a + 3] : X[o + a];
       if (v < lo) lo = v; if (v > hi) hi = v;
       if (X[o] < x0) x0 = X[o]; if (X[o + 1] < y0) y0 = X[o + 1]; if (X[o + 2] < z0) z0 = X[o + 2];
@@ -2168,7 +2172,7 @@ function* cityFaces(list) {                                         // yields on
     }
     parts.push({ d, ax, plus: !(d & 1), lo, hi, box: new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1)), start: s0 * 6, count: (s1 - s0) * 6 });
   }
-  for (let t = m; t < M; t++) put(t);
+  for (let t = m; t < M; t++) { if ((t & 2047) === 2047 && due()) { yield; tY = performance.now(); } put(t); }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true));
@@ -2744,7 +2748,7 @@ function wander(a, now) {                                          // the crowd:
    night, the flying birds in a squall too. A walker steps a tile at a time to a walkable neighbour, near its home:
    no path search. */
 const animalsOn = () => Q.get('animals') !== '0' && !SHEET && !ROOM_Q && !(SHOT && Q.get('animals') !== '1');   // worked out when first needed: ROOM_Q is declared further down
-let beasts = [], beastMesh = null, beastsFor = null;
+let beasts = [], beastMesh = null, beastsFor = null, beastsKey = null;
 const bPart = (g, w, h, d, c, x, y, z) => { const p = part(w, h, d, c, y); p.position.x = x; p.position.z = z; g.add(p); return p; };   // a box hung from its top at (x, y, z)
 function joint(g, x, y, z) { const j = new THREE.Group(); j.position.set(x, y, z); g.add(j); return j; }
 function beastFrame(kind) { const g = new THREE.Group(); partsOut = []; g.userData = { parts: partsOut, legs: [], kind }; return g; }
@@ -2912,8 +2916,23 @@ function harbourWater() {                                            // the midd
   for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const c = dc + i, r = dr + j; if (c >= 0 && r >= 0 && c < COLS && r < ROWS && tileAt(c, r) === T.WATER) { tiles.push([c, r]); sx += c; sz += r; } }
   return tiles.length ? { c: sx / tiles.length + 0.5, r: sz / tiles.length + 0.5, tiles } : null;
 }
+function animalKey() {                                              // what places the animals and would move them if it changed: the landmarks, the piers and the slaughterhouse, the harbour's water, the switches. Not the huts: one going up every turn of the 1586 layer moved every flock (a new hut leaves the hens where they are; one a building now stands on steps aside)
+  const pick = (MAP.placements || []).filter(p => /^(muelle|matadero)/.test(p.sprite)).map(p => p.sprite + ':' + p.c + ',' + p.r + ',' + (p.w || 1) + ',' + (p.d || 1));
+  const W = harbourWater();
+  return JSON.stringify([MAP.landmarks || {}, pick, walkList.length > 0, animalsOn(), tradesOn(), W ? [W.tiles.length, Math.round(W.c), Math.round(W.r)] : null]);
+}
+function keepAnimals() {                                             // the map changed but not what the animals stand on: they stay where they are, and one a new building now stands on steps out to the nearest open tile (C3: making them all again was a frame of 150 to 400 ms at every turn of the 1586 layer, and every dog and hen jumped home)
+  for (const b of beasts) {
+    if (b.cart) { if (b.way.some(([c, r]) => !clearWalk(c, r))) return false; continue; }   // a building across the cart's road: all made again (rare)
+    if (b.fly || b.still || b.with) continue;
+    const c = Math.floor(b.x), r = Math.floor(b.z); if (clearWalk(c, r)) continue;
+    const at = nearWalk(c, r, 4); if (!at) return false;
+    b.x = at[0] + 0.5; b.z = at[1] + 0.5; b.path = []; if (b.home && !clearWalk(b.home[0], b.home[1])) b.home = at; b.g.position.set(b.x, b.y, b.z);
+  }
+  return true;
+}
 function spawnAnimals() {
-  beasts = []; beastsFor = MAP.rev; brand = rng(1586);
+  beasts = []; beastsFor = MAP.rev; beastsKey = animalKey(); brand = rng(1586);
   if (!VOX.animals || !walkList.length) return;
   const A = VOX.animals, P = MAP.placements || [], add = (g, b) => { b.g = g; b.salt = hash(b.kind + beasts.length); b.x = b.x ?? 0; b.z = b.z ?? 0; b.y = b.y || 0; b.path = []; b.wait = 0; b.moving = 0; beasts.push(b); return b; };
   const lm = MAP.landmarks || {};
@@ -3031,7 +3050,7 @@ function stepBeast(b, dt, now) {                                     // one walk
 }
 function updateAnimals(dt, now, MOVE) {
   if (!MAP || !walk || (beastsFor === null && !animalsOn() && !tradesOn())) return;
-  if (beastsFor !== MAP.rev) spawnAnimals();
+  if (beastsFor !== MAP.rev) { if (beastsKey !== null && animalKey() === beastsKey && keepAnimals()) beastsFor = MAP.rev; else spawnAnimals(); }   // made again only when what they stand on changed
   if (!beasts.length) return;
   const A = VOX.animals, [n0, n1] = A.night || [0.06, 0.84], sp = A.spread || [0.05, 0.3], rIn = A.rain_in ?? 0.5, t = now / 1000;
   for (const b of beasts) {
@@ -3104,7 +3123,20 @@ if (Q.get('probe') === '1') window.__look = (c, r, d, y = 0) => { look(c, r, d);
    seller at his board, holding a fish up by the tail; women with cassava bread on their heads walking the market and
    the plaza. Out of market hours they are in, each at its own moment. The ox-cart is in the animals' layer. */
 const tradesOn = () => Q.get('trades') !== '0' && !SHEET && !ROOM_Q && !(SHOT && Q.get('trades') !== '1');
-let trades = [], tradesFor = null, trand = Math.random;
+let trades = [], tradesFor = null, tradesKey = null, trand = Math.random;
+function tradeKey() {                                                // what places the trades: the working stalls, the landmarks (the crier's stops, the bread women's rounds), the quay's water, the switch
+  const st = (MAP.placements || []).filter(p => /^puesto_/.test(p.sprite)).map(p => p.sprite + ':' + p.c + ',' + p.r + ',' + (p.w || 1) + ',' + (p.d || 1) + ':' + (p.stage || ''));
+  const W = harbourWater();
+  return JSON.stringify([MAP.landmarks || {}, st, walkList.length > 0, tradesOn(), W ? [W.tiles.length, Math.round(W.c), Math.round(W.r)] : null]);
+}
+function keepTrades() {                                              // the map changed but not what places the trades: they keep their places and their walks (C3: made again at every turn of the 1586 layer, 11 to 38 ms a turn, and the crier and the bread women went back to their first spots); one a building now stands on steps aside
+  for (const a of trades) {
+    const c = Math.floor(a.x), r = Math.floor(a.z); if (walk[r * COLS + c]) continue;
+    const at = nearWalk(c, r, 4); if (!at) return false;
+    a.x = at[0] + 0.5; a.z = at[1] + 0.5; a.g.position.set(a.x, 0, a.z); if (a.path) a.path = [];
+  }
+  return true;
+}
 function tradeActor(name, kind, x, z, face, role) {
   const a = makeActor(name, kind, [Math.floor(x), Math.floor(z)], false);
   a.x = x; a.z = z; a.g.position.set(x, 0, z); a.g.rotation.y = face; a.trade = role; a.wait = Infinity; a.next = 0;
@@ -3121,7 +3153,7 @@ function quayEdge(from, R, salt) {                                  // clear qua
 }
 function spawnTrades() {
   for (const a of trades) actors.delete(a.name);
-  trades = []; tradesFor = MAP.rev; peopleDirty = true;
+  trades = []; tradesFor = MAP.rev; tradesKey = tradeKey(); peopleDirty = true;
   const TR = VOX.trades; if (!tradesOn() || !TR || !walkList.length) return;
   const P = MAP.placements || [], lm = MAP.landmarks || {}, B = VOX.scale.block, e = 0.12, t = B * 0.3;
   let n = 0; trand = rng(1600);                                      // the trades' own draw (studio QA: the crowd's moved them)
@@ -3165,7 +3197,7 @@ function spawnTrades() {
 }
 function updateTrades(now, dt, MOVE) {
   if (!MAP || !walk || (tradesFor === null && !tradesOn())) return;
-  if (tradesFor !== MAP.rev) spawnTrades();
+  if (tradesFor !== MAP.rev) { if (tradesKey !== null && tradeKey() === tradesKey && keepTrades()) tradesFor = MAP.rev; else spawnTrades(); }   // made again only when what places them changed
   if (!trades.length) return;
   const TR = VOX.trades, [h0, h1] = TR.hours || [0.08, 0.72], sp = TR.spread ?? 0.04, Cl = TR.call || {}, t = now / 1000;
   for (const a of trades) {
