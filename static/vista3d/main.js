@@ -665,6 +665,16 @@ function buildShip(p, H) {                                           // a ship p
     else box(cx - b[5], y + b[1], cz + b[0], cx - b[2], y + b[4], cz + b[3], b[6], b[7]);
   }
 }
+function ceibaBed(p) {                                            // the plaza's ceiba stands in a round bed of packed earth, edged with a low stone kerb (Daniel, 2026-12-23: "make a dirt circle around ceiba, ie make plaza look better"); built before the tree so it stays still when the crown sways
+  const cx = p.c + p.w, cz = p.r + p.d, g = p.scale ? p.scale / 1.5 : 1, sw = (p.stretch || [1])[0], R = Math.min(Math.min(p.w, p.d) - 0.1, 0.75 * g * sw + 0.5), s = B / 2;   // half a tile beyond the crown, inside its ground
+  const earth = (VOX.ground['1'] || ['#c2a074'])[0];               // the streets' packed earth
+  const half = (rad, z) => { const m = Math.abs(z + s / 2); return m >= rad ? 0 : Math.round(Math.sqrt(rad * rad - m * m) / s) * s; };   // a row's half width on a circle, in half blocks
+  for (let z = -R - s; z < R + s - 1e-6; z += s) {                // row by row: the earth, and the kerb a half block wider round it, standing a little above
+    const k = half(R + s, z), e = half(R, z);
+    if (e > 0) { box(cx - e, 0, cz + z, cx + e, 0.06, cz + z + s, earth, -0.03); box(cx - k, 0, cz + z, cx - e, 0.08, cz + z + s, '#a3957a', 0.02); box(cx + e, 0, cz + z, cx + k, 0.08, cz + z + s, '#a3957a', 0.02); }
+    else if (k > 0) box(cx - k, 0, cz + z, cx + k, 0.08, cz + z + s, '#a3957a', 0.02);
+  }
+}
 function buildProp(p, sp, H) {
   const k = p.centre ? 1 : 0.5, cx = p.c + p.w * k, cz = p.r + p.d * k, id = p.sprite, Tr = VOX.trees;   // a centred item ('centre': the plaza set's ceiba) stands on the middle of its ground, which runs to (c + 2w, r + 2d)
   if (id === 'ceiba') {                                             // a great tree: a thick trunk, the crown in three tiers, kept inside its own plot
@@ -2034,7 +2044,7 @@ function buildPlacements() {
       }
     }
     else if (p.ship || sp.kind === 'ships') { const n0 = boxes.length; buildShip(p, H); mover('ship', n0, p); }
-    else if (/objects/.test(sp.kind || '') && !/^(andamio|boqueron|galera|trinchera|escombros|solar|pozo_grande|catedral_obra|empalizada)/.test(p.sprite)) { const n0 = boxes.length; buildProp(p, sp, H); if (p.sprite === 'ceiba' || p.sprite === 'palma') mover('tree', n0, p); }
+    else if (/objects/.test(sp.kind || '') && !/^(andamio|boqueron|galera|trinchera|escombros|solar|pozo_grande|catedral_obra|empalizada)/.test(p.sprite)) { if (p.sprite === 'ceiba' && p.centre) ceibaBed(p); const n0 = boxes.length; buildProp(p, sp, H); if (p.sprite === 'ceiba' || p.sprite === 'palma') mover('tree', n0, p); }
     else {
       const n0 = lamps.length, NL = (VOX.weather || {}).night || {}, h = hash(p.sprite + ':' + p.c + ',' + p.r), home = !p.stage || p.stage === 'descuidada';
       buildHouse(p, sp, ruleFor(p.sprite), H);
