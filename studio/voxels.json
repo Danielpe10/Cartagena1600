@@ -1363,8 +1363,8 @@
       "hip_share": 0.5,
       "stove": "#9a6a48",
       "well_share": 0.5,
-      "well": {"curb": 1.5, "posts": 2.75, "roof": "#7a5a3a", "water": "#3f8fb8"},
-      "hammock": {"cloth": "#e9e1cf", "bands": ["#b0523c", "#3d5f8a", "#c79a3a"], "rope": "#a8875a", "ends": 1.35, "sag": 0.45, "posts": 2}
+      "well": {"curb": 1.5, "posts": 2.75, "roof": "#7a5a3a", "water": "#26343a"},
+      "hammock": {"cloth": "#e9e1cf", "bands": ["#b0523c", "#3d5f8a", "#c79a3a"], "rope": "#a8875a", "ends": 2.4, "sag": 1, "posts": 2.9}
     },
     "room": {
       "about": "Plan D: the inside of a building (/vista3d?room=<house id or name>[&b=<building>]), from /api/spectate/house/<id> and the approved rooms concepts (concept_rooms, concept_rooms_food, concept_rooms_works). Sizes in picture tiles; a room has its own finer block (fine), as the people do (studio QA 2026-12-21, finding 10). The two far walls stand; the near two are cut away like a doll's house.",

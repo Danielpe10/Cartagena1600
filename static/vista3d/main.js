@@ -864,7 +864,7 @@ function buildHut(p, H, rule) {
   if (side && back !== 'plant') {
     const pu = (u1 + L.L - e - ps) / 2;
     if (back === 'well') hutWell(L, pu, v0 + 1.75 * B, P, jit);
-    else if (v1 - v0 >= 3.5 * B) hammockAt(L, pu, v0 + 0.3 * B, v1 - 0.3 * B, P, h);
+    else if (v1 - v0 >= 3.5 * B) hammockAt(L, pu, v0 + 0.5 * B, v1 - 0.3 * B, P, h);   // the back post clear of the back fence's pickets (studio QA 2026-12-23)
   }
   if (side && back === 'plant') {                                    // in the side yard, behind: a papaya, or a plantain, its leaves clear of the wall and the fence
     const pu = (u1 + L.L - e - ps) / 2, pv = v0 + 2 * B, r = Math.max(B * 0.5, Math.min(pu - u1 - B * 0.6, L.L - e - ps - pu - B * 0.1, 1.2 * B));
@@ -886,22 +886,23 @@ function buildHut(p, H, rule) {
 function hutWell(L, u, v, P, jit) {                                 // the concept's yard well: a square curb of grey stones, water, two posts under a little gabled roof of planks, the windlass
   const W = P.well || {}, s = (W.curb || 1.5) * B / 2, t = B * 0.3, top = (W.posts || 2.75) * B, k = [-0.05, 0.03, -0.02, 0.05];
   [[u - s, v - s, u + s, v - s + t], [u - s, v + s - t, u + s, v + s], [u - s, v - s + t, u - s + t, v + s - t], [u + s - t, v - s + t, u + s, v + s - t]].forEach(([a, b, c, d], i) => L.put(a, b, c, d, 0, B, P.stone, jit + k[i]));   // the curb, a stone each side a shade apart
-  L.put(u - s + t, v - s + t, u + s - t, v + s - t, 0, B * 0.85, W.water || '#3f8fb8');
+  L.put(u - s + t, v - s + t, u + s - t, v + s - t, 0, B * 0.55, W.water || '#26343a');                     // the well's mouth, dark and low in the curb (studio QA 2026-12-23: bright and full it read as a basin)
   for (const d of [-1, 1]) L.put(u - B * 0.12, v + d * s - (d > 0 ? B * 0.24 : 0), u + B * 0.12, v + d * s + (d < 0 ? B * 0.24 : 0), B, top, P.wood);
   L.put(u - B * 0.08, v - s, u + B * 0.08, v + s, top - B * 1.1, top - B * 0.95, P.wood, -0.05);                // the windlass, post to post
   const o = B * 0.35;
   L.put(u - s * 0.6 - o * 0.5, v - s - o, u + s * 0.6 + o * 0.5, v + s + o, top, top + B * 0.2, W.roof || P.stake, -0.02); // the roof's two slopes, stepped
   L.put(u - s * 0.25, v - s - o, u + s * 0.25, v + s + o, top + B * 0.2, top + B * 0.45, W.roof || P.stake, 0.03);
 }
-function hammockAt(L, u, va, vb, P, h) {                             // a hammock of cotton slung between two posts, sagging in the middle, a coloured band at each end
-  const M = P.hammock || {}, w = B * 0.4, n = 6, y0 = (M.ends || 1.35) * B, sag = (M.sag || 0.45) * B, top = (M.posts || 2) * B, p = B * 0.3, c0 = va + p + B * 0.3, c1 = vb - p - B * 0.3;
-  for (const v of [va, vb - p]) L.put(u - B * 0.15, v, u + B * 0.15, v + p, 0, top, P.wood);
+function hammockAt(L, u, va, vb, P, h) {                             // a hammock of cotton slung high between two posts as thick as the pickets and taller, sagging a block, its ends drawn in to the cords (studio QA 2026-12-23: low and thin it hid behind the fence)
+  const M = P.hammock || {}, w = B * 0.4, n = 6, y0 = (M.ends || 2.4) * B, sag = (M.sag || 1) * B, top = (M.posts || 2.9) * B, p = B * 0.5, c0 = va + p + B * 0.2, c1 = vb - p - B * 0.2;
+  for (const v of [va, vb - p]) L.put(u - p / 2, v, u + p / 2, v + p, 0, top, P.wood);
   const bands = M.bands || ['#b0523c'], band = bands[(h >>> 27) % bands.length];
   for (let k = 0; k < n; k++) {
-    const t0 = k / n, t1 = (k + 1) / n, y = y0 - sag * Math.sin(Math.PI * (t0 + t1) / 2);
-    L.put(u - w, c0 + (c1 - c0) * t0, u + w, c0 + (c1 - c0) * t1, y - B * 0.1, y, k === 0 || k === n - 1 ? band : M.cloth || '#e9e1cf', k % 2 ? -0.03 : 0.02);
+    const t0 = k / n, t1 = (k + 1) / n, y = y0 - sag * Math.sin(Math.PI * (t0 + t1) / 2), end = k === 0 || k === n - 1, ww = end ? w * 0.55 : w;
+    L.put(u - ww, c0 + (c1 - c0) * t0, u + ww, c0 + (c1 - c0) * t1, y - B * 0.1, y, end ? band : M.cloth || '#e9e1cf', k % 2 ? -0.03 : 0.02);
   }
-  for (const [a, b] of [[va + p, c0], [c1, vb - p]]) L.put(u - B * 0.04, a, u + B * 0.04, b, y0 - B * 0.06, y0, M.rope || '#a8875a');   // the cords to the posts
+  const ye = y0 - sag * Math.sin(Math.PI / (2 * n));
+  for (const [a, b] of [[va + p, c0], [c1, vb - p]]) L.put(u - B * 0.05, a, u + B * 0.05, b, ye - B * 0.06, y0, M.rope || '#a8875a');   // the cords to the posts
 }
 function buildShed(p, H, rule) {                                    // a roof on posts: the drying shed; the market hall on white pillars; with 'hip', a shed under four slopes of tile; with 'gable', two (the quay's warehouses, as the harbour concept's). 'goods' sets wares under it
   const P = VOX.props.shed, e = 0.1, post = rule.post || P.post;
