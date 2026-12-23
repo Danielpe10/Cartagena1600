@@ -1389,7 +1389,7 @@ class SimEngine(SeaTradeSteps, Reporter, PlayerSteps, BodegaSteps, CreditSteps, 
         turn_log["governor"]       = self.governor.snapshot()
         _bodega_mod.note_stored(self.bodegas, [a for a in self.agents if not a.bankrupt])   # as the turn ends: deposits, the fleet, seizures (E68; QA F1)
         turn_log["agents"]         = [a.snapshot() for a in self.agents]
-        turn_log["cards"]          = _cards.book(self).snapshot(self.agents)   # A29 (2); a world saved before them gets an empty book
+        turn_log["cards"]          = _cards.book(self).snapshot(self.agents, t)   # A29 (2); a world saved before them gets an empty book
         # Works (obras.py; docs/core/REBUILDING_SYSTEM.md (branch art-ashes) §7): additive keys
         turn_log["city"]           = {"rebuilt_share": _obras.rebuilt_share(self.agents)}
         turn_log["works"]          = self.obras.snapshot()

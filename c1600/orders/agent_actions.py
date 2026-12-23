@@ -1813,7 +1813,8 @@ def preview(sim: Any, name: str, orders: List[Any], turn: int,
     intel_ = copy.deepcopy(getattr(sim, "intel", None))
     pol = copy.deepcopy(getattr(sim, "politics", None))
     cab = copy.deepcopy(getattr(sim, "cabildo", None))
-    cards_ = copy.deepcopy(getattr(sim, "cards", None))
+    from c1600.systems import cards
+    cards_ = copy.deepcopy(cards.book(sim))      # made first: a world saved before the cards would keep the line (#196, F4)
     lics = [(a, set(a.licenses)) for a in agents if isinstance(getattr(a, "licenses", None), set)]
     snap = (copy.deepcopy(getattr(sim, "gremios", None)), copy.deepcopy(getattr(sim, "petitions", None)),
             copy.deepcopy(getattr(sim, "directives", None)), dict(_overrides),
