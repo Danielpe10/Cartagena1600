@@ -124,6 +124,17 @@ def test_without_the_switch_or_the_books_the_house_decides_in_the_single_pass(ci
     assert not brain.stats.get("loop_decisions") and not brain.recorder.of("looks")
 
 
+def test_el_gobernador_stays_on_the_single_pass_when_the_loop_is_on(city, monkeypatch):
+    """The loop is for the cast houses; the Governor, cast or not, keeps the single pass (AGENT_LOOP_DESIGN.md, L3;
+    QA 2026-12-23 found no test held him off it)."""
+    e, b, brain = city
+    monkeypatch.setenv("CEREBRO_LOOP", "tools")
+    brain.books = b
+    house = {"_cast": True, "name": A}
+    assert brain._loop_for(house), "a cast house under the switch decides through the loop"
+    assert not brain._loop_for(dict(house, _governor=True, name="El Gobernador"))
+
+
 def test_a_loop_that_gives_no_decision_falls_back_to_the_single_pass(city, monkeypatch):
     e, b, brain = city
     monkeypatch.setenv("CEREBRO_LOOP", "tools")

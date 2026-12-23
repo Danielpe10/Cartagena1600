@@ -113,8 +113,11 @@ class Desk:
         which is sent after these, and on its page; `house` answers a house asking after itself with an error."""
         from c1600.orders.agent_actions import VERBS
         turns = {"type": "integer", "minimum": 1, "maximum": int(config.LOOP_READ_MAX_TURNS), "description": "how many turns back"}
+        # The order's other fields are open: the local server builds a grammar from these schemas and takes a missing
+        # additionalProperties as false, which would let the model send only {"verb": ...} (QA, 2026-12-23).
         order = {"type": "object", "description": "one order, written as in the decide tool",
-                 "properties": {"verb": {"type": "string", "enum": sorted(VERBS)}}, "required": ["verb"]}
+                 "properties": {"verb": {"type": "string", "enum": sorted(VERBS)}}, "required": ["verb"],
+                 "additionalProperties": True}
         orders = {"type": "array", "items": order, "minItems": 1, "maxItems": _max_orders()}
         tools = [
             ("books", "Your own figures turn by turn: cash, worth (cash and stock at half the market price, as you are "

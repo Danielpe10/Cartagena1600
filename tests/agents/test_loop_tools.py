@@ -178,6 +178,12 @@ def test_the_tools_are_described_in_a_bounded_and_narrowed_schema(play):
     # house's own name is in the list, and `house` answers it with an error
     other = Desk("Obraje de Getsemaní", e.turn, b, lambda *a: [], lambda *a: {}, {"type": "object", "properties": {"x": {}}})
     assert other.definitions() == defs
+    # an order in check and project names only its verb in the schema, the same for every house, and leaves its other
+    # fields open: the local server builds a grammar from the schema and takes a missing additionalProperties as
+    # false, which would let the model send no more than {"verb": ...} (QA, 2026-12-23)
+    for name in ("check", "project"):
+        item = by[name]["input_schema"]["properties"]["orders"]["items"]
+        assert item["required"] == ["verb"] and item.get("additionalProperties") is True, name
     assert A in by["house"]["input_schema"]["properties"]["name"]["enum"] and "error" in _desk(play).call("house", {"name": A})
     assert "clothing" in by["market"]["input_schema"]["properties"]["good"]["enum"]
     size = len(json.dumps(defs, ensure_ascii=False))
