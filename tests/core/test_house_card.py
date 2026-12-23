@@ -248,3 +248,14 @@ def test_the_rule_houses_write_no_line():
         assert tl["cards"]["events"] == []
     assert cards.book(e).lines == {}
 
+
+
+def test_a_line_written_on_a_copy_of_the_city_stays_on_the_copy():
+    """The loop's look-ahead carries orders out on a copy (agent_actions._clone, a pickle of the city): a SEEK there
+    is the copy's, never the city's (the agent-loop session, 2026-12-23)."""
+    e = _city()
+    a = _house_with(e)
+    twin = aa._clone(e, aa.OPTIONS_HORIZON)
+    assert aa._apply_act(twin, a.name, "SEEK crédito", {"verb": "SEEK", "text": "crédito"}, twin.turn)[0]
+    assert cards.book(twin).seeks(a.name)["text"] == "crédito"
+    assert cards.book(e).lines == {} and e.run_turn()["cards"]["cards"][a.name]["seeks"] is None
