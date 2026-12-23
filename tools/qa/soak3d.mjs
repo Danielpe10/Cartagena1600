@@ -10,7 +10,10 @@
 // to minute b of every hour (default 20-30) by opening a blank tab in front of it; C16_MIN=a-b minimises the window
 // in those minutes (default 35-45; "0-0" for none), as a window put away by hand is. In every other minute a window
 // found minimised (by a hand on the machine) is restored, so a visible minute is a visible one. C16_WIN=x,y,w,h places
-// the window.
+// the window. On Windows, Chrome marks a page hidden, and slows it, when other windows cover its window (run 3,
+// 2026-12-22: the page hidden 160 minutes of 180 under the desktop's windows); the soak turns that off, so only its
+// own hiding counts (C16_OCCLUDE=1 keeps it). A stream's browser wants the same switch, or a capture of a covered
+// window freezes.
 //
 // Every minute a row in out_dir/soak.jsonl: hidden or not, the turn, frames (median and 95th percentile of three
 // seconds, when visible), the page's memory, the page's elements, the renderer's geometries, textures, draw calls
@@ -40,7 +43,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const chrome = spawn(exe, [`--window-position=${WIN[0]},${WIN[1]}`, `--window-size=${WIN[2]},${WIN[3]}`, `--remote-debugging-port=${PORT}`,
   `--user-data-dir=${path.join(OUT, '_profile')}`, '--no-first-run', '--no-default-browser-check', '--autoplay-policy=no-user-gesture-required',
-  '--use-angle=d3d11', '--enable-gpu', 'about:blank'], { stdio: 'ignore' });
+  '--use-angle=d3d11', '--enable-gpu', ...(process.env.C16_OCCLUDE === '1' ? [] : ['--disable-features=CalculateNativeWinOcclusion']), 'about:blank'], { stdio: 'ignore' });
 
 let ws, id = 0, sess = null;
 const pending = new Map(), errors = [];
@@ -142,13 +145,13 @@ try {
     }
     if (m % 10 === 0 && !row.hidden) await shot('min' + String(m).padStart(3, '0'));
     rows.push(row); log.write(JSON.stringify(row) + '\n');
-    console.log(m, row.hidden ? 'hidden (' + (row.how || 'by hand') + ')' : 'shown', row.restored ? 'restored' : '', 'turn', row.turn, 'heap', row.heapMB, 'geo', row.geo, 'drift', row.drift_s, 'p95', row.frames && row.frames.p95, 'errors', row.errors, 'server', row.serverMB);
+    console.log(m, row.hidden ? 'hidden (' + (row.how || 'not by the soak') + ')' : 'shown', row.restored ? 'restored' : '', 'turn', row.turn, 'heap', row.heapMB, 'geo', row.geo, 'drift', row.drift_s, 'p95', row.frames && row.frames.p95, 'errors', row.errors, 'server', row.serverMB);
   }
   log.end();
   const seen = rows.filter(r => !r.failed), vis = seen.filter(r => r.frames);
   const rate = {};                                                    // the music clock's drift a minute, by the way the minute before was spent
   for (let i = 1; i < seen.length; i++) { const a = seen[i - 1], b = seen[i]; if (a.drift_s == null || b.drift_s == null) continue;
-    const k = a.how || (a.hidden ? 'hidden by hand' : 'shown'), q = rate[k] = rate[k] || { minutes: 0, s: 0 }; q.minutes++; q.s += b.drift_s - a.drift_s; }
+    const k = a.how || (a.hidden ? 'hidden, not by the soak' : 'shown'), q = rate[k] = rate[k] || { minutes: 0, s: 0 }; q.minutes++; q.s += b.drift_s - a.drift_s; }
   for (const q of Object.values(rate)) q.s_per_min = +(q.s / q.minutes).toFixed(3);
   const tally = k => seen.reduce((a, r) => { for (const [x, n] of Object.entries(r[k] || {})) a[x] = (a[x] || 0) + n; return a; }, {});
   const sum = { base: BASE, minutes: MINUTES, hide: [HIDE_A, HIDE_B], minimise: [MIN_A, MIN_B], restored: rows.filter(r => r.restored).map(r => r.min), turns: [seen[0]?.turn, seen.at(-1)?.turn], rows: rows.length, failed_rows: rows.length - seen.length,
