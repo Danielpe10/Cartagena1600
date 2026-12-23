@@ -26,6 +26,9 @@ Read `docs/core/STATE.md` first: what is built, open and next in the simulation.
 | `c1600/sim/engine.py` | Turn orchestrator |
 | `c1600/sim/sea_trade.py` | The sea trade's steps (imports delivered, import orders, charters' cargo, merchants sailing, pirates): `SeaTradeSteps`, a base class of `SimEngine`, moved out of `engine.py` with its lines as they were |
 | `c1600/sim/reporter.py` | What the engine prints when verbose, the final report and `export_txt`: `Reporter`, a base class of `SimEngine`, moved the same way |
+| `c1600/sim/player_steps.py` | The player's house: buildings bought or asked for under licence, gifts, contracts, routes, ships (`PlayerSteps`, the same way) |
+| `c1600/sim/bodega_steps.py` | The bodegas' deposits, withdrawals, headcounts and fees (`BodegaSteps`, the same way) |
+| `c1600/sim/credit_steps.py` | Loans between houses, gold put back to work, dead chains begun again (`CreditSteps`, the same way) |
 | `c1600/sim/config.py` | All numeric constants |
 | `c1600/sim/resources.py` | Goods, chains, `BASE_PRICES` |
 | `c1600/sim/ledger.py` | Named money flows |
