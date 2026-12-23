@@ -319,16 +319,22 @@ function cornered(mat, part) {                                      // part: 'gr
   };
   return mat;
 }
-function buildCornerMap() {                                         // where things stand on the ground, white on black, blurred: its grey edge is the dark the ground takes beside a wall
-  if (!CORN) return;
+function buildCornerMap() { cornerUse(cornerMake()); }
+function cornerMake() {                                             // where things stand on the ground, white on black, blurred: its grey edge is the dark the ground takes beside a wall
+  if (!CORN) return null;
   const C = (VOX.light || {}).corners || {}, px = C.px || 4, reach = C.reach == null ? 0.6 : C.reach;
   const cv = document.createElement('canvas'); cv.width = COLS * px; cv.height = ROWS * px;
   const g = cv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#fff';
   for (const b of boxes.concat(dynBoxes)) if (b[1] >= -0.01 && b[1] <= B / 2 && b[4] - b[1] >= B * 0.99) g.fillRect(b[0] * px, b[2] * px, (b[3] - b[0]) * px, (b[5] - b[2]) * px);   // what stands on the ground and is at least a block high (a tree's trunk too; a ship floats lower and is left out)
   let out = cv;
   if ('filter' in g) { out = document.createElement('canvas'); out.width = cv.width; out.height = cv.height; const o = out.getContext('2d'); o.filter = `blur(${(reach * px / 2).toFixed(2)}px)`; o.drawImage(cv, 0, 0); }
-  if (cornU.uCornMap.value) cornU.uCornMap.value.dispose();
   const tx = new THREE.CanvasTexture(out); tx.flipY = false; tx.minFilter = tx.magFilter = THREE.LinearFilter; tx.generateMipmaps = false;
+  return tx;
+}
+function cornerUse(tx) {                                            // the corner map made by cornerMake, in place of the old one
+  if (!tx) return;
+  const C = (VOX.light || {}).corners || {};
+  if (cornU.uCornMap.value) cornU.uCornMap.value.dispose();
   cornU.uCornMap.value = tx; cornU.uCornInv.value.set(1 / COLS, 1 / ROWS); cornU.uCornH.value = C.wall_height == null ? 0.6 : C.wall_height;
   for (const [own, part] of cornMats) { own.uCornGround.value = part === 'ground' ? (C.ground == null ? 0.3 : C.ground) : 0; own.uCornWall.value = part === 'wall' ? (C.wall == null ? 0.25 : C.wall) : 0; }
 }
@@ -2143,7 +2149,7 @@ function* cityFaces(list) {                                         // yields be
     if (!sh) { cityCol.set(b[6]); if (b[7]) cityCol.offsetHSL(0, 0, b[7]); sh = [Math.round(cityCol.r * 65535), Math.round(cityCol.g * 65535), Math.round(cityCol.b * 65535)]; shades.set(ck, sh); }
     shade[i * 3] = sh[0]; shade[i * 3 + 1] = sh[1]; shade[i * 3 + 2] = sh[2]; grains[i] = grainOf(b[6]);
   }
-  const M = m + h, pos = new Float32Array(M * 12), nor = new Int8Array(M * 12), rgb = new Uint16Array(M * 12), grn = new Uint8Array(M * 4), idx = new Uint32Array(M * 6), cv = new Float64Array(3);
+  const M = m + h, S = cityBuffers(M), pos = S.pos, nor = S.nor, rgb = S.rgb, grn = S.grn, idx = S.idx, cv = new Float64Array(3);
   const US = [[0, 0, 1, 1], [0, 1, 1, 0]], WS = [[0, 1, 1, 0], [0, 0, 1, 1]];   // the corners on the face's two other axes, anticlockwise seen from outside (low side, high side)
   const put = t => {                                                  // the face order[t] into the buffers, at place t
     const f = order[t], o = f - (f % 6), i = o / 6, a = ((f % 6) / 2) | 0, s = f % 2, v = s ? X[o + a + 3] : X[o + a], u = (a + 1) % 3, w = (a + 2) % 3;
@@ -2153,7 +2159,7 @@ function* cityFaces(list) {                                         // yields be
       cv[u] = us[j] ? X[o + u + 3] : X[o + u]; cv[w] = ws[j] ? X[o + w + 3] : X[o + w];
       const q = p + j * 3;
       pos[q] = cv[0]; pos[q + 1] = cv[1]; pos[q + 2] = cv[2];
-      nor[q + a] = nv; rgb[q] = r; rgb[q + 1] = g; rgb[q + 2] = bl; grn[t * 4 + j] = grains[i];
+      nor[q] = nor[q + 1] = nor[q + 2] = 0; nor[q + a] = nv; rgb[q] = r; rgb[q + 1] = g; rgb[q + 2] = bl; grn[t * 4 + j] = grains[i];   // the buffers are used again: a normal's other two cleared
     }
     const vi = t * 4, ii = t * 6; idx[ii] = vi; idx[ii + 1] = vi + 1; idx[ii + 2] = vi + 2; idx[ii + 3] = vi; idx[ii + 4] = vi + 2; idx[ii + 5] = vi + 3;
   };
@@ -2173,14 +2179,60 @@ function* cityFaces(list) {                                         // yields be
     parts.push({ d, ax, plus: !(d & 1), lo, hi, box: new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1)), start: s0 * 6, count: (s1 - s0) * 6 });
   }
   for (let t = m; t < M; t++) { if ((t & 2047) === 2047 && due()) { yield; tY = performance.now(); } put(t); }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true));
-  g.setAttribute('color', new THREE.BufferAttribute(rgb, 3, true));
-  g.setAttribute('grain', new THREE.BufferAttribute(grn, 1, true));
-  g.setIndex(new THREE.BufferAttribute(idx, 1));
-  g.addGroup(0, M * 6, 0);
-  return { g, parts: { list: parts, total: m * 6, shadow: M * 6, all: Q.get('cull') === '0' } };   // ?cull=0: every kept face every frame, whichever way it faces (the faces dropped as hidden stay dropped)
+  const g = S.g;
+  let bx0 = Infinity, by0 = Infinity, bz0 = Infinity, bx1 = -Infinity, by1 = -Infinity, bz1 = -Infinity;   // the bounds, given: three would measure them over the whole buffer, old faces past M included
+  for (let o = 0; o < n * 6; o += 6) { if (X[o] < bx0) bx0 = X[o]; if (X[o + 1] < by0) by0 = X[o + 1]; if (X[o + 2] < bz0) bz0 = X[o + 2]; if (X[o + 3] > bx1) bx1 = X[o + 3]; if (X[o + 4] > by1) by1 = X[o + 4]; if (X[o + 5] > bz1) bz1 = X[o + 5]; }
+  g.boundingBox = n ? new THREE.Box3(new THREE.Vector3(bx0, by0, bz0), new THREE.Vector3(bx1, by1, bz1)) : new THREE.Box3(new THREE.Vector3(), new THREE.Vector3());
+  g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
+  S.faces = M; S.sent = false;
+  return { g, slot: S, parts: { list: parts, total: m * 6, shadow: M * 6, all: Q.get('cull') === '0' } };   // ?cull=0: every kept face every frame, whichever way it faces (the faces dropped as hidden stay dropped)
+}
+/* Plan C3, the frame after a redraw: the new faces went to the graphics chip all at once in the first frame that drew
+   them, about 17 MB on the 1586 start, 12 to 83 ms of that frame. Now the city has two sets of buffers: the one
+   drawn, and the other, which a redraw fills and sends over a few frames, scale.upload_mb at a time (cityUpload),
+   before the two change places in one frame. A set is made a fifth larger than it needs, so the growing town seldom
+   outgrows it; a new set goes over whole, once. */
+const citySets = [null, null]; let citySet = 0;                      // citySet: the one drawn
+function citySetMake(k, M) {
+  const cap = Math.ceil(M * 1.2) + 256, g = new THREE.BufferGeometry();
+  const S = { k, cap, g, fresh: true, faces: 0, sent: false, pos: new Float32Array(cap * 12), nor: new Int8Array(cap * 12), rgb: new Uint16Array(cap * 12), grn: new Uint8Array(cap * 4), idx: new Uint32Array(cap * 6) };
+  g.setAttribute('position', new THREE.BufferAttribute(S.pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(S.nor, 3, true));
+  g.setAttribute('color', new THREE.BufferAttribute(S.rgb, 3, true));
+  g.setAttribute('grain', new THREE.BufferAttribute(S.grn, 1, true));
+  g.setIndex(new THREE.BufferAttribute(S.idx, 1));
+  if (citySets[k]) citySets[k].g.dispose();                          // the old set was not the one drawn
+  citySets[k] = S; return S;
+}
+function cityBuffers(M) {                                            // the set a redraw writes into: the one not drawn, big enough for M faces
+  const k = cityMesh ? 1 - citySet : citySet, S = citySets[k];
+  return S && S.cap >= M ? S : citySetMake(k, M);
+}
+let warmScene = null, warmMesh = null, warmTarget = null;
+function warmSend(g) {                                               // what has changed in g's buffers, sent to the chip now: a draw of it into one pixel, with no light
+  if (!warmScene) {
+    warmScene = new THREE.Scene(); warmTarget = new THREE.WebGLRenderTarget(1, 1);
+    warmMesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); warmMesh.frustumCulled = false; warmScene.add(warmMesh);
+  }
+  warmMesh.geometry = g;
+  const was = renderer.getRenderTarget(); renderer.setRenderTarget(warmTarget); renderer.render(warmScene, camera); renderer.setRenderTarget(was);
+}
+function cityMark(S, budget) {                                       // mark the next parts of the set's faces to send, up to budget bytes; false when all are marked
+  const M = S.faces, A = S.g.attributes, list = [[A.position, M * 12], [A.normal, M * 12], [A.color, M * 12], [A.grain, M * 4], [S.g.index, M * 6]];
+  if (!S.mark) S.mark = [0, 0];                                      // [which attribute, how far]
+  let room = budget;
+  while (S.mark[0] < list.length && room > 0) {
+    const [a, n] = list[S.mark[0]], per = a.array.BYTES_PER_ELEMENT, s = S.mark[1], take = Math.min(n - s, Math.max(1, Math.floor(room / per)));
+    if (take > 0) { a.addUpdateRange(s, take); a.needsUpdate = true; room -= take * per; }
+    if (s + take >= n) { S.mark[0]++; S.mark[1] = 0; } else S.mark[1] = s + take;
+  }
+  return S.mark[0] < list.length;
+}
+function* cityUpload(S) {                                            // the set's faces to the chip, a part a frame
+  if (S.fresh) { warmSend(S.g); S.fresh = false; S.sent = true; return; }   // a new set goes whole (three sends a new buffer whole)
+  const budget = (VOX.scale.upload_mb || 4) * 1048576; S.mark = null;
+  for (;;) { const more = cityMark(S, budget); warmSend(S.g); if (!more) break; yield; }
+  S.sent = true; S.mark = null;
 }
 function cityGroups() {                                              // before each frame: the parts of the city to draw
   if (!cityMesh || !cityParts) return;
@@ -2201,8 +2253,9 @@ function cityGroups() {                                              // before e
   cityParts.drawn = drawn;
 }
 /* A redraw of the map in steps, so no one frame waits for all of it (the 1586 layer redraws at every turn; plan C2):
-   the placements and the moving boxes; the faces, in two steps; then the new faces take the old ones' place, with the
-   dark corners and the line-of-sight grid made from them. Until then the old mesh is drawn. */
+   the placements and the moving boxes; the faces, cut by time; their sending to the chip, in parts (cityUpload); the
+   line-of-sight grid, cut by time; the dark corners' map, drawn and then sent; then the new faces take the old ones'
+   place in one frame. Until then the old mesh is drawn. */
 function cityStart(groundDone) {
   boxes.length = 0; lamps.length = 0; lampsDirty = true; dynBoxes.length = 0; movers.length = 0;
   const tb0 = performance.now();
@@ -2219,20 +2272,24 @@ function cityStart(groundDone) {
   scene.add(moverMesh); updateMovers(0, true);
   window.__rebuild = Object.assign(window.__rebuild || {}, { ground: groundDone ? (window.__rebuild || {}).ground : Math.round(tb1 - tb0), places: Math.round(tb2 - tb1), movers: Math.round(performance.now() - tb2), boxes: boxes.length });
 }
-function cityFinish(made, facesMs) {
-  const tm = performance.now(), geom = made.g;
+function cityFinish(made, facesMs, pre) {                            // pre: the corner map and the sight grid, made in steps of their own before (buildCitySpread)
+  const tm = performance.now(), geom = made.g, S = made.slot;
+  if (!S.sent) { if (!S.fresh) { S.mark = null; cityMark(S, Infinity); S.mark = null; } S.sent = true; }   // made all at once: sent with the first frame that draws it
   cityParts = made.parts;                                            // with the mesh they belong to, in the same frame
-  if (cityMesh) { cityMesh.geometry.dispose(); cityMesh.geometry = geom; }   // the material stays (a new one was a new program to compile at every redraw: the 1586 layer's hitch)
+  citySet = S.k;
+  if (cityMesh) cityMesh.geometry = geom;                            // the material stays (a new one was a new program to compile at every redraw: the 1586 layer's hitch); the set it leaves is the next redraw's
   else {
     const mat = grained(cornered(wetted(clouded(new THREE.MeshLambertMaterial({ vertexColors: true })), (((VOX.weather || {}).wet || {}).roof) ?? 0.3), 'wall'));
     mat.customProgramCacheKey = () => 'c16-city' + (grainAmount() ? '-grain' : '');                    // its own program: three keys a program by the outermost piece of shader
     cityMesh = new THREE.Mesh(geom, [mat]);                          // a list of one material, so the mesh is drawn by its groups: the parts in view (cityGroups)
     cityMesh.castShadow = true; cityMesh.receiveShadow = true;
     scene.add(cityMesh);
+    if (!SHOT && !SHEET) { const O = citySetMake(1 - S.k, Math.round(S.cap / 1.2)); warmSend(O.g); O.fresh = false; }   // the other set now, while the town is first drawn, so no later redraw sends a new one whole
   }
+  S.fresh = false;
   buildWallLine();
-  buildCornerMap();
-  const ts = performance.now(); buildSight(); const sight = Math.round(performance.now() - ts);   // the line-of-sight grid: what it adds to a redraw, in ms
+  if (pre) cornerUse(pre.corner); else buildCornerMap();
+  const ts = performance.now(); if (!pre) buildSight(); const sight = pre ? pre.sight : Math.round(performance.now() - ts);   // the line-of-sight grid: what it adds to a redraw, in ms
   if (!ROOM_Q && !scene.getObjectByName('sea')) {                               // the sea beyond the map, a block under the street
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), seaed(clouded(new THREE.MeshLambertMaterial({ color: (VOX.ground['0'] || ['#2f7fa8'])[0] })), true));
     sea.name = 'sea'; sea.rotation.x = -Math.PI / 2; sea.position.set(COLS / 2, -B - 0.01, ROWS / 2); sea.receiveShadow = true;
@@ -2252,7 +2309,18 @@ async function buildCitySpread(frame) {                              // a step a
   const it = cityFaces(boxes); let r, ms = 0;
   for (;;) { const t = performance.now(); r = it.next(); ms += performance.now() - t; if (r.done) break; await frame(); }
   await frame();
-  cityFinish(r.value, Math.round(ms));
+  const up = cityUpload(r.value.slot); let sends = 0;                // the faces to the chip, a part a frame (plan C3)
+  for (;;) { sends++; if (up.next().done) break; await frame(); }
+  await frame();
+  const sm = sightMaker(); let sight = 0;                            // the line-of-sight grid, cut by time
+  for (;;) { const t = performance.now(), d = sm.next().done; sight += performance.now() - t; if (d) break; await frame(); }
+  sight = Math.round(sight);
+  await frame();
+  const corner = cornerMake();                                       // the corner map drawn, then sent, each in a frame of its own
+  if (corner) { await frame(); renderer.initTexture(corner); }
+  await frame();
+  cityFinish(r.value, Math.round(ms), { corner, sight });
+  window.__rebuild.sends = sends;
 }
 
 /* ---------------------------------------------------------------- box people (ruling V18) */
@@ -3341,14 +3409,17 @@ function updateFollow(dt, now) {
    sight.swing_s. Not while a glide is on, nor while the hand turns the view; after a swing, or a search that found
    nothing, it waits sight.rest_s before it looks again. */
 let sightBox = null, sightCell = null, sightList = null, sightStamp = null, sightGen = 0;
-function buildSight() {
+function buildSight() { const it = sightMaker(); while (!it.next().done); }
+function* sightMaker() {                                             // yields wherever its work has taken scale.redraw_ms (plan C3: 23 to 33 ms in one frame at every 1586 turn); the old grid serves until the new one is whole
+  const slice = VOX.scale.redraw_ms || 10; let tY = performance.now(); const due = () => performance.now() - tY > slice;
   const src = boxes.concat(dynBoxes).filter(b => b[4] > 0.05 && b[4] - b[1] > 0.01);   // all that stands above the street: a floor slab hides no one (a cut at the knee left low walls out, which cut the line to the chest)
   const n = src.length, F = new Float32Array(n * 6), cnt = new Int32Array(COLS * ROWS + 1);
   const span = (b, f) => { const c0 = Math.max(0, Math.floor(b[0])), c1 = Math.min(COLS - 1, Math.floor(b[3] - 1e-4)), r0 = Math.max(0, Math.floor(b[2])), r1 = Math.min(ROWS - 1, Math.floor(b[5] - 1e-4)); for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) f(r * COLS + c); };
-  src.forEach((b, i) => { for (let k = 0; k < 6; k++) F[i * 6 + k] = b[k]; span(b, j => cnt[j + 1]++); });
+  for (let i = 0; i < n; i++) { if ((i & 1023) === 1023 && due()) { yield; tY = performance.now(); } const b = src[i]; for (let k = 0; k < 6; k++) F[i * 6 + k] = b[k]; span(b, j => cnt[j + 1]++); }
   for (let j = 0; j < COLS * ROWS; j++) cnt[j + 1] += cnt[j];
+  if (due()) { yield; tY = performance.now(); }
   const list = new Int32Array(cnt[COLS * ROWS]), fill = cnt.slice(0, COLS * ROWS);
-  src.forEach((b, i) => span(b, j => { list[fill[j]++] = i; }));
+  for (let i = 0; i < n; i++) { if ((i & 1023) === 1023 && due()) { yield; tY = performance.now(); } span(src[i], j => { list[fill[j]++] = i; }); }
   sightBox = F; sightCell = cnt; sightList = list; sightStamp = new Uint32Array(n); sightGen = 0;
 }
 function sightCut(ax, ay, az, bx, by, bz) {                          // is the segment from a to b cut by a box? b's own box (one stood inside) does not count
