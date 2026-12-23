@@ -173,3 +173,6 @@ def test_the_3d_page_leaves_the_turn_to_the_desk():
     assert "IS3D ? step3() : step()" in desk and "if (!IS3D) paused = true;" in desk
     dock = open(os.path.join(ROOT, "static", "seat", "dock.js"), encoding="utf-8").read()       # the 3D seat's screen: the same hooks
     assert "v.step()" in dock and "v.followHouse(st.house)" in dock and "/api/seat/decide" in dock
+    places = open(os.path.join(ROOT, "static", "seat", "places.js"), encoding="utf-8").read()   # S3: the marks read the page through three calls
+    assert all(call in page for call in ("kit: () =>", "eachFrame(fn)", "look(c, r, dist)")) and "/api/spectate/places" in places
+    assert "V.kit()" in places and "V.eachFrame(frame)" in places and "P.load(st.house)" in dock

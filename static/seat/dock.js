@@ -2,7 +2,9 @@
    stage S1, ruling V21). The city stays in view: a bar at the foot with four tabs (PERSONA, CASA, GREMIO, CABILDO), and
    over it one panel with the chosen tab's sub-tabs. The page's picture gives up the room the bar and the panel take; it
    is never covered. The cards, the letters, the scribe's check and the seal are those of the desk (static/seat.js, which
-   the isometric /play keeps as it is); the routes are the same three. The turn passes only through the seal. */
+   the isometric /play keeps as it is); the routes are the same three. The turn passes only through the seal.
+   Stage S3: the places on the map are seat/places.js (window.SeatPlaces). A works' sub-tab turns the eye to its building;
+   a click on a building of the seat's opens its sub-tab, on another house's that house's sheet. */
 (function () {
   'use strict';
   const vista = () => new Promise(res => {         // the 3D page's module runs after this script: wait for it
@@ -11,6 +13,8 @@
   });
   const turn = async () => { const v = await vista(); if (v) await v.step(); };
   let followed = false;
+  const PL = () => window.SeatPlaces || null;
+  const seeHouse = (house, name) => { const P = PL(); return P ? P.go(house, name) : null; };   // the eye to a house's works (or to the house), and its mark chosen
 
   const css = `
   :root { --dockBar: 54px; --dockPanel: 0px; }
@@ -87,7 +91,7 @@
   for (const ev of ['keydown', 'keyup', 'wheel', 'mousedown', 'mousemove', 'dblclick']) dock.addEventListener(ev, e => e.stopPropagation());   // the city's keys and mouse stay off the dock
 
   let st = null;
-  let ui = { tab: 'casa', sub: {}, open: true, mode: '' };   // mode: '' the sheets, 'cartas' the letters, 'sello' the scribe and the seal
+  let ui = { tab: 'casa', sub: {}, open: true, mode: '', other: '' };   // mode: '' the sheets, 'cartas' the letters, 'sello' the scribe and the seal, 'otra' another house (ui.other) chosen on the map
   const Q = new URLSearchParams(location.search);            // a link to one place on the screen: /play3d?tab=cabildo&sub=justicia, ?tab=cartas
   let linked = Q.get('tab');
   const picked = new Set();        // ids of the cards chosen
@@ -178,8 +182,8 @@
       casas() { return '<h3>LAS CASAS DE LA CIUDAD</h3><table><tr><th>#</th><th>casa</th><th>cabeza</th><th>carácter y deseo</th><th>en edad de casar</th><th>hace</th><th></th></tr>' +
         st.houses.map(x => '<tr class="' + (x.me ? 'me' : x.rival ? 'rival' : '') + '"><td>' + x.rank + '</td><td>' + esc(x.name) + (x.rival ? ' (rival)' : '') + '</td><td>' +
           esc(x.head) + ', ' + x.age + ' · ' + esc(x.temper) + '</td><td>' + (x.character ? esc(x.character.traits.join(', ')) + '<br><span class="dk-dim">quiere ' + esc(x.character.want_text) + '</span>' : '—') + '</td><td>' +
-          (x.to_marry.map(c => esc(c.name) + ' ' + (c.sex === 'm' ? 'hijo' : 'hija') + ' ' + c.age).join(', ') || '—') + '</td><td>' + esc(x.makes.join(', ')) + '</td><td>' +
-          (x.me ? '' : '<button class="dk-link" data-write="' + esc(x.name) + '">escribirle</button>') + '</td></tr>').join('') + '</table>'; },
+          (x.to_marry.map(c => esc(c.name) + ' ' + (c.sex === 'm' ? 'hijo' : 'hija') + ' ' + c.age).join(', ') || '—') + '</td><td>' + esc(x.makes.map(gname).join(', ')) + '</td><td>' +
+          '<button class="dk-link" data-see="' + esc(x.name) + '">ver en el mapa</button>' + (x.me ? '' : ' · <button class="dk-link" data-write="' + esc(x.name) + '">escribirle</button>') + '</td></tr>').join('') + '</table>'; },
       libros() { return '<h3>LOS CUATRO LIBROS</h3>' + ledgerStrip(); },
     },
     casa: {
@@ -202,7 +206,7 @@
           ['Hizo esta vuelta', esc(goods(b.made))], ['Estado', esc(COND[b.condition] || b.condition || '—') + (b.material ? ' · de ' + esc(MAT[b.material] || b.material) : '')],
           b.tenants && b.tenants.length ? ['Guarda para', b.tenants.map(t => esc(t.name)).join(', ')] : null])).join('<div style="height:8px"></div>');
         return two('<h3>' + esc(name.toUpperCase()) + (bs.length > 1 ? ' · ' + bs.length : '') + '</h3>' + (facts || '<p class="dk-line dk-dim">Sin cifras de esta obra.</p>') +
-          '<p class="dk-line"><button class="dk-link" data-inside="1">ver la casa por dentro</button></p>', orders(cardsAt('casa', key))); },
+          '<p class="dk-line"><button class="dk-link" data-see="' + esc(st.house) + '" data-work="' + esc(name) + '">ver en el mapa</button> · <button class="dk-link" data-inside="1">ver la casa por dentro</button> · <button class="dk-link" data-head="1">seguir a la cabeza de la casa</button></p>', orders(cardsAt('casa', key))); },
     },
     gremio: {
       mio() { const mine = (st.gremios || []).filter(g => g.mine);
@@ -253,6 +257,17 @@
       (letterMsg ? '<p class="dk-line" style="color:#a12a2a;font-weight:700">' + esc(letterMsg) + '</p>' : '') +
       '<div style="margin-top:6px">' + written.map((w, i) => '<span class="dk-chip">' + esc(w) + '<span data-del="' + i + '">✕</span></span>').join('') + '</div></div>';
     return h;
+  }
+  function otherSheet() {             // another house, chosen on the map: what the houses table says of it, and where its works stand
+    const x = st.houses.find(h => h.name === ui.other), P = PL(), works = P ? P.of(ui.other) : [];
+    if (!x) return '<p class="dk-line dk-dim">De ' + esc(ui.other) + ' no hay nada escrito en tus libros.</p>';
+    return two('<h3>' + esc(x.name.toUpperCase()) + (x.rival ? ' · RIVAL' : '') + '</h3>' + kv([['Puesto', x.rank + 'º'], ['Cabeza', esc(x.head) + ', ' + x.age + ' · ' + esc(x.temper)],
+        x.character ? ['Carácter', esc(x.character.traits.join(', '))] : null, x.character ? ['Quiere', esc(x.character.want_text)] : null,
+        ['En edad de casar', x.to_marry.map(c => esc(c.name) + ' ' + (c.sex === 'm' ? 'hijo' : 'hija') + ' ' + c.age).join(', ') || 'nadie'], ['Hace', esc(x.makes.map(gname).join(', ')) || '—']]) +
+      '<p class="dk-line"><button class="dk-btn" data-write="' + esc(x.name) + '">Escribirle</button><button class="dk-btn alt" data-tab="persona" data-to="casas">Todas las casas</button></p>',
+      '<h3>SUS OBRAS EN LA CIUDAD</h3>' + (works.filter(w => w.n >= 0).length ? works.filter(w => w.n >= 0).map(w => '<p class="dk-line"><button class="dk-link" data-see="' + esc(x.name) + '" data-work="' + esc(w.name) + '">' + esc(cap(w.name)) + '</button></p>').join('')
+        : '<p class="dk-line dk-dim">No se le conoce obra en la ciudad; su casa está donde ondea su color.</p>') +
+      '<p class="dk-line dk-dim">Lo que hay dentro de una casa ajena no se ve desde la calle: sus libros se averiguan por carta.</p>');
   }
   function sealSheet() {              // the scribe's word on what is about to be sealed, and the seal
     const n = picked.size + lettersOut().length;
@@ -310,6 +325,7 @@
     const fold = '<button id="dkFold">▾ plegar</button>';
     if (ui.mode === 'cartas') { subsEl.innerHTML = '<button class="dk-sub on">Cartas</button>' + fold; sheet.innerHTML = lettersSheet(); }
     else if (ui.mode === 'sello') { subsEl.innerHTML = '<button class="dk-sub on">El sello</button>' + fold; sheet.innerHTML = sealSheet(); }
+    else if (ui.mode === 'otra') { subsEl.innerHTML = '<button class="dk-sub on">' + esc(ui.other) + '</button>' + fold; sheet.innerHTML = otherSheet(); }
     else {
       const cur = curSub();
       subsEl.innerHTML = subsOf(ui.tab).map(s => { const all = cardsAt(ui.tab, s.key), k = all.filter(c => picked.has(c.id)).length;
@@ -336,12 +352,16 @@
 
   /* ------------------------------------------------------------ the person's hand */
   dock.addEventListener('click', async e => {
-    const t = e.target.closest('[data-tab],[data-mode],[data-sub],[data-fold],[data-card],[data-ans],[data-del],[data-unpick],[data-unans],[data-write],[data-inside],[data-hall],button,input,select') || e.target;
+    const t = e.target.closest('[data-tab],[data-mode],[data-sub],[data-fold],[data-card],[data-ans],[data-del],[data-unpick],[data-unans],[data-write],[data-inside],[data-hall],[data-see],[data-head],button,input,select') || e.target;
     if (!st) return;
     if (t.id === 'dkFold' || t.dataset.fold) { show(!ui.open); render(); return; }
-    if (t.dataset.tab) { const same = ui.open && !ui.mode && ui.tab === t.dataset.tab; ui.tab = t.dataset.tab; ui.mode = ''; show(!same); render(); return; }
+    if (t.dataset.see) { seeHouse(t.dataset.see, t.dataset.work || null); return; }
+    if (t.dataset.head) { const P = PL(); if (P) P.clear(); vista().then(v => v && v.follow && v.follow(true)); return; }
+    if (t.dataset.tab) { const same = ui.open && !ui.mode && ui.tab === t.dataset.tab && !t.dataset.to; ui.tab = t.dataset.tab; if (t.dataset.to) ui.sub[ui.tab] = t.dataset.to; ui.mode = ''; show(!same); render(); return; }
     if (t.dataset.mode) { const same = ui.open && ui.mode === t.dataset.mode; ui.mode = same ? '' : t.dataset.mode; show(!same); render(); return; }
-    if (t.dataset.sub) { ui.tab = t.closest('#dkSheet') ? 'casa' : ui.tab; ui.sub[ui.tab] = t.dataset.sub; ui.mode = ''; render(); return; }
+    if (t.dataset.sub) { ui.tab = t.closest('#dkSheet') ? 'casa' : ui.tab; ui.sub[ui.tab] = t.dataset.sub; ui.mode = ''; render();
+      if (ui.tab === 'casa' && t.dataset.sub.startsWith(OBRA)) seeHouse(st.house, t.dataset.sub.slice(OBRA.length));   // the works' sub-tab turns the eye to its building
+      return; }
     if (t.dataset.write) { letterTo = t.dataset.write; ui.mode = 'cartas'; show(true); render(); const v = sheet.querySelector('#dkVal'); if (v) v.focus(); return; }
     if (t.dataset.inside) { location.href = '/vista3d?room=' + encodeURIComponent(st.house) + '&seat=1'; return; }
     if (t.dataset.hall) { location.href = '/vista3d?hall=' + t.dataset.hall + '&seat=1'; return; }
@@ -434,6 +454,7 @@
     if (!r.ok) { st = null; busy = 'El despacho no responde (error ' + r.status + '): avisa y reinicia el juego'; renderBar(); return; }
     st = await r.json();
     if (!followed && st.house) { followed = true; vista().then(v => v && v.followHouse(st.house)); }   // the eye goes to the seat's own head
+    vista().then(v => { const P = PL(); if (v && P) { P.start(v); P.load(st.house); } });                // the marks on the map, read again after every turn
     picked.clear(); answers = {}; written = []; edits = {}; letterMsg = ''; scribe = null;
     if (quiet) { renderBar(); return; }
     halls = {};
@@ -447,6 +468,15 @@
     layout(); render();
   }
 
+  window.addEventListener('seat:place', e => {                    // a place chosen on the map: the seat's own works opens its sub-tab, another house its sheet
+    const d = e.detail;
+    if (!st || st.over || busy) return;
+    if (!d) { if (ui.mode === 'otra') { ui.mode = ''; render(); } return; }
+    if (ui.mode === 'sello') return;                               // the scribe's sheet is not left by a click on the town
+    if (d.mine) { ui.tab = 'casa'; ui.mode = ''; ui.sub.casa = d.n < 0 ? 'resumen' : OBRA + d.name; }
+    else { ui.mode = 'otra'; ui.other = d.house; }
+    show(true); render();
+  });
   window.addEventListener('resize', e => { if (e.isTrusted) layout(); });
   layout(); renderBar(); refresh();
 })();

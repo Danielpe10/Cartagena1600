@@ -1,10 +1,10 @@
-// Play the seat's screen by hand, in a real browser (docs/view/SEAT_UI_PLAN.md, S1).
+// Play the seat's screen by hand, in a real browser (docs/view/SEAT_UI_PLAN.md, S1 and S3).
 //
 //     node tools/qa/seat_dock.mjs [http://127.0.0.1:5000] [turns] [out_dir]
 //
 // Needs a running seat game (python tools/seat_play.py --view 3d --no-browser), Node 22 or later, and the Chrome or
 // Edge already on the machine (C16_BROWSER chooses one). Nothing is downloaded. It opens /play3d headless, walks every
-// tab and sub-tab, and for each turn chooses the first card of the house's first works, checks it with the scribe,
+// tab and sub-tab, checks the places on the map (flags, a click on one, the small plan), and for each turn chooses the first card of the house's first works, checks it with the scribe,
 // sends it and waits for the next turn. It fails on a page error, a sheet that draws nothing, a turn that does not
 // pass, or a picture the dock covers. It plays the game it is pointed at: use a game you can spare.
 import { spawn } from 'node:child_process';
@@ -71,6 +71,57 @@ try {
   await click('#dkBar [data-mode="cartas"]');
   if (!await js(`!!document.querySelector('#dkTo')`)) fail.push('the letters sheet has no writer');
   await shot('cartas');
+
+  // S3, the places on the map: every works on a building of its own, the seat's flagged and named; a sub-tab turns the
+  // eye, a click on a flag opens the right sheet, the small plan moves the eye, the switch hides the other houses
+  await until(`Number(document.body.dataset.places) > 0`, 40, 'the places on the map');
+  const mouse = async (x, y) => { for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 }); };
+  const house = await js(`document.querySelector('#dkWho b').textContent`);
+  await click('#dkBar [data-tab="casa"]');
+  if (!await js(`document.querySelector('#dock').classList.contains('open')`)) await click('#dkBar [data-tab="casa"]');
+  const work = await js(`(() => { const b = document.querySelector('#dkSubs .dk-sub.own'); if (!b) return ''; b.click(); return b.dataset.sub.slice(5); })()`);
+  await sleep(700);
+  const pr = await js(`SeatPlaces.probe()`);
+  if (pr.tied !== pr.plots) fail.push('two places share a building: ' + pr.tied + ' places on ' + pr.plots + ' buildings');
+  if (work && !pr.mine.some(m => m.name === work && m.screen && m.screen[0] > 0 && m.screen[1] > 0)) fail.push('the eye did not turn to ' + work);
+  if (work && (!pr.sel || pr.sel.house !== house)) fail.push('the works of the sub-tab is not the place chosen');
+  const names = await js(`[...document.querySelectorAll('#plTags .pl-tag.mine')].filter(e => e.style.display !== 'none').map(e => e.textContent)`);
+  if (work && !names.length) fail.push('the seat\'s works has no name on the map');
+  await shot('lugares');
+  const other = await js(`fetch('/api/spectate/places').then(r => r.json()).then(d => (d.houses.find(h => h.works.length && h.name !== ${JSON.stringify(house)}) || {}).name || '')`);
+  if (other) {
+    await js(`SeatPlaces.go(${JSON.stringify(other)}) && true`); await sleep(500);
+    const at = await js(`SeatPlaces.where(${JSON.stringify(other)})`);
+    await js(`SeatPlaces.clear()`);
+    if (!at) fail.push('no flag to click for ' + other);
+    else { await mouse(at[0], at[1]); await sleep(300);
+      const sub = await js(`(document.querySelector('#dkSubs .dk-sub.on') || {}).textContent || ''`);
+      if (sub !== other || !/SUS OBRAS/.test(await js(`document.querySelector('#dkSheet').textContent`))) fail.push('a click on the flag of ' + other + ' opened "' + sub + '"');
+      await shot('otra_casa'); }
+  }
+  if (work) {
+    await js(`SeatPlaces.go(${JSON.stringify(house)}, ${JSON.stringify(work)}) && true`); await sleep(500);
+    const at = await js(`SeatPlaces.where(${JSON.stringify(house)}, ${JSON.stringify(work)})`);
+    await js(`SeatPlaces.clear()`); await click('#dkBar [data-tab="persona"]');
+    if (at) { await mouse(at[0], at[1]); await sleep(300);
+      const sub = await js(`(document.querySelector('#dkSubs .dk-sub.on') || {}).dataset.sub || ''`);
+      if (sub !== 'obra:' + work) fail.push('a click on the seat\'s own ' + work + ' opened "' + sub + '"'); }
+  }
+  const eye0 = await js(`(() => { const t = Vista3D.kit().controls.target; return [t.x, t.z]; })()`);
+  const pb = await js(`(() => { const b = document.querySelector('#plPlan canvas').getBoundingClientRect(); return [b.left + b.width * 0.2, b.top + b.height * 0.2, b.width, b.height]; })()`);
+  await mouse(pb[0], pb[1]); await sleep(300);
+  const eye1 = await js(`(() => { const t = Vista3D.kit().controls.target; return [t.x, t.z]; })()`);
+  if (Math.hypot(eye1[0] - eye0[0], eye1[1] - eye0[1]) < 5) fail.push('a click on the small plan did not move the eye');
+  await click('#plFoot [data-show="mine"]');
+  const only = await js(`SeatPlaces.probe()`);
+  if (only.shown !== only.mine.length) fail.push('"mis obras" still shows ' + only.shown + ' places');
+  await click('#plFoot [data-show="all"]');
+  await js(`SeatPlaces.go(${JSON.stringify(house)}) && true`); await sleep(400);
+  await shot('plano');
+  await js(`(() => { const t = Vista3D.kit().controls.target; Vista3D.look(t.x - 0.5, t.z - 0.5, 60); })()`); await sleep(400);
+  await shot('lugares_lejos');                                       // from far: the flags must still tell the houses apart
+  await js(`SeatPlaces.go(${JSON.stringify(house)}) && true`);
+  console.log('places: ' + pr.places + ', on a building of their own ' + pr.tied + ', on a staked lot ' + (pr.places - pr.tied) + '; the seat\'s: ' + pr.mine.map(m => m.name).join(', '));
 
   for (let k = 0; k < TURNS; k++) {
     const was = await turn();

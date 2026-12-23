@@ -4755,7 +4755,16 @@ async function step() {
 if (SEAT) window.Vista3D = {                                         // for the desk (static/seat.js): the turn, and whose head the eye keeps to
   step: () => step(),
   followHouse(name) { seatHouse = name || null; if (seatHouse && !follow) setFollow(true); renderHud(); },
+  // for the seat's marks on the map (static/seat/places.js; docs/view/SEAT_UI_PLAN.md, S3): the page's own things to read, the eye, a call a frame
+  kit: () => ({ THREE, scene, camera, controls, canvas: renderer.domElement, map: MAP, vs: VS, sprites: SPR, vox: VOX, city: cityMesh, heightOf }),
+  look(c, r, dist) {                                                 // the eye to a tile, from the side it looks from now; it stops following
+    const d = camera.position.clone().sub(controls.target), far = d.length() || 1, steep = d.y / far > 0.35;
+    setFollow(false); look(c + 0.5, r + 0.5, dist || Math.min(60, Math.max(22, far)), steep ? d.normalize() : null);
+  },
+  follow(on) { setFollow(!!on); renderHud(); },
+  eachFrame(fn) { frameHooks.push(fn); },
 };
+const frameHooks = [];                                               // what the seat draws over the picture, after each frame
 async function pollThoughts() {
   try { const d = await getJSON('/api/spectate/thoughts?since=' + lastThoughtId); takeThoughts(d.thoughts); } catch (e) { /* away */ }
 }
@@ -5759,6 +5768,7 @@ async function boot() {
     const t2 = PERF ? performance.now() : 0;
     if (LABELS) { renderLabels(now, dt); renderCoins(dt); }
     drawSoundMap(now);
+    for (const f of frameHooks) f(now);
     if (!BARE) turnbar.style.width = (paused ? 0 : DAYP * 100) + '%';
     if (PERF) {
       PERF.gaps.push(gap); PERF.move += t1 - now; PERF.draw += t2 - t1; PERF.tags += performance.now() - t2; PERF.n++;

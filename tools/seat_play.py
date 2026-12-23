@@ -141,7 +141,8 @@ def add_routes(app):
     def with_desk(page, script="seat.js"):
         with open(os.path.join(ROOT, "static", page), encoding="utf-8") as fh:
             html = fh.read()
-        html = html.replace("</body>", '<script src="/static/{}?v={}"></script>\n</body>'.format(script, int(time.time())))
+        tags = "".join('<script src="/static/{}?v={}"></script>\n'.format(f, int(time.time())) for f in script.split(","))
+        html = html.replace("</body>", tags + "</body>")
         return Response(html, mimetype="text/html", headers={"Cache-Control": "no-store"})
 
     @app.route("/play")
@@ -150,7 +151,7 @@ def add_routes(app):
 
     @app.route("/play3d")
     def play3d_page():
-        return with_desk("vista3d.html", "seat/dock.js")     # the seat's screen (docs/view/SEAT_UI_PLAN.md): the city stays in view
+        return with_desk("vista3d.html", "seat/places.js,seat/dock.js")     # the seat's screen (docs/view/SEAT_UI_PLAN.md): the city stays in view
 
     def seat_step():
         since = request.args.get("since", 0, type=int)

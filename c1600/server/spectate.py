@@ -197,11 +197,9 @@ def _pick(pool: List[Coord], *key: Any) -> Coord:
     return pool[_crc(*key) % len(pool)]
 
 
-def _home_class(agent: dict) -> str:
-    if agent.get("agent_type") == "merchant":
-        return "dock"
-    b = (agent.get("buildings") or [{}])[0]
-    btype, chain = str(b.get("building_type", "")), str(b.get("chain", ""))
+def _place_class(btype: str, chain: str) -> str:
+    """The district a works of this kind stands in: fishing and bodegas by the harbour, farms in the fields, the
+    rest in town."""
     if "fish" in chain:
         return "port"
     if btype == "farm":
@@ -209,6 +207,13 @@ def _home_class(agent: dict) -> str:
     if btype == "bodega":
         return "port"
     return "town"
+
+
+def _home_class(agent: dict) -> str:
+    if agent.get("agent_type") == "merchant":
+        return "dock"
+    b = (agent.get("buildings") or [{}])[0]
+    return _place_class(str(b.get("building_type", "")), str(b.get("chain", "")))
 
 
 def _assign_homes(agents: List[dict]) -> None:
@@ -233,11 +238,42 @@ def _assign_homes(agents: List[dict]) -> None:
             used.add(pool[idx])
 
 
+LOT_GAP = 4          # tiles between a new lot and every home and lot already given, at least (when the pool allows)
+
+
+def _lot(name: str, building: Any, held: List[Any]) -> Coord:
+    """A place of its own for one building (docs/view/SEAT_UI_PLAN.md, stage S3; ruling V21, answer 2). The first
+    building of a house stands at the house's home; each further one takes a lot in the district its kind belongs
+    to (_place_class), the free tile nearest the home that keeps LOT_GAP from every home and lot given so far. The
+    view's own, as the homes are: the simulation knows nothing of it."""
+    home = _homes[name]
+    mine = {_sites[b] for b in held if b is not building and b in _sites}
+    if home not in mine:
+        return home
+    pool = _POOLS[_place_class(str(getattr(building, "building_type", "")), str(getattr(building, "chain", "")))]
+    used = set(_homes.values()) | set(_sites.values())
+    free = [t for t in pool if t not in used]
+    if not free:
+        return home
+
+    def clear(t: Coord) -> int:
+        return min(max(abs(t[0] - u[0]), abs(t[1] - u[1])) for u in used)
+
+    def far(t: Coord) -> int:
+        return abs(t[0] - home[0]) + abs(t[1] - home[1])
+
+    apart = [t for t in free if clear(t) >= LOT_GAP]
+    if apart:
+        return min(apart, key=lambda t: (far(t), t))
+    return max(free, key=lambda t: (clear(t), -far(t), t))
+
+
 def _building_sites(agents: List[dict], sim: Any) -> Dict[str, List[Optional[Coord]]]:
-    """Where each house's buildings stand on the stream's map, in the order of the turn log's `buildings`: the home
-    of the house that held the building when the view first saw it. A building that changes house (sold at a remate,
-    censos.py) keeps its site, so its smoke stays where it stood, not at the buyer's door. Read from the live sim's
-    building objects; a house the sim does not hold as the log does gets no sites (its smoke goes by its home)."""
+    """Where each house's buildings stand on the stream's map, in the order of the turn log's `buildings`: the place
+    the view gave the building when it first saw it (_lot: the home of the house that held it then, or a lot of its
+    own if that house already had a building at home). A building that changes house (sold at a remate, censos.py)
+    keeps its site, so its smoke stays where it stood, not at the buyer's door. Read from the live sim's building
+    objects; a house the sim does not hold as the log does gets no sites (its smoke goes by its home)."""
     houses = {getattr(h, "name", None): h for h in getattr(sim, "agents", None) or []}
     out: Dict[str, List[Optional[Coord]]] = {}
     for a in agents:
@@ -250,10 +286,38 @@ def _building_sites(agents: List[dict], sim: Any) -> Dict[str, List[Optional[Coo
         sites: List[Optional[Coord]] = []
         for b in held:
             try:
-                sites.append(_sites.setdefault(b, _homes[name]))
+                if b not in _sites:
+                    _sites[b] = _lot(name, b, held)
+                sites.append(_sites[b])
             except TypeError:                      # an object that cannot be weakly held: no site of its own
                 sites.append(None)
         out[name] = sites
+    return out
+
+
+def _works_name(b: dict) -> str:
+    """A logged building's own name: telar, trapiche, sastrería... (the name an order calls it by)."""
+    kind = str(b.get("building_type") or "")
+    named = resources.place_es(kind, b.get("chain"))
+    return named[0] if named else _BUILDING_ES.get(kind, kind)
+
+
+def _places(agents: List[dict], sim: Any) -> List[dict]:
+    """Every house's home and the place of each works it holds, for the map's marks (stage S3). A house whose
+    buildings the sim does not hold as the log does has its works at its home."""
+    sites = _building_sites(agents, sim)
+    out = []
+    for a in agents:
+        name = a.get("name")
+        if name not in _homes:
+            continue
+        home, mine = _homes[name], sites.get(name) or []
+        works = []
+        for i, b in enumerate(a.get("buildings") or []):
+            at = mine[i] if i < len(mine) and mine[i] else home
+            works.append({"n": i, "name": _works_name(b), "type": str(b.get("building_type") or ""), "at": list(at)})
+        out.append({"id": a.get("id"), "name": name, "home": list(home), "bankrupt": bool(a.get("bankrupt")),
+                    "kind": cerebro.SPRITE_KIND.get(str(a.get("archetype") or ""), "mercader"), "works": works})
     return out
 
 
@@ -1233,8 +1297,7 @@ def _house_room(a: dict, turn: int) -> dict:
     rooms = []
     for b in a.get("buildings") or []:
         kind = str(b.get("building_type") or "")
-        named = resources.place_es(kind, b.get("chain"))           # the works' own name: telar, trapiche, sastrería...
-        room = {"type": kind, "name": named[0] if named else _BUILDING_ES.get(kind, kind), "chain": b.get("chain"),
+        room = {"type": kind, "name": _works_name(b), "chain": b.get("chain"),
                 "workers": int(b.get("workers") or 0), "room_for": int(b.get("capacity_top") or 0),
                 "condition": b.get("condition"), "material": b.get("material"),
                 "made": _goods_list(b.get("production_this_turn"))}
@@ -1391,6 +1454,22 @@ def spectate_house(hid: str):
         if a is None:
             return jsonify({"error": "No hay casa {}".format(hid)}), 404
         return jsonify(_house_room(a, int(tl.get("turn", 0) or 0)))
+
+
+@bp.route("/api/spectate/places")
+def spectate_places():
+    """Where every house and each of its works stands on the map (read-only; stage S3 of the seat's screen). A
+    recorded run keeps no buildings, so it has none to place."""
+    if replay is not None:
+        return jsonify({"error": "Una partida grabada no guarda las obras de las casas"}), 404
+    sim = _get_sim()
+    if sim is None or not sim.log:
+        return jsonify({"error": "La partida no ha empezado"}), 503
+    with _step_lock:
+        tl = sim.log[-1]
+        agents = tl.get("agents") or []
+        _assign_homes(agents)
+        return jsonify({"turn": int(tl.get("turn", 0) or 0), "houses": _places(agents, sim)})
 
 
 def flush_view() -> None:

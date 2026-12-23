@@ -1,6 +1,6 @@
 # The seat's screen: a plan
 
-*Written 2026-12-22. Ruled the same day: Daniel took every proposed answer of section 7 ("yes to all proposed answers"; ruling V21) and said the freeze's timing is not material to this work. S1, the dock, was built the same day (section 5). The statements about what exists were read from the code on `main` at `12a1371`; no page was opened or measured for this plan.*
+*Written 2026-12-22. Ruled the same day: Daniel took every proposed answer of section 7 ("yes to all proposed answers"; ruling V21) and said the freeze's timing is not material to this work. S1, the dock, and S3, the places on the map, were built the same day (section 5). The statements about what exists were read from the code on `main` at `12a1371`; no page was opened or measured for this plan.*
 
 Daniel's ask, 2026-12-22: a professional display of the player's actions. A map with the place in town of the player's own house, of the other houses and of the works. Tabs at the bottom, CHARACTER, HOUSE, GUILD, CABILDO, and under them the sub-tabs each needs, such as one for each shop or building owned. "So that players can actually play."
 
@@ -105,6 +105,19 @@ Each stage is built on the 1586 start, shown to Daniel from a live link, and mer
 - Checked: `tests/view/test_seat_cards.py` (every kind of order has one place on the screen) and `tests/view/test_seat.py`; `node tools/qa/seat_dock.mjs`, which opened a 1586 game as Casa Aguirre in Chrome, drew all 18 sheets, and played three turns by clicking a card, the scribe and the seal, with no page error.
 - Not checked: Daniel's ten turns, which close the stage; studio QA has not seen the look; no game was played to the end of the act on the dock; nothing was measured for frame time.
 - Not in S1: marks on the map, the click on a building, the small plan (S3); the room opened in place ("ver la casa por dentro" still leaves the page, as before); keys for the tabs (S5).
+
+**S3 as built, 2026-12-22.** Every works has a place of its own, and the map says whose each is.
+
+- The lots are the view's (`c1600/server/spectate.py`, `_lot`). The first works of a house stands at the house's home, as before. Each further one takes the free tile nearest the home in the district its kind belongs to: a farm in the fields, a bodega or a fishery by the harbour, the rest in town. A lot keeps `LOT_GAP` tiles (4) from every home and lot given before, and a building sold at a remate keeps its lot. The smoke of a second works now rises from its own lot. `/api/spectate/places` gives every house's home and the place of each works.
+- `static/seat/places.js` draws the marks. Each place takes the nearest building on the map that no other place has taken, within 4 tiles, and flies the house's colour on a pole over it: the colour of its head's sash, the seat's own in gold, larger and with the works' name. The flags are drawn larger as the eye draws back.
+- A finding: at the 1586 start most places have no building near them, because the town is not yet rebuilt. In the game checked, 11 of 52 places stood on a building. The other 41 are drawn as a staked lot, four posts and a cord, with the flag in it. When the map's layer changes, each mark is tied again and moves onto a building if one now stands there.
+- A click on a flag or its building chooses the place. One of the seat's opens its sub-tab under CASA. Another house's opens that house's sheet: its row of the houses table, the names of its works (each a link that turns the eye to it), "Escribirle". Nothing of its books is shown (question 5).
+- A works' sub-tab turns the eye to its building. "Ver en el mapa" does the same from a works' sheet and from each row of "Las casas"; "seguir a la cabeza de la casa" sends the eye back to the head.
+- The small plan stands in the picture's top left corner: the whole map from above, a dot a place (gold for the seat's), a ring where the eye looks. A click on it moves the eye. Under it, "mis obras" and "todas las casas" choose whose flags are shown; the choice is kept in the browser.
+- `static/vista3d/main.js` gained four calls on `window.Vista3D` and nothing else: `kit()` (the page's own things, to read), `look(c, r, dist)`, `follow(on)`, `eachFrame(fn)`.
+- Checked: `tests/view/test_places.py` (a place for every works, each its own, kept, in its district, clear of the others); `node tools/qa/seat_dock.mjs`, which now also checks that no two places share a building, that a works' sub-tab turns the eye and chooses its place, that a real mouse click on another house's flag opens that house's sheet and on the seat's own opens its sub-tab, that a click on the small plan moves the eye, and that "mis obras" hides the others. Pictures were looked at near and from far.
+- Not checked: frame time against the stage's test (no worse by more than a tenth on the widest view), though the marks are one mesh of at most eleven boxes a place; a game long enough for the map's layer to change under the marks; a house with two works of one name; studio QA has not seen the flags.
+- Open: a staked lot in open ground is a weak place for a workshop. Lots could be drawn from the buildings that stand in 1586 instead of from the street tiles of the finished town; that changes where the heads live and is Daniel's to say. The room is still opened by leaving the page (S5).
 
 Sending the head of house by a click (question 17 of `docs/view/VISTA_PLAN.md`, "F2") stays apart. S3's click on a place does part of what it asked.
 
