@@ -29,6 +29,8 @@ Read `docs/core/STATE.md` first: what is built, open and next in the simulation.
 | `c1600/sim/player_steps.py` | The player's house: buildings bought or asked for under licence, gifts, contracts, routes, ships (`PlayerSteps`, the same way) |
 | `c1600/sim/bodega_steps.py` | The bodegas' deposits, withdrawals, headcounts and fees (`BodegaSteps`, the same way) |
 | `c1600/sim/credit_steps.py` | Loans between houses, gold put back to work, dead chains begun again (`CreditSteps`, the same way) |
+| `c1600/sim/income_steps.py` | The taxes into the treasury, the wages, the strata's income, the owners' draws (`IncomeSteps`, the same way) |
+| `c1600/sim/town_steps.py` | The town's reserve, labour pool and rain; the slums and the slum sickness; the city's growth (`TownSteps`, the same way) |
 | `c1600/sim/config.py` | All numeric constants |
 | `c1600/sim/resources.py` | Goods, chains, `BASE_PRICES` |
 | `c1600/sim/ledger.py` | Named money flows |

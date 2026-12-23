@@ -2146,9 +2146,9 @@
       "brain -> world": 9,
       "orders -> foundations": 6,
       "orders -> world": 24,
-      "run -> foundations": 17,
+      "run -> foundations": 20,
       "run -> orders": 4,
-      "run -> world": 72,
+      "run -> world": 76,
       "view -> brain": 2,
       "view -> foundations": 14,
       "view -> orders": 3,
@@ -2393,6 +2393,11 @@
           "layer": "foundations",
           "about": "c1600/sim/glossary.py — period terms and the guardrails on speech (docs/core/SOCIETY_FAITH_INQUISITION.md, S0)."
         },
+        "c1600.sim.income_steps": {
+          "file": "c1600/sim/income_steps.py",
+          "layer": "run",
+          "about": "c1600/sim/income_steps.py  --  the season's money, part of SimEngine"
+        },
         "c1600.sim.ledger": {
           "file": "c1600/sim/ledger.py",
           "layer": "foundations",
@@ -2422,6 +2427,11 @@
           "file": "c1600/sim/sea_trade.py",
           "layer": "run",
           "about": "c1600/sim/sea_trade.py  --  the turn's sea trade, part of SimEngine"
+        },
+        "c1600.sim.town_steps": {
+          "file": "c1600/sim/town_steps.py",
+          "layer": "run",
+          "about": "c1600/sim/town_steps.py  --  the town's own turn, part of SimEngine"
         },
         "c1600.sim.worldstate": {
           "file": "c1600/sim/worldstate.py",
