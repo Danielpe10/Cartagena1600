@@ -46,12 +46,23 @@ class GremioBook:
         self.proposals: Dict[str, dict] = {}     # good -> {"floor", "by", "turn", "declined": [names]}
         self.banned: Dict[tuple, int] = {}       # (good, name) -> turn the ban ends
         self.events: List[dict] = []             # since the last snapshot
+        self.books: Dict[str, Dict[str, dict]] = {}   # good -> house -> what the guild's book holds on it (book_of)
         self._breach_now: Dict[tuple, bool] = {} # (good, name) seen under the floor this turn
 
     # ------------------------------------------------------------- orders
-    def _event(self, turn: int, good: str, kind: str, by: str, text: str) -> str:
-        self.events.append({"turn": turn, "good": good, "kind": kind, "by": by, "text": text})
+    def _event(self, turn: int, good: str, kind: str, by: str, text: str, **more: Any) -> str:
+        self.events.append(dict({"turn": turn, "good": good, "kind": kind, "by": by, "text": text}, **more))
         return text
+
+    def book_of(self, good: str) -> Dict[str, dict]:
+        """The guild's book for one trade: per house, its breaches and fines, and the turn it left or was
+        expelled. One entry per house, so it is bounded; it outlives the member's going and the guild's own
+        dissolving, and a guild formed anew in the trade inherits it. Ruling A29 (3): the guild is the first body
+        with a book of its own, and only its members may read it (the agent loop's tool will hold to that; the
+        single-pass page does not show it, A31 (1))."""
+        if not hasattr(self, "books"):           # a world saved before the book was kept
+            self.books = {}
+        return self.books.setdefault(good, {})
 
     def propose(self, name: str, good: str, floor: float, turn: int) -> str:
         g = self.gremios.get(good)
@@ -113,15 +124,28 @@ class GremioBook:
             g = self.gremios[good]
             for n in [n for n in g.members if n not in alive]:
                 g.members.remove(n)
-                self._event(turn, good, "left", n, "sale del gremio por quiebra")
+                self._event(turn, good, "left", n, "sale del gremio por quiebra", why="ruin")
             self._dissolve_if_small(good, turn)
         for good in [k for k, p in self.proposals.items()
                      if turn - p["turn"] > config.GREMIO_PROPOSAL_TTL or p["by"] not in alive]:
             del self.proposals[good]
 
-    def snapshot(self) -> dict:
+    def snapshot(self, turn: Optional[int] = None) -> dict:
+        """The turn's guilds and events for the turn log. The guild's book takes the turn's breaches, leavings and
+        expulsions here, stamped with `turn`, the log's own turn (the engine passes it), which is the turn the pair's
+        marks give the same deed (relations); a LEAVE order's event carries the turn the order was given, the
+        others the turn they were run (QA 2026-12-22, #184, finding 1). Without `turn`, each event's own."""
         ev, self.events = self.events, []
+        for e in ev:
+            if e.get("by") and e.get("kind") in ("breach", "expelled", "left"):
+                entry = self.book_of(e["good"]).setdefault(e["by"], {"breaches": 0, "fines": 0.0})
+                if e["kind"] == "breach":
+                    entry["breaches"] += 1
+                else:                                  # a house gone by ruin is entered as ruined, not as having left
+                    entry["ruined" if e.get("why") == "ruin" else e["kind"]] = e["turn"] if turn is None else int(turn)
         return {"gremios": {k: g.to_dict() for k, g in self.gremios.items()},
+                "books": {good: {n: dict(e, fines=round(e["fines"], 1)) for n, e in b.items()}
+                          for good, b in getattr(self, "books", {}).items() if b},
                 "proposals": {k: dict(p, declined=list(p["declined"])) for k, p in self.proposals.items()},
                 "events": ev}
 
@@ -185,6 +209,7 @@ class GremioBook:
                 governor.treasury += fine          # stays inside the city: no outside flow
             g.breaches[name] = g.breaches.get(name, 0) + 1
             g.fines[name] = g.fines.get(name, 0.0) + fine
+            self.book_of(good).setdefault(name, {"breaches": 0, "fines": 0.0})["fines"] += fine
             self._event(turn, good, "breach", name,
                         "vendió bajo la postura ({:.0f} PoE); multa de {:.0f} PoE".format(under, fine))
             if g.breaches[name] >= config.GREMIO_MAX_BREACHES:

@@ -111,7 +111,7 @@ def step(sim: Any, turn: int, turn_log: dict) -> Dict[str, Any]:
     if hoard:
         events.append({"name": "ACOPIO", "kind": "prologo", "certain": True,
                        "description": "Los vecinos acopian bastimentos que se guardan: piden más pescado "
-                                      "salado, cecina, grano y harina."})
+                                      "salado, cecina, maíz, casabe y harina."})
     out = {"turn": turn, "of": turns(), "date": date_label(turn), "news": [n["name"] for n in news],
            "stores": dict(hoard)}
     turn_log["prologue"] = out

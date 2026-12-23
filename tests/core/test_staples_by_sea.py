@@ -49,12 +49,15 @@ def test_a_holder_gets_the_tasa_in_kind_on_its_book_and_pays_the_doctrinero():
     t = next(t for t in e.encomiendas if t["holder"] != config.ENCOMIENDA_CROWN)
     house = next(a for a in e.agents if a.name == t["holder"])
     e.active_events = []
-    inv, gold = house.inventory.get("maize", 0.0), house.gold
+    inv = {g: house.inventory.get(g, 0.0) for g in config.ENCOMIENDA_TASA}
+    gold = house.gold
     ledger.use(ledger.Ledger()); ledger.CURRENT.begin_turn()
     paid = encomienda.tribute(e, 1)
-    q = t["people"] * config.ENCOMIENDA_TASA_MAIZE
-    assert paid[t["town"]] == pytest.approx(q, abs=0.01)
-    assert house.inventory["maize"] == pytest.approx(inv + q) and house.tribute_stock["maize"] == pytest.approx(q)
+    assert set(paid[t["town"]]) == {"maize", "casabe"}                     # part in casabe (S3)
+    for g, per in config.ENCOMIENDA_TASA.items():
+        q = t["people"] * per
+        assert paid[t["town"]][g] == pytest.approx(q, abs=0.01)
+        assert house.inventory[g] == pytest.approx(inv[g] + q) and house.tribute_stock[g] == pytest.approx(q)
     assert house.gold == pytest.approx(gold - config.ENCOMIENDA_DOCTRINA)
     assert ledger.CURRENT.pending["middle"] >= config.ENCOMIENDA_DOCTRINA - 1e-9          # the clergy's stipend, a named flow
 
@@ -63,10 +66,12 @@ def test_the_crown_s_tasa_goes_to_its_granary_and_never_overfills_it():
     e = _engine()
     e.active_events = []
     e.encomiendas = [{"town": "Bayunca", "holder": config.ENCOMIENDA_CROWN, "people": 250.0, "start": 250.0}]
-    e.town.endowment["maize"] = 0.0
+    e.town.endowment["maize"] = e.town.endowment["casabe"] = 0.0
     encomienda.tribute(e, 1)
-    q = 250.0 * config.ENCOMIENDA_TASA_MAIZE
+    q = 250.0 * config.ENCOMIENDA_TASA["maize"]
     assert e.town.endowment["maize"] == pytest.approx(q) and e.town.crown_held("maize") == pytest.approx(q)
+    c = 250.0 * config.ENCOMIENDA_TASA["casabe"]
+    assert e.town.endowment["casabe"] == pytest.approx(c) and e.town.crown_held("casabe") == pytest.approx(c)
     room = (q + config.TOWN_MAIZE_REGEN) * config.TOWN_ENDOWMENT_CAP_TURNS
     e.town.endowment["maize"] = room - 1.0
     encomienda.tribute(e, 2)

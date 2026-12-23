@@ -254,10 +254,12 @@ def test_same_seed_same_log_in_another_process():
     assert run(1) == run(2)
 
 
-def test_a_house_made_after_another_world_gets_an_id_of_its_own(tmp_path):
+def test_a_house_made_after_another_world_gets_an_id_of_its_own(tmp_path, monkeypatch):
     """House IDs come from a class counter. A world of another size built beside this one,
     or a load, must not make the next house reuse an ID."""
     from c1600.houses.player import BUILDING_CATALOGUE
+    from c1600.sim import config
+    monkeypatch.setattr(config, "PLAYER_LICENCE_ON", False)   # about ids, not the licence (test_player_licence.py)
     kind = sorted(BUILDING_CATALOGUE)[0]
 
     def world():

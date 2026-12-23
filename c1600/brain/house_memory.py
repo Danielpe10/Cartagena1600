@@ -27,7 +27,8 @@ from c1600.brain.behaviour import order_args, order_kind, price_move
 
 TREND_ROWS     = 10    # turns shown in the Trend table
 CHAPTER_SIZE   = 10    # turns folded into one chapter line
-MAX_CHAPTERS   = 6
+MAX_CHAPTERS   = 6     # lines under "Earlier", whatever the length of the run
+ERA_CHAPTERS   = 5     # chapters folded into one line once they are too old for a line each
 MAX_LESSONS    = 6
 MAX_LESSON_LEN = 320
 MAX_CREED_LEN  = 260
@@ -591,21 +592,36 @@ class HouseMemory:
             return ("ceiling", hi, last["good"])
         return None
 
-    def chapters(self) -> List[str]:
-        """Turns older than the Trend table, one line per block."""
+    def _spans(self) -> List[List[dict]]:
+        """The turns older than the Trend table, cut into the spans shown under "Earlier": never more than
+        MAX_CHAPTERS, and no turn left out. The newest are chapters of CHAPTER_SIZE turns. When there are more
+        chapters than lines, the older ones fold: the ERA_CHAPTERS-chapter era next before them is one line,
+        and all that came before it is one line more. So age costs detail, not the record."""
         old = self.rows[:-TREND_ROWS]
-        lines = []
-        for i in range(0, len(old), CHAPTER_SIZE):
-            blk = old[i:i + CHAPTER_SIZE]
-            if not blk:
-                continue
-            a, b = blk[0], blk[-1]
-            acts = [o["action"].split()[0] for o in self.orders if a["turn"] <= o["turn"] <= b["turn"] and o["applied"]]
-            did = ", ".join("{} {}".format(acts.count(v), v) for v in ("HIRE", "FIRE", "PRICE", "DUMP") if acts.count(v)) or "held"
-            lines.append("Turns {}-{}: hands {} -> {}, price {:.1f} -> {:.1f}, takings {:.0f} -> {:.0f}, worth {:,.0f} -> {:,.0f}, rank {} -> {}. Orders: {}.".format(
-                a["turn"], b["turn"], a["hands"], b["hands"], a["price"], b["price"], a["takings"], b["takings"],
-                a["worth"], b["worth"], a["rank"], b["rank"], did))
-        return lines[-MAX_CHAPTERS:]
+        chapters = [old[i:i + CHAPTER_SIZE] for i in range(0, len(old), CHAPTER_SIZE)]
+        if len(chapters) <= MAX_CHAPTERS:
+            return chapters
+        keep = MAX_CHAPTERS - 2                                   # two lines go to the folded past
+        folded, recent = chapters[:-keep], chapters[-keep:]
+        eras = [folded[i:i + ERA_CHAPTERS] for i in range(0, len(folded), ERA_CHAPTERS)]   # counted from turn 1: an era
+        flat = lambda chs: [r for c in chs for r in c]                                     # keeps its bounds as the run grows
+        before = flat([c for e in eras[:-1] for c in e])
+        return ([before] if before else []) + [flat(eras[-1])] + recent
+
+    def _chapter_line(self, blk: List[dict]) -> str:
+        a, b = blk[0], blk[-1]
+        acts = [o["action"].split()[0] for o in self.orders if a["turn"] <= o["turn"] <= b["turn"] and o["applied"]]
+        did = ", ".join("{} {}".format(acts.count(v), v) for v in ("HIRE", "FIRE", "PRICE", "DUMP") if acts.count(v)) or "held"
+        same = a.get("good") == b.get("good")                 # a span may see the house change its good: two prices of
+        price = ("price {:.1f} -> {:.1f}".format(a["price"], b["price"]) if same else     # two goods are not one price moving
+                 "price {:.1f} ({}) -> {:.1f} ({})".format(a["price"], a.get("good") or "?", b["price"], b.get("good") or "?"))
+        return "Turns {}-{}: hands {} -> {}, {}, takings {:.0f} -> {:.0f}, worth {:,.0f} -> {:,.0f}, rank {} -> {}. Orders: {}.".format(
+            a["turn"], b["turn"], a["hands"], b["hands"], price, a["takings"], b["takings"],
+            a["worth"], b["worth"], a["rank"], b["rank"], did)
+
+    def chapters(self) -> List[str]:
+        """Turns older than the Trend table: one line per span, the older spans longer (_spans)."""
+        return [self._chapter_line(blk) for blk in self._spans() if blk]
 
     def record(self) -> List[str]:
         r = self.rows
@@ -882,14 +898,10 @@ class OfficeMemory(HouseMemory):
             r[-1]["treasury"] - recent[0]["treasury"], len(recent), recent[0]["happy"], r[-1]["happy"], recent[0]["idle"], r[-1]["idle"]))
         return out
 
-    def chapters(self) -> List[str]:
-        old, lines = self.rows[:-TREND_ROWS], []
-        for i in range(0, len(old), CHAPTER_SIZE):
-            blk = old[i:i + CHAPTER_SIZE]
-            a, b = blk[0], blk[-1]
-            lines.append("Turns {}-{}: tax {:.1%} -> {:.1%}, treasury {:,.0f} -> {:,.0f}, contentment {:.2f} -> {:.2f}, failed houses {} -> {}.".format(
-                a["turn"], b["turn"], a["tax"], b["tax"], a["treasury"], b["treasury"], a["happy"], b["happy"], a["bankrupt"], b["bankrupt"]))
-        return lines[-MAX_CHAPTERS:]
+    def _chapter_line(self, blk: List[dict]) -> str:
+        a, b = blk[0], blk[-1]
+        return "Turns {}-{}: tax {:.1%} -> {:.1%}, treasury {:,.0f} -> {:,.0f}, contentment {:.2f} -> {:.2f}, failed houses {} -> {}.".format(
+            a["turn"], b["turn"], a["tax"], b["tax"], a["treasury"], b["treasury"], a["happy"], b["happy"], a["bankrupt"], b["bankrupt"])
 
     def record(self) -> List[str]:
         r = self.rows

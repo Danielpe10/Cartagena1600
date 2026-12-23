@@ -11,6 +11,12 @@ from c1600.sim.engine import SimEngine
 from c1600.houses.casa import Casa
 
 
+@pytest.fixture(autouse=True)
+def _no_player_licence(monkeypatch):
+    """These tests are about the player's buildings, not their licence (tests/core/test_player_licence.py, E38)."""
+    monkeypatch.setattr(config, "PLAYER_LICENCE_ON", False)
+
+
 def _engine(seed=1700):
     return SimEngine(seed=seed, verbose=False, scenario="cartagena_1600")
 

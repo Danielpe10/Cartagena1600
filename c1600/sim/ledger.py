@@ -41,10 +41,14 @@ class Ledger:
         self.turn_out:  Dict[str, float] = {}   # "ACCOUNT:label" -> signed PoE this turn
         self.turn_home: Dict[str, float] = {}   # "stratum:label" -> PoE paid to households this turn
         self.total_out: Dict[str, float] = {}
+        self.between:   Dict[str, float] = {}   # "stratum:label" -> paid to households between turns (the player's gift)
 
     def begin_turn(self) -> None:
+        """A new turn's flows start with what was paid to households since the last one (household_between),
+        so a payment made between turns is named in the next turn's log."""
         self.turn_out = {}
-        self.turn_home = {}
+        self.turn_home = dict(getattr(self, "between", None) or {})
+        self.between = {}
 
     def outside(self, account: str, amount: float, label: str) -> None:
         """amount > 0: money enters the city; amount < 0: money leaves."""
@@ -60,6 +64,16 @@ class Ledger:
         self.pending[stratum] += amount
         key = f"{stratum}:{label}"
         self.turn_home[key] = self.turn_home.get(key, 0.0) + amount
+
+    def household_between(self, stratum: str, amount: float, label: str) -> None:
+        """A payment to households made between turns (the server's orders): credited now, named in the next turn's
+        flows (begin_turn)."""
+        if amount <= 0:
+            return
+        self.pending[stratum] += amount
+        key = f"{stratum}:{label}"
+        self.between = getattr(self, "between", None) or {}
+        self.between[key] = self.between.get(key, 0.0) + amount
 
     def take_pending(self) -> Dict[str, float]:
         out = dict(self.pending)

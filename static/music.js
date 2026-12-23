@@ -13,6 +13,8 @@
      Music.render(seconds)             offline render -> Float32Array pair, for checking the mix (QA)
      Music.setRest(seconds)            about how long the sea plays alone between two songs (0: one song after another)
      Music.resting()                   true while no song plays
+     Music.cue(inS, minRest)           a cue (the fleet home, after its salute): the next song brought forward to inS
+                                       seconds from now, if no song plays and the sea has had minRest s of its rest
 
    Why it rests: the approved clips used to be woven into one loop of about 2.4 minutes that came round some
    25 times an hour, and Daniel asked that the music he likes not be worn out (2026-12-06, 2026-12-07).
@@ -252,6 +254,14 @@
       const now = ctx.currentTime;
       if (now < songEnd) return { start: songStart - now, end: songEnd - now };
       return { start: nextSongAt - now, end: Infinity };       // the next song is not scheduled yet: its length is unknown
+    },
+    cue(inS, minRest) {                                          // the town strikes up for the fleet (VISTA_PLAN E, the music cues): never into a song, never before the sea has had a little of its rest, never later than the song was due anyway
+      if (!ctx || !songs.length) return false;
+      const now = ctx.currentTime;
+      if (songStart > now) return false;                          // the next song is already on the clock: leave it
+      const at = Math.max(now + (isFinite(inS) ? inS : 4), songEnd + (isFinite(minRest) ? minRest : 30));   // after the song now ending, and some of the sea's rest (a salute waits for a song's end and is told of a little before it)
+      if (at >= nextSongAt) return false;
+      nextSongAt = at; return true;
     },
     tracks() { return songs.length; },
     fill() { if (player && !this.resting()) player.fill(); },      // no drum fill out of nowhere while only the sea plays

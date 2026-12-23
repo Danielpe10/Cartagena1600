@@ -69,7 +69,7 @@ Each step is one branch, measured with the scorecard on six seeds (and QA's 24 w
 ## 7. Daniel's answers to the questions left (2026-12-21, in session)
 
 1. **When the wheat comes:** "A standing order each fleet". Each fleet from Sevilla brings a set amount of flour and grain, sized to the town, whatever was short (not the builder's reading, an order when the town ran short). What sizes the order, and whether it follows the middle's and the high's numbers, is the builder's first guess, measured in S2.
-2. **Upriver:** "Later, after Sevilla". S2 builds Sevilla's fleet alone; the river (flour by Mompox) is its own step once the fleet's gaps are measured.
+2. **Upriver:** "Later, after Sevilla". S2 builds Sevilla's fleet alone; the river (flour by Mompox) is its own step once the fleet's gaps are measured. **Measured 2026-12-22** (seeds 1700, 42, 99, 1586 start, 200 turns): grain and flour were never out of the fleet's store together, even through 28 turns between fleets (grain alone ran out on 0, 10 and 33 of 180 turns, and the mill had flour); grain piled up instead (362 to 1,337 on average, up to 3,213). Daniel: "Skip it, trim the grain": no river, and the order 25 to 18 grain a turn (journal, 2026-12-22).
 3. **The Cabildo's brake (A27):** "Casabe". It follows the poor's loaf to casabe at S3; wheat bread is left to its price.
 4. **Fish and meat** stay in every class's basic food as they are (the builder's reading; not asked).
 
@@ -102,9 +102,39 @@ Daniel's answers while it was built, in session: the maize from the Indian towns
 
 **Open, for S3 and S4:**
 
-- A council cap on flour or grain under the landed price would make the shippers sell at a loss: the cap lowers any ask, an import's too (`market.py`). The abasto's brake is still on bread until S3 moves it to casabe.
-- The 1586 stores (`PROLOGUE_STORES`), the words and the brain's lines (S4).
+- A council cap on flour or grain under the landed price would make the shippers sell at a loss: the cap lowers any ask, an import's too (`market.py`). Closed in S3: the gate refuses one (§9). The abasto's brake moved to casabe in S3.
+- The 1586 stores (`PROLOGUE_STORES`), the words and the brain's lines: built in S4 (§10).
 - The Milpa de Turbaco is the only grower; a second milpa house is not built.
+
+## 9. S3 as built (2026-12-21)
+
+Daniel's answers, in session: who makes it, "Two new small houses"; how much of the poor's food, "A third of the starch"; whether the towns pay in it, "Yes, part in casabe". The brake was ruled before (§7.3, "Casabe").
+
+- **The goods and the chain:** `cassava` (yuca, base 1.0, rots fast: 0.06 a turn) and `casabe` (base 6.0, keeps for months: 0.004). `CASSAVA_CHAIN` has two stages, as timber's: 2 yuca and one hand make one casabe (`RECIPES["casabe"]`), and the households buy it from the maker; there is no finisher. Both are exempt from the alcabala, stay in the city (`LOCAL_ONLY_GOODS`; the casabe the ships took as provision is a later step), and belong to the 1600 era.
+- **The houses:** the Yucal de Ternera (a farm, *Pequeño Agricultor*) and the Casabería de Getsemaní (a works, *Cautious Merchant*), at the end of the roster, so no house before them changes its place (`engine._DEFAULT_ROSTER`; `DEFAULT_COMPANIES` 59, 57 before). Their place names, *yucal* and *casabería*, have no source (`resources.PLACE_ES`, marked (?)).
+- **The poor's food:** basic food is maize 0.54 and casabe 0.27 (maize 0.81 alone before); the middle's maize share is split two to one with casabe (0.13 and 0.07), the high's three to two (0.03 and 0.02).
+- **Where no one makes it:** casabe is left out of the needs in a world where no house has a works that makes it and no Indian town brings it, the frontier aldea, and its share goes to maize alone, so the poor eat as before casabe (`STAPLES_ONLY_WHERE_MADE` `{"casabe": "maize"}`, `encomienda.staples_absent`, `needs.allowed_of`, `needs.mix`; read every turn). Daniel, 2026-12-21: "Maize only where none is made"; 2026-12-22: "To maize alone".
+- **The towns:** the tasa and the towns' own goods are tables by good (`ENCOMIENDA_TASA`, `ENCOMIENDA_SURPLUS`): maize 0.15 and casabe 0.01 a tributary for the tasa, maize 0.55 and casabe 0.02 brought to sell. The tasa's maize is a quarter less (0.20 before) and the towns' own a little over a third less (0.80 before): 0.70 a tributary in all, against 1.0. The casabe was meant as about half the poor's; measured, the towns' own bring about a sixth of what the households buy, a third with the tribute's (QA). Each good is priced on its own from last turn's sale. A world without casabe gets maize alone.
+- **The brake (A27):** `CABILDO_ABASTO_GOODS` is `("casabe",)`. A councillor with no stake agrees to a cap on a good of the poor's table, which is now every good with a share in the poor's needs as they are in that world: rum and cigars where they exist, no casabe where none is made (`agent_actions._poor_table`; Daniel, 2026-12-21: "The needs' poor mix"; 2026-12-22: "What the poor buy in that world"). Before, it was the old demand table's poor row (`STRATA_BASE_DEMAND`), which named wheat bread, flour and grain and never maize or casabe.
+- **No cap on wheat under its landed price:** the council's gate refuses a cap on grain or flour under what Sevilla's fleet lands it at (Daniel, 2026-12-22: "Refuse it"). The bakery's flour cap had carried 8 to 0 on seed 42, voted by the mover's record and name. An encomendero who sells a good as tribute has a stake in it, as its maker has (`agent_actions._sells`). Wheat bread is left to its price.
+
+**Measured** (seeds 1700 and 99, 1586 start, turns 51-200): the maker bakes about 60 casabe a turn from the farm's yuca (62 and 56). With the tribute's and the towns' casabe on top, casabe sells mostly under its base (2.02 to 6.80 against 6.0), so the yuca farm stays at about its first 7 fields. Both houses run short of money in the first 50 turns, the ashes' years, and end well in hand. The six-seed and 24-seed figures are in the journal's entry of 2026-12-21 (S3).
+
+**Open, for S4 and after:** the words and the pictures (yuca and casabe have labels in the player's page, the brain and the chronicle, no art); the player's archetypes; casabe as the ships' provision; the 1586 stores.
+
+## 10. S4 as built (2026-12-22)
+
+Daniel's answers, in session: the player's buildings, "Milpa, Yucal, Casabería"; the 1585 stores, "Maize and casabe for grain"; the art, "Leave art for later"; casabe as the ships' provision, "Later, after the river".
+
+- **No farm grows wheat** while it comes by sea (`SEA_WHEAT_NOT_GROWN`, `("grain",)`; `trigo.grown_here`). A house's FOUND of a labranza is refused with its reason ("el trigo no se da en esta tierra: llega de Sevilla con la flota"); the briefing never offers one, and the rule houses never found one, as both read `agent_actions._found_what`; the player's BUILD of a wheat farm is refused at its gate (`player_gates.building`), which since QA's review also refuses any type the catalogue lacks, as the engine does. Before S4 any of them could build one, and S2's "no house grows grain" held only because none did. The mill and the bakery stay.
+- **The player's buildings:** the catalogue's Granja (`farm:grain`) is gone; the player builds a Milpa (`farm:maize`), a Yucal (`farm:cassava`) and a Casabería (`processor:cassava`), at the prices of the farm and the mill they stand beside (`houses/player.py`, `BUILDING_CATALOGUE`). The Hacendado's licence is maize, not grain. A saved game keeps a wheat farm the player already owns.
+- **The 1585 stores:** salted fish, cured meat, maize, casabe and Sevilla's flour (`PROLOGUE_STORES`); grain was in the list and its hoarding never sold more, as the fleet's cargo capped it. The news line says so ("piden más pescado salado, cecina, maíz, casabe y harina").
+- **The words:** `grain` is *trigo* in every table (the player's page and server said *grano*, the brain *grano*, the chronicle *trigo*); the page's chain lists and its fill-rate table name maize, yuca and casabe. The brain's world knowledge says wheat (grain) comes by sea, yuca makes casabe, and the poor buy maize, casabe and fish first (`cerebro_cartagena.WORLD_KNOWLEDGE`; meat is about 1% of the poor's food). The Governor's "bread and order" and his lines about *pan* stay: *pan* was any bread, casabe's too.
+- **The documents:** `NEEDS_DESIGN.md` and `UNITS_AND_TIME.md` (E12) carry a note on E80.
+
+**Measured:** the rule city does not move (the golden run is unchanged; the scorecard of 2026-12-22, S4). The prologue (seeds 1700, 42, 99, ten turns): the households buy about a fifth more maize before the fire (4,130 to about 5,030) and a tenth more casabe; grain and flour sell as before; the houses hold 350 to 1,150 pesos more on the eve; Act I is the same, as the prologue resets to the same 1586 start.
+
+**Left:** the art (maize, yuca and casabe have no piece in `studio/voxels.json`; a room draws them as its default box); casabe as the ships' provision (the river, which it was to follow, is not built: §7).
 
 ## Sources
 
