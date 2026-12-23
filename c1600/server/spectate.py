@@ -102,7 +102,7 @@ def _wire(b: cerebro.Cerebro) -> None:
                 with _step_lock:
                     return fn(*a, **k)
             return call
-        for hook in ("on_orders", "on_preview", "on_messages", "order_help"):
+        for hook in ("on_orders", "on_preview", "on_messages", "order_help", "on_project"):
             setattr(b, hook, locked(getattr(b, hook)))
         b.on_action = _apply_action
         _wired_sim = sim
@@ -1430,6 +1430,10 @@ def spectate_step():
             _recording(lambda: view_record.map(int(sim.turn or 0), _map_data()))   # the map the view opened on
         agent_actions.expire(sim, sim.turn)
         tl = sim.run_turn()
+        if getattr(brain(), "books", None) is not None:
+            # The agent loop's tools read the books up to the turn the house is woken on: the turn goes in before the
+            # brain hears of it (the run record's own write after it replaces it with the same rows).
+            brain().books.write_turn(tl, getattr(sim.market, "last_price", None))
         brain().submit(tl)
         state = _build_state(tl, since)
         _recording(lambda: view_record.frame(state, _map_data))

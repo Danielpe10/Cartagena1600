@@ -58,6 +58,18 @@ def test_recording_a_play_changes_nothing_in_it_and_keeps_every_stream(out, monk
     assert run_log.read(out, "memory"), "a house's plan, creed and lessons when they change"
     index = json.load(open(os.path.join(out, "record.json"), encoding="utf-8"))
     assert index["writes_failed"] == 0 and index["seed"] == 1700 and index["streams"]["turns"] == 6
+    # the play's books (c1600/brain/books.py, the agent loop's step L0): every turn, and every order the cast gave
+    from c1600.brain import books
+    b = books.Books.open_for(os.path.join(out, "books.sqlite"), 1700, "cartagena_1600", 6)
+    try:
+        assert b.last_turn() == 6 and status["books_failed"] == 0
+        typed = run_log.read(out, "orders")
+        cast = sorted({o["house"] for o in typed})                 # the houses' own names, as the gates record them
+        cast_orders = b.query("SELECT COUNT(*) FROM orders WHERE house IN ({})".format(",".join("?" * len(cast))), cast)[0][0]
+        given = sum(len(o["results"]) for o in typed)
+        assert len(cast) == len(CAST) and cast_orders == given > 0, "each typed order the cast gave, once"
+    finally:
+        b.close()
 
 
 def test_the_rules_play_is_recorded_too(out):

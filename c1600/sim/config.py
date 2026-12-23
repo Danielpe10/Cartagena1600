@@ -2007,6 +2007,12 @@ AGENT_HIRE_USE_TURNS:            int   = 3     #    over this many turns
 AGENT_HIRE_GLUT_TURNS:           int   = 4     # a HIRE is refused where the unsold stock is more than this many turns of what the house has been selling (the rule's own measure, STAFF_GLUT_TURNS, is against what the hands make and spares farms)
 AGENT_HIRE_MIN_INPUT_COVER:      float = 1.0   # a HIRE is refused where the input on hand feeds less than this share of what the present hands can make
 AGENT_ACTION_DUMP_DISCOUNT:      float = 0.85  # DUMP asks market price × this
+AGENT_PROJECT_MAX_TURNS:         int   = 3     # the agent loop's `project` tool plays orders at most this many turns ahead (AGENT_LOOP_DESIGN.md §5)
+LOOP_READ_MAX_TURNS:             int   = 20    # the furthest back one of the loop's read tools looks in one call
+LOOP_ROWS_MAX:                   int   = 12    # the most rows of orders, sellers or letters one tool answer carries
+LOOP_FORM_CHARS:                 int   = 150   # the longest line of an order's form on the loop's page
+LOOP_ANSWER_MAX_TURNS_LATE:      int   = 2     # in the live server a loop's answer this many turns behind the city is still carried out; one later is dropped (A31, 8)
+LOOP_AFFAIRS_LINES_MAX:          int   = 30    # the most lines the loop's `affairs` tool gives of one subject
 
 # ── Gremios (gremios.py; design doc section 20) ──────────────────────────────
 GREMIO_MIN_MEMBERS:       int   = 2     # below this a gremio dissolves
