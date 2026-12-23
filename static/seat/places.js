@@ -42,6 +42,10 @@
                       x: best ? best.c + (best.w || 1) / 2 : x, z: best ? best.r + (best.d || 1) / 2 : z, top: best ? K.heightOf(best, K.sprites[best.sprite]) : 0 });
       }
     }
+    for (const p of places) {              // two works of one name in one house: the first, the second (S2, finding 7)
+      const twins = places.filter(x => x.house === p.house && x.name === p.name && x.n >= 0);
+      p.nth = twins.length > 1 ? twins.indexOf(p) + 1 : 0;
+    }
     planBase = null;
   }
 
@@ -84,7 +88,7 @@
     if (!tags) return;
     const want = shown().filter(p => p.mine || same(p, sel) || same(p, hov));
     tags.innerHTML = want.map(p => '<div class="pl-tag' + (p.mine ? ' mine' : '') + (same(p, sel) ? ' sel' : '') + '">' +
-      (p.mine ? '' : '<i style="background:' + p.col + '"></i>' + esc(p.house) + ' · ') + esc(p.mine ? cap(p.name) : p.name) + '</div>').join('');
+      (p.mine ? '' : '<i style="background:' + p.col + '"></i>' + esc(p.house) + ' · ') + esc(p.mine ? cap(p.name) : p.name) + (p.nth ? ' ' + p.nth : '') + '</div>').join('');
     [...tags.children].forEach((el, i) => { el._p = want[i]; });
   }
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
@@ -243,9 +247,9 @@
       document.body.dataset.places = String(places.length);
     },
     setShow(s) { show = s === 'mine' ? 'mine' : 'all'; try { localStorage.setItem('c16.places', show); } catch (e) { /* not kept */ } if (K) draw(); foot(); planAt = 0; },
-    /* The eye to a place, and the place chosen: one of a house's works by its name (the first of that name), or the house itself. */
-    go(house, name) {
-      const p = places.find(x => x.house === house && (name == null || x.name === name)) || places.find(x => x.house === house);
+    /* The eye to a place, and the place chosen: one of a house's works by its number in the house's list (n) or by its name (the first of that name), or the house itself. */
+    go(house, name, n) {
+      const p = (n != null && places.find(x => x.house === house && x.n === n)) || places.find(x => x.house === house && (name == null || x.name === name)) || places.find(x => x.house === house);
       if (!p) return null;
       choose(p, true);
       V.look(p.x / (K.vs || 1) - 0.5, p.z / (K.vs || 1) - 0.5);

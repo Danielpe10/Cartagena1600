@@ -147,6 +147,79 @@ try {
     const now = await until(`(() => { const m = document.querySelector('#dkWho') && document.querySelector('#dkWho').textContent.match(/vuelta (\\d+)/); return m && Number(m[1]) > ${was} && !!document.querySelector('#dkSeal') && !document.querySelector('#dkSeal').disabled ? Number(m[1]) : 0; })()`, 240, 'turn ' + (was + 1));
     console.log('turn ' + was + ' -> ' + now + (picked ? '   ' + own + ': ' + picked + '   | ' + word.slice(0, 110) : '   no card on the first works'));
   }
+
+  // S5, the keys: 1 to 4 the tabs, Enter the scribe's sheet, Esc back; none of them while a field has the keyboard
+  const key = async (k, code, vk) => { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: k, code, windowsVirtualKeyCode: vk, text: type === 'keyDown' && k.length === 1 ? k : undefined }); await sleep(250); };
+  const onTab = () => js(`(document.querySelector('#dkBar .dk-tab.on') || {dataset: {}}).dataset.tab || (document.querySelector('#dkSubs .dk-sub.on') || {}).textContent || ''`);
+  await js(`document.activeElement && document.activeElement.blur()`);
+  await key('4', 'Digit4', 52); if (await onTab() !== 'cabildo') fail.push('the key 4 did not open CABILDO: ' + await onTab());
+  await key('2', 'Digit2', 50); if (await onTab() !== 'casa') fail.push('the key 2 did not open CASA: ' + await onTab());
+  await key('Enter', 'Enter', 13); if (await onTab() !== 'El sello') fail.push('Enter did not open the scribe\'s sheet: ' + await onTab());
+  await key('Escape', 'Escape', 27); if (await onTab() !== 'casa') fail.push('Esc did not leave the scribe\'s sheet: ' + await onTab());
+  const tBefore = await turn();
+  await click('#dkBar [data-mode="cartas"]'); await js(`document.querySelector('#dkVal').focus()`);
+  await key('1', 'Digit1', 49); await key('Enter', 'Enter', 13);
+  if (await js(`document.querySelector('#dkVal').value`) !== '1' || await onTab() !== 'Cartas' || await turn() !== tBefore) fail.push('a key typed in a letter moved the screen');
+  await js(`document.querySelector('#dkVal').value = ''; document.activeElement.blur()`);
+
+  // S5, the room opened in place: the inside of the works in a frame over the picture, the page not left, the dock still there
+  await key('2', 'Digit2', 50);
+  await js(`(() => { const b = document.querySelector('#dkSubs .dk-sub.own'); if (b) b.click(); })()`);
+  if (await click('#dkSheet [data-inside]')) {
+    await until(`(() => { const f = document.querySelector('#dkRoom iframe'); return !!f && f.contentDocument && f.contentDocument.body && f.contentDocument.body.dataset.ready === '1'; })()`, 60, 'the room in its frame');
+    await sleep(800); await shot('cuarto');
+    if (!await js(`location.pathname === '/play3d' && !!document.querySelector('#dkSeal')`)) fail.push('the room took the page');
+    if (await js(`!!document.querySelector('#dkRoom iframe').contentDocument.querySelector('a.back')`)) fail.push('the framed room has a way back of its own');
+    await js(`document.querySelector('#dkRoom iframe').contentWindow.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`); await sleep(300);
+    if (await js(`!!document.querySelector('#dkRoom')`)) fail.push('Esc inside the room did not close it');
+  } else fail.push('the works\' sheet has no way inside');
+  await click('#dkBar [data-tab="cabildo"]'); if (!await js(`document.querySelector('#dock').classList.contains('open')`)) await click('#dkBar [data-tab="cabildo"]');
+  await js(`(() => { const b = [...document.querySelectorAll('#dkSubs [data-sub]')].find(b => b.dataset.sub === 'cabildo'); if (b) b.click(); })()`);
+  if (await click('#dkSheet [data-hall]')) { await until(`!!document.querySelector('#dkRoom iframe')`, 10, 'the hall in its frame'); await click('#dkRoomX'); if (await js(`!!document.querySelector('#dkRoom')`)) fail.push('the hall did not close'); }
+
+  // S5, the two sizes of screen: at each the bar's seal is whole on the page, the picture keeps its room, no sheet spills sideways
+  for (const [w, h] of [[1366, 768], [1920, 1080]]) {
+    await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await sleep(900);
+    for (const [t, sub] of [['casa', ''], ['persona', 'familia'], ['persona', 'casas'], ['cabildo', 'cabildo']]) {
+      await key(String(['persona', 'casa', 'gremio', 'cabildo'].indexOf(t) + 1), 'Digit', 49);
+      if (!await js(`document.querySelector('#dock').classList.contains('open')`)) await click(`#dkBar [data-tab="${t}"]`);
+      if (sub) await js(`(() => { const b = [...document.querySelectorAll('#dkSubs [data-sub]')].find(b => b.dataset.sub === ${JSON.stringify(sub)}); if (b) b.click(); })()`);
+      else await js(`(() => { const b = document.querySelector('#dkSubs .dk-sub.own'); if (b) b.click(); })()`);
+      await sleep(250);
+      const m = await js(`(() => { const s = document.querySelector('#dkSeal').getBoundingClientRect(), a = document.querySelector('#stageWrap').getBoundingClientRect(), sh = document.querySelector('#dkSheet'), c = document.querySelector('#dkCount').getBoundingClientRect(),
+        tabs = [...document.querySelectorAll('#dkBar [data-tab]')].map(b => b.getBoundingClientRect()); return { seal: Math.round(s.right), w: innerWidth, pic: Math.round(a.height), spill: sh.scrollWidth - sh.clientWidth, tabs: tabs.every(r => r.width > 40 && r.left >= 0), over: Math.round(tabs[3].right - document.querySelector('#dkWho').getBoundingClientRect().left), count: Math.round(c.width) }; })()`);
+      if (m.seal > m.w || m.seal < m.w - 60) fail.push(w + 'x' + h + ' ' + t + ': the seal is not whole at the bar\'s end (' + m.seal + ' of ' + m.w + ')');
+      if (m.pic < 200) fail.push(w + 'x' + h + ' ' + t + ': the picture is ' + m.pic + ' px high');
+      if (m.spill > 2) fail.push(w + 'x' + h + ' ' + t + '/' + sub + ': the sheet spills ' + m.spill + ' px sideways');
+      if (!m.tabs || m.over > 0) fail.push(w + 'x' + h + ' ' + t + ': the tabs are squeezed or covered');
+      await shot('talla_' + w + '_' + t + (sub ? '_' + sub : ''));
+    }
+  }
+  await send('Emulation.clearDeviceMetricsOverride');
+
+  // S2, two works of one name (finding 7): the page is read again with the seat's first works doubled in what the server says;
+  // they share a sub-tab, the sheet shows each on its own with its own way to the map, and the map names them first and second
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => { const f = window.fetch; window.fetch = async (u, o) => { const r = await f(u, o), url = String(u);
+    if (!/\\/api\\/(seat\\/state|spectate\\/places)$/.test(url.split('?')[0]) || !r.ok) return r;
+    const d = await r.clone().json();
+    if (d.casa && d.casa.buildings && d.casa.buildings[0]) d.casa.buildings.push(Object.assign({}, d.casa.buildings[0], { workers: 1 }));
+    if (d.houses && d.house === undefined) { const me = d.houses.find(h => h.name === window.__seat); if (me && me.works[0]) me.works.push(Object.assign({}, me.works[0], { n: me.works.length, at: [me.works[0].at[0] + 9, me.works[0].at[1] + 9], plot: null })); }
+    if (d.house) window.__seat = d.house;
+    return new Response(JSON.stringify(d), { status: 200, headers: { 'Content-Type': 'application/json' } }); }; })()` });
+  await send('Page.navigate', { url: BASE + '/play3d?tab=casa' });
+  await until(`!!document.querySelector('#dkSeal') && !!window.Vista3D && Number(document.body.dataset.places) > 0`, 90, 'the page with a doubled works');
+  await js(`SeatPlaces.load(window.__seat)`); await sleep(600);
+  const twin = await js(`(() => { const b = document.querySelector('#dkSubs .dk-sub.own'); b.click(); const sh = document.querySelector('#dkSheet');
+    return { tab: b.textContent, heads: [...sh.querySelectorAll('h3')].map(h => h.textContent), ways: [...sh.querySelectorAll('[data-see][data-n]')].map(x => x.dataset.n), note: /una orden nombra la obra/.test(sh.textContent),
+             mine: SeatPlaces.probe().mine.length, subs: document.querySelectorAll('#dkSubs .dk-sub.own').length }; })()`);
+  if (!/×2/.test(twin.tab) || twin.subs !== 1) fail.push('two works of one name: the sub-tab is ' + twin.tab + ', ' + twin.subs + ' sub-tabs');
+  if (twin.ways.join() !== '0,1' || !twin.note || twin.heads.filter(h => / [12]$/.test(h)).length !== 2) fail.push('two works of one name: the sheet shows ' + JSON.stringify(twin));
+  if (twin.mine !== 2) fail.push('two works of one name: the map has ' + twin.mine + ' of the seat\'s places');
+  await js(`document.querySelectorAll('#dkSheet [data-see][data-n]')[1].click()`); await sleep(700);
+  const tags = await js(`[...document.querySelectorAll('#plTags .pl-tag.mine')].map(e => e.textContent)`);
+  if (!tags.some(t => / 1$/.test(t)) || !tags.some(t => / 2$/.test(t))) fail.push('two works of one name: the map names them ' + tags.join(' | '));
+  if (await js(`(SeatPlaces.probe().sel || {}).n`) !== 1) fail.push('two works of one name: "ver en el mapa" of the second did not choose the second');
+  await shot('dos_obras');
   await shot('fin');
   console.log(sheets + ' sheets drawn; picture ' + box[2] + ' px high over the open panel; turns ' + t0 + ' to ' + await turn());
 } catch (e) { fail.push(String(e.message || e)); try { await shot('fallo'); } catch (x) { /* no page */ } }

@@ -176,3 +176,8 @@ def test_the_3d_page_leaves_the_turn_to_the_desk():
     places = open(os.path.join(ROOT, "static", "seat", "places.js"), encoding="utf-8").read()   # S3: the marks read the page through three calls
     assert all(call in page for call in ("kit: () =>", "eachFrame(fn)", "look(c, r, dist)")) and "/api/spectate/places" in places
     assert "V.kit()" in places and "V.eachFrame(frame)" in places and "P.load(st.house)" in dock
+    # S5: a room is opened in a frame of the seat's screen, and the framed room hands Esc back; the keys never act in a field
+    assert "&seat=1&embed=1" in dock and "e.data.seat === 'room-close'" in dock and "location.href = '/vista3d?room=" not in dock
+    assert "parent.postMessage({ seat: 'room-close' }, location.origin)" in page and "return BARE || EMBED ? ''" in page
+    assert "closest('input, select, textarea, [contenteditable]')" in dock and "k >= '1' && k <= '4'" in dock
+    assert "go(house, name, n)" in places and "data-n=" in dock                      # S2: one of two works of one name, by its number

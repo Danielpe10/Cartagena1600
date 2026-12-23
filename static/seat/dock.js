@@ -14,7 +14,7 @@
   const turn = async () => { const v = await vista(); if (v) await v.step(); };
   let followed = false;
   const PL = () => window.SeatPlaces || null;
-  const seeHouse = (house, name) => { const P = PL(); return P ? P.go(house, name) : null; };   // the eye to a house's works (or to the house), and its mark chosen
+  const seeHouse = (house, name, n) => { const P = PL(); return P ? P.go(house, name, n) : null; };   // the eye to a house's works (or to the house), and its mark chosen
 
   const css = `
   :root { --dockBar: 54px; --dockPanel: 0px; }
@@ -66,6 +66,11 @@
   .dk-rec { cursor: default; } .dk-rec table { margin: 4px 0; } .dk-rec th { font-weight: 400; color: #6b5a40; }
   #dkSheet table.dk-proj td:not(:first-child), #dkSheet table.dk-proj th:not(:first-child) { text-align: right; } #dkSheet table.dk-proj td.no { text-align: left; color: #6b5a40; }
   #dkSheet table.dk-proj tr.ans td:first-child { padding-left: 22px; color: #5b4a33; } #dkSheet table.dk-proj td.up { color: #1f6b3a; font-weight: 700; } #dkSheet table.dk-proj td.down { color: #a12a2a; font-weight: 700; }
+  .dk-hint { background: #fbeec2; border: 1px solid #b8860b; border-radius: 6px; padding: 5px 30px 5px 10px; margin: 0 0 6px; font-size: 14px; position: relative; } .dk-hint b { letter-spacing: 1px; color: #6b4a24; margin-right: 8px; text-transform: uppercase; font-size: 12px; }
+  .dk-hint span { position: absolute; right: 8px; top: 4px; cursor: pointer; color: #a12a2a; }
+  #dkRoom { position: absolute; inset: 0; z-index: 30; background: #1c1420; } #dkRoom iframe { width: 100%; height: 100%; border: 0; display: block; }
+  #dkRoomX { position: absolute; right: 12px; top: 12px; background: #f2c14e; color: #2a1c12; border: 0; border-radius: 6px; padding: 7px 14px; font: 700 14px Georgia, serif; cursor: pointer; }
+  #dkRoomT { display: none; position: absolute; left: 200px; top: 18px; color: #f1e3c4; font: 14px Georgia, serif; text-shadow: 0 1px 2px #000; pointer-events: none; }
   .dk-led { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 0 0 6px; }
   .dk-led > div { background: #fbf3df; border: 2px solid #c9b48a; border-radius: 8px; padding: 8px 12px; }
   .dk-led > div.first { border-color: #b8860b; background: #fbeec2; }
@@ -135,7 +140,7 @@
     const t = st.tabs.find(x => x.key === tabKey), out = t.subs.map(s => ({ key: s.key, name: s.name }));
     if (tabKey !== 'casa') return out;
     const own = [], seen = new Set();
-    for (const b of (st.casa && st.casa.buildings) || []) if (!seen.has(b.name)) { seen.add(b.name); own.push({ key: OBRA + b.name, name: cap(b.name), own: true }); }
+    for (const b of (st.casa && st.casa.buildings) || []) if (!seen.has(b.name)) { seen.add(b.name); const k = st.casa.buildings.filter(x => x.name === b.name).length; own.push({ key: OBRA + b.name, name: cap(b.name) + (k > 1 ? ' ×' + k : ''), own: true }); }
     for (const c of st.cards) if (c.tab === 'casa' && c.sub.startsWith(OBRA) && !seen.has(c.sub.slice(OBRA.length))) { seen.add(c.sub.slice(OBRA.length)); own.push({ key: c.sub, name: c.sub_name, own: true }); }
     out.splice(1, 0, ...own);
     return out;
@@ -228,7 +233,7 @@
         return two('<h3>LA CASA</h3>' + kv([['Caja', fmt(st.gold) + ' pesos'], ['Entró esta vuelta', dec(c.income) + ' pesos'], ['Salió esta vuelta', dec(c.costs) + ' pesos'],
           ['Deudas', c.loans ? c.loans + ' abiertas' : 'ninguna'], ['Brazos', fmt(c.workers)], ['En almacén', esc(goods(c.goods))],
           (c.stored || []).length ? ['En bodegas ajenas', esc(goods(c.stored))] : null, ['Vendido', esc(goods(c.sold))]]) +
-          '<h3>SUS OBRAS</h3>' + (bs.length ? bs.map(b => '<p class="dk-line"><button class="dk-link" data-sub="' + esc(OBRA + b.name) + '">' + esc(cap(b.name)) + '</button> <span class="dk-dim">' +
+          '<h3>SUS OBRAS</h3>' + (bs.length ? bs.map((b, i) => '<p class="dk-line"><button class="dk-link" data-sub="' + esc(OBRA + b.name) + '">' + esc(cap(b.name)) + (bs.filter(x => x.name === b.name).length > 1 ? ' ' + (bs.slice(0, i + 1).filter(x => x.name === b.name).length) : '') + '</button> <span class="dk-dim">' +
             (b.type === 'bodega' ? dec(b.used) + ' de ' + dec(b.capacity) + ' llenos' : b.workers + ' de ' + b.room_for + ' brazos') + (b.condition && b.condition !== 'sound' ? ' · ' + esc(COND[b.condition] || b.condition) : '') + '</span></p>').join('')
             : '<p class="dk-line dk-dim">La casa no tiene ninguna obra. Mira «Fundar y remates».</p>'),
           projSheet()); },
@@ -236,14 +241,17 @@
       fundar() { return orders(cardsAt('casa', 'fundar'), 'Esta vuelta no hay licencia que pedir ni remate abierto.'); },
       dinero() { return orders(cardsAt('casa', 'dinero'), 'Ni censos que tomar ni deudas que mover esta vuelta. Los préstamos entre casas se piden por carta.'); },
       sombra() { return orders(cardsAt('casa', 'sombra'), 'Nada se ofrece en la sombra esta vuelta.'); },
-      obra(name) { const bs = ((st.casa && st.casa.buildings) || []).filter(b => b.name === name), key = OBRA + name;
-        const facts = bs.map(b => kv([b.type === 'bodega' ? ['Lleno', dec(b.used) + ' de ' + dec(b.capacity)] : ['Brazos', b.workers + ' de ' + b.room_for],
+      obra(name) { const all = (st.casa && st.casa.buildings) || [], bs = all.map((b, n) => ({ b, n })).filter(x => x.b.name === name), key = OBRA + name, many = bs.length > 1;
+        const links = n => '<p class="dk-line"><button class="dk-link" data-see="' + esc(st.house) + '" data-work="' + esc(name) + '" data-n="' + n + '">ver en el mapa</button> · <button class="dk-link" data-inside="' + n + '">verla por dentro</button>' +
+          (many ? '' : ' · <button class="dk-link" data-head="1">seguir a la cabeza de la casa</button>') + '</p>';
+        const facts = bs.map(({ b, n }, k) => (many ? '<h3>' + esc(name.toUpperCase()) + ' ' + (k + 1) + '</h3>' : '') + kv([b.type === 'bodega' ? ['Lleno', dec(b.used) + ' de ' + dec(b.capacity)] : ['Brazos', b.workers + ' de ' + b.room_for],
           b.type === 'bodega' ? ['Mozos y escribientes', (b.dock_workers || 0) + ' y ' + (b.clerks || 0)] : null,
           b.fields ? ['Tierras', fmt(b.fields)] : null, b.uses ? ['Gasta', esc(gname(b.uses))] : null, b.makes ? ['Hace', esc(gname(b.makes))] : null,
           ['Hizo esta vuelta', esc(goods(b.made))], ['Estado', esc(COND[b.condition] || b.condition || '—') + (b.material ? ' · de ' + esc(MAT[b.material] || b.material) : '')],
-          b.tenants && b.tenants.length ? ['Guarda para', b.tenants.map(t => esc(t.name)).join(', ')] : null])).join('<div style="height:8px"></div>');
-        return two('<h3>' + esc(name.toUpperCase()) + (bs.length > 1 ? ' · ' + bs.length : '') + '</h3>' + (facts || '<p class="dk-line dk-dim">Sin cifras de esta obra.</p>') +
-          '<p class="dk-line"><button class="dk-link" data-see="' + esc(st.house) + '" data-work="' + esc(name) + '">ver en el mapa</button> · <button class="dk-link" data-inside="1">ver la casa por dentro</button> · <button class="dk-link" data-head="1">seguir a la cabeza de la casa</button></p>', orders(cardsAt('casa', key))); },
+          b.tenants && b.tenants.length ? ['Guarda para', b.tenants.map(t => esc(t.name)).join(', ')] : null]) + links(n)).join('');
+        return two((many ? '' : '<h3>' + esc(name.toUpperCase()) + '</h3>') + (facts || '<p class="dk-line dk-dim">Sin cifras de esta obra.</p>') +
+          (many ? '<p class="dk-line dk-dim">Tu casa tiene ' + bs.length + ' obras con este nombre, y una orden nombra la obra, no una de ellas: los brazos nuevos van a la que tiene más sitio y los despidos salen de la que tiene más brazos. ' +
+            '<button class="dk-link" data-head="1">Seguir a la cabeza de la casa</button></p>' : ''), orders(cardsAt('casa', key))); },
     },
     gremio: {
       mio() { const mine = (st.gremios || []).filter(g => g.mine);
@@ -374,9 +382,9 @@
     for (const id in keep) { const el = sheet.querySelector('#' + id); if (el && !(id === 'dkTo' && letterTo)) el.value = keep[id]; }
     letterTo = '';
     const chosen = [...picked].map(cardOf).filter(Boolean);
-    pickedEl.innerHTML = chosen.length || written.length || Object.keys(answers).length ? 'Para esta vuelta: ' + chosen.map(c => '<span class="dk-chip">' + esc(said(c)) + '<span data-unpick="' + esc(c.id) + '">✕</span></span>').join('') +
+    pickedEl.innerHTML = hint() + (chosen.length || written.length || Object.keys(answers).length ? 'Para esta vuelta: ' + chosen.map(c => '<span class="dk-chip">' + esc(said(c)) + '<span data-unpick="' + esc(c.id) + '">✕</span></span>').join('') +
       Object.entries(answers).map(([id, a]) => '<span class="dk-chip">' + (a === 'accept' ? 'aceptar' : 'rechazar') + ' la carta ' + esc(id) + '<span data-unans="' + esc(id) + '">✕</span></span>').join('') +
-      written.map((w, i) => '<span class="dk-chip">✉ ' + esc(w) + '<span data-del="' + i + '">✕</span></span>').join('') : '';
+      written.map((w, i) => '<span class="dk-chip">✉ ' + esc(w) + '<span data-del="' + i + '">✕</span></span>').join('') : '');
     kindHint();
   }
   function kindHint() {
@@ -384,15 +392,54 @@
     if (!k || !v) return;
     v.placeholder = KIND[k.value][0]; v.disabled = k.value === 'spy';
   }
+  /* A room opened in place (S5): the inside of a works, or a hall, drawn by the 3D page in a frame over the picture; the dock stays. */
+  let roomEl = null;
+  function openRoom(query, title) {
+    closeRoom();
+    const wrap = document.getElementById('stageWrap');
+    if (!wrap) { location.href = '/vista3d?' + query + '&seat=1'; return; }
+    roomEl = Object.assign(document.createElement('div'), { id: 'dkRoom' });
+    roomEl.innerHTML = '<iframe title="' + esc(title) + '" src="/vista3d?' + query + '&seat=1&embed=1"></iframe><button id="dkRoomX" title="esc">← volver a la ciudad</button><span id="dkRoomT">' + esc(title) + '</span>';
+    wrap.appendChild(roomEl);
+    roomEl.querySelector('#dkRoomX').addEventListener('click', closeRoom);
+  }
+  function closeRoom() { if (roomEl) { roomEl.remove(); roomEl = null; } }
+  window.addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.seat === 'room-close') closeRoom(); });
+
+  /* The keys (S5): 1 to 4 the tabs, Enter the seal (and, on the scribe's sheet, the sending), Esc back. Never while a field has the keyboard. */
+  window.addEventListener('keydown', e => {
+    if (!st || st.over || e.ctrlKey || e.altKey || e.metaKey || (e.target.closest && e.target.closest('input, select, textarea, [contenteditable]'))) return;
+    const k = e.key;
+    if (k >= '1' && k <= '4' && st.tabs[Number(k) - 1]) { const key = st.tabs[Number(k) - 1].key, same = ui.open && !ui.mode && ui.tab === key; ui.tab = key; ui.mode = ''; show(!same); render(); }
+    else if (k === 'Enter') { if (busy) return; if (ui.mode === 'sello') { const b = sheet.querySelector('#dkSend'); if (b && !b.disabled) send(); } else seal(); }
+    else if (k === 'Escape') { if (roomEl) closeRoom(); else if (ui.mode) { ui.mode = ''; render(); } else if (ui.open) { show(false); render(); } else return; }
+    else return;
+    e.preventDefault(); e.stopPropagation();
+  }, true);
+
+  /* The first turns' hints (S5): one line over the sheet, what to do now; closed for good with its cross. */
+  let hintOff = false;
+  try { hintOff = localStorage.getItem('c16.seat.hints') === '0'; } catch (x) { /* shown */ }
+  function hint() {
+    if (hintOff || !st || st.over || st.turn > 3 || ui.mode === 'sello') return '';
+    const n = picked.size, wait = st.letters.length, own = ((st.casa && st.casa.buildings) || [])[0];
+    const text = st.decided ? 'La vuelta está sellada. «Pasar la vuelta» deja correr la ciudad.' :
+      wait && ui.mode !== 'cartas' ? 'Te han escrito: abre «Cartas» y contesta, o deja la carta sin respuesta.' :
+      !n && st.turn === 1 ? 'Así se juega: elige hasta ' + st.max_orders + ' órdenes para tu casa' + (own ? ' (empieza por «' + cap(own.name) + '», bajo CASA)' : '') + ', y luego sella la vuelta. La ciudad sigue a la vista: arrastra para girarla, y pulsa una bandera para saber de quién es.' :
+      !n ? 'Ninguna orden elegida: la casa seguirá como está. Las teclas 1 a 4 abren las pestañas; Intro sella.' :
+      'Con «Sellar la vuelta» (o Intro) tu escribano te dice qué pasará antes de enviar nada.';
+    return '<div class="dk-hint"><b>vuelta ' + st.turn + '</b> ' + esc(text) + '<span data-hint="1" title="no mostrar más">✕</span></div>';
+  }
   const show = (open) => { if (ui.open !== open) { ui.open = open; layout(); } };
   const dirty = () => { scribe = null; if (ui.mode === 'sello') ui.mode = ''; };
 
   /* ------------------------------------------------------------ the person's hand */
   dock.addEventListener('click', async e => {
-    const t = e.target.closest('[data-tab],[data-mode],[data-sub],[data-fold],[data-card],[data-ans],[data-del],[data-unpick],[data-unans],[data-write],[data-inside],[data-hall],[data-see],[data-head],button,input,select') || e.target;
+    const t = e.target.closest('[data-tab],[data-mode],[data-sub],[data-fold],[data-card],[data-ans],[data-del],[data-unpick],[data-unans],[data-write],[data-inside],[data-hall],[data-see],[data-head],[data-hint],button,input,select') || e.target;
     if (!st) return;
     if (t.id === 'dkFold' || t.dataset.fold) { show(!ui.open); render(); return; }
-    if (t.dataset.see) { seeHouse(t.dataset.see, t.dataset.work || null); return; }
+    if (t.dataset.hint) { hintOff = true; try { localStorage.setItem('c16.seat.hints', '0'); } catch (x) { /* not kept */ } render(); return; }
+    if (t.dataset.see) { closeRoom(); seeHouse(t.dataset.see, t.dataset.work || null, t.dataset.n != null ? Number(t.dataset.n) : null); return; }
     if (t.dataset.head) { const P = PL(); if (P) P.clear(); vista().then(v => v && v.follow && v.follow(true)); return; }
     if (t.dataset.tab) { const same = ui.open && !ui.mode && ui.tab === t.dataset.tab && !t.dataset.to; ui.tab = t.dataset.tab; if (t.dataset.to) ui.sub[ui.tab] = t.dataset.to; ui.mode = ''; show(!same); render(); return; }
     if (t.dataset.mode) { const same = ui.open && ui.mode === t.dataset.mode; ui.mode = same ? '' : t.dataset.mode; show(!same); render(); return; }
@@ -400,8 +447,8 @@
       if (ui.tab === 'casa' && t.dataset.sub.startsWith(OBRA)) seeHouse(st.house, t.dataset.sub.slice(OBRA.length));   // the works' sub-tab turns the eye to its building
       return; }
     if (t.dataset.write) { letterTo = t.dataset.write; ui.mode = 'cartas'; show(true); render(); const v = sheet.querySelector('#dkVal'); if (v) v.focus(); return; }
-    if (t.dataset.inside) { location.href = '/vista3d?room=' + encodeURIComponent(st.house) + '&seat=1'; return; }
-    if (t.dataset.hall) { location.href = '/vista3d?hall=' + t.dataset.hall + '&seat=1'; return; }
+    if (t.dataset.inside) { openRoom('room=' + encodeURIComponent(st.house) + '&b=' + (Number(t.dataset.inside) || 0), 'Tu casa por dentro'); return; }
+    if (t.dataset.hall) { openRoom('hall=' + t.dataset.hall, t.dataset.hall === 'cabildo' ? 'La sala del Cabildo' : 'El salón del Gobernador'); return; }
     if (t.dataset.unpick) { picked.delete(t.dataset.unpick); dirty(); render(); return; }
     if (t.dataset.unans) { delete answers[t.dataset.unans]; dirty(); render(); return; }
     if (t.dataset.ans) {
@@ -469,6 +516,7 @@
     await runTurn();
   }
   async function runTurn() {
+    closeRoom();
     busy = st.hood_secs ? 'La ciudad decide… tus vecinos piensan, cerca de ' + Math.max(20, st.hood_secs) + ' s' : 'La ciudad decide…';
     ui.mode = ''; renderBar();
     await turn();
