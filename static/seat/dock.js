@@ -48,7 +48,8 @@
   .dk-m-b { padding: 8px 0 4px; display: flex; gap: 8px; flex-wrap: wrap; } .dk-mbtn { padding: 5px 12px; border: 1px solid #b59a5e; background: #f3e3b8; border-radius: 6px; font: inherit; font-size: 13.5px; cursor: pointer; color: #3a2a12; }
   .dk-mbtn.on { background: #dcecc8; border-color: #2f6b2f; color: #2f6b2f; font-weight: 700; } .dk-mbtn:disabled { opacity: .45; cursor: default; } .dk-mbtn small { color: #6b5a40; }
   .dk-m-f { font-size: 12px; color: #6b5a40; padding-top: 6px; } .dk-m-f.bad { color: #a12a2a; font-weight: 700; } .dk-rest { margin-top: 10px; }
-  @media (max-width: 1500px) { .dk-m { grid-template-columns: 110px minmax(0, 1fr); } .dk-m-r { grid-column: 2; } .dk-m-n { grid-column: 1 / 3; } }
+  @media (max-width: 1500px) { .dk-m { grid-template-columns: 118px minmax(170px, 1.2fr) minmax(150px, 1fr); padding: 5px 0; } .dk-stand .dk-kv { grid-template-columns: auto 1fr auto 1fr; } .dk-flow { padding: 6px 9px; } }
+  @media (max-width: 1200px) { .dk-m { grid-template-columns: 110px minmax(0, 1fr); } .dk-m-r { grid-column: 2; } .dk-m-n { grid-column: 1 / 3; } }
   .dk-two.obra { grid-template-columns: minmax(430px, 1.25fr) minmax(0, 1.6fr); }
   .dk-stand { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(190px, 1fr); gap: 10px; align-items: start; }
   .dk-flow { display: flex; align-items: stretch; gap: 6px; background: #fbf3df; border: 2px solid #c9b48a; border-radius: 8px; padding: 8px 10px; }
@@ -140,7 +141,7 @@
   let answers = {};                // offer id -> 'accept' | 'reject'
   let written = [];                // plain-word letters
   let edits = {};                  // card id -> {num, house}: what the person set on a card
-  let letterMsg = '', letterTo = '', scribe = null, busy = '', report = false;
+  let letterMsg = '', letterTo = '', letterKind = '', scribe = null, busy = '', report = false;
 
   const plain = t => String(t || '').replace(/(\d)\.(\d)/g, '$1,$2').replace(/ PoE\b/g, ' pesos');
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -154,6 +155,7 @@
   const lettersOut = () => Object.entries(answers).map(([id, a]) => a + ' ' + id).concat(written);
   const cardOf = id => st.cards.find(c => c.id === id);
   const OBRA = 'obra:';
+  const ONLY = { persona: ['honra'], casa: ['fundar', 'sombra'], gremio: ['abastos'], cabildo: ['justicia'] };
 
   function orderOf(c) {               // the engine's own example, with the person's number and choice put in it
     const o = JSON.parse(JSON.stringify(c.order)), e = edits[c.id] || {};
@@ -175,12 +177,13 @@
   /* ------------------------------------------------------------ the tabs and what each holds */
   function subsOf(tabKey) {           // the tab's sub-tabs; under CASA, one for each works the house holds, after Resumen
     const t = st.tabs.find(x => x.key === tabKey), out = t.subs.map(s => ({ key: s.key, name: s.name }));
-    if (tabKey !== 'casa') return out;
+    const full = l => l.filter(s => !(ONLY[tabKey] || []).includes(s.key) || cardsAt(tabKey, s.key).length);   // a sub-tab that only holds orders, with none to give, is not shown (T6)
+    if (tabKey !== 'casa') return full(out);
     const own = [], seen = new Set();
     for (const b of (st.casa && st.casa.buildings) || []) if (!seen.has(b.name)) { seen.add(b.name); const k = st.casa.buildings.filter(x => x.name === b.name).length; own.push({ key: OBRA + b.name, name: cap(b.name) + (k > 1 ? ' ×' + k : ''), own: true }); }
     for (const c of st.cards) if (c.tab === 'casa' && c.sub.startsWith(OBRA) && !seen.has(c.sub.slice(OBRA.length))) { seen.add(c.sub.slice(OBRA.length)); own.push({ key: c.sub, name: c.sub_name, own: true }); }
     out.splice(1, 0, ...own);
-    return out;
+    return full(out);
   }
   const cardsAt = (tab, sub) => st.cards.filter(c => c.tab === tab && (sub == null || c.sub === sub));
   const curSub = () => { const ss = subsOf(ui.tab); return ss.find(s => s.key === ui.sub[ui.tab]) ? ui.sub[ui.tab] : (ui.sub[ui.tab] = (ss.find(s => cardsAt(ui.tab, s.key).length) || ss[0]).key); };
@@ -193,7 +196,7 @@
         ' value="' + esc(e.num != null ? e.num : f.value) + '"> ' + esc(f.after) + (c.preview ? ' <span class="dk-prev" data-prev="' + esc(c.id) + '">' + esc(prevText(c)) + '</span>' : '') + '</div>' : '') +
       (ch ? '<div class="dk-set">' + (ch.label ? esc(ch.label) + ' ' : '') + '<select data-house="' + esc(c.id) + '">' + ch.options.map(o => '<option value="' + esc(o.value) + '"' +
         ((e.house != null ? e.house : ch.value) === o.value ? ' selected' : '') + '>' + esc(o.label) + '</option>').join('') + '</select></div>' : '') +
-      (c.facts.length ? '<div class="dk-facts">' + c.facts.map(esc).join(' · ') + '</div>' : '') +
+      (c.facts.concat(plazaFacts(c)).length ? '<div class="dk-facts">' + c.facts.concat(plazaFacts(c)).map(esc).join(' · ') + '</div>' : '') +
       c.risk.map(r => '<div class="dk-risk">⚠ ' + esc(r) + '</div>').join('') + '</div>';
   }
   function prevText(c) {              // "→ quedaría en 28,03 pesos" under a price change
@@ -298,8 +301,8 @@
   }
 
   /* ------------------------------------------------------------ the plaza: the market sheet (SEAT_STORY_PLAN, T4) */
-  function spark(s, w, h) {
-    if (!s || s.length < 2) return '<span class="dk-dim">—</span>';
+  function spark(s, w, h, quiet) {
+    if (!s || s.length < 2) return quiet ? '' : '<span class="dk-dim">—</span>';
     const lo = Math.min(...s), r = (Math.max(...s) - lo) || 1, x = i => (2 + i * (w - 4) / (s.length - 1)).toFixed(1), y = v => (h - 3 - (v - lo) * (h - 6) / r).toFixed(1);
     return '<svg class="dk-spark" width="' + w + '" height="' + h + '"><polyline fill="none" stroke="#6b4a24" stroke-width="1.5" points="' + s.map((v, i) => x(i) + ',' + y(v)).join(' ') + '"/><circle cx="' + x(s.length - 1) + '" cy="' + y(s[s.length - 1]) + '" r="2.2" fill="#6b4a24"/></svg>';
   }
@@ -350,6 +353,47 @@
     return head + (rows.length ? '<table class="dk-pz"><tr><th>género</th><th class="n">precio</th><th class="n">lo usual</th><th>últimas vueltas</th><th class="n">vendido</th><th class="n x">la gente pidió</th><th class="n">le faltó</th><th class="x">quién vende</th><th>gremio y tasa</th><th>tú</th></tr>' + body + '</table>' +
       '<p class="dk-line dk-dim">★ lo que haces · ◆ lo que gastas · pulsa un género para ver su gráfico y sus vendedores. «Le faltó» se sabe de lo que compra la gente; de lo que solo gastan los talleres, el juego no lo apunta.</p>'
       : '<p class="dk-line dk-dim">Ningún género en esta lista.</p>') + (loose.length ? orders(loose) : '');
+  }
+
+  /* ------------------------------------------------------------ the short series, the debts, the Cabildo's switches (SEAT_STORY_PLAN, T5 and T6) */
+  const ser = k => (((st.series || {}).house) || []).slice(-24).map(p => p[k]).filter(v => v != null);
+  const wser = (n, k) => ((((st.series || {}).works) || {})[n] || []).slice(-24).map(p => p[k]).filter(v => v != null);
+  const mini = s => { const h = spark(s, 64, 16, true); return h ? ' ' + h : ''; };
+  function plazaFacts(c) {            // what the plaza says of the good a thin card is about
+    const P = st.plaza, v = c.verb;
+    if (!P) return [];
+    if (v === 'PETITION' || v === 'RESOLVE') return P.tax != null && !c.facts.some(f => /alcabala/.test(f)) ? ['la alcabala va hoy al ' + dec(P.tax) + ' %'] : [];
+    if (!['GREMIO', 'JOIN', 'LEAVE', 'TASA', 'SMUGGLE', 'OVERCHARGE', 'FOUND'].includes(v)) return [];
+    const g = P.goods.find(x => x.good === (c.makes || c.order.good)), out = [];
+    if (!g) return [];
+    if (g.price != null && v !== 'TASA') out.push('en la plaza a ' + p2(g.price) + (g.usual != null ? ' (lo usual ' + p2(g.usual) + ')' : '')); else if (g.usual != null) out.push('lo usual ' + p2(g.usual));
+    const who = g.sellers.filter(s => s.house || s.me).slice(0, 4).map(s => s.me ? 'tú' : s.name);
+    if (who.length) out.push('vendieron esta vuelta: ' + who.join(', '));
+    if (g.short > 0) out.push('a la gente le faltó ' + dec(g.short));
+    return out;
+  }
+  function debtsSheet() {
+    const d = st.debts || { owe: [], owed: [] };
+    const due = x => x.kind === 'censo' ? 'sin plazo' + (x.behind ? ' · <span class="dk-no">' + x.behind + (x.behind === 1 ? ' vuelta' : ' vueltas') + ' sin pagar (' + p2(x.arrears) + ')</span>' : '') :
+      x.due == null ? '—' : 'vuelta ' + x.due + (x.left < 0 ? ' · <span class="dk-no">vencida hace ' + (-x.left) + '</span>' : ' · quedan ' + x.left);
+    const tab = (rows, who, none) => rows.length ? '<table><tr><th>' + who + '</th><th>pesos</th><th>interés</th><th>vence</th></tr>' + rows.map(x => '<tr><td>' + esc(x.to || x.from || '—') + (x.kind === 'censo' ? ' <span class="dk-dim">· censo sobre tu ' + esc(x.on) + '</span>' : '') +
+      '</td><td>' + fmt(x.balance) + '</td><td>' + (x.rate != null ? dec(x.rate) + ' %' : 'réditos cada vuelta') + '</td><td>' + due(x) + '</td></tr>').join('') + '</table>' : '<p class="dk-line dk-dim">' + none + '</p>';
+    return two('<h3>LO QUE DEBES</h3>' + tab(d.owe, 'a quién', 'Tu casa no debe nada.') + '<h3>LO QUE TE DEBEN</h3>' + tab(d.owed, 'quién', 'Nadie te debe.') +
+      '<p class="dk-line"><button class="dk-btn alt" data-loan="borrow">Pedir un préstamo por carta</button><button class="dk-btn alt" data-loan="loan">Ofrecer un préstamo</button></p>',
+      orders(cardsAt('casa', 'dinero'), 'Ni censos que tomar ni deudas que pagar esta vuelta.'));
+  }
+  function cabMandos(list) {          // standing for the Cabildo and a motion's vote are switches; they pick the same cards
+    const sw = list.filter(c => c.verb === 'STAND' || c.verb === 'WITHDRAW'), votes = list.filter(c => c.verb === 'AYE' || c.verb === 'NAY'), rest = list.filter(c => !sw.includes(c) && !votes.includes(c));
+    if (!sw.length && !votes.length) return orders(list);
+    const seg = (a, b) => '<span class="dk-seg" style="margin:0">' + a + b + '</span>', warn = capWarn; capWarn = false;
+    const rows = sw.map(c => { const on = picked.has(c.id), now = c.verb === 'WITHDRAW', want = now !== on;
+      return '<div class="dk-m"><span class="dk-m-l">Candidatura</span><div class="dk-m-c">' + seg('<button data-msw="' + esc(c.id) + '" data-want="1" class="' + (want ? 'on' : '') + '">me presento</button>', '<button data-msw="' + esc(c.id) + '" data-want="0" class="' + (want ? '' : 'on') + '">no me presento</button>') +
+        '</div><div class="dk-m-r">' + (on ? '<b class="dk-chg">' + (now ? 'te retiras' : 'te presentas') + '</b>' : '<b>' + (now ? 'te presentas' : 'no te presentas') + '</b> <small>sin cambio</small>') + '</div><div class="dk-m-n">' + esc(c.what) + (c.facts.length ? ' · ' + c.facts.map(esc).join(' · ') : '') + '</div></div>'; })
+      .concat(votes.map(c => { const on = picked.has(c.id), cur = (edits[c.id] || {}).house || c.choose.value;
+        return '<div class="dk-m"><span class="dk-m-l">' + esc(c.title) + '</span><div class="dk-m-c">' + seg('<button data-mvote="AYE" data-id="' + esc(c.id) + '" class="' + (on && cur === 'AYE' ? 'on' : '') + '">sí</button>', '<button data-mvote="NAY" data-id="' + esc(c.id) + '" class="' + (on && cur === 'NAY' ? 'on' : '') + '">no</button>') +
+          '</div><div class="dk-m-r">' + (on ? '<b class="dk-chg">votas ' + (cur === 'AYE' ? 'sí' : 'no') + '</b>' : '<b>sin voto</b>') + '</div><div class="dk-m-n">' + esc(c.what) + '</div></div>'; }));
+    return '<h3>TU CASA EN EL CABILDO</h3><div class="dk-mandos">' + rows.join('') + '<div class="dk-m-f' + (warn ? ' bad' : '') + '">' + (warn ? 'Solo ' + st.max_orders + ' órdenes por vuelta: deshaz un cambio para hacer otro' : picked.size + ' de ' + st.max_orders + ' órdenes · lo cambiado, en verde') + '</div></div>' +
+      (rest.length ? '<div class="dk-ords dk-rest">' + rest.map(cardHtml).join('') + '</div>' : '');
   }
   const kv = rows => '<div class="dk-facts-box"><div class="dk-kv">' + rows.filter(Boolean).map(r => '<span>' + esc(r[0]) + '</span><b>' + r[1] + '</b>').join('') + '</div></div>';
   const two = (left, right) => '<div class="dk-two">' + '<div>' + left + '</div><div>' + right + '</div></div>';
@@ -407,17 +451,22 @@
             (tags.length ? '<div class="dk-what">' + esc(tags.join(' · ')) + '</div>' : '') +
             (r.rows.length ? '<table><tr><th></th><th>tú</th><th>' + (gov ? 'él' : 'ella') + '</th></tr>' + r.rows.map(x => '<tr><td>' + esc(x.what) + '</td><td>' + x.mine + '</td><td>' + x.theirs + '</td></tr>').join('') + '</table>' : '') +
             r.last.map((e, i) => '<div class="dk-facts"' + (i ? '' : ' style="color:#2a1c12"') + '>vuelta ' + esc(e.turn) + ' · ' + (e.mine ? 'tu casa' : esc(r.other)) + ' ' + esc(plain(e.text)) + '</div>').join('') + '</div>'; }).join('') + '</div>'; },
-      casas() { return '<h3>LAS CASAS DE LA CIUDAD</h3><table><tr><th>#</th><th>casa</th><th>cabeza</th><th>carácter y deseo</th><th>en edad de casar</th><th>hace</th><th></th></tr>' +
-        st.houses.map(x => '<tr class="' + (x.me ? 'me' : x.rival ? 'rival' : '') + '"><td>' + x.rank + '</td><td>' + esc(x.name) + (x.rival ? ' (rival)' : '') + '</td><td>' +
+      casas() { const f = ui.cf || 'todas', guild = new Set((st.gremios || []).filter(g => g.mine).flatMap(g => g.members));
+        const keep = { todas: () => true, rivales: x => x.rival, gremio: x => guild.has(x.name) && !x.me, casar: x => x.to_marry.length && !x.me }[f];
+        const list = st.houses.filter(keep).sort((a, b) => ui.cs === 'nombre' ? a.name.localeCompare(b.name, 'es') : a.rank - b.rank);
+        const seg = (attr, cur, opts) => '<span class="dk-seg">' + opts.map(([k, n]) => '<button ' + attr + '="' + k + '" class="' + (cur === k ? 'on' : '') + '">' + n + '</button>').join('') + '</span>';
+        return '<h3>LAS CASAS DE LA CIUDAD</h3><p class="dk-pzh">' + seg('data-cf', f, [['todas', 'todas'], ['rivales', 'rivales en lo que haces'], ['gremio', 'de tu gremio'], ['casar', 'con quien casar']]) + 'ordenar por ' + seg('data-cs', ui.cs || 'puesto', [['puesto', 'puesto'], ['nombre', 'nombre']]) + '</p>' +
+        (!list.length ? '<p class="dk-line dk-dim">Ninguna casa en esta lista.</p>' : '<table><tr><th>#</th><th>casa</th><th>cabeza</th><th>carácter y deseo</th><th>en edad de casar</th><th>hace</th><th></th></tr>' +
+        list.map(x => '<tr class="' + (x.me ? 'me' : x.rival ? 'rival' : '') + '"><td>' + x.rank + '</td><td>' + esc(x.name) + (x.rival ? ' (rival)' : '') + '</td><td>' +
           esc(x.head) + ', ' + x.age + ' · ' + esc(x.temper) + '</td><td>' + (x.character ? esc(x.character.traits.join(', ')) + '<br><span class="dk-dim">quiere ' + esc(x.character.want_text) + '</span>' : '—') + '</td><td>' +
           (x.to_marry.map(c => esc(c.name) + ' ' + (c.sex === 'm' ? 'hijo' : 'hija') + ' ' + c.age).join(', ') || '—') + '</td><td>' + esc(x.makes.map(gname).join(', ')) + '</td><td>' +
-          '<button class="dk-link" data-see="' + esc(x.name) + '">ver en el mapa</button>' + (x.me ? '' : ' · <button class="dk-link" data-write="' + esc(x.name) + '">escribirle</button>') + '</td></tr>').join('') + '</table>'; },
+          '<button class="dk-link" data-see="' + esc(x.name) + '">ver en el mapa</button>' + (x.me ? '' : ' · <button class="dk-link" data-write="' + esc(x.name) + '">escribirle</button>') + '</td></tr>').join('') + '</table>'); },
       libros() { return '<h3>LOS CUATRO LIBROS</h3>' + ledgerStrip(); },
     },
     casa: {
       resumen() { const c = st.casa || {}, bs = c.buildings || [];
-        return two('<h3>LA CASA</h3>' + kv([['Caja', fmt(st.gold) + ' pesos'], ['Entró esta vuelta', dec(c.income) + ' pesos'], ['Salió esta vuelta', dec(c.costs) + ' pesos'],
-          ['Deudas', c.loans ? c.loans + ' abiertas' : 'ninguna'], ['Brazos', fmt(c.workers)], ['En almacén', esc(goods(c.goods))],
+        return two('<h3>LA CASA</h3>' + kv([['Caja', fmt(st.gold) + ' pesos' + mini(ser('gold'))], ['Entró esta vuelta', dec(c.income) + ' pesos' + mini(ser('income'))], ['Salió esta vuelta', dec(c.costs) + ' pesos' + mini(ser('costs'))],
+          ['Deudas', c.loans ? '<button class="dk-link" data-sub="dinero">' + c.loans + ' abiertas</button>' : 'ninguna'], ['Brazos', fmt(c.workers) + mini(ser('hands'))], ['En almacén', esc(goods(c.goods))],
           (c.stored || []).length ? ['En bodegas ajenas', esc(goods(c.stored))] : null, ['Vendido', esc(goods(c.sold))]]) +
           '<h3>SUS OBRAS</h3>' + (bs.length ? bs.map((b, i) => '<p class="dk-line"><button class="dk-link" data-sub="' + esc(OBRA + b.name) + '">' + esc(cap(b.name)) + (bs.filter(x => x.name === b.name).length > 1 ? ' ' + (bs.slice(0, i + 1).filter(x => x.name === b.name).length) : '') + '</button> <span class="dk-dim">' +
             (b.type === 'bodega' ? dec(b.used) + ' de ' + dec(b.capacity) + ' llenos' : b.workers + ' de ' + b.room_for + ' brazos') + (b.condition && b.condition !== 'sound' ? ' · ' + esc(COND[b.condition] || b.condition) : '') + '</span></p>').join('')
@@ -425,7 +474,7 @@
           projSheet()); },
       ordenes() { return ordersBook(); },
       fundar() { return orders(cardsAt('casa', 'fundar'), 'Esta vuelta no hay licencia que pedir ni remate abierto.'); },
-      dinero() { return orders(cardsAt('casa', 'dinero'), 'Ni censos que tomar ni deudas que mover esta vuelta. Los préstamos entre casas se piden por carta.'); },
+      dinero() { return debtsSheet(); },
       sombra() { return orders(cardsAt('casa', 'sombra'), 'Nada se ofrece en la sombra esta vuelta.'); },
       obra(name) { const all = (st.casa && st.casa.buildings) || [], bs = all.map((b, n) => ({ b, n })).filter(x => x.b.name === name), key = OBRA + name, many = bs.length > 1;
         const links = n => '<p class="dk-line"><button class="dk-link" data-see="' + esc(st.house) + '" data-work="' + esc(name) + '" data-n="' + n + '">ver en el mapa</button> · <button class="dk-link" data-inside="' + n + '">verla por dentro</button>' +
@@ -439,22 +488,22 @@
           b.tenants && b.tenants.length ? ['Guarda para', b.tenants.map(t => esc(t.name)).join(', ')] : null]);
         // A works' standing (SEAT_STORY_PLAN, T1): what came in, what the hands did, what went out; then the accounts of a piece.
         const cell = (head, big, lines) => '<div class="dk-fl"><span class="dk-fl-h">' + esc(head) + '</span><b>' + big + '</b>' + lines.filter(Boolean).map(l => '<i>' + l + '</i>').join('') + '</div>';
-        const stand = b => { const w = b.standing, si = w.set.input, pz = w.plaza.makes, d = w.ask != null && pz ? Math.round(100 * (w.ask - pz) / pz) : null;
+        const stand = (b, n) => { const w = b.standing, si = w.set.input, pz = w.plaza.makes, d = w.ask != null && pz ? Math.round(100 * (w.ask - pz) / pz) : null;
           const flow = '<div class="dk-flow">' +
             (w.uses ? cell(gname(w.uses), dec(w.on_hand) + ' en casa', [w.bought ? 'compró ' + dec(w.bought) + ' a ' + p2(w.paid) : 'no compró', si && si.stock ? 'manda tener ' + dec(si.stock) + (si.max_price != null ? ', hasta ' + p2(si.max_price) + ' p' : '') : 'sin orden de compra',
               w.takes ? 'una pieza pide ' + dec(w.takes) : '']) + '<span class="dk-arrow">→</span>' : '') +
-            cell(b.fields ? 'tierras' : name, w.hands + ' de ' + w.room + ' brazos', ['hizo ' + dec(w.made) + (w.can_make != null ? ' de ' + w.can_make + ' que puede' : ''), w.wage != null ? 'jornales ' + p2(w.wage) + ' por vuelta' : '', b.fields ? fmt(b.fields) + ' tierras' : '']) +
+            cell(b.fields ? 'tierras' : name, w.hands + ' de ' + w.room + ' brazos', ['hizo ' + dec(w.made) + (w.can_make != null ? ' de ' + w.can_make + ' que puede' : '') + mini(wser(n, 'made')), w.wage != null ? 'jornales ' + p2(w.wage) + ' por vuelta' : '', b.fields ? fmt(b.fields) + ' tierras' : '']) +
             '<span class="dk-arrow">→</span>' +
-            cell(gname(w.makes), dec(w.stock) + ' en casa', ['vendió ' + dec(w.sold) + (w.takings ? ' · cobró ' + dec(w.takings) : ''), w.ask != null ? 'pides ' + p2(w.ask) : '']) + '</div>';
+            cell(gname(w.makes), dec(w.stock) + ' en casa', ['vendió ' + dec(w.sold) + (w.takings ? ' · cobró ' + dec(w.takings) : '') + mini(wser(n, 'sold')), w.ask != null ? 'pides ' + p2(w.ask) : '']) + '</div>';
           const warn = (w.idle ? '<p class="dk-idle">⚠ PARADA · ' + esc(w.idle.text) + '</p>' : '') + (w.notes || []).map(t => '<p class="dk-note">' + esc(t) + '</p>').join('');
-          const acc = kv([['Pides', w.ask != null ? p2(w.ask) + ' pesos' : '—'],
-            ['En la plaza', pz != null ? p2(pz) + (d == null || !d ? '' : ' <small class="' + (d > 0 ? 'dk-bad' : 'dk-good') + '">pides ' + Math.abs(d) + ' % ' + (d > 0 ? 'más' : 'menos') + '</small>') : '—'],
+          const acc = kv([['Pides', w.ask != null ? p2(w.ask) + ' pesos' + mini(wser(n, 'ask')) : '—'],
+            ['En la plaza', pz != null ? p2(pz) + mini(wser(n, 'plaza')) + (d == null || !d ? '' : ' <small class="' + (d > 0 ? 'dk-bad' : 'dk-good') + '">pides ' + Math.abs(d) + ' % ' + (d > 0 ? 'más' : 'menos') + '</small>') : '—'],
             w.uses ? [cap(gname(w.uses)) + ' en la plaza', w.plaza.uses != null ? p2(w.plaza.uses) : '—'] : null,
             ['Te cuesta', w.cost != null ? '~' + p2(w.cost) + ' <small>por pieza, estimado</small>' : '—'],
             ['Margen', w.margin != null ? '<span class="' + (w.margin < 0 ? 'dk-bad' : 'dk-good') + '">~' + p2(w.margin) + '</span> <small>por pieza</small>' : '—'],
             ['Estado', state(b) + (w.repair ? ' · en obra, ' + w.repair.turns_left + ' vueltas' : '')]]);
           return '<div class="dk-stand">' + '<div>' + flow + warn + '</div>' + acc + '</div>'; };
-        const facts = bs.map(({ b, n }, k) => (many ? '<h3>' + esc(name.toUpperCase()) + ' ' + (k + 1) + '</h3>' : '') + (b.standing && b.standing.makes ? stand(b) : old(b)) + links(n)).join('');
+        const facts = bs.map(({ b, n }, k) => (many ? '<h3>' + esc(name.toUpperCase()) + ' ' + (k + 1) + '</h3>' : '') + (b.standing && b.standing.makes ? stand(b, n) : old(b)) + links(n)).join('');
         return '<div class="dk-two obra">' + '<div>' + (many ? '' : '<h3>' + esc(name.toUpperCase()) + '</h3>') + (facts || '<p class="dk-line dk-dim">Sin cifras de esta obra.</p>') +
           (many ? '<p class="dk-line dk-dim">Tu casa tiene ' + bs.length + ' obras con este nombre, y una orden nombra la obra, no una de ellas: los brazos nuevos van a la que tiene más sitio y los despidos salen de la que tiene más brazos. ' +
             '<button class="dk-link" data-head="1">Seguir a la cabeza de la casa</button></p>' : '') + '</div><div>' + mandos(cardsAt('casa', key), bs) + '</div></div>'; },
@@ -474,7 +523,7 @@
           ['Asientos', h.seats.map(s => esc(s.house) + ' (' + esc(s.office) + ')').join(', ') || 'vacíos'], ['Se presentan', h.candidates.map(esc).join(', ') || 'nadie'],
           ['Último voto', h.last_result.slice(0, 6).map(v => esc(v.house) + ' ' + v.votes).join(', ') || '—'], ['Mociones abiertas', h.motions],
           ['Tasas', h.tasas.map(t => esc(t.name) + ' a ' + dec(t.cap) + (t.until != null ? ' (hasta la vuelta ' + t.until + ')' : '')).join(', ') || 'ninguna']]);
-        return two('<h3>EL CABILDO</h3>' + facts + '<p class="dk-line"><button class="dk-link" data-hall="cabildo">ver la sala</button></p>', orders(cardsAt('cabildo', 'cabildo'))); },
+        return two('<h3>EL CABILDO</h3>' + facts + '<p class="dk-line"><button class="dk-link" data-hall="cabildo">ver la sala</button></p>', cabMandos(cardsAt('cabildo', 'cabildo'))); },
       gobernador() { const h = halls.gobernador;
         const facts = !h ? '<p class="dk-line dk-dim">El palacio no ha abierto sus libros.</p>' : kv([['Gobernador', esc(h.governor || '—')], ['Tesoro real', fmt(h.treasury) + ' pesos'], ['Alcabala', dec(h.tax_rate) + ' %'],
           ['Situado recibido', fmt(h.situado) + ' pesos'], ['Peticiones abiertas', h.petitions], h.turns_left != null ? ['Le quedan', h.turns_left + ' vueltas de gobierno'] : null]);
@@ -550,7 +599,7 @@
 
   /* ------------------------------------------------------------ drawing */
   function layout() {                 // the picture gives up the room the panel takes
-    const h = !ui.open ? 0 : st && st.over ? Math.round(innerHeight * 0.6) : Math.max(230, Math.min(430, Math.round(innerHeight * 0.4)));
+    const h = !ui.open ? 0 : st && st.over ? Math.round(innerHeight * 0.6) : Math.max(230, Math.min(430, Math.round(innerHeight * (innerHeight < 900 ? 0.46 : 0.4))));   // a short screen gives the sheet a little more of itself
     dock.classList.toggle('open', ui.open);
     document.documentElement.style.setProperty('--dockPanel', h + 'px');
     window.dispatchEvent(new Event('resize'));
@@ -591,6 +640,7 @@
     }
     for (const id in keep) { const el = sheet.querySelector('#' + id); if (el && !(id === 'dkTo' && letterTo)) el.value = keep[id]; }
     letterTo = '';
+    if (letterKind) { const k = sheet.querySelector('#dkKind'); if (k) k.value = letterKind; letterKind = ''; }
     const chosen = [...picked].map(cardOf).filter(Boolean);
     pickedEl.innerHTML = hint() + (chosen.length || written.length || Object.keys(answers).length ? 'Para esta vuelta: ' + chosen.map(c => '<span class="dk-chip">' + esc(said(c)) + '<span data-unpick="' + esc(c.id) + '">✕</span></span>').join('') +
       Object.entries(answers).map(([id, a]) => '<span class="dk-chip">' + (a === 'accept' ? 'aceptar' : 'rechazar') + ' la carta ' + esc(id) + '<span data-unans="' + esc(id) + '">✕</span></span>').join('') +
@@ -661,6 +711,13 @@
     if (t.dataset.write) { letterTo = t.dataset.write; ui.mode = 'cartas'; show(true); render(); const v = sheet.querySelector('#dkVal'); if (v) v.focus(); return; }
     if (t.dataset.plaza != null) { ui.mode = 'plaza'; ui.good = t.dataset.plaza; ui.pz = 'todos'; ui.jump = true; show(true); render(); return; }
     if (t.dataset.pz) { ui.pz = t.dataset.pz; render(); return; }
+    if (t.dataset.cf) { ui.cf = t.dataset.cf; render(); return; }
+    if (t.dataset.cs) { ui.cs = t.dataset.cs; render(); return; }
+    if (t.dataset.loan) { letterKind = t.dataset.loan; ui.mode = 'cartas'; show(true); render(); const v = sheet.querySelector('#dkVal'); if (v) v.focus(); return; }
+    if (t.dataset.msw) { const c = cardOf(t.dataset.msw), now = c.verb === 'WITHDRAW'; setPick(c.id, (t.dataset.want === '1') !== now); dirty(); render(); return; }
+    if (t.dataset.mvote) { const id = t.dataset.id, c = cardOf(id), cur = (edits[id] || {}).house || c.choose.value;
+      if (picked.has(id) && cur === t.dataset.mvote) picked.delete(id); else if (setPick(id, true)) (edits[id] = edits[id] || {}).house = t.dataset.mvote;
+      dirty(); render(); return; }
     if (t.dataset.good) { ui.good = ui.good === t.dataset.good ? '' : t.dataset.good; render(); return; }
     if (t.id === 'dkGo') { ui.mode = ''; render(); return; }
     if (t.dataset.inside) { openRoom('room=' + encodeURIComponent(st.house) + '&b=' + (Number(t.dataset.inside) || 0), 'Tu casa por dentro'); return; }

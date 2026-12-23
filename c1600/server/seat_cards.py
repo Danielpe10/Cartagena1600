@@ -193,6 +193,7 @@ def card(example: Dict[str, Any], note: str, others: List[str]) -> Dict[str, Any
         m = _m(r"new (\w+), makes ([\w ]+) \(([\d.]+)x base\): licence (\d+) \+ work ~(\d+)/(\d+)t", note)
         if m:
             c["what"] = "Un negocio nuevo: {} que hace {}.".format(KIND.get(m[1], m[1]), good(m[2].replace(" ", "_")))
+            c["makes"] = m[2].replace(" ", "_")                     # the good it would make, for the plaza's price on the card
             c["facts"] = ["licencia {} pesos".format(m[4]), "obra unos {} pesos, {}".format(m[5], turns(m[6])),
                           "{} se paga {} veces lo usual".format(good(m[2].replace(" ", "_")), num(m[3]))]
         else:

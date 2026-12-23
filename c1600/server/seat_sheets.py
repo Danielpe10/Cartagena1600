@@ -179,6 +179,8 @@ def standing(me: Optional[dict], trades: Optional[List[dict]], prices: Optional[
         uses, makes = (uses_makes[i] if uses_makes and i < len(uses_makes) else (None, None))
         makes = makes or row.get("makes")
         ask = _f((b.get("ask_prices") or {}).get(makes)) if makes else None
+        fixed = _f((b.get("player_price_targets") or {}).get(makes)) if makes else None
+        ask = fixed if fixed is not None else ask                     # a price the house fixed is the price it asks: the works sells at it
         plaza = {"makes": _f(prices.get(makes)), "uses": _f(prices.get(uses))}
         got = [t for t in trades or [] if t.get("seller") == name and t.get("resource") == makes] if makes else []
         paid = [t for t in trades or [] if t.get("buyer") == name and t.get("resource") == uses] if uses else []
@@ -348,3 +350,51 @@ def plaza(prices: Optional[Dict[str, Any]], trades: Optional[List[dict]], town: 
     return {"tax": _f(float(tax) * 100) if tax is not None else None,
             "tasas": [{"good": g, "name": seat_cards.good(g), "cap": _f((t or {}).get("cap")), "until": (t or {}).get("until")} for g, t in sorted((tasas or {}).items())],
             "docked": sum(1 for f in fleets or [] if str(f.get("state")) == "docked"), "goods": goods}
+
+
+# ---- History and debts (docs/view/SEAT_STORY_PLAN.md, T5 and T6) --------------------------------------------------------
+
+def tick(series: Optional[dict], turn: int, me: Optional[dict], rooms: Optional[List[dict]], prices: Optional[Dict[str, Any]],
+         trades: Optional[List[dict]], keep: int = 120) -> Dict[str, Any]:
+    """One turn more in the seat's short series, for the small charts: the house's cash, takings, costs and hands, and
+    for each works (by its place in the house's list) the price asked, the plaza's price, what it made and what the
+    house sold of its good.  Read from the turn log; a turn already written is not written twice.  The host keeps the
+    series and saves them with the desk."""
+    series = series if isinstance(series, dict) else {}
+    house, works = series.setdefault("house", []), series.setdefault("works", {})
+    if not me or (house and house[-1]["turn"] >= int(turn)):
+        return series
+    name, prices = me.get("name"), prices or {}
+    house.append({"turn": int(turn), "gold": _f(me.get("gold")), "income": _f(me.get("revenue_this_turn")), "costs": _f(me.get("cost_this_turn")),
+                  "hands": int(me.get("workers") or 0)})
+    for i, (b, r) in enumerate(zip(me.get("buildings") or [], rooms or [])):
+        makes = r.get("makes")
+        if not makes:
+            continue
+        fixed = (b.get("player_price_targets") or {}).get(makes)
+        made = sum(float(x.get("qty") or 0.0) for x in r.get("made") or [] if isinstance(x, dict))
+        sold = sum(float(t.get("qty") or 0.0) for t in trades or [] if t.get("seller") == name and t.get("resource") == makes)
+        works.setdefault(str(i), []).append({"turn": int(turn), "ask": _f(fixed if fixed is not None else (b.get("ask_prices") or {}).get(makes)),
+                                             "plaza": _f(prices.get(makes)), "made": round(made, 1), "sold": round(sold, 1)})
+    del house[:-keep]
+    for k in works:
+        del works[k][:-keep]
+    return series
+
+
+def debts(me: Optional[dict], agents: Optional[List[dict]], censos: Optional[dict], turn: int) -> Dict[str, List[dict]]:
+    """What the house owes and what it is owed, as a table: loans between houses (the balance, the interest, the turn
+    it falls due and the turns left) and censos on its buildings (no due date; the turns it is behind).  Only the
+    seat's own debts and its own loans to others: another house's debts to a third are not read."""
+    me, name = me or {}, (me or {}).get("name")
+    owe = [{"kind": "loan", "to": l.get("lender"), "balance": _f(l.get("balance")), "rate": _f(float(l.get("rate") or 0) * 100),
+            "due": l.get("due"), "left": (int(l["due"]) - int(turn)) if l.get("due") is not None else None}
+           for l in me.get("active_loans") or [] if isinstance(l, dict)]
+    for c in ((censos or {}).get("censos") or {}).values():
+        if c.get("house") == name:
+            owe.append({"kind": "censo", "to": (censos or {}).get("lender"), "on": c.get("place"), "balance": _f(c.get("principal")), "rate": None,
+                        "due": None, "left": None, "arrears": _f(c.get("arrears")), "behind": int(c.get("arrears_turns") or 0)})
+    owed = [{"kind": "loan", "from": a.get("name"), "balance": _f(l.get("balance")), "rate": _f(float(l.get("rate") or 0) * 100),
+             "due": l.get("due"), "left": (int(l["due"]) - int(turn)) if l.get("due") is not None else None}
+            for a in agents or [] if a.get("name") != name for l in a.get("active_loans") or [] if isinstance(l, dict) and l.get("lender") == name]
+    return {"owe": owe, "owed": owed}

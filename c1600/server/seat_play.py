@@ -22,6 +22,7 @@ from flask import jsonify, request, Response
 S = {"sim": None, "brain": None, "mod": None, "aa": None, "name": "", "hood": None, "hood_seen": 0,
      "pending": None, "decided": False, "last": None, "hood_secs": 0.0, "said": [],
      "ledgers": None, "fallen": "", "end_turn": 96, "save": "", "resumed": "", "log": "",
+     "series": {},           # the short series for the small charts, a point a turn, saved with the desk (T5)
      "orders": []}           # the seat's book of orders: one entry a turn, kept for the whole game and saved with the desk (SEAT_STORY_PLAN, T3)
 
 def log(kind, **row):
@@ -59,7 +60,7 @@ def keep():
         S["sim"].save(path)
         side = {"house": S["name"], "seed": S.get("seed"), "town": S["town"].to_dict() if S.get("town") else None,
                 "turn": S["sim"].turn, "end_turn": S["end_turn"], "start": S.get("start", "1600"), "ledgers": S["ledgers"].to_dict(),
-                "last": S["last"], "orders": S["orders"], "fallen": S["fallen"], "saved": time.strftime("%Y-%m-%d %H:%M:%S")}
+                "last": S["last"], "orders": S["orders"], "series": S["series"], "fallen": S["fallen"], "saved": time.strftime("%Y-%m-%d %H:%M:%S")}
         with open(path + ".desk.json", "w", encoding="utf-8") as fh:
             json.dump(side, fh, ensure_ascii=False)
     except Exception as e:                                   # a save that fails must not stop the game
@@ -70,8 +71,14 @@ def open_turn(tl):
     """The brief for the person's seat on this turn's city (after a turn, or after loading a game)."""
     from c1600.server import seat_desk, seat_sheets
     S["ledgers"].absorb(tl)
+    mine = next((a for a in tl.get("agents") or [] if a.get("name") == S["name"]), None)
     if S["orders"] and S["orders"][-1]["turn"] < int(tl.get("turn") or 0):          # the turn the last orders were given for has run
-        seat_sheets.close(S["orders"][-1], next((a for a in tl.get("agents") or [] if a.get("name") == S["name"]), None))
+        seat_sheets.close(S["orders"][-1], mine)
+    if mine:                                                                        # a point more in the house's series
+        from c1600.server import spectate
+        market = tl.get("market") or {}
+        S["series"] = seat_sheets.tick(S["series"], int(tl.get("turn") or 0), mine, (spectate._house_room(mine, int(tl.get("turn") or 0)) or {}).get("buildings"),
+                                       {k: S["mod"]._price_of(market, k) for k in market}, tl.get("trades"))
     S["fallen"] = S["fallen"] or fall(tl)
     sp, city, text, schema = (None, None, "", None) if S["fallen"] else seat_desk.brief(S["brain"], S["mod"], tl, S["name"])
     if sp is None and not S["fallen"]:
@@ -255,6 +262,7 @@ def add_routes(app):
                                   getattr(sim.market, "price_history", None), mod._BASE, g, (tl.get("cabildo") or {}).get("tasas"), st,
                                   [h["name"] for h in houses], (tl.get("governor") or {}).get("tax_rate"), tl.get("fleets"), name)
         return jsonify({
+            "series": S["series"], "debts": seat_sheets.debts(me, tl.get("agents"), tl.get("censos"), now),
             "plaza": plaza, "report": next((e for e in reversed(S["orders"]) if e["turn"] < now), None), "orders_log": S["orders"],
             "casa": casa, "gremios": gremios, "good_names": seat_cards.GOOD_ES, "tabs": [{"key": t, "name": n, "subs": [{"key": k, "name": sn} for k, sn in ss]} for t, n, ss in seat_cards.TABS],
             "ledgers": standing, "end_turn": S["end_turn"], "resumed": S.get("resumed") or "",
@@ -389,7 +397,7 @@ def main(argv=None, serve=True):
     sim, brain, mod, aa, name = seat_desk.setup(args.house, args.seed, args.scenario, sim=old)
     S.update(sim=sim, brain=brain, mod=mod, aa=aa, name=name, save=save, seed=args.seed, start=start,
              end_turn=int(args.turns or side.get("end_turn") or 96),
-             ledgers=laurels.Ledgers.from_dict(side.get("ledgers")), fallen=side.get("fallen") or "", last=side.get("last"), orders=list(side.get("orders") or []),
+             ledgers=laurels.Ledgers.from_dict(side.get("ledgers")), fallen=side.get("fallen") or "", last=side.get("last"), orders=list(side.get("orders") or []), series=dict(side.get("series") or {}),
              resumed=side.get("saved") or "")
     logs = args.dir or os.path.join(ROOT, "logs")
     os.makedirs(logs, exist_ok=True)

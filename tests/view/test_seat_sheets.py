@@ -234,3 +234,45 @@ def test_the_seat_keeps_its_orders_for_the_game_and_shows_them_where_they_were_g
     assert all(k in dock for k in ("function strip(", "function parteSheet(", "function ordersBook(", "function plazaSheet(", 'data-mode="plaza"', 'data-mode="parte"'))
     assert "strip(ui.tab, cur)" in dock and "Tus órdenes: " not in dock                        # the follow-up left the Crónica
     assert "buyer" not in dock
+
+
+# ---- history, debts and the rest (docs/view/SEAT_STORY_PLAN.md, T5 and T6) ----
+
+def test_the_series_take_one_point_a_turn_and_a_fixed_price_is_the_price_asked():
+    me = {"name": "Casa Aguirre", "gold": 1200.0, "revenue_this_turn": 90.0, "cost_this_turn": 30.0, "workers": 3,
+          "buildings": [{"ask_prices": {"clothing": 34.6}, "player_price_targets": {"clothing": 30.0}}, {"ask_prices": {}}]}
+    rooms = [{"name": "sastrería", "makes": "clothing", "made": [{"qty": 2.0, "name": "ropa"}]}, {"name": "bodega", "makes": None}]
+    trades = [{"seller": "Casa Aguirre", "resource": "clothing", "qty": 1.5, "price": 30.0}, {"seller": "Otra", "resource": "clothing", "qty": 9, "price": 30.0}]
+    s = seat_sheets.tick(None, 3, me, rooms, {"clothing": 28.0}, trades)
+    assert s["house"] == [{"turn": 3, "gold": 1200.0, "income": 90.0, "costs": 30.0, "hands": 3}]
+    assert s["works"] == {"0": [{"turn": 3, "ask": 30.0, "plaza": 28.0, "made": 2.0, "sold": 1.5}]}      # the bodega makes nothing: no series
+    assert seat_sheets.tick(s, 3, me, rooms, {}, []) is s and len(s["house"]) == 1                    # a game opened again does not write the turn twice
+    for t in range(4, 200):
+        seat_sheets.tick(s, t, me, rooms, {}, [])
+    assert len(s["house"]) == 120 and len(s["works"]["0"]) == 120 and s["house"][-1]["turn"] == 199
+    w = seat_sheets.standing(_house(player_price_targets={"clothing": 25.0}), [], PRICES, _row(), UM)[0]
+    assert w["ask"] == 25.0 and w["set"]["price"] == 25.0                                             # not the works' own 30.0: it sells at what the house fixed
+
+
+def test_the_debts_are_the_seats_own():
+    me = {"name": "Casa Aguirre", "active_loans": [{"lender": "Compañía de Algodón", "balance": 120.0, "rate": 0.05, "due": 10}]}
+    agents = [me, {"name": "Casa Rica", "active_loans": [{"lender": "Casa Aguirre", "balance": 50.0, "rate": 0.05, "due": 4},
+                                                         {"lender": "Otra Casa", "balance": 999.0, "rate": 0.05, "due": 9}]}]
+    censos = {"lender": "Convento de San Francisco", "censos": {"1": {"house": "Casa Aguirre", "place": "sastrería", "principal": 200.0, "arrears": 7.2, "arrears_turns": 2},
+                                                               "2": {"house": "Casa Rica", "place": "x", "principal": 500.0}}}
+    d = seat_sheets.debts(me, agents, censos, 6)
+    assert d["owe"][0] == {"kind": "loan", "to": "Compañía de Algodón", "balance": 120.0, "rate": 5.0, "due": 10, "left": 4}
+    assert (d["owe"][1]["kind"], d["owe"][1]["on"], d["owe"][1]["balance"], d["owe"][1]["behind"]) == ("censo", "sastrería", 200.0, 2)
+    assert d["owed"] == [{"kind": "loan", "from": "Casa Rica", "balance": 50.0, "rate": 5.0, "due": 4, "left": -2}]
+    assert "999" not in str(d) and "500" not in str(d)                                              # what one house owes another is not the seat's to read
+    assert seat_sheets.debts(None, None, None, 1) == {"owe": [], "owed": []}
+
+
+def test_the_seats_page_hides_what_is_not_the_seats_and_says_vuelta():
+    page = open(os.path.join(ROOT, "static", "vista3d", "main.js"), encoding="utf-8").read()
+    assert "t.plan && !SEAT" in page and "SEAT ? ' · vuelta '" in page and "SEAT ? ' pesos' : ' PoE'" in page    # V24, answer 4; one set of words
+    dock = open(os.path.join(ROOT, "static", "seat", "dock.js"), encoding="utf-8").read()
+    assert all(k in dock for k in ("function debtsSheet(", "function cabMandos(", "function plazaFacts(", "const ONLY = {", "data-msw", "data-mvote", "data-cf"))
+    assert "cabMandos(cardsAt('cabildo', 'cabildo'))" in dock
+    host = open(os.path.join(ROOT, "c1600", "server", "seat_play.py"), encoding="utf-8").read()
+    assert '"series": S["series"]' in host and "seat_sheets.tick(S[\"series\"]" in host and "seat_sheets.debts(me," in host

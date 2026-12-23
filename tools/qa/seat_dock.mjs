@@ -196,6 +196,17 @@ try {
     if (!/parte/i.test(rep.on)) fail.push('after the seal the report did not show first: "' + rep.on + '"');
     if (picked && !rep.cards) fail.push('the report shows no order: ' + rep.text);
     if (rep.nan) fail.push('the report prints a missing figure: ' + rep.text);
+    if (k === TURNS - 1) {                                                   // T5: after some turns the works' sheet and Resumen carry their small charts
+      await js(`(() => { const b = document.querySelector('#dkSheet [data-tab="casa"][data-to^="obra:"]'); if (b) b.click(); })()`);
+      if (own && await js(`document.querySelectorAll('#dkSheet .dk-stand .dk-spark, #dkSheet .dk-flow .dk-spark').length`) < 2) fail.push('the works\' sheet has no small charts after ' + TURNS + ' turns');
+      await shot('obra_series');
+      await js(`(() => { const b = [...document.querySelectorAll('#dkSubs [data-sub]')].find(b => b.dataset.sub === 'resumen'); if (b) b.click(); })()`);
+      if (!await js(`!!document.querySelector('#dkSheet .dk-kv .dk-spark')`)) fail.push('Resumen has no small chart');
+      await js(`(() => { const b = [...document.querySelectorAll('#dkSubs [data-sub]')].find(b => b.dataset.sub === 'dinero'); if (b) b.click(); })()`);
+      if (!/LO QUE DEBES/.test(await js(`document.querySelector('#dkSheet').textContent`))) fail.push('Dinero has no table of debts');
+      await shot('dinero');
+      if (await js(`[...document.querySelectorAll('.plan')].some(e => e.offsetParent)`)) fail.push('a rival\'s plan shows on the seat\'s page');
+      if (/turno|PoE/.test(await js(`(document.querySelector('#week') || {}).textContent + ' ' + (document.querySelector('#cTre') || {}).textContent`))) fail.push('the top bar still says turno or PoE'); }
     if (k === 0) { await shot('parte');
       await js(`(() => { const b = document.querySelector('#dkSheet [data-tab="casa"][data-to^="obra:"]'); if (b) b.click(); })()`);
       if (picked && !await js(`!!document.querySelector('#dkSheet .dk-strip')`)) fail.push('the works\' sheet has no strip of last turn\'s orders');
