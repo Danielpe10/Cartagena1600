@@ -48,6 +48,7 @@ try {
   await send('Runtime.enable'); await send('Page.enable');
   await send('Page.navigate', { url: BASE + '/play3d' });
   await until(`!!document.querySelector('#dkSeal') && !!window.Vista3D`, 90, 'the dock and the city');
+  await until(`Number(document.body.dataset.places) > 0`, 90, 'the city drawn, with its places');   // no picture is taken of a town not yet built
   const turn = () => js(`Number((document.querySelector('#dkWho').textContent.match(/vuelta (\\d+)/) || [])[1])`);
   const t0 = await turn();
 
@@ -156,6 +157,13 @@ try {
   await key('2', 'Digit2', 50); if (await onTab() !== 'casa') fail.push('the key 2 did not open CASA: ' + await onTab());
   await key('Enter', 'Enter', 13); if (await onTab() !== 'El sello') fail.push('Enter did not open the scribe\'s sheet: ' + await onTab());
   await key('Escape', 'Escape', 27); if (await onTab() !== 'casa') fail.push('Esc did not leave the scribe\'s sheet: ' + await onTab());
+  // a key held down is one press: Enter with its repeats opens the scribe's sheet and does not send the turn (c16-qa, 2026-12-23)
+  const tHeld = await turn();
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+  for (let i = 0; i < 40; i++) { await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, autoRepeat: true }); await sleep(33); }
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 }); await sleep(1500);
+  if (await turn() !== tHeld || await onTab() !== 'El sello' || await js(`/pasa|decide/i.test(document.querySelector('#dkCount').textContent)`)) fail.push('Enter held down passed the turn');
+  await key('Escape', 'Escape', 27);
   const tBefore = await turn();
   await click('#dkBar [data-mode="cartas"]'); await js(`document.querySelector('#dkVal').focus()`);
   await key('1', 'Digit1', 49); await key('Enter', 'Enter', 13);

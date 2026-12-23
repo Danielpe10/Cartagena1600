@@ -100,7 +100,11 @@ def test_on_the_1586_layer_homes_and_works_are_at_buildings_that_stand(monkeypat
     monkeypatch.setattr(config, "START_1586_THIRDS", True)
     _fresh(monkeypatch, {})
     monkeypatch.setattr(spectate, "_driver", None)
-    old_map = spectate.MAP_NAME
+    # use_map("standard") does not go back (c16-qa, 2026-12-23): everything use_map sets is put back by monkeypatch
+    for k in ("city_map", "_POOLS", "_placements_cache", "MAP_NAME", "VISUAL_SCALE", "BLOCK_MARGIN", "_ASHES_WORLD", "_MARKET_STALLS", "_stand"):
+        monkeypatch.setattr(spectate, k, getattr(spectate, k))
+    for k in ("_WORLD", "_ZONE_SPRITES", "_plots"):
+        monkeypatch.setattr(spectate, k, dict(getattr(spectate, k)))
     try:
         spectate.use_map("cartagena_real")
         monkeypatch.setattr(spectate, "_stand", None)
@@ -125,4 +129,27 @@ def test_on_the_1586_layer_homes_and_works_are_at_buildings_that_stand(monkeypat
         monkeypatch.setattr(config, "START_1586_THIRDS", False)               # the 1600 start keeps the open tiles
         assert spectate._pools() is spectate._POOLS
     finally:
-        spectate.use_map(old_map)
+        pass
+
+
+def test_a_game_continued_finds_every_works_where_it_stood(monkeypatch):
+    """c16-qa, 2026-12-23: a lot depends on the order the works were first seen in, so a fresh view of a game played on
+    gave some works another lot. The lots are kept on the world, which is what a save keeps."""
+    a, b = _H("Casa A", _B(), _B("mill")), _H("Casa B", _B())
+    sim = _Sim(a, b)
+    homes = {"Casa A": spectate._POOLS["town"][10], "Casa B": spectate._POOLS["town"][60]}
+    _fresh(monkeypatch, homes)
+    first = spectate._building_sites([_logged(a)], sim)                  # Casa A is seen alone first, and takes its lot
+    b.buildings.append(_B("mill"))
+    both = spectate._building_sites([_logged(a), _logged(b)], sim)
+    assert both["Casa A"] == first["Casa A"] and len(sim.view_lots["lots"]) == 4
+    _fresh(monkeypatch, homes)                                           # the server is stopped and started: a fresh view, the same world
+    again = spectate._building_sites([_logged(b), _logged(a)], sim)      # ...and it meets the houses in another order
+    assert again == both
+    c = _B("farm", "sugar")
+    a.buildings.append(c)                                                # a works founded after the stop takes a lot no kept one has
+    more = spectate._building_sites([_logged(a), _logged(b)], sim)
+    assert more["Casa A"][:2] == both["Casa A"] and more["Casa A"][2] not in both["Casa A"] + both["Casa B"]
+    sim.view_lots["map"] = "another map"                                 # lots kept for another map are not this map's
+    _fresh(monkeypatch, homes)
+    assert spectate._building_sites([_logged(b)], sim)["Casa B"][0] == homes["Casa B"]

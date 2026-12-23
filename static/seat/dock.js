@@ -19,8 +19,9 @@
   const css = `
   :root { --dockBar: 54px; --dockPanel: 0px; }
   #app { height: calc(100vh - var(--dockBar) - var(--dockPanel)) !important; }
-  #dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; font: 15px Georgia, serif; color: #2a1c12; }
-  #dkPanel { height: var(--dockPanel); background: #f1e3c4; border-top: 3px solid #6b4a24; display: none; flex-direction: column; min-height: 0; }
+  #dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; font: 15px Georgia, serif; color: #2a1c12; font-variant-numeric: lining-nums; }   /* Georgia's own figures hang below the line and its zero reads as an o */
+  #dkPanel { height: var(--dockPanel); background: #f1e3c4; border-top: 3px solid #6b4a24; display: none; flex-direction: column; min-height: 0; position: relative; }
+  #dkPanel::after { content: ''; position: absolute; left: 0; right: 14px; bottom: 0; height: 18px; background: linear-gradient(rgba(241,227,196,0), #f1e3c4); pointer-events: none; }   /* the sheet goes on under the bar: it fades, it is not cut */
   #dock.open #dkPanel { display: flex; }
   #dkSubs { display: flex; align-items: stretch; gap: 2px; padding: 6px 12px 0; background: #e2d0a8; border-bottom: 2px solid #6b4a24; flex: none; overflow-x: auto; white-space: nowrap; }
   .dk-sub { border: 1px solid #b89e6c; border-bottom: 0; border-radius: 7px 7px 0 0; background: #d6c193; color: #4a3520; padding: 6px 13px; cursor: pointer; font: 14px Georgia, serif; }
@@ -31,7 +32,7 @@
   .dk-dot.red { background: #a12a2a; }
   #dkFold { margin-left: auto; align-self: center; cursor: pointer; color: #6b4a24; font-size: 13px; padding: 0 6px 6px; border: 0; background: none; }
   #dkPicked { flex: none; padding: 5px 14px 0; font-size: 13px; color: #6b4a24; }
-  #dkSheet { flex: 1; min-height: 0; overflow: auto; padding: 10px 16px 14px; }
+  #dkSheet { flex: 1; min-height: 0; overflow: auto; padding: 10px 16px 22px; }
   #dkSheet h3 { margin: 12px 0 6px; font-size: 12px; letter-spacing: 1.5px; color: #6b4a24; } #dkSheet h3:first-child { margin-top: 0; }
   .dk-two { display: grid; grid-template-columns: minmax(250px, 1fr) minmax(0, 2fr); gap: 18px; align-items: start; }
   .dk-two.wide { grid-template-columns: minmax(0, 1fr); }
@@ -180,12 +181,12 @@
     const p = st.projection, sg = n => (n > 0 ? '+' : '') + fmt(n);
     if (!p || !p.rows.length) return '<h3>LO QUE PROYECTAN LOS LIBROS</h3><p class="dk-line dk-dim">Los libros no proyectan nada esta vuelta: la casa no tiene obra que haga algo para vender.</p>';
     const base = p.rows.find(r => r.cash != null);
-    return '<h3>LO QUE PROYECTAN LOS LIBROS' + (p.horizon ? ' · ' + p.horizon + ' vueltas' : '') + '</h3><table class="dk-proj"><tr><th>si la casa decide</th><th>hace</th><th>vende</th><th>cobra</th><th>la caja</th><th>sin vender</th><th>brazos</th></tr>' +
-      p.rows.map(r => '<tr class="' + (r.answer ? 'ans' : '') + (r === base ? ' me' : '') + '"><td>' + esc(r.move) + '</td>' + (r.cash == null ? '<td colspan="6" class="no">no se puede' + (r.no ? ': ' + esc(r.no) : '') + '</td>' :
-        '<td>' + fmt(r.made) + '</td><td>' + fmt(r.sold) + '</td><td>' + fmt(r.takings) + '</td><td class="' + (base && r !== base ? (r.cash > base.cash ? 'up' : r.cash < base.cash ? 'down' : '') : '') + '">' + sg(r.cash) + '</td><td>' + fmt(r.unsold) + '</td><td>' + esc(r.hands) +
+    return '<h3>LO QUE PROYECTAN LOS LIBROS' + (p.horizon ? ' · ' + p.horizon + ' vueltas' : '') + '</h3><table class="dk-proj"><tr><th>si la casa decide</th><th>hace</th><th>vende</th><th>cobra</th><th>la caja</th><th>frente a no cambiar</th><th>sin vender</th><th>brazos</th></tr>' +
+      p.rows.map(r => '<tr class="' + (r.answer ? 'ans' : '') + (r === base ? ' me' : '') + '"><td>' + esc(r.move) + '</td>' + (r.cash == null ? '<td colspan="7" class="no">no se puede' + (r.no ? ': ' + esc(r.no) : '') + '</td>' :
+        '<td>' + fmt(r.made) + '</td><td>' + fmt(r.sold) + '</td><td>' + fmt(r.takings) + '</td><td>' + sg(r.cash) + '</td><td class="' + (base && r !== base ? (r.cash > base.cash ? 'up' : r.cash < base.cash ? 'down' : '') : '') + '">' + (!base || r === base ? '—' : r.cash === base.cash ? 'igual' : sg(r.cash - base.cash)) + '</td><td>' + fmt(r.unsold) + '</td><td>' + esc(r.hands) +
         (r.note ? ' <span class="dk-dim">(' + esc(r.note) + ')</span>' : '') + '</td>') + '</tr>' +
-        (r.followed ? '<tr class="ans"><td colspan="7" class="no" style="padding-left:22px">así respondieron ' + r.followed[0] + ' de las ' + r.followed[1] + ' veces que tu casa lo hizo</td></tr>' : '')).join('') + '</table>' +
-      '<p class="dk-line dk-dim">Cada decisión se cuenta con las demás casas siguiendo como están; un cambio de precio se cuenta otra vez con los rivales respondiendo igual. Es una cuenta, no una promesa.</p>';
+        (r.followed ? '<tr class="ans"><td colspan="8" class="no" style="padding-left:22px">hasta hoy los rivales han respondido así ' + r.followed[0] + ' de ' + r.followed[1] + (r.followed[1] === 1 ? ' vez' : ' veces') + '</td></tr>' : '')).join('') + '</table>' +
+      '<p class="dk-line dk-dim">Cada decisión se cuenta con las demás casas siguiendo como están; un cambio de precio se cuenta otra vez con los rivales respondiendo igual. «La caja» es lo que la caja sube o baja en esas vueltas. Es una cuenta, no una promesa.</p>';
   }
   const COND = { sound: 'sano', damaged: 'dañado', razed: 'en ruinas' }, MAT = { thatch: 'paja', timber: 'madera', stone: 'piedra', cut_timber: 'madera aserrada' };
 
@@ -292,6 +293,7 @@
       '<button class="dk-btn alt' + (answers[l.id] === 'accept' ? ' on' : '') + '" data-ans="accept" data-id="' + esc(l.id) + '">Aceptar</button>' +
       '<button class="dk-btn alt bad' + (answers[l.id] === 'reject' ? ' on' : '') + '" data-ans="reject" data-id="' + esc(l.id) + '">Rechazar</button></div>').join('') + '</div>';
     else h += '<p class="dk-line dk-dim">Ninguna. Nadie escribe a una casa que no ha escrito, tratado ni entrado en un gremio.</p>';
+    if (st.news.length) h += '<h3>LO QUE TE HAN ESCRITO Y CONTESTADO</h3>';
     for (const n of st.news) h += '<p class="dk-line">✉ <b>' + esc(n.from) + '</b>' + (n.who ? ' <span class="dk-dim">(' + esc(n.who) + ')</span>' : '') + (n.outcome ? ' ' + esc(n.outcome) : ' escribe: <i>«' + esc(n.words) + '»</i>') + '</p>';
     h += '<h3>ESCRIBIR UNA CARTA (hasta ' + st.max_letters + ' por vuelta, contando las respuestas)</h3><div class="dk-card">A <select id="dkTo">' +
       others.map(x => '<option' + (x.name === letterTo ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '<option>El Gobernador</option></select> ' +
@@ -411,7 +413,8 @@
     if (!st || st.over || e.ctrlKey || e.altKey || e.metaKey || (e.target.closest && e.target.closest('input, select, textarea, [contenteditable]'))) return;
     const k = e.key;
     if (k >= '1' && k <= '4' && st.tabs[Number(k) - 1]) { const key = st.tabs[Number(k) - 1].key, same = ui.open && !ui.mode && ui.tab === key; ui.tab = key; ui.mode = ''; show(!same); render(); }
-    else if (k === 'Enter') { if (busy) return; if (ui.mode === 'sello') { const b = sheet.querySelector('#dkSend'); if (b && !b.disabled) send(); } else seal(); }
+    else if (k === 'Enter') {                                      // a key held down is one press, and the scribe's sheet is on the page a moment before Enter can send it (c16-qa, 2026-12-23)
+      if (!e.repeat && !busy) { if (ui.mode === 'sello') { const b = sheet.querySelector('#dkSend'); if (b && !b.disabled && Date.now() - sealAt > 900) send(); } else seal(); } }
     else if (k === 'Escape') { if (roomEl) closeRoom(); else if (ui.mode) { ui.mode = ''; render(); } else if (ui.open) { show(false); render(); } else return; }
     else return;
     e.preventDefault(); e.stopPropagation();
@@ -421,8 +424,9 @@
   let hintOff = false;
   try { hintOff = localStorage.getItem('c16.seat.hints') === '0'; } catch (x) { /* shown */ }
   function hint() {
-    if (hintOff || !st || st.over || st.turn > 3 || ui.mode === 'sello') return '';
-    const n = picked.size, wait = st.letters.length, own = ((st.casa && st.casa.buildings) || [])[0];
+    const n = picked.size, wait = st && st.letters.length;
+    if (hintOff || !st || st.over || st.turn > 3 || (ui.mode && !(wait && ui.mode !== 'cartas' && ui.mode !== 'sello'))) return '';
+    const own = ((st.casa && st.casa.buildings) || [])[0];
     const text = st.decided ? 'La vuelta está sellada. «Pasar la vuelta» deja correr la ciudad.' :
       wait && ui.mode !== 'cartas' ? 'Te han escrito: abre «Cartas» y contesta, o deja la carta sin respuesta.' :
       !n && st.turn === 1 ? 'Así se juega: elige hasta ' + st.max_orders + ' órdenes para tu casa' + (own ? ' (empieza por «' + cap(own.name) + '», bajo CASA)' : '') + ', y luego sella la vuelta. La ciudad sigue a la vista: arrastra para girarla, y pulsa una bandera para saber de quién es.' :
@@ -500,14 +504,15 @@
     written.push(line); letterMsg = ''; sheet.querySelector('#dkVal').value = ''; dirty(); ui.mode = 'cartas'; render();
   }
 
+  let sealAt = 0;                      // when the scribe's sheet last had its say on the page
   async function seal() {              // the bar's seal: the scribe first, then the person sends
     if (st.decided) return runTurn();
     const body = payload();
-    scribe = null; ui.mode = 'sello'; show(true); render();
+    scribe = null; ui.mode = 'sello'; sealAt = Date.now(); show(true); render();
     if (!body.orders.length && !body.letters.length) return;
     const p = await post('/api/seat/preview', body).catch(() => ({ error: 'El escribano no responde.' }));
     if (ui.mode !== 'sello') return;                           // the person went back to the cards meanwhile
-    scribe = p; render();
+    scribe = p; sealAt = Date.now(); render();
   }
   async function send() {
     if (st.decided) return runTurn();

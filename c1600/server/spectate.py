@@ -224,9 +224,10 @@ _plots: Dict[Coord, Coord] = {}                      # door tile -> the corner (
 
 
 def _standing_pools() -> Dict[str, List[Coord]]:
-    """On the 1586 layer, the places a house may take: the door of every house of the map that stands at the start
-    (sound, neglected or scorched; not a ruin, not an empty lot), so a home or a works is at a building the view
-    draws (Daniel, 2026-12-23; docs/view/SEAT_UI_PLAN.md, S3). The PORT_HOUSES nearest the quay are the harbour's,
+    """On the 1586 layer, the places a house may take: the door of every house of the map that the layer's own
+    start has standing (sound, neglected or scorched; not a ruin, not an empty lot), so a home or a works is at a
+    building the view draws (Daniel, 2026-12-23; docs/view/SEAT_UI_PLAN.md, S3). The running game may draw such a
+    house under works, since the layer ties each map house to a building of the simulation by its own rule. The PORT_HOUSES nearest the quay are the harbour's,
     the rest the town's. The fields keep their open tiles: the estates that stand in 1586 are far beyond the walk
     to the market (home_radius), and a farm is a field. From the map alone, so a game stopped and started again
     gives every house the same door."""
@@ -288,6 +289,9 @@ def _assign_homes(agents: List[dict]) -> None:
         pool = pools[cls]
         step = max(1, len(pool) // (len(group) + 1))
         for i, a in enumerate(group):
+            if all(t in used for t in pool) and pool is not _POOLS[cls]:
+                pool = _POOLS[cls]               # every standing door taken: the district's open tiles (c16-qa, 2026-12-23)
+                step = max(1, len(pool) // (len(group) + 1))
             idx = ((i + 1) * step + _crc(a.get("name")) % max(1, step // 2)) % len(pool)
             for _ in range(len(pool)):
                 if pool[idx] not in used:
@@ -335,6 +339,16 @@ def _building_sites(agents: List[dict], sim: Any) -> Dict[str, List[Optional[Coo
     objects; a house the sim does not hold as the log does gets no sites (its smoke goes by its home)."""
     houses = {getattr(h, "name", None): h for h in getattr(sim, "agents", None) or []}
     out: Dict[str, List[Optional[Coord]]] = {}
+    # The lots are kept on the world (sim.view_lots), as the 1586 layer keeps what it has seen (ashes_view._seen_sound),
+    # so a game saved and continued finds every works where it stood: a lot depends on the order the works were first
+    # seen in, and a fresh view would see them all at once (c16-qa, 2026-12-23; ruling V21, answer 2: fixed for the run).
+    kept = getattr(sim, "view_lots", None)
+    kept = kept if isinstance(kept, dict) and kept.get("map") == MAP_NAME else None
+    for b, at in (kept or {}).get("lots") or []:
+        try:
+            _sites.setdefault(b, tuple(at))
+        except TypeError:
+            pass
     for a in agents:
         name = a.get("name")
         h, logged = houses.get(name), a.get("buildings") or []
@@ -347,6 +361,14 @@ def _building_sites(agents: List[dict], sim: Any) -> Dict[str, List[Optional[Coo
             try:
                 if b not in _sites:
                     _sites[b] = _lot(name, b, held)
+                    if sim is not None:
+                        if kept is None:
+                            kept = {"map": MAP_NAME, "lots": []}
+                            try:
+                                sim.view_lots = kept
+                            except AttributeError:      # a world that takes no new attribute: the lots last the sitting
+                                pass
+                        kept["lots"].append((b, _sites[b]))
                 sites.append(_sites[b])
             except TypeError:                      # an object that cannot be weakly held: no site of its own
                 sites.append(None)

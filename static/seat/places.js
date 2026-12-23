@@ -68,7 +68,7 @@
     let i = 0;
     const put = (x, y, z, w, h, d, col) => { m.compose(pos.set(x, y, z), q, sc.set(w, h, d)); mesh.setMatrixAt(i, m); mesh.setColorAt(i, c.set(col)); i++; };
     for (const p of drawn) {
-      const big = p.mine, k = big ? Math.max(1, g) : Math.max(1, g * 0.8), pole = (big ? 2.1 : 1.3) * k, bw = (big ? 0.95 : 0.55) * k, bh = (big ? 0.6 : 0.34) * k, y0 = p.top;
+      const big = p.mine, k = Math.max(1, big ? g : g * 0.9), pole = (big ? 2.1 : 1.5) * k, bw = (big ? 0.95 : 0.8) * k, bh = (big ? 0.6 : 0.5) * k, y0 = p.top;   // the others' banners are large enough to keep their colour from far (studio review, 2026-12-23)
       p.flagY = y0 + pole;                                           // where its name hangs, and where a click looks for it
       put(p.x, y0 + pole / 2, p.z, 0.07 * k, pole, 0.07 * k, WOOD);
       put(p.x + bw / 2, y0 + pole - bh / 2, p.z, bw, bh, 0.09 * k, p.bankrupt ? '#6b6258' : p.col);
