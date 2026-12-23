@@ -123,3 +123,49 @@ B, C, D, G  N/A
 5. **People's scale (not this change):** the town's people stand taller than the bohío's door, with their heads at the eave (`scale_well110.jpg` 800-990, 300-740). Against them the well is small; against the door and the hut it is right.
 6. **Well and hearth together:** on bohío 147,203, the well and the hearth's lean-to stand in one yard (`well147_d6.jpg`). It is busy but clear, and nothing touches.
 7. **The hammock at night:** it reads pale and soft in the moonlight (`night_ham90.jpg` 1060-1230, 430-560). If finding 1 raises it over the fence, it will be one of the few things in the poor quarter that read after dark.
+
+## Re-check at `d030fbd`
+
+*2026-12-23, the same reviewer.*
+
+**What I reviewed**
+- The fix commit (`git show d030fbd`: `hammockAt`, `hutWell`'s water, `props.hut.well` and `props.hut.hammock`).
+- 12 fresh pictures and 7 crops of my own in `logs/poor_qa/re/`, shot from the same places and angles as the first round, against port 5003, `season=dry&rain=0`. `allham_d18.jpg` uses the same patch as before (`plant_share` 0, `well_share` 0).
+- The drawn boxes over all 30 well and hammock plots, read again (`logs/poor_qa/boxes_d030fbd.json`) and checked with `clash.cjs` against the parent of `7725d44`.
+- No picture logged a console error. The city still holds 28,040 boxes, so the fix adds none.
+
+**VERDICT: SHIP WITH FIXES.** Findings 2 and 3 are fixed. Finding 1 is half fixed: the hammock now hangs over the fence between two posts, but its pieces float apart. Fix finding 4 before merging.
+
+### The findings, one by one
+1. **Hammock reading: PARTLY FIXED.**
+   - The posts are now picket-thick and stand clear above the fence. The hammock hangs over the pickets, and from the street it shows as a cloth slung between two posts with a sag (`re/ham90_low.jpg` 600-1180, 100-360).
+   - From the plaza distance it reads as something hung between two posts, no longer as a rolled paper (`re/c_plaza_ham.jpg`). In the patched view every hammock shows over its fence (`re/allham_d18.jpg` 1160-1240, 780-860, and 1110-1150, 280-310).
+   - What is still wrong is finding 4.
+2. **Back post in the fence: FIXED.**
+   - On all 18 hammock huts the only box the hammock cuts is the 0.015-tile yard plane it stands on (`clash.cjs`).
+   - The back post now clears the nearest picket by 0.025 tile (hut 117,181: post 118.45-118.575, 181.238-181.363 against picket 118.379-118.504, 181.088-181.213). In `re/ham_top.jpg` 1030-1110, 50-400 it stands on its own beside the back fence.
+3. **Well water: FIXED.**
+   - The mouth is dark and sits below the rim, so it reads as a shaft, not a basin (`re/c_well_close.jpg`).
+   - At night it is the darkest part of the curb, no longer the one strong colour in the yard (`re/c_night_water.jpg`).
+   - From the plaza it is still a well (`re/c_plaza_well.jpg`).
+
+### New finding
+4. **FAIL A6: the hammock's pieces float apart in mid-air, like a broken staircase.**
+   - Where:
+     - `re/c_ham_close.jpg` (from `re/ham117b_d4.jpg` 1050-1400, 300-580): the yellow end band hangs in the air by the back post, and below it are two separate white slabs. Nothing joins them.
+     - `re/ham_side.jpg` 770-1150, 250-430 (bohío 117,181 from the east): two yellow tabs high at the posts and white slabs lower down, with gaps between them.
+     - `re/ham90_low.jpg` 740-1080, 220-380: the blue tabs float apart from the white cloth.
+     - `re/ham_top.jpg` 870-1080, 210-510: from above, three separate plates stacked at different heights.
+     - At street distance (`re/c_ham_d6.jpg`) it can just be seen. From d18 on it cannot.
+   - Cause: the sag grew from 0.45 to 1 block and the ends rose, but the cloth is still six flat slabs 0.1 block thick, each at its own height. The steps between them are now larger than the slabs are thick. Boxes of hut 117,181:
+     - end band 0.510-0.535 tile, next segment 0.398-0.423: a 0.087-tile gap;
+     - second segment's bottom 0.398, middle segment's top 0.359: a 0.039-tile gap;
+     - in plan the segments meet end to end, so from the side and at a slant you look through the gaps.
+   - Fix, either:
+     - make each segment reach down to the next one toward the middle: its box runs from the lower neighbour's top minus 0.1 block up to its own top. The ends then become short hanging blocks, which reads like gathered cloth;
+     - or use more segments (10 to 12), each at least as thick as the largest step.
+
+     Either way the cords should meet the end band, as they do now.
+
+### Observation (not blocking)
+- **The front post and the side window:** the hammock's front post, now thick and 2.9 blocks high, stands in front of the hut's side window from the default eye (`re/ham90_d6.jpg` 1030-1080, 420-620; `re/ham90_low.jpg` 610-720, 135-600). It reads as a post before a window, not a clip.
