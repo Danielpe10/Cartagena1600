@@ -2255,11 +2255,11 @@ function updatePeople() {
   peopleMesh.instanceMatrix.needsUpdate = true;
 }
 
-function makePerson(kind, name, head) {
+function makePerson(kind, name, head, face) {                       // face: whose face, when the clothes are a stand-in's (a notable's own kind)
   const P = VOX.people, cols = P[kind] || P.default, skin = P.skin[hash(name) % P.skin.length];
   if (!Array.isArray(cols)) {                                        // a look of its own (voxels.json, people.<kind>): María's, or one from the approved line-up
     const L = cols.like ? Object.assign({}, P[cols.like], cols, { like: undefined }) : cols;   // 'like': another kind's look with only what it names changed (the stallkeepers in the women's colours)
-    return L.dress ? makeSeller(L) : makeFigure(L, name, head);
+    return L.dress ? makeSeller(L, face || kind) : makeFigure(L, name, head, face || kind);
   }
   const h = VOX.scale.person_height, g = new THREE.Group(), parts = partsOut = [];
   const legH = 0.40 * h, bodyH = 0.36 * h, headH = 0.20 * h;
@@ -2272,6 +2272,7 @@ function makePerson(kind, name, head) {
   shL.add(part(0.1 * h, 0.34 * h, 0.11 * h, cols[0], 0)); shR.add(part(0.1 * h, 0.34 * h, 0.11 * h, cols[0], 0));
   g.add(hipL, hipR, shL, shR, part(0.3 * h, bodyH, 0.17 * h, cols[0], top));
   g.add(part(0.2 * h, headH, 0.19 * h, skin, top + headH));
+  addFace(g, h, top + headH, skin, P.hair[hash(name + 'h') % P.hair.length], face || 'default', name);
   if (cols[2]) { g.add(part(0.34 * h, 0.03 * h, 0.32 * h, cols[2], top + headH + 0.03 * h)); g.add(part(0.2 * h, 0.08 * h, 0.19 * h, cols[2], top + headH + 0.11 * h)); }
   g.userData = { hipL, hipR, shL, shR, parts, top: top + headH + 0.12 * h };
   return g;
@@ -2299,7 +2300,52 @@ function accentOf(L, name) {
   for (let n = 0; n < A.palette.length && !under.every(u => far(col, u)); n++) col = A.palette[(k + n + 1) % A.palette.length];
   return { col, band: at !== 'sash', sash: at !== 'band', deep: L.apron ? (A.sash_depth_apron ?? 0.22) : 0.19 };
 }
-function makeFigure(L, name, head) {
+/* Faces (studio/voxels.json, people.face; Daniel, 2026-12-22: "but people dont have faces yet"), from the approved
+   line-up: two eyes, brows in the hair's colour, a nose that stands out (it also tells front from back), a mouth, and
+   a beard by kind, picked by the name's hash so two men of one kind differ. Thin blocks on the front of the head (a
+   box person faces +z), in the people's one instanced mesh. A feature stands a little out of the face so it never
+   flickers against it; the mouth stands out of a beard. The kind is the face's own: a notable who wears a stand-in's
+   clothes keeps her own face (studio QA, 2026-12-22: Doña Dhyna Luna, dressed as a vecino, had his goatee). A mouth
+   or a brow too close to the skin's own shade to be seen takes the dark one (the mouth vanished on the darkest skin).
+   Over a ruff the chin's beard stands out in front of it, as the pointed beards of the day lay on the ruff. */
+function lumOf(col) { const n = parseInt(String(col).slice(1), 16), lin = v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; return 0.2126 * lin(n >> 16) + 0.7152 * lin(n >> 8 & 255) + 0.0722 * lin(n & 255); }
+function contrastOf(a, b) { const x = lumOf(a), y = lumOf(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+function addFace(g, h, crown, skin, hair, kind, name, ruff) {
+  const F = (VOX.people || {}).face;
+  if (!F || Q.get('faces') === '0') return;                          // ?faces=0: plain heads, to measure what the faces cost
+  const front = 0.095, T = F.depth, B = F.beard_depth, S = F.shapes; // the head's front face (half its 0.19 depth); a feature's depth, a beard's
+  const seen = (col, dark) => { for (const k of [1, 0.75, 0.5, 0.25]) { const c = '#' + new THREE.Color(col).multiplyScalar(k).getHexString(); if (contrastOf(c, skin) >= F.min_contrast) return c; } return dark; };   // its own colour, else the first darker shade of it that shows (its light scaled, so a red beard goes red-brown, not brown)
+  const brow = seen(hair, F.dark_hair), mouth = seen(F.mouth, F.dark_mouth);
+  const bit = (w, ht, col, y, x = 0, d = T, out = 0) => { const o = part(w * h, ht * h, d * h, col, crown - y * h); o.position.x = x * h; o.position.z = (front + d / 2 - 0.004 + out) * h; g.add(o); };
+  const box = ([w, ht, y, x = 0], col, d, out) => bit(w, ht, col, y, x, d, out);
+  for (const sx of [-1, 1]) {
+    bit(F.eye_w, F.eye_h, F.eye, F.eye_y, sx * F.eye_x);
+    bit(F.brow_w, F.brow_h, brow, F.eye_y - F.brow_gap - F.brow_h, sx * F.eye_x);
+  }
+  bit(F.nose_w, F.nose_h, darker(skin, F.nose_shade ?? 0.12), F.nose_y, 0, F.nose_d);
+  const list = (F.beards || {})[kind], beard = list && list.length ? list[hash(name + '·beard') % list.length] : null;
+  if (beard === 'full') {
+    box(S.full, brow, B);                                            // the beard over the jaw, and down the cheeks to the ears
+    const [w, ht, d, y, x, z] = S.sideburn;
+    for (const sx of [-1, 1]) { const o = part(w * h, ht * h, d * h, brow, crown - y * h); o.position.x = sx * x * h; o.position.z = z * h; g.add(o); }
+  }
+  if (beard) box(S.moustache, brow, B);                              // under the nose, whole: a nose that split it made two more eyes (studio QA)
+  if (beard === 'goatee' || (beard === 'full' && ruff)) box(S.goatee, brow, ruff ? F.over_ruff : B);   // the pointed beard, on the chin, or lying on the ruff
+  const out = beard ? B - T + 0.004 : 0;                             // the mouth in front of the beard
+  bit(F.mouth_w, F.mouth_h, mouth, F.mouth_y, 0, T, out);
+  if ((F.smile || []).includes(kind)) for (const sx of [-1, 1]) bit(F.smile_corner, F.smile_corner, mouth, F.mouth_y - F.smile_corner * 0.7, sx * (F.mouth_w / 2 + F.smile_corner / 2 - 0.003), T, out);   // a closed smile: the corners up
+  const G = F.glasses;                                               // round wire spectacles round each eye, and a bridge between
+  if (G && (G.kinds || []).includes(kind)) {
+    const t = G.t, gap = G.gap, w = F.eye_w + 2 * (gap + t), ht = F.eye_h + 2 * (gap + t), y0 = F.eye_y - gap - t, d = T + 0.006;
+    for (const sx of [-1, 1]) {
+      const x = sx * F.eye_x;
+      bit(w, t, G.col, y0, x, d); bit(w, t, G.col, y0 + ht - t, x, d);
+      bit(t, ht, G.col, y0, x - (w - t) / 2, d); bit(t, ht, G.col, y0, x + (w - t) / 2, d);
+    }
+    bit(2 * F.eye_x - w, t, G.col, y0 + t, 0, d);
+  }
+}
+function makeFigure(L, name, head, kind) {
   const P = VOX.people, h = VOX.scale.person_height * (L.scale || 1), g = new THREE.Group(), parts = partsOut = [];
   const at = (o, x, z) => { o.position.x = x * h; o.position.z = z * h; return o; };
   const sr = L.skin_range || [0, P.skin.length - 1], skin = P.skin[sr[0] + hash(name) % (sr[1] - sr[0] + 1)];
@@ -2332,13 +2378,19 @@ function makeFigure(L, name, head) {
   }
   if (L.ruff) g.add(part(0.26 * h, 0.045 * h, 0.24 * h, L.ruff, top + 0.035 * h));
   if (L.chain) g.add(at(part(0.2 * h, 0.03 * h, 0.012 * h, L.chain, top - 0.02 * h), 0, 0.09), at(part(0.06 * h, 0.06 * h, 0.012 * h, L.chain, top - 0.05 * h), 0, 0.092));
-  g.add(part(0.2 * h, headH, 0.19 * h, skin, crown));                 // the head; the face left plain, as every box person's
+  g.add(part(0.2 * h, headH, 0.19 * h, skin, crown));                 // the head, and its face (people.face)
+  addFace(g, h, crown, skin, hair, kind, name, !!L.ruff);
   const H = L.hat || {}, c = H.col, acc = head ? accentOf(L, name) : null;
   const band = (w, d, y) => { const bc = acc && acc.band ? acc.col : H.band; if (bc) g.add(part(w * h, (acc && acc.band ? 0.045 : 0.025) * h, d * h, bc, y0 + y * h)); };
   if (acc && acc.sash) g.add(part(0.32 * h, 0.065 * h, acc.deep * h, acc.col, legH + 0.11 * h));   // over an apron it stands proud of it
   const backHair = (dn) => g.add(at(part(0.21 * h, dn * h, 0.05 * h, hair, crown - 0.005 * h), 0, -0.075));
   if (L.tonsure) { backHair(0.12); g.add(at(part(0.03 * h, 0.08 * h, 0.17 * h, hair, crown - 0.04 * h), -0.095, -0.01), at(part(0.03 * h, 0.08 * h, 0.17 * h, hair, crown - 0.04 * h), 0.095, -0.01)); }
-  else if (!H.type) { backHair(0.13); g.add(part(0.21 * h, 0.035 * h, 0.2 * h, hair, crown + 0.03 * h)); }
+  else if (!H.type) {
+    const st = L.hair_style;                                         // 'long': to the shoulders, a lock down each side of the face (the line-up's girl); 'bun': pulled back into a bun (Doña Dhyna Luna, as María)
+    backHair(st === 'long' ? 0.3 : 0.13); g.add(part(0.21 * h, 0.035 * h, 0.2 * h, hair, crown + 0.03 * h));
+    if (st === 'long') for (const sx of [-1, 1]) g.add(at(part(0.025 * h, 0.17 * h, 0.12 * h, hair, crown + 0.01 * h), sx * 0.11, -0.03));
+    if (st === 'bun') g.add(at(part(0.1 * h, 0.09 * h, 0.07 * h, hair, crown - 0.03 * h), 0, -0.13));
+  }
   else if (H.type !== 'scarf' && H.type !== 'morion') backHair(0.08);
   if (L.hood) g.add(at(part(0.22 * h, 0.1 * h, 0.08 * h, L.hood, top + 0.06 * h), 0, -0.11));
   const y0 = crown;
@@ -2428,8 +2480,8 @@ function makeFigure(L, name, head) {
 /* A woman of the market in her own look (plan B1; studio/voxels.json, people.maria_mulata, from her approved concept
    with QA's fixes, 2026-12-18): a long dress over the legs, short sleeves, a coral necklace, hair pulled back in a
    bun, a flat basket of fruit and flowers on a cloth pad on her head, steadied with her left hand, a clay jug at her right hip. Her
-   colours are her entry's, skin included, not the name's. The face is left plain, as every box person's is. */
-function makeSeller(L) {
+   colours are her entry's, skin included, not the name's. Her face as every person's (people.face), with her closed smile. */
+function makeSeller(L, kind) {
   const h = VOX.scale.person_height, g = new THREE.Group(), parts = partsOut = [], at = (o, x, z) => { o.position.x = x * h; o.position.z = z * h; return o; };
   const legH = 0.40 * h, bodyH = 0.36 * h, headH = 0.20 * h, top = legH + bodyH, crown = top + headH, dress = L.dress, skin = L.skin;
   const hipL = new THREE.Group(), hipR = new THREE.Group(), shL = new THREE.Group(), shR = new THREE.Group();
@@ -2450,6 +2502,7 @@ function makeSeller(L) {
     // floated at eye level and read as an eye patch or goggles, studio QA 2026-12-18)
     at(part(0.21 * h, 0.17 * h, 0.11 * h, L.hair, crown + 0.005 * h), 0, -0.045),
     at(part(0.1 * h, 0.09 * h, 0.07 * h, L.hair, crown - 0.03 * h), 0, -0.13));
+  addFace(g, h, crown, skin, L.hair, kind, 'María', !!L.ruff);
   const B = crown + 0.08 * h;                                        // the basket's rim
   g.add(at(part(0.28 * h, 0.05 * h, 0.22 * h, L.basket, B), 0, -0.02),   // no wider than her head in front; her hand at its side
     at(part(0.11 * h, 0.05 * h, 0.08 * h, L.fruit, B + 0.05 * h), -0.06, 0.03),        // a papaya cut open
@@ -2487,8 +2540,8 @@ function updateBlobs() {
   for (const a of actors.values()) { blobM.makeTranslation(a.x, a.in ? -50 : 0.02, a.z); blobs.setMatrixAt(i++, blobM); }
   blobs.count = i; blobs.instanceMatrix.needsUpdate = true;
 }
-function makeActor(name, kind, at, house) {
-  const g = makePerson(kind, name, house);
+function makeActor(name, kind, at, house, face) {
+  const g = makePerson(kind, name, house, face);
   const a = { name, kind, g, x: at[0] + 0.5, z: at[1] + 0.5, path: [], plan: [], wait: 0, salt: hash(name), house,
               speed: house ? 2.2 : 1.1, moving: 0, tag: null, bubble: null, bubbleUntil: 0 };
   g.position.set(a.x, 0, a.z);
@@ -4296,10 +4349,10 @@ function spawnNotables() {
   for (const n of MAP.notables || []) {
     if (actors.has(n.name)) continue;
     const home = snapWalk((n.home || [0, 0]).map(v => Math.round(v)));
-    const a = makeActor(n.name, kindOf(n), home, true);
+    const a = makeActor(n.name, kindOf(n), home, true, n.sprite);
     a.notable = n; a.leg = -1; a.nextLine = performance.now() + 20000 + rand() * 30000;
     a.followers = (n.followers || []).map((f, i) => {
-      const b = makeActor(f.name || (n.name + ' ' + i), kindOf(f), snapWalk((f.home || n.home).map(v => Math.round(v))), true);
+      const b = makeActor(f.name || (n.name + ' ' + i), kindOf(f), snapWalk((f.home || n.home).map(v => Math.round(v))), true, f.sprite);
       b.leader = a; b.base = snapWalk((f.home || n.home).map(v => Math.round(v))); b.lag = 1.2 + i * 1.1; b.side = i;
       if (f.scale && f.scale !== 1) b.g.scale.setScalar(f.scale);
       return b;

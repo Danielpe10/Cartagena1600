@@ -1728,12 +1728,16 @@
   "turn_log_keys": {
     "defined_in": "c1600/sim/engine.py: the turn_log dict and every turn_log[key] = ...; a key a system module writes into the log it is handed is set_in that module, and 'also_set_in' names other modules that write a key; a write counts when it goes through the name turn_log (=, [key] =, .append, .setdefault), not through another name; 'from' lists what the engine holds that is read where the key is written (directly; a value passed through a local name is not followed)",
     "items": {
+      "turn": {
+        "set_in": "engine.run_turn",
+        "from": []
+      },
       "events": {
-        "set_in": "engine._pirate_attacks",
+        "set_in": "engine.run_turn",
         "from": [
-          "censos",
           "town",
           "governor",
+          "censos",
           "_last_city_tier",
           "player"
         ],
@@ -1750,16 +1754,6 @@
           "c1600/systems/tiendas.py",
           "c1600/systems/town.py"
         ]
-      },
-      "censos": {
-        "set_in": "engine._credit_step",
-        "from": [
-          "censos"
-        ]
-      },
-      "turn": {
-        "set_in": "engine.run_turn",
-        "from": []
       },
       "agent_actions": {
         "set_in": "engine.run_turn",
@@ -1811,6 +1805,12 @@
       "sea_wheat": {
         "set_in": "engine._market_clears",
         "from": []
+      },
+      "censos": {
+        "set_in": "engine._credit_step",
+        "from": [
+          "censos"
+        ]
       },
       "tariff_revenue": {
         "set_in": "engine._snapshots",
@@ -2146,9 +2146,9 @@
       "brain -> world": 9,
       "orders -> foundations": 6,
       "orders -> world": 24,
-      "run -> foundations": 7,
-      "run -> orders": 2,
-      "run -> world": 44,
+      "run -> foundations": 20,
+      "run -> orders": 4,
+      "run -> world": 76,
       "view -> brain": 2,
       "view -> foundations": 14,
       "view -> orders": 3,
@@ -2358,6 +2358,11 @@
           "layer": "run",
           "about": "See c1600/__init__.py and docs/project/STRUCTURE.md."
         },
+        "c1600.sim.bodega_steps": {
+          "file": "c1600/sim/bodega_steps.py",
+          "layer": "run",
+          "about": "c1600/sim/bodega_steps.py  --  the bodegas' turn, part of SimEngine"
+        },
         "c1600.sim.chronicle": {
           "file": "c1600/sim/chronicle.py",
           "layer": "world",
@@ -2367,6 +2372,11 @@
           "file": "c1600/sim/config.py",
           "layer": "foundations",
           "about": "c1600/sim/config.py  --  Cartagena | Global Configuration"
+        },
+        "c1600.sim.credit_steps": {
+          "file": "c1600/sim/credit_steps.py",
+          "layer": "run",
+          "about": "c1600/sim/credit_steps.py  --  credit, gold put back to work, and chains begun again, part of SimEngine"
         },
         "c1600.sim.engine": {
           "file": "c1600/sim/engine.py",
@@ -2383,20 +2393,45 @@
           "layer": "foundations",
           "about": "c1600/sim/glossary.py — period terms and the guardrails on speech (docs/core/SOCIETY_FAITH_INQUISITION.md, S0)."
         },
+        "c1600.sim.income_steps": {
+          "file": "c1600/sim/income_steps.py",
+          "layer": "run",
+          "about": "c1600/sim/income_steps.py  --  the season's money, part of SimEngine"
+        },
         "c1600.sim.ledger": {
           "file": "c1600/sim/ledger.py",
           "layer": "foundations",
           "about": "c1600/sim/ledger.py  --  Cartagena | Named money flows"
+        },
+        "c1600.sim.player_steps": {
+          "file": "c1600/sim/player_steps.py",
+          "layer": "run",
+          "about": "c1600/sim/player_steps.py  --  the player's house in the engine, part of SimEngine"
         },
         "c1600.sim.prologue": {
           "file": "c1600/sim/prologue.py",
           "layer": "run",
           "about": "c1600/sim/prologue.py  --  a season's opening: the prologue of 1585, then the reset to 1586"
         },
+        "c1600.sim.reporter": {
+          "file": "c1600/sim/reporter.py",
+          "layer": "run",
+          "about": "c1600/sim/reporter.py  --  what the engine prints and the run's text log, part of SimEngine"
+        },
         "c1600.sim.resources": {
           "file": "c1600/sim/resources.py",
           "layer": "foundations",
           "about": "c1600/sim/resources.py  --  Cartagena | Resource Definitions"
+        },
+        "c1600.sim.sea_trade": {
+          "file": "c1600/sim/sea_trade.py",
+          "layer": "run",
+          "about": "c1600/sim/sea_trade.py  --  the turn's sea trade, part of SimEngine"
+        },
+        "c1600.sim.town_steps": {
+          "file": "c1600/sim/town_steps.py",
+          "layer": "run",
+          "about": "c1600/sim/town_steps.py  --  the town's own turn, part of SimEngine"
         },
         "c1600.sim.worldstate": {
           "file": "c1600/sim/worldstate.py",

@@ -71,9 +71,42 @@ def _self_attrs(node) -> list:
     return seen
 
 
-def _engine_methods() -> dict:
+def _engine_files() -> list:
+    """engine.py, then the file of each base class of SimEngine in the package: the groups of steps moved out of
+    engine.py with their lines as they were (sea_trade.py, reporter.py; PARTITION_PLAN.md, phase 5). Their methods
+    are the engine's own, for this map as for Python."""
     cls = next(n for n in _tree("c1600/sim/engine.py").body if isinstance(n, ast.ClassDef) and n.name == "SimEngine")
-    return {n.name: n for n in cls.body if isinstance(n, ast.FunctionDef)}
+    homes = _class_homes()
+    return ["c1600/sim/engine.py"] + [homes[b.id] for b in cls.bases if isinstance(b, ast.Name) and b.id in homes]
+
+
+def _engine_methods() -> dict:
+    """Every method of SimEngine by name, its base classes' too (a method of SimEngine's own wins, as in Python), in
+    the order a turn reaches them: run_turn, then each method the first time a call from run_turn leads to it (the
+    calls in the order they are written), then the methods a turn never calls, by name. The order says which method
+    is named the first to write a key of the turn log; it does not hang on which file a method is in, so moving a
+    group of steps out of engine.py changes nothing here (PARTITION_PLAN.md, phase 5)."""
+    found = {}
+    for path in _engine_files():
+        for n in _tree(path).body:
+            if isinstance(n, ast.ClassDef) and (n.name == "SimEngine" or path != "c1600/sim/engine.py"):
+                for m in n.body:
+                    if isinstance(m, ast.FunctionDef):
+                        found.setdefault(m.name, m)
+    out = {}
+
+    def reach(name):
+        if name in out or name not in found:
+            return
+        out[name] = found[name]
+        calls = [c for c in ast.walk(found[name]) if isinstance(c, ast.Attribute) and isinstance(c.value, ast.Name)
+                 and c.value.id == "self" and c.attr in found]
+        for c in sorted(calls, key=lambda c: (c.lineno, c.col_offset)):
+            reach(c.attr)
+    reach("run_turn")
+    for name in sorted(found):
+        out.setdefault(name, found[name])
+    return out
 
 
 def _all_modules() -> list:
@@ -171,7 +204,7 @@ def systems_map() -> dict:
                         books[t.attr] = {"class": got[0], "defined_in": got[1], "attached": "by engine.{}()".format(mname)}
     # a book its own module puts on the engine the first time it is asked for (sim.X = Book())
     for path in _all_modules():
-        if path == "c1600/sim/engine.py":
+        if path in _engine_files():
             continue
         for fname, fn in _functions(_tree(path)):
             for n in ast.walk(fn):
@@ -260,7 +293,7 @@ def systems_map() -> dict:
         scan(m, name)
     # keys the systems write into the log they are handed (abasto, agua, fiel, muralla, ...)
     for path in _all_modules():
-        if path != "c1600/sim/engine.py":
+        if path not in _engine_files():
             for fname, fn in _functions(_tree(path)):
                 scan(fn, "{} {}()".format(path, fname), engine=False)
 
