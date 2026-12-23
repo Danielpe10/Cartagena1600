@@ -549,8 +549,11 @@ def build_agent_context(agent: dict, tl: dict) -> Dict[str, Any]:
     flow = _num(agent, "true_cash_flow")
     bankrupt = bool(agent.get("bankrupt"))
     workers = int(_num(agent, "workers"))
-    cap = int(_num(agent, "worker_cap"))
     buildings = agent.get("buildings") or []
+    # A house of several buildings (a casa: farm, mill and workshop) may employ up to each one's room: its worker_cap is
+    # the largest building's alone, which told a 73-hand Compañía de Algodón it was "nearly at the limit of 40" (2026-12-23).
+    rooms = [int(_num(b, "capacity_top")) for b in buildings if _num(b, "capacity_top") > 0]
+    cap = sum(rooms) if len(rooms) > 1 else int(_num(agent, "worker_cap"))
 
     # What the house does, and which goods it cares about.
     goods: List[str] = []
@@ -1597,6 +1600,47 @@ def _http_json(url: str, headers: dict, body: Optional[dict] = None) -> dict:
 
 
 _schema_refused: Dict[str, str] = {}     # provider -> why it would not take a schema (then we stop sending one)
+_schema_not_sent: Dict[str, str] = {}    # provider -> why the last schema was not sent at all (too large for it)
+
+# Anthropic's structured outputs (output_config.format, and strict tools) take at most 16 parameters with a union type
+# (a list of types, or anyOf) and 24 optional parameters in one schema, and answer a larger one with HTTP 400 (its own
+# answers, 2026-12-23). The decision schema has far more nullable fields than that, so it is not sent there: the answer
+# is asked for as JSON in the prompt, as after any refusal, and the request is not spent on a certain 400.
+ANTHROPIC_SCHEMA_MAX_UNIONS = 16
+ANTHROPIC_SCHEMA_MAX_OPTIONAL = 24
+
+
+def schema_too_large_for_anthropic(schema: Optional[dict]) -> str:
+    """Why Anthropic would refuse this schema for its size ("" if it would not): its union-typed and optional
+    parameters counted over every object in it, against ANTHROPIC_SCHEMA_MAX_UNIONS and _OPTIONAL."""
+    unions = optional = 0
+    stack: List[Any] = [schema]
+    while stack:
+        s = stack.pop()
+        if isinstance(s, list):
+            stack.extend(s)
+            continue
+        if not isinstance(s, dict):
+            continue
+        props = s.get("properties")
+        if isinstance(props, dict):
+            req = set(s.get("required") or [])
+            for k, v in props.items():
+                if isinstance(v, dict) and ((isinstance(v.get("type"), list) and len(v["type"]) > 1) or "anyOf" in v):
+                    unions += 1
+                if k not in req:
+                    optional += 1
+            stack.extend(props.values())
+        stack.extend(v for k, v in s.items() if k not in ("properties", "enum", "required"))
+    if unions <= ANTHROPIC_SCHEMA_MAX_UNIONS and optional <= ANTHROPIC_SCHEMA_MAX_OPTIONAL:
+        return ""
+    return "not sent: {} parameters with union types (Anthropic takes {}), {} optional (it takes {})".format(
+        unions, ANTHROPIC_SCHEMA_MAX_UNIONS, optional, ANTHROPIC_SCHEMA_MAX_OPTIONAL)
+
+
+def schema_note(provider: str) -> str:
+    """What the run's record says about the provider and the schema: why it refused one, or why none was sent."""
+    return _schema_refused.get(provider) or _schema_not_sent.get(provider, "")
 
 
 def _with_schema(provider: str, url: str, head: dict, body: dict, schema: Optional[dict], add_schema) -> dict:
@@ -1698,6 +1742,9 @@ def _anthropic_thinking(model: str) -> dict:
 def call_anthropic(prompt: str, model: str, schema: Optional[dict] = None) -> str:
     key = os.environ.get("ANTHROPIC_API_KEY", "")
     extra = _anthropic_thinking(model)
+    too_large = schema_too_large_for_anthropic(schema) if schema is not None else ""
+    if too_large:
+        _schema_not_sent["anthropic"], schema = too_large, None
     # Thinking is billed as output and counts against max_tokens: a thinking model gets room, or its answer is cut off.
     off = (extra.get("thinking") or {}).get("type") in ("disabled", "between_tools")
     room = int(os.environ.get("CEREBRO_MAX_TOKENS") or (1200 if off else 16000))
@@ -1909,7 +1956,7 @@ class Cerebro:
                   "speakers_per_turn": self.speakers_per_turn, "lang": self.lang,
                   "actions": bool(self.actions_enabled and self.on_action),
                   "typed_orders": bool(self.order_help and self.on_orders and self.format != "text"),
-                  "schema_refused": _schema_refused.get(self.provider, "")})
+                  "schema_refused": schema_note(self.provider)})
         return d
 
     # -- internals ------------------------------------------------------------
@@ -2199,7 +2246,7 @@ class Cerebro:
                     "prompt_chars": len(prompt), "answer_chars": len(raw), "thinking_chars": len(thinking),
                     "timings": u.get("timings") or {},
                     "brief_chars": {name: self._page_sizes.get(name) or {} for name in row["names"]},
-                    "schema_refused": _schema_refused.get(self.provider, "")[:160]}
+                    "schema_refused": schema_note(self.provider)[:160]}
             self.recorder.write("calls", dict(row, **more))
             self.recorder.write("journal", {"n": n, "turn": row["turn"], "kind": row["kind"], "names": row["names"],
                                             "prompt": prompt, "answer": raw, "thinking": thinking,

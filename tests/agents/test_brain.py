@@ -633,3 +633,26 @@ def test_an_agents_briefing_shows_its_stock_in_the_bodegas():
              "buildings": [], "sold_last_turn": {}}
     sp = cc.build_agent_context(agent, {"agent_actions": {}, "market": {}})
     assert "700 tobacco_leaf" in sp["inventory"] and "bodegas" in sp["inventory"]
+
+
+def test_a_house_of_several_buildings_is_told_the_room_of_them_all():
+    """A casa's worker_cap is its largest building's room alone; the briefing told a 73-hand Compañía de Algodón it was
+    "nearly at the limit of 40" while its three buildings had room for 120 (2026-12-23). Its room is theirs together."""
+    import os
+    from c1600.orders import agent_actions as aa
+    from c1600.sim.engine import SimEngine
+    from c1600.brain import cerebro_cartagena as cb
+    saved = aa.DECISIONS_FILE, aa.PERSISTENT_HOUSES
+    aa.DECISIONS_FILE, aa.PERSISTENT_HOUSES = os.devnull, set()
+    try:
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        e.run_turn()
+        casa = aa._find_agent(e, "Compañía de Algodón").snapshot()
+        rooms = [b["capacity_top"] for b in casa["buildings"]]
+        assert len(rooms) == 3 and casa["worker_cap"] == max(rooms) < sum(rooms)
+        line = cb.build_agent_context(casa, {})["workers"]
+        assert "room to hire {} more".format(sum(rooms) - casa["workers"]) in line
+        one = aa._find_agent(e, "Casa Aguirre").snapshot()      # one building: as before
+        assert "room to hire {} more".format(one["worker_cap"] - one["workers"]) in cb.build_agent_context(one, {})["workers"]
+    finally:
+        aa.DECISIONS_FILE, aa.PERSISTENT_HOUSES = saved

@@ -128,7 +128,9 @@ class Chat:
         key = os.environ.get("ANTHROPIC_API_KEY", "")
         head = {"Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01"}
         url = "https://api.anthropic.com/v1/messages"
-        strict = "anthropic" not in _strict_refused and any(t.get("strict") for t in self.tools)
+        # a strict tool too large for Anthropic's grammar would only earn a 400 (cerebro_cartagena, 2026-12-23): sent loose
+        strict = "anthropic" not in _strict_refused and any(
+            t.get("strict") and not cb.schema_too_large_for_anthropic(t["input_schema"]) for t in self.tools)
         body = self._anthropic_body(strict)
         try:
             d = cb._http_json(url, head, body)
