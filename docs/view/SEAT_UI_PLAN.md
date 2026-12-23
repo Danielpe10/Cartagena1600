@@ -117,7 +117,17 @@ Each stage is built on the 1586 start, shown to Daniel from a live link, and mer
 - `static/vista3d/main.js` gained four calls on `window.Vista3D` and nothing else: `kit()` (the page's own things, to read), `look(c, r, dist)`, `follow(on)`, `eachFrame(fn)`.
 - Checked: `tests/view/test_places.py` (a place for every works, each its own, kept, in its district, clear of the others); `node tools/qa/seat_dock.mjs`, which now also checks that no two places share a building, that a works' sub-tab turns the eye and chooses its place, that a real mouse click on another house's flag opens that house's sheet and on the seat's own opens its sub-tab, that a click on the small plan moves the eye, and that "mis obras" hides the others. Pictures were looked at near and from far.
 - Not checked: frame time against the stage's test (no worse by more than a tenth on the widest view), though the marks are one mesh of at most eleven boxes a place; a game long enough for the map's layer to change under the marks; a house with two works of one name; studio QA has not seen the flags.
-- Open: a staked lot in open ground is a weak place for a workshop. Lots could be drawn from the buildings that stand in 1586 instead of from the street tiles of the finished town; that changes where the heads live and is Daniel's to say. The room is still opened by leaving the page (S5).
+- Open: the room is still opened by leaving the page (S5).
+
+**S3, the lots from the buildings that stand, 2026-12-23.** Daniel's answer to the finding above: "yes draw lots from the 1586 buildings".
+
+- On the 1586 layer a home or a lot is now the door of a house of the map that stands at the start: sound, neglected or scorched, not a ruin and not an empty lot (`_standing_pools` in `c1600/server/spectate.py`). The door is the nearest street tile, so the head still walks to it. The 40 standing houses nearest the quay (`PORT_HOUSES`) are the harbour's: merchants live there, and bodegas and fisheries stand there. The rest are the town's.
+- The pools are read from the map alone, not from the turn, so a game stopped and started again gives every house the same door. The 1600 start and the standard map keep the open tiles as before.
+- `/api/spectate/places` names the building of each place (`plot`, its corner on the map), and `static/seat/places.js` ties the flag to that building.
+- Farms keep an open field with a staked lot. The estates that stand in 1586 are far beyond the walk to the market (`home_radius`), and the first works of a house is its home.
+- This moved the heads: a merchant no longer lives on the quay itself but in a house near it, and a town house lives at a standing building.
+- Checked: in a 1586 game at turn 1, 34 of 52 places stand on a building the server named, and the other 18 are farms in the fields. `tests/view/test_places.py` has a test on the real map (every works that is not a farm at a building of its own, drawn, not a ruin). `node tools/qa/seat_dock.mjs` now fails if a named building carries no flag.
+- Not checked: a long game. A building the view draws standing can show works or a ruin later, because the 1586 layer ties each map house to a building of the simulation by its own rule; a works' flag can so stand on a house whose state is another works'. Tying a works' flag to the map house that shows its own state would mend that, and is not built.
 
 Sending the head of house by a click (question 17 of `docs/view/VISTA_PLAN.md`, "F2") stays apart. S3's click on a place does part of what it asked.
 

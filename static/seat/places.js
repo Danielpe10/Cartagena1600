@@ -33,10 +33,10 @@
     places = [];
     for (const h of houses.slice().sort((a, b) => (b.name === me) - (a.name === me))) {
       const mine = h.name === me, col = mine ? GOLD : colourOf(h.name);
-      for (const w of h.works.length ? h.works : [{ n: -1, name: 'casa', type: 'home', at: h.home }]) {
+      for (const w of h.works.length ? h.works : [{ n: -1, name: 'casa', type: 'home', at: h.home, plot: h.plot }]) {
         const x = (w.at[0] + 0.5) * vs, z = (w.at[1] + 0.5) * vs;
-        let best = null, bd = NEAR;
-        for (const p of cand) { if (taken.has(p)) continue; const d = footDist(p, x, z); if (d < bd) { bd = d; best = p; } }
+        let best = w.plot ? (K.map.placements || []).find(p => !taken.has(p) && p.c === w.plot[0] * vs && p.r === w.plot[1] * vs) || null : null, bd = NEAR;   // the building the server named, where it is drawn
+        if (!best) for (const p of cand) { if (taken.has(p)) continue; const d = footDist(p, x, z); if (d < bd) { bd = d; best = p; } }
         if (best) taken.add(best);
         places.push({ house: h.name, id: h.id, mine, bankrupt: h.bankrupt, n: w.n, name: w.name, type: w.type, at: w.at, plot: best, col,
                       x: best ? best.c + (best.w || 1) / 2 : x, z: best ? best.r + (best.d || 1) / 2 : z, top: best ? K.heightOf(best, K.sprites[best.sprite]) : 0 });

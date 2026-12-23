@@ -216,6 +216,64 @@ def _home_class(agent: dict) -> str:
     return _place_class(str(b.get("building_type", "")), str(b.get("chain", "")))
 
 
+PORT_HOUSES = 40     # the standing houses nearest the quay are the harbour's: merchants, bodegas and fisheries take them
+DOOR_REACH = 6       # how far from a building's walls its door tile (the nearest street tile) may be
+
+_stand: Optional[Dict[str, List[Coord]]] = None      # _standing_pools(), once a map
+_plots: Dict[Coord, Coord] = {}                      # door tile -> the corner (c, r) of the building it belongs to
+
+
+def _standing_pools() -> Dict[str, List[Coord]]:
+    """On the 1586 layer, the places a house may take: the door of every house of the map that stands at the start
+    (sound, neglected or scorched; not a ruin, not an empty lot), so a home or a works is at a building the view
+    draws (Daniel, 2026-12-23; docs/view/SEAT_UI_PLAN.md, S3). The PORT_HOUSES nearest the quay are the harbour's,
+    the rest the town's. The fields keep their open tiles: the estates that stand in 1586 are far beyond the walk
+    to the market (home_radius), and a farm is a field. From the map alone, so a game stopped and started again
+    gives every house the same door."""
+    global _stand
+    if _stand is not None:
+        return _stand
+    from c1600.map import ashes_layer, ashes_view
+    placements = _placements()
+    layer = _ASHES_WORLD.get("ashes") or {}
+    items = ashes_layer.show(placements, city_map.plan, _ASHES_WORLD, int(layer.get("start_year", 1586)), turn=1)["items"]
+    reach = _reachable_from(city_map.MARKET_COORD)
+    rad = _WORLD.get("home_radius")
+    mc, mr = city_map.MARKET_COORD
+    quay = _POOLS["dock"]
+    doors: List[Tuple[int, Coord]] = []                  # (tiles to the quay, door)
+    _plots.clear()
+    for it in items:
+        if it.get("kind") != "house" or not it.get("show") or it.get("stage0", "en_pie") in ashes_view.RAZED:
+            continue
+        o = placements[it["i"]]
+        c0, r0, w, d = int(o["c"]), int(o["r"]), int(o.get("w", 1)), int(o.get("d", 1))
+        door = None
+        for ring in range(1, DOOR_REACH + 1):            # the nearest street tile, the side that faces the camera first
+            edge = [(c, r) for r in range(r0 + d - 1 + ring, r0 - ring - 1, -1) for c in range(c0 + w - 1 + ring, c0 - ring - 1, -1)
+                    if max(c0 - c, c - (c0 + w - 1), r0 - r, r - (r0 + d - 1)) == ring]
+            door = next((t for t in edge if t in reach and t not in _plots), None)
+            if door:
+                break
+        if door is None or (rad and abs(door[0] - mc) + abs(door[1] - mr) > rad):
+            continue
+        _plots[door] = (c0, r0)
+        doors.append((min(abs(door[0] - a) + abs(door[1] - b) for a, b in quay), door))
+    port = sorted(t for _, t in sorted(doors)[:PORT_HOUSES])
+    town = sorted(t for _, t in sorted(doors)[PORT_HOUSES:])
+    _stand = {"town": town, "port": port, "dock": port} if town and port else {}
+    return _stand
+
+
+def _pools() -> Dict[str, List[Coord]]:
+    """The pools homes and lots are drawn from: the map's open tiles (_POOLS), and on the 1586 layer the doors of
+    the buildings that stand (_standing_pools) in their place."""
+    from c1600.map import ashes_view
+    if _ASHES_WORLD is None or not ashes_view.active(_ASHES_WORLD, _get_sim()):
+        return _POOLS
+    return {**_POOLS, **_standing_pools()}
+
+
 def _assign_homes(agents: List[dict]) -> None:
     """Give every house a stable home tile, spread evenly over its district."""
     new = [a for a in agents if a.get("name") not in _homes]
@@ -225,8 +283,9 @@ def _assign_homes(agents: List[dict]) -> None:
     for a in new:
         by_class.setdefault(_home_class(a), []).append(a)
     used = set(_homes.values())
+    pools = _pools()
     for cls, group in by_class.items():
-        pool = _POOLS[cls]
+        pool = pools[cls]
         step = max(1, len(pool) // (len(group) + 1))
         for i, a in enumerate(group):
             idx = ((i + 1) * step + _crc(a.get("name")) % max(1, step // 2)) % len(pool)
@@ -250,9 +309,9 @@ def _lot(name: str, building: Any, held: List[Any]) -> Coord:
     mine = {_sites[b] for b in held if b is not building and b in _sites}
     if home not in mine:
         return home
-    pool = _POOLS[_place_class(str(getattr(building, "building_type", "")), str(getattr(building, "chain", "")))]
+    cls = _place_class(str(getattr(building, "building_type", "")), str(getattr(building, "chain", "")))
     used = set(_homes.values()) | set(_sites.values())
-    free = [t for t in pool if t not in used]
+    free = [t for t in _pools()[cls] if t not in used] or [t for t in _POOLS[cls] if t not in used]
     if not free:
         return home
 
@@ -315,8 +374,10 @@ def _places(agents: List[dict], sim: Any) -> List[dict]:
         works = []
         for i, b in enumerate(a.get("buildings") or []):
             at = mine[i] if i < len(mine) and mine[i] else home
-            works.append({"n": i, "name": _works_name(b), "type": str(b.get("building_type") or ""), "at": list(at)})
+            works.append({"n": i, "name": _works_name(b), "type": str(b.get("building_type") or ""), "at": list(at),
+                          "plot": list(_plots[at]) if at in _plots else None})
         out.append({"id": a.get("id"), "name": name, "home": list(home), "bankrupt": bool(a.get("bankrupt")),
+                    "plot": list(_plots[home]) if home in _plots else None,
                     "kind": cerebro.SPRITE_KIND.get(str(a.get("archetype") or ""), "mercader"), "works": works})
     return out
 
@@ -756,7 +817,7 @@ def use_map(name: str) -> None:
     map, so this changes the picture only.  "standard" is city_map.py with studio/world.json, as before; any
     other name is a plan map: studio/maps/<name>.json, with its look in studio/maps/<name>.world.json.
     People and event lines stay those of studio/world.json."""
-    global city_map, _POOLS, _placements_cache, MAP_NAME, VISUAL_SCALE, BLOCK_MARGIN, _ASHES_WORLD
+    global city_map, _POOLS, _placements_cache, MAP_NAME, VISUAL_SCALE, BLOCK_MARGIN, _ASHES_WORLD, _stand
     if not name or name == "standard":
         return
     from c1600.map import real_map
@@ -771,6 +832,8 @@ def use_map(name: str) -> None:
     _load_world(os.path.join(_ROOT, "studio", "maps", name + ".world.json"))
     _homes.clear()
     _sites.clear()
+    _plots.clear()
+    _stand = None
     _placements_cache = None
     _POOLS = _build_pools()
     MAP_NAME = name

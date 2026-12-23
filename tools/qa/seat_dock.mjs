@@ -83,6 +83,8 @@ try {
   await sleep(700);
   const pr = await js(`SeatPlaces.probe()`);
   if (pr.tied !== pr.plots) fail.push('two places share a building: ' + pr.tied + ' places on ' + pr.plots + ' buildings');
+  const named = await js(`fetch('/api/spectate/places').then(r => r.json()).then(d => d.houses.reduce((n, h) => n + (h.works.length ? h.works.filter(w => w.plot).length : (h.plot ? 1 : 0)), 0))`);
+  if (pr.tied < named) fail.push('the server names a building for ' + named + ' places and only ' + pr.tied + ' stand on one');
   if (work && !pr.mine.some(m => m.name === work && m.screen && m.screen[0] > 0 && m.screen[1] > 0)) fail.push('the eye did not turn to ' + work);
   if (work && (!pr.sel || pr.sel.house !== house)) fail.push('the works of the sub-tab is not the place chosen');
   const names = await js(`[...document.querySelectorAll('#plTags .pl-tag.mine')].filter(e => e.style.display !== 'none').map(e => e.textContent)`);

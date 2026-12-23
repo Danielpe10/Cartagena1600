@@ -89,3 +89,40 @@ def test_in_a_real_world_every_works_has_a_place_of_its_own(monkeypatch):
     spots = [tuple(w["at"]) for h in places for w in h["works"]]
     assert len(spots) == sum(len(a.get("buildings") or []) for a in agents) and len(set(spots)) == len(spots)
     assert all(tuple(h["works"][0]["at"]) == tuple(h["home"]) for h in places if h["works"])
+
+
+def test_on_the_1586_layer_homes_and_works_are_at_buildings_that_stand(monkeypatch):
+    """Daniel, 2026-12-23: at the 1586 start a house and its works take a building the view draws standing, not a
+    street tile beside an empty lot. Farms keep their open field."""
+    for mod in ("PIL", "numpy"):
+        pytest.importorskip(mod)
+    from c1600.sim import config
+    monkeypatch.setattr(config, "START_1586_THIRDS", True)
+    _fresh(monkeypatch, {})
+    monkeypatch.setattr(spectate, "_driver", None)
+    old_map = spectate.MAP_NAME
+    try:
+        spectate.use_map("cartagena_real")
+        monkeypatch.setattr(spectate, "_stand", None)
+        monkeypatch.setattr(spectate, "_plots", {})
+        with golden.clean_room():
+            e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+            monkeypatch.setattr(spectate, "_get_sim", lambda: e)
+            e.run_turn()
+            agents = e.log[-1]["agents"]
+            spectate._assign_homes(agents)
+            places = spectate._places(agents, e)
+            drawn = {(p["c"], p["r"]): p.get("stage") for p in spectate._ashes_view()["placements"]}
+        works = [w for h in places for w in h["works"]]
+        built = [w for w in works if spectate._place_class(w["type"], "") != "field"]
+        assert built and all(w["plot"] for w in built), [w for w in built if not w["plot"]]
+        plots = [tuple(w["plot"]) for w in works if w["plot"]]
+        assert len(set(plots)) == len(plots)                                  # no two works share a building
+        assert all(p in drawn and drawn[p] != "en_ruinas" for p in plots)     # each one drawn, and not as a ruin
+        traders = {a["name"] for a in agents if a.get("agent_type") == "merchant"}
+        assert traders and all(h["plot"] for h in places if h["name"] in traders)   # a merchant lives in a house by the quay
+        assert len({tuple(h["home"]) for h in places}) == len(places)
+        monkeypatch.setattr(config, "START_1586_THIRDS", False)               # the 1600 start keeps the open tiles
+        assert spectate._pools() is spectate._POOLS
+    finally:
+        spectate.use_map(old_map)
