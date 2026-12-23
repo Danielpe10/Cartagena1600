@@ -163,6 +163,6 @@ def test_a_works_orders_are_settings_that_send_the_cards_own_orders():
     assert all(k in dock for k in ("function mandos(", "data-mprice", "data-mhands", 'data-m="stock"', "data-mtoggle", "function setPick("))
     assert "mandos(cardsAt('casa', key), bs)" in dock
     assert dock.count("orders: [...picked].map(cardOf).filter(Boolean).map(orderOf)") == 1       # one way out for every order
-    assert "picked.size >= st.max_orders" in dock                                              # a setting counts against the cap (V22)
+    assert "picked.size >= st.max_orders" in dock                                              # a setting counts against the cap (V24)
     cards = open(os.path.join(ROOT, "c1600", "server", "seat_cards.py"), encoding="utf-8").read()
     assert 'c["bounds"] = [float(m[4]), float(m[5])]' in cards

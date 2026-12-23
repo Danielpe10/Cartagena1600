@@ -1,6 +1,6 @@
 # The seat's screen, second part: standing, dials, the plaza
 
-*Written 2026-12-23. Ruled the same day: Daniel took every proposed answer of section 6 ("yes to all proposed answers, keep going with T2"; ruling V22). T1 and T2 are built. It follows `docs/view/SEAT_UI_PLAN.md` (ruling V21), whose five stages are built and merged. Section 6 holds the questions and the answers taken.*
+*Written 2026-12-23. Ruled the same day: Daniel took every proposed answer of section 6 ("yes to all proposed answers, keep going with T2"; ruling V24). T1 and T2 are built. It follows `docs/view/SEAT_UI_PLAN.md` (ruling V21), whose five stages are built and merged. Section 6 holds the questions and the answers taken.*
 
 Daniel's ask, 2026-12-23: "even though they're much better, game still feels patchy and convoluted. Take for example the sastrería tab. It has little information on stock, prices, input output, working, throughput, quality. We need two things: more info on actual standing on tabs, easily digestible, and orders easier to give and follow up. Think sliders or things Virtonomics + Victoria 3. We're also missing some market intelligence or market pricing: cloth, clothing demand, price per turn."
 
@@ -141,7 +141,7 @@ T1 does not wait on any question below and was built first.
 
 ## 6. Questions for Daniel
 
-*All six proposed answers were taken on 2026-12-23 (ruling V22).*
+*All six proposed answers were taken on 2026-12-23 (ruling V24).*
 
 1. **Do a works' settings count against the three orders a turn?** Today price, hands and input use all three, so running one shop leaves nothing for a letter of politics or a second works. The cap is the orders layer's, and the model-played houses live under the same one. *Proposed:* keep the cap as it is through T2, so the person and the agents stay equal, and decide after playing with the settings whether a works' settings should count as one order for every house. That would be a core change with its own ruling.
 2. **Where does the plaza go?** V21 ruled no fifth tab. *Proposed:* a button on the bar beside Cartas, "Plaza", that opens over any tab as the letters do; "Ventas y compras" goes.

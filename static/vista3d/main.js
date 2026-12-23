@@ -665,13 +665,25 @@ function buildShip(p, H) {                                           // a ship p
     else box(cx - b[5], y + b[1], cz + b[0], cx - b[2], y + b[4], cz + b[3], b[6], b[7]);
   }
 }
+function ceibaBed(p) {                                            // the plaza's ceiba stands in a round bed of packed earth, edged with a low stone kerb (Daniel, 2026-12-23: "make a dirt circle around ceiba, ie make plaza look better"); built before the tree so it stays still when the crown sways
+  const cx = p.c + p.w, cz = p.r + p.d, g = p.scale ? p.scale / 1.5 : 1, sw = (p.stretch || [1])[0], R = Math.min(Math.min(p.w, p.d) - 0.1, 0.75 * g * sw + 0.5), s = B / 2;   // half a tile beyond the crown, inside its ground
+  const earth = (VOX.ground['1'] || ['#c2a074'])[0];               // the streets' packed earth
+  const half = (rad, z) => { const m = Math.abs(z + s / 2); return m >= rad ? 0 : Math.round(Math.sqrt(rad * rad - m * m) / s) * s; };   // a row's half width on a circle, in half blocks
+  for (let z = -R - s; z < R + s - 1e-6; z += s) {                // row by row: the earth, and the kerb a half block wider round it, standing a little above
+    const k = half(R + s, z), e = half(R, z);
+    if (e > 0) { box(cx - e, 0, cz + z, cx + e, 0.06, cz + z + s, earth, -0.03); box(cx - k, 0, cz + z, cx - e, 0.08, cz + z + s, '#a3957a', 0.02); box(cx + e, 0, cz + z, cx + k, 0.08, cz + z + s, '#a3957a', 0.02); }
+    else if (k > 0) box(cx - k, 0, cz + z, cx + k, 0.08, cz + z + s, '#a3957a', 0.02);
+  }
+}
 function buildProp(p, sp, H) {
-  const cx = p.c + p.w / 2, cz = p.r + p.d / 2, id = p.sprite, Tr = VOX.trees;
+  const k = p.centre ? 1 : 0.5, cx = p.c + p.w * k, cz = p.r + p.d * k, id = p.sprite, Tr = VOX.trees;   // a centred item ('centre': the plaza set's ceiba) stands on the middle of its ground, which runs to (c + 2w, r + 2d)
   if (id === 'ceiba') {                                             // a great tree: a thick trunk, the crown in three tiers, kept inside its own plot
-    const r = Math.min(0.75, Math.min(p.w, p.d) / 2 - 0.05), y = Math.max(5 * B, snapB(H * 0.5));
-    box(cx - 0.11, 0, cz - 0.11, cx + 0.11, y + B, cz + 0.11, Tr.trunk); box(cx - 0.17, 0, cz - 0.17, cx + 0.17, B, cz + 0.17, Tr.trunk, -0.04);
-    box(cx - r * 0.8, y, cz - r * 0.8, cx + r * 0.8, y + B, cz + r * 0.8, Tr.leaves, -0.05); box(cx - r, y + B, cz - r, cx + r, y + 3 * B, cz + r, Tr.leaves, 0.02);
-    box(cx - r * 0.7, y + 3 * B, cz - r * 0.7, cx + r * 0.7, y + 4 * B, cz + r * 0.7, Tr.leaves, 0.06); box(cx - r * 0.35, y + 4 * B, cz - r * 0.35, cx + r * 0.35, y + 4.75 * B, cz + r * 0.35, Tr.leaves, 0.09);
+    const g = p.scale ? p.scale / 1.5 : 1;                         // with a scale, all of it grows: 1.5 is the size the Plaza Mayor's was drawn at (Daniel, 2026-12-23: "x2 in size all around")
+    const [sw, sh] = p.stretch || [1, 1], gw = g * sw, gh = g * sh;   // stretch [wide, tall] (Daniel, 2026-12-23: "1.5x wider and .25x shorter")
+    const r = Math.min(0.75 * gw, Math.min(p.w, p.d) * k - 0.05), y = Math.max(snapB(5 * B * sh), snapB(H * 0.5 * sh)), t = 0.11 * gw, f = 0.17 * gw;
+    box(cx - t, 0, cz - t, cx + t, y + B * gh, cz + t, Tr.trunk); box(cx - f, 0, cz - f, cx + f, B * gh, cz + f, Tr.trunk, -0.04);
+    box(cx - r * 0.8, y, cz - r * 0.8, cx + r * 0.8, y + B * gh, cz + r * 0.8, Tr.leaves, -0.05); box(cx - r, y + B * gh, cz - r, cx + r, y + 3 * B * gh, cz + r, Tr.leaves, 0.02);
+    box(cx - r * 0.7, y + 3 * B * gh, cz - r * 0.7, cx + r * 0.7, y + 4 * B * gh, cz + r * 0.7, Tr.leaves, 0.06); box(cx - r * 0.35, y + 4 * B * gh, cz - r * 0.35, cx + r * 0.35, y + 4.75 * B * gh, cz + r * 0.35, Tr.leaves, 0.09);
     return;
   }
   if (id === 'palma') {                                             // a palm: a thin leaning trunk, fronds in a cross that droop at their ends
@@ -1983,6 +1995,28 @@ function mover(kind, n0, p) {                                       // what was 
   movers.push([kind, dynBoxes.length, mine.length, hash(p.sprite + ':' + p.c + ',' + p.r) % 6283 / 1000, Math.max(...mine.map(b => b[4]))]);
   for (const b of mine) dynBoxes.push(b);
 }
+/* A front to another side (Daniel, 2026-12-23: the cabildo across the Plaza Mayor from the palace, and the casas
+   principales round it, each facing the square). Every builder puts the front on +r, the camera's side. A placement
+   with 'face' ('n': its front to -r, 'w' to -c, 'e' to +c) is built on a plot of the same centre, turned so that
+   +r is that side (a quarter turn swaps its width and depth), and what it built is turned about that centre. Boxes
+   stay boxes under a quarter or half turn; a lamp's wall turns with it. */
+const TURNS = { n: [-1, 0, 0, -1], w: [0, -1, 1, 0], e: [0, 1, -1, 0] };   // (dx, dz) -> (a dx + b dz, c dx + d dz): +z goes to -z, -x, +x
+const TURN_FACE = { n: { 0: 'z0', z0: 0, x0: 'x1', x1: 'x0' }, w: { 0: 'x0', z0: 'x1', x0: 'z0', x1: 0 }, e: { 0: 'x1', z0: 'x0', x0: 0, x1: 'z0' } };   // a lamp's wall (0 is +z, the front)
+function turnedPlot(p, f) {
+  if (f === 'n') return p;
+  const cx = p.c + p.w / 2, cz = p.r + p.d / 2;
+  return Object.assign({}, p, { c: cx - p.d / 2, r: cz - p.w / 2, w: p.d, d: p.w });
+}
+function turnBuilt(f, p, nb, nl) {
+  const [a, b, c, d] = TURNS[f], cx = p.c + p.w / 2, cz = p.r + p.d / 2;
+  const turn = (L) => {
+    const x0 = L[0] - cx, z0 = L[2] - cz, x1 = L[3] - cx, z1 = L[5] - cz;
+    const u0 = a * x0 + b * z0, v0 = c * x0 + d * z0, u1 = a * x1 + b * z1, v1 = c * x1 + d * z1;
+    L[0] = cx + Math.min(u0, u1); L[3] = cx + Math.max(u0, u1); L[2] = cz + Math.min(v0, v1); L[5] = cz + Math.max(v0, v1);
+  };
+  for (let i = nb; i < boxes.length; i++) turn(boxes[i]);
+  for (let i = nl; i < lamps.length; i++) { turn(lamps[i]); lamps[i][8] = TURN_FACE[f][lamps[i][8] || 0]; }
+}
 function buildPlacements() {
   if (!MAP.wall_runs || MAP.wall_runs.some(r => r && r.length)) for (const g of MAP.gates || []) { const x = g[0] * VS + 0.5, z = g[1] * VS + 0.5; lamp(x - 0.1, 1.3, z - 0.1, x + 0.1, 1.55, z + 0.1, (g[0] * 31 + g[1]) % 1000, true); }   // a torch at each gate, once the wall stands
   const PL = MAP.placements || [];
@@ -1996,18 +2030,21 @@ function buildPlacements() {
     // The 1586 layer: a building that is burnt, in ruins or going up is built as the burnt house, the ruin or the
     // works of its own family (the server's table, the one the isometric page's stage pictures come from), on its
     // own plot and at its own height. Before, only a sprite named so was; an ordinary house was built whole.
-    const fam = p0.stage && (STAGES[p0.stage] || {})[p0.sprite], p = fam ? Object.assign({}, p0, { sprite: fam, was: p0.sprite }) : p0;   // 'was': the building it is the ruin, the works or the burnt shell of
+    const fam = p0.stage && (STAGES[p0.stage] || {})[p0.sprite], pf = fam ? Object.assign({}, p0, { sprite: fam, was: p0.sprite }) : p0;   // 'was': the building it is the ruin, the works or the burnt shell of
+    const turn = TURNS[p0.face] && /buildings/.test(sp.kind || '') ? p0.face : null, p = turn ? turnedPlot(pf, turn) : pf;   // a front to another side than the camera's: built facing +r, then turned
+    const nb0 = boxes.length, nl0 = lamps.length;
     const shape = SHAPES[ruleFor(p.sprite).shape];
     if (shape) {
       const nb = boxes.length;
       shape(p, H, ruleFor(p.sprite));
-      if (risingCut(p, nb)) continue;
-      const NL = (VOX.weather || {}).night || {}, salt = hash(p.sprite + ':' + p.c + ',' + p.r) % 1000, cx = p.c + p.w / 2, z1 = p.r + p.d;
-      if (!p.stage && new RegExp(NL.door_lights || '^(taberna|posada|meson|cabildo|aduana|hospital|convento|portales|bodega)').test(p.sprite)) lamp(cx - 0.08, 0.62, z1 - 0.02, cx + 0.08, 0.8, z1 + 0.1, salt, true);   // a lantern hung by the door
-      else if (new RegExp(NL.torches || '^(muelle|garita)').test(p.sprite)) lamp(cx - 0.08, 0.5, z1 - 0.3, cx + 0.08, 0.68, z1 - 0.14, salt, true);   // a torch at the pier's end, at the sentry box
+      if (!risingCut(p, nb)) {
+        const NL = (VOX.weather || {}).night || {}, salt = hash(p.sprite + ':' + p.c + ',' + p.r) % 1000, cx = p.c + p.w / 2, z1 = p.r + p.d;
+        if (!p.stage && new RegExp(NL.door_lights || '^(taberna|posada|meson|cabildo|aduana|hospital|convento|portales|bodega)').test(p.sprite)) lamp(cx - 0.08, 0.62, z1 - 0.02, cx + 0.08, 0.8, z1 + 0.1, salt, true);   // a lantern hung by the door
+        else if (new RegExp(NL.torches || '^(muelle|garita)').test(p.sprite)) lamp(cx - 0.08, 0.5, z1 - 0.3, cx + 0.08, 0.68, z1 - 0.14, salt, true);   // a torch at the pier's end, at the sentry box
+      }
     }
     else if (p.ship || sp.kind === 'ships') { const n0 = boxes.length; buildShip(p, H); mover('ship', n0, p); }
-    else if (/objects/.test(sp.kind || '') && !/^(andamio|boqueron|galera|trinchera|escombros|solar|pozo_grande|catedral_obra|empalizada)/.test(p.sprite)) { const n0 = boxes.length; buildProp(p, sp, H); if (p.sprite === 'ceiba' || p.sprite === 'palma') mover('tree', n0, p); }
+    else if (/objects/.test(sp.kind || '') && !/^(andamio|boqueron|galera|trinchera|escombros|solar|pozo_grande|catedral_obra|empalizada)/.test(p.sprite)) { if (p.sprite === 'ceiba' && p.centre) ceibaBed(p); const n0 = boxes.length; buildProp(p, sp, H); if (p.sprite === 'ceiba' || p.sprite === 'palma') mover('tree', n0, p); }
     else {
       const n0 = lamps.length, NL = (VOX.weather || {}).night || {}, h = hash(p.sprite + ':' + p.c + ',' + p.r), home = !p.stage || p.stage === 'descuidada';
       buildHouse(p, sp, ruleFor(p.sprite), H);
@@ -2015,6 +2052,7 @@ function buildPlacements() {
       const lit = home && /^(lime|stone)$/.test(ruleFor(p.sprite).body || 'lime') && (h >>> 3) % 100 < (NL.lit_share == null ? 0.5 : NL.lit_share) * 100;
       if (inn || (lit && lamps.length === n0)) { const K0 = VOX.kit || {}, e = K0.inset == null ? 0.18 : K0.inset, cx = p.c + p.w / 2 + 0.3, z1 = p.r + p.d - e; lamp(cx - 0.07, 0.6, z1 + 0.02, cx + 0.07, 0.76, z1 + 0.14, h % 1000, true); }   // an inn keeps a lantern by its door; so does a house with someone home and no window on the street
     }
+    if (turn) turnBuilt(turn, p0, nb0, nl0);
   }
 }
 /* The sun's place (docs/view/VISTA_PLAN.md, B7: long shadows at sunset). All day the sun stands where light.sun_dir puts it,

@@ -60,8 +60,9 @@ def place(m, cfg: dict, sprites: dict) -> List[dict]:
         return [(n, w) for n, w in options if n in sprites]
 
     # 0. a composed square (the Plaza Mayor): its buildings stand exactly where the set puts them, turned to face
-    #    it, and the ground under them becomes building ground.  Only the sides the camera looks into (the low-c and
-    #    low-r sides) can show a front to the square, so the grand buildings stand there.
+    #    it, and the ground under them becomes building ground.  In the isometric view only the sides the camera looks
+    #    into (the low-c and low-r sides) can show a front to the square; the 3D view turns an item that says 'face'
+    #    (2026-12-23), so the square is ringed on every side.
     ps = cfg.get("plaza_set") or {}
     for it in ps.get("items", []):
         names = str(it["sprite"]).split("|")
@@ -86,11 +87,12 @@ def place(m, cfg: dict, sprites: dict) -> List[dict]:
             o["flip"] = True
         if abs(scale - 1) > 1e-3:
             o["scale"] = scale
-        for k in ("landmark", "walk", "pad"):
+        for k in ("landmark", "walk", "pad", "face", "seat", "stretch"):   # face: the side its front looks to (n, w, e); seat: a house's seat (spectate); stretch: [wide, tall] on a 3D tree
             if it.get(k):
                 o[k] = it[k]
         if it.get("centre"):                                 # a tree stands on the middle of its ground, not on its near corner:
             o["w"], o["d"] = w / 2, d / 2                    # the view draws a sprite up from (c + w, r + d); its tiles stay built
+            o["centre"] = True                               # the 3D view stands it on (c + w, r + d) too
         out.append(o)
         m0 = int(it.get("margin", 1))                        # keep the houses a step back from it
         for y in range(r - m0, r + d + m0):
