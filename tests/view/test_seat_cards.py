@@ -110,13 +110,14 @@ def test_every_kind_of_order_has_one_place_on_the_seats_screen():
     assert [t for t, _, _ in seat_cards.TABS] == ["persona", "casa", "gremio", "cabildo"]
     for c in cards:
         assert c["placed"], ("a kind of order with no place on the screen", c["verb"])
-        assert (c["tab"], c["sub"]) in subs or (c["tab"] == "casa" and c["sub"].startswith(seat_cards.OBRA)), (c["verb"], c["tab"], c["sub"])
+        assert (c["tab"], c["sub"]) in subs or (c["tab"] == "casa" and c["sub"].startswith(seat_cards.OBRA)) or (c["tab"], c["sub"]) == seat_cards.PLAZA, (c["verb"], c["tab"], c["sub"])
         assert c["sub_name"] and not ENGLISH.search(c["sub_name"])
     at = lambda verb, **kw: next(c for c in cards if c["verb"] == verb and all(c["order"].get(k) == v for k, v in kw.items()))
     assert at("HIRE")["sub"] == "obra:cañaveral" and at("HIRE")["sub_name"] == "Cañaveral"
     assert at("FIRE")["sub"] == "obra:algodonal" and at("REPAIR")["sub"] == "obra:trapiche"
     assert at("PRICE")["sub"] == "obra:algodonal" and at("DUMP")["sub"] == "obra:algodonal"          # the works that makes the good
-    assert at("STOCK")["sub"] == "plaza"                                                             # raw cotton is nobody's input here
+    assert (at("STOCK")["tab"], at("STOCK")["sub"]) == seat_cards.PLAZA                              # raw cotton is nobody's input here: the market sheet (V24)
+    assert ("casa", "plaza") not in subs and ("casa", "ordenes") in subs                            # "Ventas y compras" is gone; the book of orders is there
     assert (at("CENSO")["tab"], at("CENSO")["sub"]) == ("casa", "dinero")
     assert (at("SMUGGLE")["tab"], at("SMUGGLE")["sub"]) == ("casa", "sombra") and at("OVERCHARGE")["sub"] == "sombra"
     assert (at("DENOUNCE")["tab"], at("DENOUNCE")["sub"]) == ("cabildo", "justicia") and at("BRIBE")["sub"] == "justicia"

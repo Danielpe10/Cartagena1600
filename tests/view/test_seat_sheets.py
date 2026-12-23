@@ -9,7 +9,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 pytest.importorskip("flask")
-from c1600.server import seat_sheets         # noqa: E402
+from c1600.server import seat_cards, seat_sheets         # noqa: E402
 
 PEOPLE = {"year": 3, "households": {
     "Casa Aguirre": {"surname": "Aguirre", "steward": False, "title": "don Sebastián de Aguirre", "successions": 1,
@@ -166,3 +166,71 @@ def test_a_works_orders_are_settings_that_send_the_cards_own_orders():
     assert "picked.size >= st.max_orders" in dock                                              # a setting counts against the cap (V24)
     cards = open(os.path.join(ROOT, "c1600", "server", "seat_cards.py"), encoding="utf-8").read()
     assert 'c["bounds"] = [float(m[4]), float(m[5])]' in cards
+
+
+# ---- the follow-up and the plaza (docs/view/SEAT_STORY_PLAN.md, T3 and T4) ----
+
+HELP = ['{"verb":"PRICE","good":"clothing","pct":-10} now 30.0; pct -30 to +30; allowed 12.0 to 120.0',
+        '{"verb":"HIRE","where":"sastrería","n":1} 3 of 11 hands; at most 10 per order',
+        '{"verb":"GIFT","house":"El Gobernador","amount":20} a private gift buys favour; at most 200']
+ROOMS = [{"name": "sastrería", "type": "workshop", "uses": "cloth", "makes": "clothing"}]
+
+
+def test_an_order_given_is_kept_with_its_sheet_and_what_the_gates_said():
+    orders = [{"verb": "PRICE", "good": "clothing", "pct": -10}, {"verb": "HIRE", "where": "sastrería", "n": 5},
+              {"verb": "GIFT", "house": "El Gobernador", "amount": 40}, {"nonsense": 1}]
+    results = [{"applied": True, "message": "baja ropa: 30.0 → 27.0 PoE", "text": "PRICE clothing -10%", "gate": "passed", "effect": "27 pesos"},
+               {"applied": False, "message": "el insumo (cloth) alcanza para 0", "text": "HIRE 5 sastrería", "gate": "means", "effect": ""},
+               {"applied": True, "message": "regala 40", "text": "GIFT", "gate": "passed", "effect": ""},
+               {"applied": False, "message": "más de 3 en una decisión", "text": '{"nonsense": 1}', "gate": "rate", "effect": ""}]
+    e = seat_sheets.given(orders, results, [{"applied": True, "message": "escribe a X", "text": "SAY X"}], HELP, ROOMS, 4, 1200.0)
+    price, hire, gift, bad = e["orders"]
+    assert (price["tab"], price["sub"], price["ok"], price["effect"]) == ("casa", "obra:sastrería", True, "27 pesos")
+    assert price["words"] == "Precio de la ropa · -10 %" and "PoE" not in price["message"] and "27,0 pesos" in price["message"]
+    assert (hire["sub"], hire["ok"], hire["gate"]) == ("obra:sastrería", False, "means") and "(tela)" in hire["message"]   # the good in Spanish
+    assert (gift["tab"], gift["sub"]) == ("persona", "honra")
+    assert bad["ok"] is False and bad["tab"] == "" and bad["words"]                          # an order with no verb is refused, not an error
+    assert e["turn"] == 4 and e["gold"] == 1200.0 and e["after"] is None and e["letters"][0]["ok"]
+    seat_sheets.close(e, {"gold": 1310.4, "revenue_this_turn": 150.0, "cost_this_turn": 39.6, "workers": 3})
+    assert e["after"] == {"gold": 1310.4, "income": 150.0, "costs": 39.6, "hands": 3}
+    seat_sheets.close(e, {"gold": 1.0})                                                      # a turn is closed once
+    assert e["after"]["gold"] == 1310.4
+    assert seat_cards.said({"nonsense": 1}, HELP) == "None" and seat_cards.said(orders[2], HELP).startswith("Hacer un regalo · 40 pesos")
+
+
+def test_the_plaza_names_the_sellers_and_never_the_buyers():
+    trades = [{"resource": "clothing", "qty": 6.0, "price": 30.0, "buyer": "TOWN", "seller": "Casa Aguirre"},
+              {"resource": "clothing", "qty": 2.0, "price": 34.0, "buyer": "Casa Rica", "seller": "Obraje de Getsemaní"},
+              {"resource": "clothing", "qty": 1.0, "price": 34.0, "buyer": "TOWN", "seller": "ENDOWMENT"},
+              {"resource": "clothing", "qty": 1.0, "price": 34.0, "buyer": "TOWN", "seller": "TOWN"},
+              {"resource": "cloth", "qty": 4.0, "price": 7.0, "buyer": "Casa Aguirre", "seller": "IMPORT"}]
+    town = {"strata_demand": {"poor": {"clothing": 12.0}, "high": {"clothing": 8.0}}, "strata_filled": {"poor": {"clothing": 3.0}, "high": {"clothing": 5.0}}}
+    works = [{"uses": "cloth", "makes": "clothing", "ask": 36.0, "stock": 2.0, "set": {"input": {"stock": 20.0, "max_price": 6.0}}}]
+    p = seat_sheets.plaza({"clothing": 33.0, "cloth": 7.0, "tools": 61.6}, trades, town, {"clothing": list(range(1, 30)), "cloth": [16.1, 7.0]},
+                          {"clothing": 40.0, "cloth": 14.0}, {"gremios": {"clothing": {"floor": 25.0, "members": ["x"]}}}, {"cloth": {"cap": 9.0, "until": 12}},
+                          works, ["Casa Aguirre", "Obraje de Getsemaní", "Casa Rica"], 0.04, [{"state": "docked"}, {"state": "sailing"}], "Casa Aguirre")
+    by = {g["good"]: g for g in p["goods"]}
+    c = by["clothing"]
+    assert (c["price"], c["usual"], c["sold"], c["wanted"], c["got"], c["short"], c["floor"]) == (33.0, 40.0, 10.0, 20.0, 8.0, 12.0, 25.0)
+    assert len(c["series"]) == 12 and c["series"][-1] == 29.0
+    assert [(s["name"], s["qty"], s["house"], s["me"]) for s in c["sellers"]] == [("Casa Aguirre", 6.0, False, True), ("Obraje de Getsemaní", 2.0, True, False),
+                                                                                  ("los graneros de la ciudad", 2.0, False, False)]
+    assert "Casa Rica" not in str(p) and "buyer" not in str(p)                                # who buys is not told (V24)
+    assert (c["role"], c["ask"]) == ("makes", 36.0)
+    t = by["cloth"]
+    assert (t["role"], t["buy_max"], t["cap"], t["cap_until"], t["wanted"], t["short"]) == ("uses", 6.0, 9.0, 12, None, None)   # what only workshops buy: not recorded
+    assert t["sellers"][0]["name"] == "género de fuera, por mar"
+    assert by["tools"]["sold"] == 0.0 and by["tools"]["role"] == ""
+    assert (p["tax"], p["docked"], p["tasas"][0]["name"]) == (4.0, 1, "tela")
+    assert seat_sheets.plaza(None, None, None, None, None, None, None, None, None)["goods"] == []
+
+
+def test_the_seat_keeps_its_orders_for_the_game_and_shows_them_where_they_were_given():
+    host = open(os.path.join(ROOT, "c1600", "server", "seat_play.py"), encoding="utf-8").read()
+    assert '"orders": S["orders"]' in host and 'orders=list(side.get("orders") or [])' in host   # saved with the desk, read back
+    assert "seat_sheets.given(orders," in host and "seat_sheets.close(S[\"orders\"][-1]" in host
+    assert '"plaza": plaza, "report":' in host and '"orders_log": S["orders"]' in host
+    dock = open(os.path.join(ROOT, "static", "seat", "dock.js"), encoding="utf-8").read()
+    assert all(k in dock for k in ("function strip(", "function parteSheet(", "function ordersBook(", "function plazaSheet(", 'data-mode="plaza"', 'data-mode="parte"'))
+    assert "strip(ui.tab, cur)" in dock and "Tus órdenes: " not in dock                        # the follow-up left the Crónica
+    assert "buyer" not in dock

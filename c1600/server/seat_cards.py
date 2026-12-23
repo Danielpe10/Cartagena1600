@@ -25,14 +25,16 @@ GROUPS = [("taller", "Tu taller"), ("dinero", "Dinero y deudas"), ("tratos", "Gr
 # CASA also gets one sub-tab for each works the house holds ("obra:<its name>"), put after Resumen by the page.
 TABS = [("persona", "PERSONA", [("familia", "La familia"), ("honra", "Favores y honra"), ("tratos", "Tratos"),
                                 ("casas", "Las casas"), ("libros", "Los libros")]),
-        ("casa", "CASA", [("resumen", "Resumen"), ("plaza", "Ventas y compras"), ("fundar", "Fundar y remates"),
+        ("casa", "CASA", [("resumen", "Resumen"), ("ordenes", "Órdenes dadas"), ("fundar", "Fundar y remates"),
                           ("dinero", "Dinero"), ("sombra", "En la sombra")]),
         ("gremio", "GREMIO", [("mio", "Mi gremio"), ("abastos", "Abastos y obras"), ("ciudad", "Los gremios de la ciudad")]),
         ("cabildo", "CABILDO", [("cabildo", "El Cabildo"), ("gobernador", "El Gobernador"), ("justicia", "Justicia"),
                                 ("cronica", "Crónica")])]
 OBRA = "obra:"                                  # a works' own sub-tab under CASA
-PLACE = {"PRICE": ("casa", "plaza"), "DUMP": ("casa", "plaza"), "STOCK": ("casa", "plaza"),      # on their works' sub-tab when the house holds it
-         "HIRE": ("casa", "plaza"), "FIRE": ("casa", "plaza"), "REPAIR": ("casa", "plaza"), "REBUILD": ("casa", "plaza"),
+PLAZA = ("plaza", "plaza")                      # the market sheet, opened from the bar (ruling V24): no tab of the four
+PLAZA_NAME = "La plaza"
+PLACE = {"PRICE": PLAZA, "DUMP": PLAZA, "STOCK": PLAZA,      # on their works' sub-tab when the house holds it, else on the market sheet
+         "HIRE": PLAZA, "FIRE": PLAZA, "REPAIR": PLAZA, "REBUILD": PLAZA,
          "FOUND": ("casa", "fundar"), "CENSO": ("casa", "dinero"), "REDIMIR": ("casa", "dinero"), "REPAY": ("casa", "dinero"),
          "DEMAND": ("casa", "dinero"), "FORGIVE": ("casa", "dinero"), "SMUGGLE": ("casa", "sombra"), "OVERCHARGE": ("casa", "sombra"),
          "GIFT": ("persona", "honra"), "PROBANZA": ("persona", "honra"),
@@ -433,9 +435,9 @@ def place(deck: List[Dict[str, Any]], rooms: Optional[List[Dict[str, Any]]] = No
         elif v == "BID" and str(o.get("obra") or "").startswith("remate"):
             tab, sub = "casa", "fundar"                            # the convent's sale of a seized building: a building to buy
         if at:
-            sub = OBRA + at
+            tab, sub = "casa", OBRA + at
         c["tab"], c["sub"] = tab, sub
-        c["sub_name"] = at[0].upper() + at[1:] if at else subs[(tab, sub)]
+        c["sub_name"] = at[0].upper() + at[1:] if at else subs.get((tab, sub), PLAZA_NAME)
     return deck
 
 
@@ -445,12 +447,27 @@ def _key(order: Dict[str, Any]) -> str:
 
 def said(order: Dict[str, Any], help_lines: Optional[List[str]]) -> str:
     """An order sent, in the cards' words: "Precio de la ropa · -10 %", "Hacer un regalo · 40 pesos · a Minas del Chocó"."""
+    return told(order, help_lines)["words"] or str(order.get("verb"))
+
+
+def told(order: Dict[str, Any], help_lines: Optional[List[str]], rooms: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+    """An order sent, for the seat's follow-up (docs/view/SEAT_STORY_PLAN.md, T3): its words as `said` gives them, its
+    verb, and the sheet it was given on (`tab`, `sub`), so that sheet can say next turn what came of it. An order no
+    card stands for (a letter's answer) has no words here and no sheet."""
     v = order.get("verb")
-    deck = cards(help_lines, [])
+    out = {"words": "", "verb": str(v or ""), "tab": "", "sub": ""}
+    if not v:
+        return out
+    deck = cards(help_lines, [], rooms)
     look = dict(order, verb="AYE") if v == "NAY" else order              # a motion's no is on its AYE card
     c = next((c for c in deck if c["id"] == _key(look)), None) or next((c for c in deck if c["verb"] == look["verb"]), None)
     if c is None:
-        return str(v)
+        return out
+    out.update(tab=c["tab"], sub=c["sub"], words=_words(order, c))
+    return out
+
+
+def _words(order: Dict[str, Any], c: Dict[str, Any]) -> str:
     out = [c["title"]]
     f, ch = c["field"], c["choose"]
     if f:
@@ -468,6 +485,8 @@ def said(order: Dict[str, Any], help_lines: Optional[List[str]]) -> str:
             out.append((ch["label"] + " " if ch["label"] else "") + str(lab))
         elif ch["path"] == ["verb"]:
             out.append(lab)
+    if order.get("max_price") is not None and order.get("max_price") != c["order"].get("max_price"):
+        out.append("hasta {} pesos".format(num(order["max_price"])))     # the input's ceiling, when the person moved it
     return " · ".join(out)
 
 

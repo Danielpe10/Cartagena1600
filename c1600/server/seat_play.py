@@ -21,7 +21,8 @@ from flask import jsonify, request, Response
 
 S = {"sim": None, "brain": None, "mod": None, "aa": None, "name": "", "hood": None, "hood_seen": 0,
      "pending": None, "decided": False, "last": None, "hood_secs": 0.0, "said": [],
-     "ledgers": None, "fallen": "", "end_turn": 96, "save": "", "resumed": "", "log": ""}
+     "ledgers": None, "fallen": "", "end_turn": 96, "save": "", "resumed": "", "log": "",
+     "orders": []}           # the seat's book of orders: one entry a turn, kept for the whole game and saved with the desk (SEAT_STORY_PLAN, T3)
 
 def log(kind, **row):
     """One line per event of the sitting, in logs/ (what the person did, what the gates said, what the neighbours said)."""
@@ -58,7 +59,7 @@ def keep():
         S["sim"].save(path)
         side = {"house": S["name"], "seed": S.get("seed"), "town": S["town"].to_dict() if S.get("town") else None,
                 "turn": S["sim"].turn, "end_turn": S["end_turn"], "start": S.get("start", "1600"), "ledgers": S["ledgers"].to_dict(),
-                "last": S["last"], "fallen": S["fallen"], "saved": time.strftime("%Y-%m-%d %H:%M:%S")}
+                "last": S["last"], "orders": S["orders"], "fallen": S["fallen"], "saved": time.strftime("%Y-%m-%d %H:%M:%S")}
         with open(path + ".desk.json", "w", encoding="utf-8") as fh:
             json.dump(side, fh, ensure_ascii=False)
     except Exception as e:                                   # a save that fails must not stop the game
@@ -67,8 +68,10 @@ def keep():
 
 def open_turn(tl):
     """The brief for the person's seat on this turn's city (after a turn, or after loading a game)."""
-    from c1600.server import seat_desk
+    from c1600.server import seat_desk, seat_sheets
     S["ledgers"].absorb(tl)
+    if S["orders"] and S["orders"][-1]["turn"] < int(tl.get("turn") or 0):          # the turn the last orders were given for has run
+        seat_sheets.close(S["orders"][-1], next((a for a in tl.get("agents") or [] if a.get("name") == S["name"]), None))
     S["fallen"] = S["fallen"] or fall(tl)
     sp, city, text, schema = (None, None, "", None) if S["fallen"] else seat_desk.brief(S["brain"], S["mod"], tl, S["name"])
     if sp is None and not S["fallen"]:
@@ -229,6 +232,7 @@ def add_routes(app):
                                         if not c["married"] and c["age"] >= (18 if c["sex"] == "m" else 15)],
                            "makes": makes, "rival": n != name and bool(mine & set(makes))})
         casa = spectate._house_room(me, int(p["city"]["turn"])) if me else {}       # the house in parts, as its room reads it
+        st = []
         if casa:                                             # each works' standing, for the seat alone (SEAT_STORY_PLAN, T1)
             aa, ag = S["aa"], next((x for x in sim.agents if x.name == name), None)
             rows = iter(aa.buildings_table(ag, ag.buildings)) if ag else iter(())
@@ -246,7 +250,12 @@ def add_routes(app):
         g = tl.get("gremios") or {}
         gremios = [{"good": k, "name": seat_cards.good(k), "floor": v.get("floor"), "members": v.get("members") or [], "since": v.get("since"),
                     "mine": name in (v.get("members") or [])} for k, v in sorted((g.get("gremios") or {}).items())]
+        now = int(p["city"]["turn"])
+        plaza = seat_sheets.plaza({k: mod._price_of(tl.get("market") or {}, k) for k in tl.get("market") or {}}, tl.get("trades"), tl.get("town"),
+                                  getattr(sim.market, "price_history", None), mod._BASE, g, (tl.get("cabildo") or {}).get("tasas"), st,
+                                  [h["name"] for h in houses], (tl.get("governor") or {}).get("tax_rate"), tl.get("fleets"), name)
         return jsonify({
+            "plaza": plaza, "report": next((e for e in reversed(S["orders"]) if e["turn"] < now), None), "orders_log": S["orders"],
             "casa": casa, "gremios": gremios, "good_names": seat_cards.GOOD_ES, "tabs": [{"key": t, "name": n, "subs": [{"key": k, "name": sn} for k, sn in ss]} for t, n, ss in seat_cards.TABS],
             "ledgers": standing, "end_turn": S["end_turn"], "resumed": S.get("resumed") or "",
             "house": name, "turn": p["city"]["turn"], "score": sp.get("_score", ""), "gold": round(float(me.get("gold", 0.0)), 0),
@@ -272,7 +281,8 @@ def add_routes(app):
             return jsonify({"results": []})
         with spectate._step_lock:
             seen = S["brain"].on_preview(S["name"], orders, p["city"]["turn"], msgs)
-        res = [{"ok": bool(r["applied"]), "text": r["text"], "message": r["message"]} for r in seen]
+        res = [{"ok": bool(r["applied"]), "text": r["text"], "message": seat_cards.es_text(str(r["message"])), "effect": r.get("effect") or "",
+                "gate": r.get("gate") or "", "lack": r.get("lack")} for r in seen]             # what the gate found, whole (T3)
         log("preview", orders=orders, letters=msgs, results=res)
         return jsonify({"results": res})
 
@@ -287,14 +297,33 @@ def add_routes(app):
         orders, msgs, err = _decision(body)
         if orders is None:
             return jsonify({"error": err}), 422
-        from c1600.server import seat_cards
         got = {"plan": str(body.get("plan") or "KEEP")[:300], "avoid": "", "orders": orders, "action": "", "messages": msgs,
                "expect": "", "mood": "calculador", "voice": str(body.get("say") or "")[:300]}
         with spectate._step_lock:
             if S["decided"]:                                 # two seals at once: the second finds it sealed
                 return jsonify({"error": "esta vuelta ya está sellada"}), 409
-            t = seat_desk.take(S["brain"], p["sp"], p["city"], S["name"], got, p["schema"])
+            brain, caught = S["brain"], {}
+            real = {k: getattr(brain, k, None) for k in ("on_orders", "on_messages")}
+
+            def listen(k):                                   # the gates' own answer to each order, which the thought joins into one line
+                def heard(*a, **kw):
+                    caught[k] = real[k](*a, **kw)
+                    return caught[k]
+                return heard
+            try:
+                for k in real:
+                    if real[k] is not None:
+                        setattr(brain, k, listen(k))
+                t = seat_desk.take(brain, p["sp"], p["city"], S["name"], got, p["schema"])
+            finally:
+                for k in real:
+                    setattr(brain, k, real[k])
             S["decided"] = True
+            me = next((a for a in p["tl"].get("agents") or [] if a.get("name") == S["name"]), {})
+            rooms = (spectate._house_room(me, int(p["city"]["turn"])) or {}).get("buildings") if me else None
+            S["orders"] = [e for e in S["orders"] if e["turn"] != t["turn"]]
+            S["orders"].append(seat_sheets.given(orders, caught.get("on_orders") or [], caught.get("on_messages") or [],
+                                                 p["sp"].get("_orders_help"), rooms, t["turn"], me.get("gold")))
         S["sent"] = {"orders": orders, "letters": msgs}
         S["last"] = {"turn": t["turn"], "action": t["action"], "ok": bool(t["action_applied"]), "result": t["action_result"],
                      "words": [seat_cards.said(o, p["sp"].get("_orders_help")) for o in orders]}     # the orders in the cards' words, for the desk
@@ -360,7 +389,7 @@ def main(argv=None, serve=True):
     sim, brain, mod, aa, name = seat_desk.setup(args.house, args.seed, args.scenario, sim=old)
     S.update(sim=sim, brain=brain, mod=mod, aa=aa, name=name, save=save, seed=args.seed, start=start,
              end_turn=int(args.turns or side.get("end_turn") or 96),
-             ledgers=laurels.Ledgers.from_dict(side.get("ledgers")), fallen=side.get("fallen") or "", last=side.get("last"),
+             ledgers=laurels.Ledgers.from_dict(side.get("ledgers")), fallen=side.get("fallen") or "", last=side.get("last"), orders=list(side.get("orders") or []),
              resumed=side.get("saved") or "")
     logs = args.dir or os.path.join(ROOT, "logs")
     os.makedirs(logs, exist_ok=True)
