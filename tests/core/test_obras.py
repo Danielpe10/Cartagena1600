@@ -12,6 +12,12 @@ from c1600.sim.engine import SimEngine
 from c1600.houses.casa import Casa
 
 
+@pytest.fixture(autouse=True)
+def _no_player_licence(monkeypatch):
+    """These tests are about the player's buildings, not their licence (tests/core/test_player_licence.py, E38)."""
+    monkeypatch.setattr(config, "PLAYER_LICENCE_ON", False)
+
+
 def _engine(seed=1700, start=False, monkeypatch=None):
     if monkeypatch is not None:
         monkeypatch.setattr(config, "START_1586_THIRDS", start)
@@ -192,7 +198,7 @@ def test_a_player_building_with_the_default_budget_comes_into_service(stage, kin
     work = obras.cost(obras.plan(kind, config.BUILD_NEW_MATERIAL, "new"))
     e.player.gold = work + UI_DEFAULT_BUDGET + 50
     money = e.money_stock()
-    pb = e.add_player_building("grain", stage, operating_budget=UI_DEFAULT_BUDGET)
+    pb = e.add_player_building("maize" if stage == "farm" else "grain", stage, operating_budget=UI_DEFAULT_BUDGET)   # no farm grows wheat (E80, S4)
     agent = pb.agent
     assert e.player.gold == pytest.approx(50)                          # paid the work and the budget
     assert agent.gold == pytest.approx(work + UI_DEFAULT_BUDGET)       # ...to the building's house
@@ -874,8 +880,9 @@ def test_the_page_shows_what_the_engine_charges_and_the_worth_counts_what_was_pa
     assert '"building_catalogue": _building_prices()' in server                          # /api/game/page-values
     assert "BUILDING_CATALOGUE_JS = v.building_catalogue" in script
     assert "@@" not in page
-    assert "'Obra: ' + spec.work + ' PoE + capital: '" in script and "spec.deed_price" not in script
-    for key in ("finisher:grain", "processor:grain", "farm:grain"):
+    assert "'Obra: ' + spec.work + ' PoE + '" in script and "spec.deed_price" not in script
+    assert "(spec.work + fee + budget)" in script and "_licenceFee(spec)" in script   # the licence too (E38)
+    for key in ("finisher:grain", "processor:grain", "farm:maize"):   # no farm grows wheat (E80, S4)
         e = _engine(monkeypatch=monkeypatch)
         e.add_player("Don Diego", "comerciante")
         e.player.gold = 5000.0

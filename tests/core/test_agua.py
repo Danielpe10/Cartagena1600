@@ -25,6 +25,12 @@ from c1600.systems.market import Market, OrderEntry
 W = "water"
 
 
+@pytest.fixture(autouse=True)
+def _no_player_licence(monkeypatch):
+    """These tests are about the player's buildings, not their licence (tests/core/test_player_licence.py, E38)."""
+    monkeypatch.setattr(config, "PLAYER_LICENCE_ON", False)
+
+
 @pytest.fixture()
 def world():
     with golden.clean_room():
@@ -127,10 +133,11 @@ def test_the_years_rain_is_drawn_once_a_year_within_its_bounds_and_reaches_every
     b = agua.book(e)
     seen = {}
     for _ in range(12):
+        stood = list(agua.cisterns(e))     # a cistern founded and finished this turn comes after the rain: it gets the next
         t = e.run_turn()["turn"]
         seen[t] = b.year_rain
         assert config.WATER_YEAR_RAIN_MIN <= b.year_rain <= config.WATER_YEAR_RAIN_MAX
-        for c in agua.cisterns(e):
+        for c in stood:
             assert c.year_rain == b.year_rain and c.season == agua.season_of(t)
     rolls = [t for t in sorted(seen)[1:] if seen[t] != seen[t - 1]]
     assert rolls and all(agua.season_of(t) == config.WATER_RAIN_ROLL_SEASON for t in rolls)

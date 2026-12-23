@@ -277,17 +277,24 @@ def relation_counts(e: dict) -> Optional[Tuple[str, str, str, str]]:
     return None
 
 
-def intel_summary(them: dict, me: dict) -> List[str]:
-    """Parts for the 'Who you deal with' line of one pair: counts only."""
+def intel_parts(them: dict, me: dict) -> List[tuple]:
+    """(kind, text) parts for the 'Who you deal with' line of one pair: counts only. The kind names the part when
+    the line has no room for its counts (relations.lines_for)."""
     parts = []
     a, b = int(them.get("told_true", 0)), int(them.get("told_false", 0))
     if a + b:
-        parts.append("of {} things it told you that were later checked, {} matched the books and {} did not".format(a + b, a, b))
+        parts.append(("its word checked",
+                      "of {} things it told you that were later checked, {} matched the books and {} did not".format(a + b, a, b)))
     if them.get("spied_on"):
-        parts.append("it had your books looked into {} time(s)".format(int(them["spied_on"])))
+        parts.append(("its spying", "it had your books looked into {} time(s)".format(int(them["spied_on"]))))
     if me.get("spied_on"):
-        parts.append("you were found looking into its books {} time(s)".format(int(me["spied_on"])))
+        parts.append(("your spying", "you were found looking into its books {} time(s)".format(int(me["spied_on"]))))
     return parts
+
+
+def intel_summary(them: dict, me: dict) -> List[str]:
+    """Parts for the 'Who you deal with' line of one pair: counts only."""
+    return [text for _kind, text in intel_parts(them, me)]
 
 
 def chronicle_lines(events: List[dict]) -> List[str]:

@@ -117,8 +117,9 @@ def test_1600_scenario_has_no_later_content():
 
 
 def test_blended_scenario_keeps_every_house():
-    # 57 roster houses (engine._DEFAULT_ROSTER, all spawned) + 2 bodegas + 5 merchants + 2 cisterns (agua.ROSTER)
-    assert len(SimEngine(seed=1700, verbose=False).agents) == 66
+    # 59 roster houses (engine._DEFAULT_ROSTER, all spawned; 57 before casabe, E80 S3) + 2 bodegas + 5 merchants
+    # + 2 cisterns (agua.ROSTER)
+    assert len(SimEngine(seed=1700, verbose=False).agents) == 68
 
 
 def test_1600_households_buy_molasses_and_cured_tobacco(monkeypatch):

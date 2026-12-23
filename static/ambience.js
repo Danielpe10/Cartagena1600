@@ -11,7 +11,8 @@
    The page calls:
      Ambience.start(vol)                 begin (browsers allow sound only after a click or key; OBS needs none)
      Ambience.toggle()                   mute / unmute
-     Ambience.mix({sfx})                 the short sounds' level against the bed, 0..2 (1: as made; the page's ?sfx=)
+     Ambience.mix({sfx, murmur})         the short sounds' level against the bed, 0..2 (1: as made; the page's ?sfx=);
+                                         murmur: which recording the market's murmur plays (a file in static/sfx)
      Ambience.setMood({wind, rain, night, dawn, music, harbour, market, harbourPan, marketPan, salute, salutePan})
                                          wind, rain 0..1; night/dawn: true/false; music: a song is playing;
                                          harbour, market: how near the camera is to each, 0..1 (left out with fx=0);
@@ -27,11 +28,11 @@
                                          sound starts while it waits); Ambience.salute(false) withdraws one not yet fired
      Ambience.onSound = fn(kind, inSeconds, length, place)   set by the page: told of each short sound (its sound map)
      Ambience.state()                    'off' | 'waiting' | 'on' | 'muted'
-   For checks: Ambience.hear('salute' | 'creak' | 'hammer' | 'cart' | 'drum') plays one now; Ambience.look() shows the mood and what is due.
+   For checks: Ambience.hear('salute' | 'creak' | 'hammer' | 'cart' | 'drum' | 'bando' | a file such as 'dog_1') plays one now; Ambience.look() shows the mood and what is due.
 */
 (function () {
   'use strict';
-  let sfxLevel = 1, ctx = null, master = null, seaGain = null, waveBus = null, fxBus = null, windGain = null, windBand = null, rainGain = null, bed = null, dip = null, lastWind = -1, lastRain = 0, timer = null, muted = false, volume = 0.6;
+  let sfxLevel = 1, murmurName = 'murmur_1', murmurSrc = null, murmurLP = null, murmurGain = null, lastMurmur = -1, ctx = null, master = null, seaGain = null, waveBus = null, fxBus = null, windGain = null, windBand = null, rainGain = null, bed = null, dip = null, lastWind = -1, lastRain = 0, timer = null, muted = false, volume = 0.6;
   const mood = { night: false, dawn: false, music: false, harbour: 0, market: 0, salute: null, salutePan: null, places: {} };
   const placeOf = (m, k) => (m.places[k] || [0, 0, false]);       // a moving place the page reports: [near, pan, busy]
 
@@ -56,7 +57,9 @@
     // cathedral; only on a page that says where the cathedral is (the 3D view).  The bell made in code was dropped on
     // 2026-12-07 ("it did not sound right").
     bell:    { files: ['bell'], every: [80, 200], gain: 1.5, piece: [10, 15], head: true, when: m => !m.night && !!m.places.cathedral, near: 'cathedral' },
-    // A dog's bark near the nearest dog ('dogs') waits for a recording (VISTA_PLAN E): none in the public domain was fit.
+    // A dog's bark, from the nearest dog ('dogs'), by day and only near one: made with SJinn (VISTA_PLAN E, 2026-12-22;
+    // none in the public domain was fit), cut into a burst of four and a pair.
+    dog:     { files: ['dog_1', 'dog_2'], every: [30, 80], gain: 0.8, piece: null, when: m => !m.night && placeOf(m, 'dogs')[0] > 0.3, near: 'dogs' },
   };
   const PLACES = ['cart', 'works', 'crier', 'dogs', 'cathedral'];
   const bufs = {}, nextAt = {};
@@ -112,8 +115,14 @@
     rainGain = ctx.createGain(); rainGain.gain.value = 0;
     wet.connect(wetHP); wetHP.connect(wetLP); wetLP.connect(rainGain); rainGain.connect(bed);
     fxBus = ctx.createGain(); fxBus.gain.value = sfxLevel; fxBus.connect(master);
+    // the market's murmur (VISTA_PLAN E): a recording looped under everything, in the bed (so it falls away under a song
+    // and steps back under each short sound), louder the nearer the market, by day; only on a page with moving places
+    murmurLP = ctx.createBiquadFilter(); murmurLP.type = 'lowpass'; murmurLP.frequency.value = 4500;   // across the square: no word stands out
+    murmurGain = ctx.createGain(); murmurGain.gain.value = 0; murmurLP.connect(murmurGain); murmurGain.connect(bed);
+    load(murmurName);
     for (const k in KINDS) nextAt[k] = ctx.currentTime + rand(4, KINDS[k].every[1] * 0.6);
     for (const k in KINDS) for (const f of KINDS[k].files) load(f);
+    load(BANDO);
   }
   async function load(name) {
     try {
@@ -122,6 +131,17 @@
     } catch (e) { /* a missing sound is left out */ }
   }
 
+  function seamless(b) {                                     // a recording made to loop: its tail folded into its head, so the joint has no click
+    const sr = b.sampleRate, x = Math.floor(sr * 1.5), n = b.length - x, out = ctx.createBuffer(1, n, sr), src = b.getChannelData(0), d = out.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = src[i];
+    for (let i = 0; i < x; i++) { const k = i / x; d[i] = src[i] * k + src[n + i] * (1 - k); }
+    return out;
+  }
+  function murmurOn() {                                      // the loop starts once its file is in, from anywhere in it
+    if (murmurSrc || !bufs[murmurName]) return;
+    const s = ctx.createBufferSource(); s.buffer = seamless(bufs[murmurName]); s.loop = true; s.connect(murmurLP);
+    s.start(ctx.currentTime + 0.1, rand(0, s.buffer.duration)); murmurSrc = s;
+  }
   // A wave breaking: a burst of noise whose band opens and closes, the rush up the stones and the hiss back.
   let nextWave = 0;
   function wave(at) {
@@ -256,17 +276,31 @@
     for (let k = 0; k < 3; k++) stroke(at + 2.2 + 0.1 + k * 0.38, lvl * (k === 2 ? 1 : 0.8), out);
     return DRUM_LEN;
   }
-  function drumNow(at, trial) {                                 // the roll, from the crier's side of the picture, as loud as he is near
-    const [nr, pn] = placeOf(mood, 'crier'), pan = ctx.createStereoPanner(); pan.pan.value = clampPan(0.85 * pn); pan.connect(fxBus);
-    drum(at, 1.0 * (trial ? 1 : 0.45 + 0.55 * nr), pan);   // levels measured in a laptop's band (a 300 Hz high-pass), 2026-12-21: the roll's top about 15 dB over the bed, under clipping
-    hush(at, DRUM_LEN); told('drum', at, DRUM_LEN, 'crier');
+  // Then the crier's own voice: "¡Oíd, oíd! Por mandado del señor gobernador se hace saber a todos los vecinos de esta
+  // ciudad." Made with SJinn (VISTA_PLAN E, 2026-12-22), the words checked by transcription; from his side, as loud as he is near.
+  const BANDO = 'bando', BANDO_GAIN = 1.0;
+  function bandoAt(at, lvl, pn) {
+    const b = bufs[BANDO]; if (!b) return 0;
+    const s = ctx.createBufferSource(), g = ctx.createGain(), pan = ctx.createStereoPanner(); s.buffer = b;
+    g.gain.value = BANDO_GAIN * lvl; pan.pan.value = clampPan(0.85 * pn);
+    s.connect(g); g.connect(pan); pan.connect(fxBus); s.start(at);
+    told('bando', at, b.duration, 'crier');
+    return b.duration;
+  }
+  function drumNow(at, trial) {                                 // the roll, from the crier's side of the picture, as loud as he is near; then his voice
+    const [nr, pn] = placeOf(mood, 'crier'), pan = ctx.createStereoPanner(), lvl = trial ? 1 : 0.45 + 0.55 * nr; pan.pan.value = clampPan(0.85 * pn); pan.connect(fxBus);
+    drum(at, 1.0 * lvl, pan);   // levels measured in a laptop's band (a 300 Hz high-pass), 2026-12-21: the roll's top about 15 dB over the bed, under clipping
+    told('drum', at, DRUM_LEN, 'crier');
+    const len = DRUM_LEN + bandoAt(at + DRUM_LEN + 0.4, lvl, pn) + 0.4;
+    hush(at, len);
     if (trial) return;
-    quietUntil = at + DRUM_LEN + GAP; lastCrier = at;
+    quietUntil = at + len + GAP; lastCrier = at;
   }
   // The sea and the wind step back under each short sound, so it is heard: a live recording (2026-12-15, laptop band)
   // found the gulls and the creaks no louder than the waves under them, and Daniel heard none.  On its own gain, so
   // the songs' ducking (duck) is untouched.
   const DIP = 0.3;                                           // about 10 dB
+  const MURMUR = 0.9;                                        // the murmur's level at the market's middle: about 12 dB over the bed there, steady (measured 2026-12-22)
   function hush(at, len) { dip.gain.setTargetAtTime(DIP, Math.max(ctx.currentTime, at - 0.4), 0.12); dip.gain.setTargetAtTime(1, at + len, 0.8); }
   // How near the camera is to a sound's place, 0..1; null when the sound has no place (rooster, donkey) or the page
   // gives none (fx=0): then the sound is exactly as before places (QA 2026-12-14): its own interval and level, any side.
@@ -355,10 +389,11 @@
     }
     if (crierAsk >= 0 && saluteAsk < 0) {                     // the crier's drum: the next clear quiet, if it comes soon; never over a song or ahead of a salute
       let at = Math.max(now + 0.3, quietUntil);
-      if (song && !(at + DRUM_LEN + 1 < song.start)) at = Math.max(at, song.end + 1.01);
+      if (song && !(at + DRUM_LEN + 1 + (bufs[BANDO] ? bufs[BANDO].duration + 0.8 : 0) < song.start)) at = Math.max(at, song.end + 1.01);
       if (now - crierAsk > CRIER_WAIT) crierAsk = -1;
       else if (at <= ahead && at - crierAsk <= CRIER_WAIT) { drumNow(at); crierAsk = -1; }
     }
+    murmurOn();
     if (nextWave < now) nextWave = now + 0.5;                 // a tab whose timers were held back starts from now
     while (nextWave < ahead) { wave(nextWave); nextWave += rand(5, 10); }
     for (const k in KINDS) {
@@ -387,7 +422,14 @@
 
   window.Ambience = {
     start(vol) { if (typeof vol === 'number' && vol >= 0) volume = Math.min(1, vol); begin(); if (master) master.gain.value = muted ? 0 : volume; },
-    mix(m) { if (m && typeof m.sfx === 'number' && isFinite(m.sfx)) { sfxLevel = Math.max(0, Math.min(2, m.sfx)); if (fxBus) fxBus.gain.setTargetAtTime(sfxLevel, ctx.currentTime, 0.05); } return { sfx: sfxLevel }; },
+    mix(m) {
+      if (m && typeof m.sfx === 'number' && isFinite(m.sfx)) { sfxLevel = Math.max(0, Math.min(2, m.sfx)); if (fxBus) fxBus.gain.setTargetAtTime(sfxLevel, ctx.currentTime, 0.05); }
+      if (m && typeof m.murmur === 'string' && /^[a-z0-9_]+$/.test(m.murmur) && m.murmur !== murmurName) {   // another recording for the murmur: the old loop stops, the new one starts once loaded
+        murmurName = m.murmur; if (murmurSrc) { try { murmurSrc.stop(); } catch (e) { /* not started */ } murmurSrc = null; }
+        if (ctx && !bufs[murmurName]) load(murmurName);
+      }
+      return { sfx: sfxLevel, murmur: murmurName };
+    },
     toggle() { begin(); muted = !muted; if (master) master.gain.setTargetAtTime(muted ? 0 : volume, ctx.currentTime, 0.05); return !muted; },
     setMood(m) {
       if (!ctx) return;
@@ -404,6 +446,11 @@
         if (Math.abs(r - lastRain) > 0.02 || (r === 0 && lastRain > 0)) { lastRain = r; rainGain.gain.setTargetAtTime(0.11 * r, ctx.currentTime, 0.8); }
       }
       if (m.places && typeof m.places === 'object') for (const k of PLACES) { const v = m.places[k]; mood.places[k] = v ? [Math.max(0, Math.min(1, +v[0] || 0)), Math.max(-1, Math.min(1, +v[1] || 0)), !!v[2]] : [0, 0, false]; }
+      if (murmurGain) {                                       // the murmur: by day, on a page that gives the moving places, as near as the market is; the rain thins it
+        const any = Object.keys(mood.places).length > 0, mk = 'market' in m ? Math.max(0, Math.min(1, +m.market || 0)) : mood.market;
+        const v = any && !mood.night && !(('night' in m) && m.night) ? MURMUR * Math.pow(mk, 1.3) * (1 - 0.5 * lastRain) : 0;
+        if (Math.abs(v - lastMurmur) > 0.004) { lastMurmur = v; murmurGain.gain.setTargetAtTime(v, ctx.currentTime, 1.5); }
+      }
       for (const k of ['harbourPan', 'marketPan']) if (k in m) mood[k] = Math.max(-1, Math.min(1, +m[k] || 0));
       if ('salutePan' in m) mood.salutePan = m.salutePan === null || m.salutePan === undefined ? null : Math.max(-1, Math.min(1, +m.salutePan || 0));
       if ('salute' in m) mood.salute = m.salute === null || m.salute === undefined ? null : Math.max(0, Math.min(1, +m.salute || 0));
@@ -446,6 +493,7 @@
       const at = ctx.currentTime + 0.2;
       if (kind === 'salute') guns(at, true);
       else if (kind === 'drum') drumNow(at, true);
+      else if (kind === 'bando') { const len = bandoAt(at, 1, placeOf(mood, 'crier')[1]); if (!len) return false; hush(at, len); }
       else if (kind === 'hammer' || kind === 'cart') { const K = KINDS[kind], pan = ctx.createStereoPanner(); pan.pan.value = panOf(K, 0.6); pan.connect(fxBus); const len = K.synth(at, K.gain, pan); hush(at, len); told(kind, at, len, K.near); }
       else if (bufs[kind]) {                                   // a recording by its file name (Ambience.hear('bell')), whole, as its kind would play it
         const k = Object.keys(KINDS).find(n => KINDS[n].files.includes(kind)), b = bufs[kind];
@@ -456,7 +504,7 @@
       return true;
     },
     loaded() { return Object.keys(bufs).length; },
-    look() { return ctx && { t: +ctx.currentTime.toFixed(2), mood: Object.assign({}, mood), crier: { waiting: crierAsk >= 0, last: +(lastCrier - ctx.currentTime).toFixed(1) }, next: Object.fromEntries(Object.keys(nextAt).map(k => [k, +(nextAt[k] - ctx.currentTime).toFixed(1)])), quiet: +(quietUntil - ctx.currentTime).toFixed(1), salute: { waiting: saluteAsk >= 0, last: +(lastSalute - ctx.currentTime).toFixed(1) } }; },   // for the page's checks
+    look() { return ctx && { t: +ctx.currentTime.toFixed(2), mood: Object.assign({}, mood), crier: { waiting: crierAsk >= 0, last: +(lastCrier - ctx.currentTime).toFixed(1) }, next: Object.fromEntries(Object.keys(nextAt).map(k => [k, +(nextAt[k] - ctx.currentTime).toFixed(1)])), quiet: +(quietUntil - ctx.currentTime).toFixed(1), salute: { waiting: saluteAsk >= 0, last: +(lastSalute - ctx.currentTime).toFixed(1) }, murmur: { name: murmurName, loaded: !!bufs[murmurName], on: !!murmurSrc, gain: +murmurGain.gain.value.toFixed(3) } }; },   // for the page's checks
     state() { return !ctx ? 'off' : muted ? 'muted' : ctx.state === 'running' ? 'on' : 'waiting'; },
   };
 })();

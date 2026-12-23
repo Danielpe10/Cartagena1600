@@ -147,6 +147,19 @@ def _fill_every_list(tl: dict, cast: list, houses: list, goods: list, words: str
     # The city's news, past the briefing's cap of 6 with the longest descriptions it keeps (160 characters): the
     # sample drew 1 to 3 (QA 2026-12-17, water F5).
     tl["events"] = [{"name": "Yellow Fever Outbreak", "description": words} for _ in range(8)] + list(tl.get("events") or [])
+    # The dealings tab at its longest (QA 2026-12-22, PR 92 r4, finding 1): between each cast house and every other, and
+    # the Governor, a pair with every count relations.lines_for prints, both ways and with long figures, kin, and a last
+    # event longer than config.BRIEFING_DEALINGS_LAST_CHARS. The engine's own pairs here are short SELL offers.
+    counted = ("offered_sell", "offered_buy", "offered_marry", "accepted", "rejected", "told_true", "told_false", "spied_on",
+               "broke_floor", "left_guild", "was_expelled", "petitioned", "granted", "granted_in_part", "denied", "gave_gift",
+               "lent", "repaid", "defaulted", "forgave", "demanded", "denounced", "accused_falsely", "voted_for")
+    rel = tl.setdefault("relations", {})
+    for c in cast:
+        for o in [h for h in houses + cast + [gov] if h != c]:
+            a, b = sorted((c, o))
+            rel["|".join((a, b))] = {"a": a, "b": b, "since": 0, "guild_turns": 99999, "deals": 99999, "kin": True,
+                                     "by": {c: {k: 99999 for k in counted}, o: {k: 99999 for k in counted}},
+                                     "events": [{"turn": t, "by": o, "text": words}]}
     mb = tl.setdefault("messages", {})
     mb["recent"] = list(mb.get("recent") or []) + [
         {"id": 6000 + i, "from": c, "to": houses[i % len(houses)], "kind": "OFFER", "terms_text": "SELL cut_timber 99999 a 99999.5 la pieza", "outcome": "rejected", "note": words}
@@ -293,6 +306,8 @@ def test_the_briefing_with_every_list_full_stays_inside_its_budget(monkeypatch, 
         assert "more censo" in worst[3] and (not found or worst[3].count('"verb":"REDIMIR"') == config.CENSO_BRIEF_MAX
                                               and worst[3].count('"obra":"remate-') == config.CENSO_OFFER_MAX)
         assert worst[3].count("Usual need met:") == config.BRIEFING_MAX_NEED_LINES   # N5: at its cap
+        deal = worst[3].split("Who you deal with")[1].split("\n")[1:5]                    # the dealings tab at its cap (PR 92 r4)
+        assert all("; also, not counted: " in x and x.endswith("...") for x in deal), deal
         for x in seen:                         # every offer a house may answer has its terms in the letters and in its form
             for ref in re.findall(r'\{"kind":"ACCEPT","ref":(\d+)\}', x[3]):
                 assert re.search(r"#{} from .*: OFFER \S+".format(ref), x[3]), (x[0], ref)

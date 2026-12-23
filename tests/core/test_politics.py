@@ -143,7 +143,8 @@ def test_gifts_are_seen_only_by_giver_and_receiver_and_the_money_is_named(world)
     assert aa.apply_order(e, A, {"verb": "GIFT", "house": B, "amount": 10 ** 6}, e.turn)["gate"] == "means"
 
 
-def test_the_governor_grants_revokes_fines_seizes_and_pardons(world):
+def test_the_governor_grants_revokes_fines_seizes_and_pardons(world, monkeypatch):
+    monkeypatch.setattr(config, "CROWN_REVOKE_ON", False)     # REVOKE at his will, as before E83 (tests/core/test_crown_revoke.py)
     e, aa = world
     gov = lambda o: aa.apply_order(e, aa.GOVERNOR, o, e.turn)
     c = aa._find_agent(e, C)
@@ -228,10 +229,11 @@ def test_no_debt_outlives_a_bankruptcy_over_a_long_run(tmp_path):
     from c1600.orders import agent_actions as aa
     aa.DECISIONS_FILE = str(tmp_path / "decisions.jsonl")
     aa.PERSISTENT_HOUSES = set()
-    # The default city on seed 123: two houses that borrowed fail within 80 turns (seed 42 had several until the
-    # needs went on and the works made what they sold, N6, 2026-12-21; cartagena_1600 on this seed has had no failure
-    # since the construction goods came in, which left this test checking nothing).
-    e = SimEngine(seed=123, verbose=False, scenario="default")
+    # The default city on seed 1: La Casa Flamenca borrows and fails within 80 turns (seed 7 had it until the rule
+    # houses founded, E82, 2026-12-22; seed 42 had several until the needs went on and the works made what they
+    # sold, N6, 2026-12-21; seed 123 had two until the casabe houses came in, E80 S3; cartagena_1600 on this seed
+    # has had no failure since the construction goods came in, which left this test checking nothing).
+    e = SimEngine(seed=1, verbose=False, scenario="default")
     worst = 0.0
     for _ in range(80):
         worst = max(worst, abs(e.run_turn()["flows"]["unexplained"]))

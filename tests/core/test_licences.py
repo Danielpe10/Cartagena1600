@@ -136,6 +136,24 @@ def test_a_trade_outside_the_era_is_refused():
     assert not ok and "época" in msg
 
 
+def test_a_trade_sold_here_but_not_yet_made_here_is_refused(monkeypatch):
+    """Tools are sold in 1600 but made here only from 1650 (IMPORT_ONLY_BEFORE): no smithy is founded, by an order
+    or by the rule (E82, found when the rule was switched on: the rule founded a smithy on every seed)."""
+    from c1600.sim.resources import BASE_PRICES
+    e = _engine()
+    assert e.era == 1600 and "tools" in e.goods_allowed
+    a = _house(e, without=("workshop", "iron"))
+    _in_favour(e, a, gold=50000.0)
+    ok, msg = aa.apply(e, a.name, "FOUND herrería", e.turn)
+    assert not ok and "época" in msg and not e.obras.pending_new(a)
+    assert "herrería" not in aa.orders_open(e, a.name)["where"]          # the briefing never offers it
+    monkeypatch.setattr(config, "RULE_FOUND_ON", True)
+    for g in list(e.market.price_history):
+        e.market.price_history[g] = [0.0] * config.RULE_FOUND_TURNS
+    e.market.price_history["tools"] = [BASE_PRICES["tools"] * 5.0] * config.RULE_FOUND_TURNS
+    assert aa.rule_house_founds(e, e.turn) == 0
+
+
 def test_only_a_house_that_runs_buildings_of_its_own_may_found():
     """The standing gate (QA 2026-12-10, finding 4): a merchant house, a house with no building, and a house whose
     only buildings are a player's are refused, and nothing is paid."""
@@ -170,7 +188,8 @@ def test_a_hacendado_who_founds_a_workshop_pays_alcabala_like_any_workshop():
 
 
 # --------------------------------------------------------------------------- the building
-def test_the_founded_building_comes_into_service_works_and_money_keeps_its_names():
+def test_the_founded_building_comes_into_service_works_and_money_keeps_its_names(monkeypatch):
+    monkeypatch.setattr(config, "RULE_FOUND_ON", False)   # this house's own order alone: the rule would found more
     e = _engine()
     a = _house(e)
     _in_favour(e, a, gold=6000.0)
@@ -286,8 +305,10 @@ def test_the_rule_passes_over_a_house_that_runs_those_works_and_a_trade_still_be
     assert aa.rule_house_founds(e, e.turn) == 0
 
 
-def test_the_rule_is_off_by_default():
-    assert config.RULE_FOUND_ON is False
+def test_the_rule_is_on_by_default():
+    # E82 (2026-12-22): on, as built: a good dear for 6 turns, no second founding of a trade within 12
+    assert config.RULE_FOUND_ON is True
+    assert (config.RULE_FOUND_TURNS, config.RULE_FOUND_COOLDOWN) == (6, 12)
 
 
 @pytest.mark.slow
