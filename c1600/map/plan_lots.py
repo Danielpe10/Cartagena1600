@@ -87,7 +87,7 @@ def place(m, cfg: dict, sprites: dict) -> List[dict]:
             o["flip"] = True
         if abs(scale - 1) > 1e-3:
             o["scale"] = scale
-        for k in ("landmark", "walk", "pad", "face", "seat"):        # face: the side its front looks to (n, w, e); seat: a house's seat (spectate)
+        for k in ("landmark", "walk", "pad", "face", "seat", "stretch"):   # face: the side its front looks to (n, w, e); seat: a house's seat (spectate); stretch: [wide, tall] on a 3D tree
             if it.get(k):
                 o[k] = it[k]
         if it.get("centre"):                                 # a tree stands on the middle of its ground, not on its near corner:
