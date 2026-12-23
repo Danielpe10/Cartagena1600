@@ -2240,6 +2240,8 @@ MARRIAGE_RULE_PROPOSE_CHANCE: float = 0.35   # yearly chance that a rule-driven 
 MARRIAGE_RULE_DOWRY_ASK:  float = 0.10       # the dowry it asks, as a share of the bride's house's cash
 BOOK_MAX_ENTRIES:         int   = 20    # the latest entries each list of the family's book keeps (marriages,
                                         # successions, probanzas); its counts are never capped (A29 (3), 2026-12-22)
+                                        # Also the lines a house's card keeps of what it seeks (cards.py, A29 (2))
+CARD_SEEK_MAX_CHARS:      int   = 140   # a house's line on its public card, what it seeks (SEEK; cards.py, A29 (2))
 
 # ── Calidad: nación, lineage and limpieza de sangre (people.py; docs/core/SOCIETY_FAITH_INQUISITION.md, S1). First guesses. ──
 # Drawn with the lineage's own dice: the families' births and deaths are unchanged.

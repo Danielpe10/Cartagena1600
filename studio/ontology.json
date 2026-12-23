@@ -1412,6 +1412,13 @@
         "limit": "-",
         "es": "retira su candidatura al Cabildo"
       },
+      "SEEK": {
+        "args": "<one line: what your house seeks>",
+        "standing": "any live house",
+        "limit": "one line a turn, at most CARD_SEEK_MAX_CHARS characters; it stands until the next; never checked against the books",
+        "es": "dice en su tarjeta qué busca",
+        "loop": true
+      },
       "VOTE": {
         "args": "<candidate>",
         "standing": "the candidate stands for the next election",
@@ -1613,6 +1620,10 @@
         "class": "CabildoBook",
         "defined_in": "c1600/systems/cabildo.py"
       },
+      "cards": {
+        "class": "CardBook",
+        "defined_in": "c1600/systems/cards.py"
+      },
       "residencia": {
         "class": "Residencia",
         "defined_in": "c1600/systems/residencia.py"
@@ -1728,12 +1739,16 @@
   "turn_log_keys": {
     "defined_in": "c1600/sim/engine.py: the turn_log dict and every turn_log[key] = ...; a key a system module writes into the log it is handed is set_in that module, and 'also_set_in' names other modules that write a key; a write counts when it goes through the name turn_log (=, [key] =, .append, .setdefault), not through another name; 'from' lists what the engine holds that is read where the key is written (directly; a value passed through a local name is not followed)",
     "items": {
+      "turn": {
+        "set_in": "engine.run_turn",
+        "from": []
+      },
       "events": {
-        "set_in": "engine._credit_step",
+        "set_in": "engine.run_turn",
         "from": [
-          "censos",
           "town",
           "governor",
+          "censos",
           "_last_city_tier",
           "player"
         ],
@@ -1750,16 +1765,6 @@
           "c1600/systems/tiendas.py",
           "c1600/systems/town.py"
         ]
-      },
-      "censos": {
-        "set_in": "engine._credit_step",
-        "from": [
-          "censos"
-        ]
-      },
-      "turn": {
-        "set_in": "engine.run_turn",
-        "from": []
       },
       "agent_actions": {
         "set_in": "engine.run_turn",
@@ -1812,6 +1817,12 @@
         "set_in": "engine._market_clears",
         "from": []
       },
+      "censos": {
+        "set_in": "engine._credit_step",
+        "from": [
+          "censos"
+        ]
+      },
       "tariff_revenue": {
         "set_in": "engine._snapshots",
         "from": [
@@ -1821,6 +1832,12 @@
       "exports_by_good": {
         "set_in": "engine._snapshots",
         "from": []
+      },
+      "cards": {
+        "set_in": "engine._snapshots",
+        "from": [
+          "agents"
+        ]
       },
       "city": {
         "set_in": "engine._snapshots",
@@ -2169,16 +2186,16 @@
       "brain -> run": 1,
       "brain -> world": 10,
       "orders -> foundations": 6,
-      "orders -> world": 24,
-      "run -> foundations": 11,
-      "run -> orders": 2,
-      "run -> world": 49,
+      "orders -> world": 25,
+      "run -> foundations": 20,
+      "run -> orders": 4,
+      "run -> world": 77,
       "view -> brain": 4,
       "view -> foundations": 14,
       "view -> orders": 3,
       "view -> run": 2,
       "view -> world": 5,
-      "world -> foundations": 81,
+      "world -> foundations": 82,
       "world -> orders": 2
     },
     "packages": {
@@ -2402,6 +2419,11 @@
           "layer": "run",
           "about": "See c1600/__init__.py and docs/project/STRUCTURE.md."
         },
+        "c1600.sim.bodega_steps": {
+          "file": "c1600/sim/bodega_steps.py",
+          "layer": "run",
+          "about": "c1600/sim/bodega_steps.py  --  the bodegas' turn, part of SimEngine"
+        },
         "c1600.sim.chronicle": {
           "file": "c1600/sim/chronicle.py",
           "layer": "world",
@@ -2411,6 +2433,11 @@
           "file": "c1600/sim/config.py",
           "layer": "foundations",
           "about": "c1600/sim/config.py  --  Cartagena | Global Configuration"
+        },
+        "c1600.sim.credit_steps": {
+          "file": "c1600/sim/credit_steps.py",
+          "layer": "run",
+          "about": "c1600/sim/credit_steps.py  --  credit, gold put back to work, and chains begun again, part of SimEngine"
         },
         "c1600.sim.engine": {
           "file": "c1600/sim/engine.py",
@@ -2427,10 +2454,20 @@
           "layer": "foundations",
           "about": "c1600/sim/glossary.py — period terms and the guardrails on speech (docs/core/SOCIETY_FAITH_INQUISITION.md, S0)."
         },
+        "c1600.sim.income_steps": {
+          "file": "c1600/sim/income_steps.py",
+          "layer": "run",
+          "about": "c1600/sim/income_steps.py  --  the season's money, part of SimEngine"
+        },
         "c1600.sim.ledger": {
           "file": "c1600/sim/ledger.py",
           "layer": "foundations",
           "about": "c1600/sim/ledger.py  --  Cartagena | Named money flows"
+        },
+        "c1600.sim.player_steps": {
+          "file": "c1600/sim/player_steps.py",
+          "layer": "run",
+          "about": "c1600/sim/player_steps.py  --  the player's house in the engine, part of SimEngine"
         },
         "c1600.sim.prologue": {
           "file": "c1600/sim/prologue.py",
@@ -2451,6 +2488,11 @@
           "file": "c1600/sim/sea_trade.py",
           "layer": "run",
           "about": "c1600/sim/sea_trade.py  --  the turn's sea trade, part of SimEngine"
+        },
+        "c1600.sim.town_steps": {
+          "file": "c1600/sim/town_steps.py",
+          "layer": "run",
+          "about": "c1600/sim/town_steps.py  --  the town's own turn, part of SimEngine"
         },
         "c1600.sim.worldstate": {
           "file": "c1600/sim/worldstate.py",
@@ -2478,6 +2520,11 @@
           "file": "c1600/systems/cabildo.py",
           "layer": "world",
           "about": "c1600/systems/cabildo.py -- the city council: seats, elections, motions, the Governor's veto (docs/core/POLITICS_DESIGN.md, P3)."
+        },
+        "c1600.systems.cards": {
+          "file": "c1600/systems/cards.py",
+          "layer": "world",
+          "about": "c1600/systems/cards.py — a house's public card (ruling A29 (2); docs/agents/AGENT_LITERATURE_REVIEW.md §2.4)."
         },
         "c1600.systems.censos": {
           "file": "c1600/systems/censos.py",
