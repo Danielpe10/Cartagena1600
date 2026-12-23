@@ -772,17 +772,18 @@
     {
      "sprite": "ceiba",
      "at": [
-      72,
-      222
+      71,
+      221
      ],
      "ground": [
-      4,
-      3
+      6,
+      6
      ],
      "margin": 0,
-     "note": "A big ceiba in the middle of the square, drawn half as big again (Daniel 2026-12-07). A picture choice: no source puts a tree on the colonial Plaza Mayor, which was kept open for the market and processions. 2026-12-07, later: on the square's centre line (the square is 24 wide, so the ground is 4 wide and 'scale' keeps the tree at 1.5); the middle row of stalls moved one tile east to clear it (Daniel: 'centre the ceiba')",
+     "note": "A big ceiba in the middle of the square, drawn half as big again (Daniel 2026-12-07). A picture choice: no source puts a tree on the colonial Plaza Mayor, which was kept open for the market and processions. 2026-12-07, later: on the square's centre line (the square is 24 wide, so the ground is 4 wide and 'scale' keeps the tree at 1.5); the middle row of stalls moved one tile east to clear it (Daniel: 'centre the ceiba') 2026-12-23 (Daniel: 'make the ceiba x2 in size all around'): scale 3, on ground 6 by 6 at the square's middle; the 3D tree's crown, trunk and tiers grow with the scale too; 'walk': its ground stays paved square (as building ground it showed as a dark patch round the tree), and people may stand in its shade",
      "centre": true,
-     "scale": 1.5
+     "scale": 3.0,
+     "walk": true
     },
     {
      "sprite": "portales_b|casa_balcon",

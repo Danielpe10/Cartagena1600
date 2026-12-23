@@ -666,12 +666,13 @@ function buildShip(p, H) {                                           // a ship p
   }
 }
 function buildProp(p, sp, H) {
-  const cx = p.c + p.w / 2, cz = p.r + p.d / 2, id = p.sprite, Tr = VOX.trees;
+  const k = p.centre ? 1 : 0.5, cx = p.c + p.w * k, cz = p.r + p.d * k, id = p.sprite, Tr = VOX.trees;   // a centred item ('centre': the plaza set's ceiba) stands on the middle of its ground, which runs to (c + 2w, r + 2d)
   if (id === 'ceiba') {                                             // a great tree: a thick trunk, the crown in three tiers, kept inside its own plot
-    const r = Math.min(0.75, Math.min(p.w, p.d) / 2 - 0.05), y = Math.max(5 * B, snapB(H * 0.5));
-    box(cx - 0.11, 0, cz - 0.11, cx + 0.11, y + B, cz + 0.11, Tr.trunk); box(cx - 0.17, 0, cz - 0.17, cx + 0.17, B, cz + 0.17, Tr.trunk, -0.04);
-    box(cx - r * 0.8, y, cz - r * 0.8, cx + r * 0.8, y + B, cz + r * 0.8, Tr.leaves, -0.05); box(cx - r, y + B, cz - r, cx + r, y + 3 * B, cz + r, Tr.leaves, 0.02);
-    box(cx - r * 0.7, y + 3 * B, cz - r * 0.7, cx + r * 0.7, y + 4 * B, cz + r * 0.7, Tr.leaves, 0.06); box(cx - r * 0.35, y + 4 * B, cz - r * 0.35, cx + r * 0.35, y + 4.75 * B, cz + r * 0.35, Tr.leaves, 0.09);
+    const g = p.scale ? p.scale / 1.5 : 1;                         // with a scale, all of it grows: 1.5 is the size the Plaza Mayor's was drawn at (Daniel, 2026-12-23: "x2 in size all around")
+    const r = Math.min(0.75 * g, Math.min(p.w, p.d) * k - 0.05), y = Math.max(5 * B, snapB(H * 0.5)), t = 0.11 * g, f = 0.17 * g;
+    box(cx - t, 0, cz - t, cx + t, y + B * g, cz + t, Tr.trunk); box(cx - f, 0, cz - f, cx + f, B * g, cz + f, Tr.trunk, -0.04);
+    box(cx - r * 0.8, y, cz - r * 0.8, cx + r * 0.8, y + B * g, cz + r * 0.8, Tr.leaves, -0.05); box(cx - r, y + B * g, cz - r, cx + r, y + 3 * B * g, cz + r, Tr.leaves, 0.02);
+    box(cx - r * 0.7, y + 3 * B * g, cz - r * 0.7, cx + r * 0.7, y + 4 * B * g, cz + r * 0.7, Tr.leaves, 0.06); box(cx - r * 0.35, y + 4 * B * g, cz - r * 0.35, cx + r * 0.35, y + 4.75 * B * g, cz + r * 0.35, Tr.leaves, 0.09);
     return;
   }
   if (id === 'palma') {                                             // a palm: a thin leaning trunk, fronds in a cross that droop at their ends
