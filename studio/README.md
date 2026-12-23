@@ -975,3 +975,21 @@ sides still reading as a road, no visible quay edge, one prop five times.
   task `411a3efe`, 150 credits (balance 15,745 to 15,595), recorded with `concept.py people record`. This machine's
   shell reaches SJinn's file host (`curl` of the result link), so no `sync` was needed to look at it; the picture is
   kept in the git-ignored `art_raw/concept/`. Studio QA next, then Daniel.
+
+### 2026-12-23 — the Plaza Mayor recomposed (branch `plaza-mayor-ring`; ruling V21, awaits Daniel's look)
+
+- Asked from a marked-up 3D picture: the cabildo opposite the governor's house, the stalls to another plaza, big
+  houses of the most important houses round the square. `plaza_set` in `studio/maps/cartagena_real.world.json`:
+  the cabildo at plan [60, 235], across the street south of the square, its front to the square (the avenue at
+  c 69-71 keeps it from standing exactly opposite); the stalls and their goods moved whole (+19, -21) onto the
+  Plaza de la Aduana, so the market crowd gathers there; nine casonas wall to wall, two beside the palace, four
+  on the east side, three on the south, each with a `seat` and the side its front looks to (`face`). The ceiba
+  stays in the middle.
+- The 3D view turns a set item with `face` (`turnBuilt` in `static/vista3d/main.js`): built facing +r on a plot of
+  the same centre, then its boxes and lamps turned a half or quarter turn. The isometric view (frozen, V19) draws
+  them as before, fronts to the camera.
+- The seats: when the view first sees the houses it gives seat n to the n-th richest (`_assign_seats` in
+  `c1600/server/spectate.py`); that house's head lives there, its works keep their own site in its district. On
+  the 1586 start, seed 1700: the six Grande Haciendas, then Saladero El Ancla, Aserradero del Río, Molino del Río.
+- 1586: the spared box of the fire (`burn.spared`) widened over the new fronts, so none is razed; some are shown
+  scorched or under works, as the simulation's buildings they are tied to are. The view's fixture recorded again.

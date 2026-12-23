@@ -79,7 +79,7 @@
     "damaged": 0.3333333,
     "jitter": 14,
     "stone_core": {"box": [20, 195, 100, 62], "inside": "city", "razed_share": 0.5},
-    "spared": [{"name": "Plaza Mayor fronts", "box": [56, 206, 30, 28]}],
+    "spared": [{"name": "Plaza Mayor fronts", "box": [56, 206, 36, 33], "about": "2026-12-23: widened east and south over the street to the casas principales that now ring the square and the cabildo across it (plaza_set)"}],
     "razed_as": [["en_ruinas", 3], ["solar", 2]],
     "damaged_as": [["chamuscada", 2], ["descuidada", 1]],
     "recovery": {"damaged_back": [1587, 1598], "razed_works": [1588, 1615], "works_years": 3}

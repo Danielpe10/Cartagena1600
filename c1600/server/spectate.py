@@ -55,6 +55,8 @@ on_end: Optional[Callable[[str], Any]] = None   # play_server: finish the run's 
 view_record: Optional[Any] = None               # replay.ViewWriter: keeps what the view is told, turn by turn
 replay: Optional[Any] = None                    # replay.Replay: the routes answer from a recorded run, no simulation
 _homes: Dict[str, Tuple[int, int]] = {}
+_seats: Dict[str, Tuple[int, int]] = {}         # the richest houses' seats round the Plaza Mayor: where their heads live (_assign_seats)
+_seats_given = False
 _sites: "weakref.WeakKeyDictionary[Any, Tuple[int, int]]" = weakref.WeakKeyDictionary()   # building -> where it stands
 _last_fleet_state: Dict[str, str] = {}
 
@@ -233,6 +235,37 @@ def _assign_homes(agents: List[dict]) -> None:
             used.add(pool[idx])
 
 
+def _seat_doors() -> List[Coord]:
+    """The doors of the casas principales, in seat order: the map's placements with a 'seat' (the casonas round the
+    Plaza Mayor, studio/maps/<map>.world.json, plaza_set), each the street tile before its front ('face')."""
+    out = []
+    for p in sorted((p for p in _placements() if p.get("seat")), key=lambda p: int(p["seat"])):
+        c, r, w, d = int(p["c"]), int(p["r"]), int(p.get("w", 1)), int(p.get("d", 1))
+        out.append({"n": (c + w // 2, r - 1), "w": (c - 1, r + d // 2), "e": (c + w, r + d // 2)}.get(
+            str(p.get("face") or ""), (c + w // 2, r + d)))
+    return out
+
+
+def _assign_seats(agents: List[dict]) -> None:
+    """Daniel, 2026-12-23: the big houses round the Plaza Mayor belong to the most important houses. Once a run, when
+    the view first sees the houses, seat n goes to the n-th richest (gold; bankrupt ones left out), and that house's
+    head lives there: the house's 'home' in the view. Its works keep their own site in its district (_homes), so
+    their smoke stays where they stand. The seats are kept for the run, as the homes are."""
+    global _seats_given
+    if _seats_given or not agents:
+        return
+    _seats_given = True
+    ranked = sorted((a for a in agents if a.get("name") and not a.get("bankrupt")),
+                    key=lambda a: (-float(a.get("gold") or 0), str(a.get("name"))))
+    for a, door in zip(ranked, _seat_doors()):
+        _seats[a["name"]] = door
+
+
+def _home_of(name: Any) -> Coord:
+    """Where a house's head lives in the view: its seat on the Plaza Mayor if it has one, else its home."""
+    return _seats.get(name) or _homes.get(name, city_map.PLAZA_COORD)
+
+
 def _building_sites(agents: List[dict], sim: Any) -> Dict[str, List[Optional[Coord]]]:
     """Where each house's buildings stand on the stream's map, in the order of the turn log's `buildings`: the home
     of the house that held the building when the view first saw it. A building that changes house (sold at a remate,
@@ -281,7 +314,7 @@ def _errands(tl: dict) -> Dict[str, Tuple[str, Coord, str]]:
     out: Dict[str, Tuple[str, Coord, str]] = {}
     for a in tl.get("agents") or []:
         name = a.get("name")
-        home = _homes.get(name, city_map.PLAZA_COORD)
+        home = _home_of(name)
         if a.get("bankrupt"):
             if _crc(name, turn) % 5 == 0:
                 out[name] = ("palace", _pick(_POOLS["palace"], name, turn), "pide clemencia al Gobernador")
@@ -507,6 +540,7 @@ def _weather(turn: int, seed: Any) -> dict:
 def _build_state(tl: dict, since: int) -> dict:
     agents = tl.get("agents") or []
     _assign_homes(agents)
+    _assign_seats(agents)
     errands = _errands(tl)
     town = tl.get("town") or {}
     gov = tl.get("governor") or {}
@@ -527,13 +561,13 @@ def _build_state(tl: dict, since: int) -> dict:
         name = a.get("name")
         arche = str(a.get("archetype") or "")
         kind = cerebro.SPRITE_KIND.get(arche, "mercader")
-        errand, target, doing = errands.get(name, ("work", _homes.get(name, city_map.PLAZA_COORD), ""))
+        errand, target, doing = errands.get(name, ("work", _home_of(name), ""))
         out_agents.append({
             "id": a.get("id"), "name": name, "kind": kind, "archetype": arche,
             "type": a.get("agent_type"), "gold": round(float(a.get("gold") or 0)),
             "flow": round(float(a.get("true_cash_flow") or 0)),
             "bankrupt": bool(a.get("bankrupt")), "ships": int(a.get("ships_owned") or 0),
-            "home": list(_homes.get(name, city_map.PLAZA_COORD)),
+            "home": list(_home_of(name)),
             "errand": errand, "target": list(target), "doing": doing,
         })
 
@@ -692,7 +726,7 @@ def use_map(name: str) -> None:
     map, so this changes the picture only.  "standard" is city_map.py with studio/world.json, as before; any
     other name is a plan map: studio/maps/<name>.json, with its look in studio/maps/<name>.world.json.
     People and event lines stay those of studio/world.json."""
-    global city_map, _POOLS, _placements_cache, MAP_NAME, VISUAL_SCALE, BLOCK_MARGIN, _ASHES_WORLD
+    global city_map, _POOLS, _placements_cache, MAP_NAME, VISUAL_SCALE, BLOCK_MARGIN, _ASHES_WORLD, _seats_given
     if not name or name == "standard":
         return
     from c1600.map import real_map
@@ -706,6 +740,8 @@ def use_map(name: str) -> None:
     VISUAL_SCALE, BLOCK_MARGIN = 1, 1
     _load_world(os.path.join(_ROOT, "studio", "maps", name + ".world.json"))
     _homes.clear()
+    _seats.clear()
+    _seats_given = False
     _sites.clear()
     _placements_cache = None
     _POOLS = _build_pools()
@@ -1255,7 +1291,7 @@ def _house_room(a: dict, turn: int) -> dict:
     return {
         "turn": turn, "id": a.get("id"), "name": name, "archetype": str(a.get("archetype") or ""),
         "kind": cerebro.SPRITE_KIND.get(str(a.get("archetype") or ""), "mercader"),
-        "home": list(_homes[name]) if name in _homes else None,
+        "home": list(_home_of(name)) if name in _homes or name in _seats else None,
         "gold": round(float(a.get("gold") or 0)), "bankrupt": bool(a.get("bankrupt")),
         "workers": int(a.get("workers") or 0), "fields": int(a.get("land") or 0),
         "income": round(float(a.get("revenue_this_turn") or 0), 1), "costs": round(float(a.get("cost_this_turn") or 0), 1),
