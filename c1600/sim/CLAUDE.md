@@ -24,6 +24,8 @@ Read `docs/core/STATE.md` first: what is built, open and next in the simulation.
 | File | Role |
 |------|------|
 | `c1600/sim/engine.py` | Turn orchestrator |
+| `c1600/sim/sea_trade.py` | The sea trade's steps (imports delivered, import orders, charters' cargo, merchants sailing, pirates): `SeaTradeSteps`, a base class of `SimEngine`, moved out of `engine.py` with its lines as they were |
+| `c1600/sim/reporter.py` | What the engine prints when verbose, the final report and `export_txt`: `Reporter`, a base class of `SimEngine`, moved the same way |
 | `c1600/sim/config.py` | All numeric constants |
 | `c1600/sim/resources.py` | Goods, chains, `BASE_PRICES` |
 | `c1600/sim/ledger.py` | Named money flows |
