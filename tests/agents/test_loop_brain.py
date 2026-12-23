@@ -283,3 +283,63 @@ def test_the_page_counts_the_affairs_and_the_tool_holds_them():
     page = lb.page({"name": A}, tl, None, [], 9, got)
     assert "the affairs tool reads each in full" in page and "petitions (" in page and "TAX cloth 5" not in page
     assert "affairs tool" not in lb.page({"name": A}, tl, None, [], 9, {k: [] for k in lb.AFFAIRS})
+
+
+def test_the_cache_write_price_comes_from_the_input_price_and_never_bills_more_than_was_sent(city, monkeypatch):
+    """With no CEREBRO_PRICE_WRITE a written token costs 1.25 times a plain one; a provider that reports more written
+    than it was sent fresh is billed for the fresh ones only."""
+    e, b, brain = city
+    monkeypatch.setenv("CEREBRO_PRICE_IN", "2")
+    monkeypatch.delenv("CEREBRO_PRICE_WRITE", raising=False)
+    assert cb.Cerebro(provider="script", background=False, cast=[A], governor_every=0).price_write == pytest.approx(2.5)
+    monkeypatch.setenv("CEREBRO_PRICE_WRITE", "3")
+    assert cb.Cerebro(provider="script", background=False, cast=[A], governor_every=0).price_write == pytest.approx(3.0)
+    brain.price_in, brain.price_cached, brain.price_out, brain.price_write = 1.0, 0.1, 0.0, 1.25
+    brain.budget_usd, before, wrote = 1e9, brain.stats["cost_usd"], brain.stats.get("tokens_cache_written", 0)
+    cb.LAST_USAGE.clear()
+    cb.LAST_USAGE.update({"in": 1_000_000, "out": 0, "cached": 800_000, "cache_written": 500_000})
+    brain._account("", "")
+    cb.LAST_USAGE.clear()
+    assert brain.stats["tokens_cache_written"] - wrote == 200_000
+    assert brain.stats["cost_usd"] - before == pytest.approx(0.8 * 0.1 + 0.2 * 1.25)
+
+
+def test_the_live_server_tells_the_brain_the_citys_turn_and_a_late_answer_is_dropped(city, monkeypatch):
+    """A31 (8) as the server runs it: each turn handed over moves the city's turn on, and never back; a turn log the
+    brain reaches three turns later gets no orders from the loop."""
+    e, b, brain = city
+    monkeypatch.setenv("CEREBRO_LOOP", "tools")
+    brain.books = b
+    cut = {"verb": "PRICE", "good": "clothing", "pct": -5}
+    brain.loop_script = lambda name, turn: [[(lp.DECIDE, dict(DECISION, orders=[cut], say=SAY))]]
+    tl = e.run_turn()
+    b.write_turn(tl, e.market.last_price)
+    brain._background = True                                   # the server's way in: submit queues, a thread works
+    brain.submit(tl)
+    brain.submit({"turn": tl["turn"] + 3})
+    brain.submit({"turn": tl["turn"] + 1})
+    assert brain._latest_turn == tl["turn"] + 3
+    seen = len(brain.thoughts)
+    brain._process(tl)                                         # the thread reaches the old turn only now
+    row = brain.recorder.of("looks")[-1]
+    assert row["dropped"] and row["late"] == 3 and brain.stats["loop_dropped"] == 1
+    assert not [t for t in list(brain.thoughts)[seen:] if t["name"] == A]
+
+
+def test_the_affairs_tool_in_a_play_reads_the_asking_houses_own_lines(city, monkeypatch):
+    """The page's count and the tool read one set of lines, and they are the lines of the house that decides."""
+    e, b, brain = city
+    monkeypatch.setenv("CEREBRO_LOOP", "tools")
+    brain.books = b
+    asked = []
+
+    def affairs(tl, name):
+        asked.append(name)
+        return dict({k: [] for k in lb.AFFAIRS}, intel=["Lo que supiste:", "x" * 300])
+
+    monkeypatch.setattr(lb, "affairs", affairs)
+    brain.loop_script = lambda name, turn: [[("affairs", {"subject": "intel"})], [(lp.DECIDE, DECISION)]]
+    _turn(e, b, brain)
+    row = brain.recorder.of("looks")[-1]
+    assert asked and set(asked) == {A}
+    assert row["calls"][0]["name"] == "affairs" and row["calls"][0]["chars"] > 300 and not row["calls"][0]["error"]
