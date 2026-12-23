@@ -3049,7 +3049,14 @@ function _renderLicenceInfo() {
   el.textContent = 'Favor del Gobernador: ' + _licence.favour.toFixed(0) + ' de ' + _licence.need.toFixed(0) +
     ' que pide para una licencia (un regalo cuenta la mitad tras ' + _licence.half_life + ' vueltas). ' +
     'Con licencia de su oficio: ' + own + '. Regalo máximo hoy: ' + _licence.gift_max.toFixed(0) + ' PoE' +
-    (_licence.gifts_left > 0 ? '.' : ' (ya regaló esta vuelta).');
+    (_licence.gifts_left > 0 ? '.' : ' (ya regaló esta vuelta).') +
+    // E83: a model Governor decides each licence himself; the request waits for him, then for the rule
+    (_licence.by_request ? ' El Gobernador decide cada licencia: se le pide y responde en su audiencia.' : '') +
+    (_licence.request ? ' Pedida: ' + _licence.request.text + ' (si no responde, decide la regla en la vuelta ' +
+                        _licence.request.decide_by + ').' : '') +
+    ((_licence.answered || []).length ? ' Última respuesta: ' + _licence.answered[_licence.answered.length - 1].text + ', ' +
+        ({granted: 'concedida', refused: 'denegada', failed: 'concedida, pero no se pudo fundar'}[_licence.answered[_licence.answered.length - 1].status] || '') +
+        ' (' + (_licence.answered[_licence.answered.length - 1].by === 'rule' ? 'por la regla' : 'por el Gobernador') + ').' : '');
 }
 async function submitGift() {
   const amount = parseFloat(document.getElementById('giftAmount').value) || 0;
@@ -3633,7 +3640,11 @@ async function submitBuyBuilding() {
       body: JSON.stringify({building_type: stage+':'+chain, budget}),
     });
     const d = await r.json();
-    if (d.ok) {
+    if (d.ok && d.pending) {                      // E83: the licence request waits for the Governor
+      msg.textContent = '✉ ' + d.message;
+      msg.className = 'form-msg ok';
+      _refreshLicence();
+    } else if (d.ok) {
       msg.textContent = '✓ ' + d.building.label + ' adquirida! Oro restante: ' + d.player.gold.toFixed(2) + ' PoE';
       msg.className = 'form-msg ok';
       _playerData = d.player;

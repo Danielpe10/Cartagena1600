@@ -50,8 +50,8 @@ class GremioBook:
         self._breach_now: Dict[tuple, bool] = {} # (good, name) seen under the floor this turn
 
     # ------------------------------------------------------------- orders
-    def _event(self, turn: int, good: str, kind: str, by: str, text: str) -> str:
-        self.events.append({"turn": turn, "good": good, "kind": kind, "by": by, "text": text})
+    def _event(self, turn: int, good: str, kind: str, by: str, text: str, **more: Any) -> str:
+        self.events.append(dict({"turn": turn, "good": good, "kind": kind, "by": by, "text": text}, **more))
         return text
 
     def book_of(self, good: str) -> Dict[str, dict]:
@@ -124,7 +124,7 @@ class GremioBook:
             g = self.gremios[good]
             for n in [n for n in g.members if n not in alive]:
                 g.members.remove(n)
-                self._event(turn, good, "left", n, "sale del gremio por quiebra")
+                self._event(turn, good, "left", n, "sale del gremio por quiebra", why="ruin")
             self._dissolve_if_small(good, turn)
         for good in [k for k, p in self.proposals.items()
                      if turn - p["turn"] > config.GREMIO_PROPOSAL_TTL or p["by"] not in alive]:
@@ -141,8 +141,8 @@ class GremioBook:
                 entry = self.book_of(e["good"]).setdefault(e["by"], {"breaches": 0, "fines": 0.0})
                 if e["kind"] == "breach":
                     entry["breaches"] += 1
-                else:
-                    entry[e["kind"]] = e["turn"] if turn is None else int(turn)
+                else:                                  # a house gone by ruin is entered as ruined, not as having left
+                    entry["ruined" if e.get("why") == "ruin" else e["kind"]] = e["turn"] if turn is None else int(turn)
         return {"gremios": {k: g.to_dict() for k, g in self.gremios.items()},
                 "books": {good: {n: dict(e, fines=round(e["fines"], 1)) for n, e in b.items()}
                           for good, b in getattr(self, "books", {}).items() if b},
