@@ -1326,7 +1326,7 @@
       "hay": "#c2a24e"
     },
     "hut": {
-      "about": "The poor quarter's bohío (plan B2, the poor housing concept approved 2026-12-21, with studio QA's notes): a hut of daub ('daub') or upright cane ('cane', 'cane_share' of them), one of 'wall_blocks' high, under a steep thatch ('roof_pitch', the roof table's thatch, a shade of kit.roof_tones), hipped ('hip_share') or gabled; its yard 'front_yard' blocks deep in front and 'side_yard' wide to the side, swept to bare earth ('yard') and fenced all round with pickets on a rail (half a block thick: a block-thick post read as a heap of blocks); in the yard pots, in its far corner a raised clay stove ('stove') under a lean-to whose fire glows at night ('fire_share'), behind it a papaya or plantain ('plant_share'), a hen ('hen_share'). Never the concept's lime-green houses, modern clothes, square bales or fences finer than a block.",
+      "about": "The poor quarter's bohío (plan B2, the poor housing concept approved 2026-12-21, with studio QA's notes): a hut of daub ('daub') or upright cane ('cane', 'cane_share' of them), one of 'wall_blocks' high, under a steep thatch ('roof_pitch', the roof table's thatch, a shade of kit.roof_tones), hipped ('hip_share') or gabled; its yard 'front_yard' blocks deep in front and 'side_yard' wide to the side, swept to bare earth ('yard') and fenced all round with pickets on a rail (half a block thick: a block-thick post read as a heap of blocks); in the yard pots, in its far corner a raised clay stove ('stove') under a lean-to whose fire glows at night ('fire_share'), behind it a papaya or plantain ('plant_share'), a hen ('hen_share'). Behind the house, where no plant stands, the concept's well ('well_share' of them: a square curb of grey stones under a little gabled roof of planks on two posts, 'well') or else a hammock of cotton slung between two posts, a coloured band at each end ('hammock'; 2026-12-23). Never the concept's lime-green houses, modern clothes, square bales or fences finer than a block.",
       "daub": [
         "#a68a5f",
         "#9a7e55",
@@ -1361,7 +1361,10 @@
       "hen_share": 0.35,
       "yard": "#9c7a52",
       "hip_share": 0.5,
-      "stove": "#9a6a48"
+      "stove": "#9a6a48",
+      "well_share": 0.5,
+      "well": {"curb": 1.5, "posts": 2.75, "roof": "#7a5a3a", "water": "#3f8fb8"},
+      "hammock": {"cloth": "#e9e1cf", "bands": ["#b0523c", "#3d5f8a", "#c79a3a"], "rope": "#a8875a", "ends": 1.35, "sag": 0.45, "posts": 2}
     },
     "room": {
       "about": "Plan D: the inside of a building (/vista3d?room=<house id or name>[&b=<building>]), from /api/spectate/house/<id> and the approved rooms concepts (concept_rooms, concept_rooms_food, concept_rooms_works). Sizes in picture tiles; a room has its own finer block (fine), as the people do (studio QA 2026-12-21, finding 10). The two far walls stand; the near two are cut away like a doll's house.",
