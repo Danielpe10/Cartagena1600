@@ -656,3 +656,62 @@ def test_a_house_of_several_buildings_is_told_the_room_of_them_all():
         assert "room to hire {} more".format(one["worker_cap"] - one["workers"]) in cb.build_agent_context(one, {})["workers"]
     finally:
         aa.DECISIONS_FILE, aa.PERSISTENT_HOUSES = saved
+
+
+def _chain_house(farm_hands=22, land=5, farm_made=5.0, sold=None):
+    """A three-building textile house as the turn log gives it: an algodonal of `land` fields with `farm_hands`."""
+    asks = {"raw_cotton": 2.0, "cloth": 7.0, "clothing": 20.0}
+    def b(kind, hands, room, made, **kw):
+        return dict(building_type=kind, chain="textiles", workers=hands, capacity_top=room, ask_prices=dict(asks),
+                    production_this_turn=made, **kw)
+    return {"name": "Compañía de Algodón", "gold": 2000, "workers": farm_hands + 18 + 13, "worker_cap": 40,
+            "inventory": {"cloth": 10, "raw_cotton": 9}, "sold_last_turn": sold or {"cloth": 24, "clothing": 8},
+            "buildings": [b("farm", farm_hands, 22, {"raw_cotton": farm_made}, land=land, rainfall=1.0),
+                          b("mill", 18, 36, {"cloth": 12}), b("workshop", 13, 40, {"clothing": 8})]}
+
+
+def test_a_house_whose_works_feed_each_other_is_told_where_a_hand_earns_most_and_whether_to_make_or_buy():
+    """The 100-turn Haiku sitting (2026-12-23): the loop's Compañía de Algodón filled its algodonal (22 hands on 5
+    fields) and left its sastrería half empty, selling cloth to its rival. Its page now ranks the stages by what a
+    hand earned, says the hands its land cannot work, that growing cotton costs more than buying it, and what the
+    cloth it sold would have earned as clothing."""
+    from c1600.brain import cerebro_cartagena as cb
+    tl = {"market": {"raw_cotton": {"price": 2.0}, "cloth": {"price": 7.0}, "clothing": {"price": 20.0}}}
+    lines = cb.build_agent_context(_chain_house(), tl)["_chain"]
+    text = "\n".join(lines)
+    assert lines[0].startswith("Chain:") and "algodonal -> telar -> sastrería" in lines[0]
+    rows = [l.split()[0] for l in lines[1:4]]
+    assert rows == ["sastrería", "telar", "algodonal"], text            # the best-paid hand first
+    assert "its 5 fields work 5 hands: the 17 past them grow nothing" in text
+    cotton = next(l for l in lines if l.startswith("Make or buy: raw_cotton"))
+    assert "BUYING IS CHEAPER" in cotton and "your sastrería" in cotton, cotton
+    assert "making it pays" in next(l for l in lines if l.startswith("Make or buy: cloth"))
+    sold = next(l for l in lines if l.startswith("Sold away:"))
+    assert "24 cloth" in sold and "sastrería" in sold and "room for 27 more hands" in sold, sold
+    # a farm that pays is told so; nothing sold away, nothing said of it
+    lines = cb.build_agent_context(_chain_house(farm_hands=5, farm_made=10.0, sold={"clothing": 8}), tl)["_chain"]
+    assert "making it pays" in next(l for l in lines if l.startswith("Make or buy: raw_cotton"))
+    assert not any(l.startswith("Sold away:") for l in lines) and "grow nothing" not in "\n".join(lines)
+
+
+def test_the_chain_is_on_the_loop_page_of_a_house_of_several_works_only():
+    """Casa Aguirre's one sastrería has no chain; the single pass's briefing does not carry it (its budget is spent)."""
+    import os
+    from c1600.orders import agent_actions as aa
+    from c1600.sim.engine import SimEngine
+    from c1600.brain import cerebro_cartagena as cb
+    from c1600.brain import loop_brain as lb
+    saved = aa.DECISIONS_FILE, aa.PERSISTENT_HOUSES
+    aa.DECISIONS_FILE, aa.PERSISTENT_HOUSES = os.devnull, set()
+    try:
+        e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+        tl = e.run_turn()
+        alg = next(a for a in tl["agents"] if a["name"] == "Compañía de Algodón")
+        one = next(a for a in tl["agents"] if a["name"] == "Casa Aguirre")
+        sp, sp1 = cb.build_agent_context(alg, tl), cb.build_agent_context(one, tl)
+        assert sp["_chain"] and sp1["_chain"] == []
+        page = lb.page(dict(sp, _orders_help=[]), tl, None, [], tl["turn"])
+        assert "Chain:" in page and "Make or buy:" in page
+        assert "Chain:" not in "\n".join(sp["economics"])               # not in the single pass's lines
+    finally:
+        aa.DECISIONS_FILE, aa.PERSISTENT_HOUSES = saved

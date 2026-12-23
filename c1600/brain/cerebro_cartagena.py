@@ -402,10 +402,12 @@ def needs_line(good: str, tl: dict) -> Optional[str]:
     return "Usual need met: {}: {}".format(good, "; ".join(parts))  # each class's share of its usual amount of the need, met this turn (at most 100%)
 
 
-def _economics(agent: dict, tl: dict, margins: Optional[Dict[str, float]] = None) -> Tuple[List[str], Dict[str, str]]:
+def _economics(agent: dict, tl: dict, margins: Optional[Dict[str, float]] = None,
+               stages: Optional[List[dict]] = None) -> Tuple[List[str], Dict[str, str]]:
     """What one more unit earns this house, whether buyers took everything, and
     who else sells the same thing.  Returns (lines, role of each good).  `margins`, when given, is filled with the
-    margin per piece of each good the house makes, for its memory's rows."""
+    margin per piece of each good the house makes, for its memory's rows; `stages`, when given, with one row a
+    building of what those lines are made from, for the chain of a house whose works feed each other (chain_lines)."""
     market = tl.get("market") or {}
     inv = agent.get("inventory") or {}
     sold = agent.get("sold_last_turn") or {}
@@ -439,6 +441,15 @@ def _economics(agent: dict, tl: dict, margins: Optional[Dict[str, float]] = None
         margin = ask - in_cost - wage
         if margins is not None:
             margins[out] = margin
+        if stages is not None:
+            from c1600.sim import resources as _res
+            _place = _res.place_es(b.get("building_type", ""), b.get("chain") or "")
+            stages.append({"place": _place[0] if _place else str(b.get("building_type", "?")), "out": out,
+                           "stage": _STAGE_IDX.get(str(b.get("building_type", "")), 9), "ask": ask,
+                           "in_cost": in_cost, "wage": wage, "margin": margin, "made": made, "hands": hands,
+                           "room": int(_num(b, "capacity_top")),
+                           "land": int(_num(b, "land")), "rain": b.get("rainfall"),     # a farm's (Farm.produce)
+                           "use": {g: float(q) / (per * max(0.5, yield_mult)) for g, q in (recipe.get("inputs") or {}).items()}})
         verdict = ("EVERY UNIT SOLD IS PROFIT: making and selling more pays" if margin > 0.15 * max(ask, 0.01)
                    else "thin: barely worth making" if margin > 0 else "LOSES MONEY on every unit at this price")
         lines.append("Margin:     one {} sells for {:.1f}; costs {}wages {:.1f} -> {:+.1f} PoE each. {}".format(
@@ -479,6 +490,62 @@ def _economics(agent: dict, tl: dict, margins: Optional[Dict[str, float]] = None
         lines.append("Rivals:     " + ("; ".join("{} asks {:.1f}".format(n, a) for a, n in rivals[:3])
                                        if rivals else "nobody else sells {} -- you set the price".format(out)))
     return lines, roles
+
+
+def chain_lines(agent: dict, stages: List[dict], market: dict) -> List[str]:
+    """The chain of a house whose works feed each other (the loop's page; not the single pass's briefing, whose budget
+    is spent). In the 100-turn Haiku sitting of 2026-12-23 the Compañía de Algodón kept 24-37% of its hand-turns in
+    its algodonal, where a hand adds 1-2 PoE a turn and growing cotton cost more in wages than the plaza asks for it,
+    while its sastrería, where a hand adds 8-10, stood half empty, and it sold its cloth to its rival tailor: each
+    stage's margin line was right, and none said where the next hand earns most or whether to make or buy the input.
+    Three things, from the margin lines' own figures: what a hand earned at each stage this turn (its margin times
+    what it made, over its hands: the wage paid, the input counted at the plaza price), make or buy for each input
+    one of the house's works makes, and the input it sold that its own next stage, with room, would have turned
+    into more. Nothing for a house of one building, or of buildings that do not feed each other."""
+    made_here = {s["out"]: s for s in stages}
+    links = [(s, g) for s in stages for g in s["use"] if g in made_here and made_here[g] is not s]
+    if len(stages) < 2 or not links:
+        return []
+    for s in stages:
+        s["per_hand"] = s["margin"] * s["made"] / s["hands"] if s["hands"] > 0 and s["made"] > 0 else None
+    order = sorted(stages, key=lambda s: s["stage"])
+    L = ["Chain:      your works feed each other ({}). What a hand earned at each this turn, after its wage, its "
+         "input counted at the plaza price:".format(" -> ".join(s["place"] for s in order))]
+    ranked = sorted(stages, key=lambda s: (s["per_hand"] is None, -(s["per_hand"] or 0.0), s["stage"]))
+    from c1600.sim import config as _cfg
+    for s in ranked:
+        note = ""
+        if s["land"] > 0:            # a farm's hands past one a field grow nothing (Farm.produce: labour_eff)
+            works = s["land"] * int(getattr(_cfg, "WORKERS_PER_FIELD", 1))
+            note = "; its {} fields work {} hands{}".format(s["land"], works, ": the {} past them grow nothing".format(
+                s["hands"] - works) if s["hands"] > works else "")
+            if s["rain"] is not None and abs(float(s["rain"]) - 1.0) >= 0.2:
+                note += "; rain {:.1f} this turn, where 1.0 is usual".format(float(s["rain"]))
+        L.append("    {:<14} {:>3} of {:>3} hands: {}{}".format(
+            s["place"], s["hands"], s["room"],
+            "{:+.1f} PoE a hand".format(s["per_hand"]) if s["per_hand"] is not None else "made nothing this turn", note))
+    best = next((s for s in ranked if s["per_hand"] is not None), None)
+    sold = agent.get("sold_last_turn") or {}
+    for s, g in links:
+        up = made_here[g]
+        px = float(_price_of(market, g) or _BASE.get(g, 0.0))
+        if up["made"] > 0 and px > 0:
+            cost = up["in_cost"] + up["wage"]
+            if cost < px:
+                verdict = "making it pays {:.1f} a unit".format(px - cost)
+            else:
+                verdict = "BUYING IS CHEAPER by {:.1f} a unit".format(cost - px)
+                if best is not None and best is not up:
+                    verdict += "; a hand in your {} earns {:+.1f}, in your {} {:+.1f}".format(
+                        up["place"], up["per_hand"] or 0.0, best["place"], best["per_hand"])
+            L.append("Make or buy: {} -- yours costs {:.1f} a unit (your {}); the plaza sells it at {:.2f}: {}.".format(
+                g, cost, up["place"], px, verdict))
+        gone, use = float(sold.get(g, 0.0) or 0.0), float(s["use"].get(g) or 0.0)
+        if gone >= 1.0 and use > 0 and s["margin"] > 0 and s["hands"] < s["room"]:
+            L.append("Sold away:   {:.0f} {} went to the plaza; made into {} in your {}, each would have earned {:.1f} "
+                     "more, and it has room for {} more hands.".format(
+                         gone, g, s["out"], s["place"], s["margin"] / use, s["room"] - s["hands"]))
+    return L
 
 
 def _worth(agent: dict, market: Optional[dict] = None) -> float:
@@ -617,7 +684,8 @@ def build_agent_context(agent: dict, tl: dict) -> Dict[str, Any]:
         flags.append("WINDFALL: an unusually good turn (+{:.0f} PoE).".format(flow))
 
     archetype = str(agent.get("archetype") or "")
-    _econ_lines, _roles = _economics(agent, tl)
+    _stages: List[dict] = []
+    _econ_lines, _roles = _economics(agent, tl, stages=_stages)
     return {
         "name": agent.get("name", "?"),
         "archetype": archetype,
@@ -632,6 +700,7 @@ def build_agent_context(agent: dict, tl: dict) -> Dict[str, Any]:
         "sold": sold_str,
         "prices": [_price_desc(g, _price_of(market, g), _roles.get(g)) for g in goods],
         "economics": _econ_lines,
+        "_chain": chain_lines(agent, _stages, market),       # the loop's page only (chain_lines)
         "actions": actions,
         "flags": flags,
         "sells": sells,
