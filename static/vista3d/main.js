@@ -43,7 +43,7 @@ const SHOW_FPS = Q.get('fps') === '1' || !!SHOT;
 // rows on a bare floor instead of the city, each under its sprite id. No turns are played and nothing is asked of the game.
 const SHEET = parseInt(Q.get('sheet') || (/^sheet\d+$/.test(SHOT || '') ? SHOT.slice(5) : '0'), 10) || 0;
 const BARE = !!SHEET;                                               // the picture alone: the contact sheet. Otherwise the screen: bar, voices, deals, ticker (docs/view/VISTA_PLAN.md, A1)
-if (BARE) document.body.classList.add('bare');
+if (BARE || (Q.get('embed') === '1' && window.parent !== window)) document.body.classList.add('bare');   // also the room in the seat's frame: the picture alone, the seat's screen has the rest
 else if (!PANEL) document.body.classList.add('nopanel');            // ?panel=0 hides the side panel only, as on /spectate (Daniel, 2026-12-21, question 15)
 if (SHEET) document.getElementById('hud').classList.remove('hide');   // the sheet's own line says which page it is
 if (BARE) document.getElementById('help').classList.add('hide');   // the picture alone: no help line over it (it lay on every page of the contact sheet)
@@ -4837,7 +4837,16 @@ async function step() {
 if (SEAT) window.Vista3D = {                                         // for the desk (static/seat.js): the turn, and whose head the eye keeps to
   step: () => step(),
   followHouse(name) { seatHouse = name || null; if (seatHouse && !follow) setFollow(true); renderHud(); },
+  // for the seat's marks on the map (static/seat/places.js; docs/view/SEAT_UI_PLAN.md, S3): the page's own things to read, the eye, a call a frame
+  kit: () => ({ THREE, scene, camera, controls, canvas: renderer.domElement, map: MAP, vs: VS, sprites: SPR, vox: VOX, city: cityMesh, heightOf }),
+  look(c, r, dist) {                                                 // the eye to a tile, from the side it looks from now; it stops following
+    const d = camera.position.clone().sub(controls.target), far = d.length() || 1, steep = d.y / far > 0.35;
+    setFollow(false); look(c + 0.5, r + 0.5, dist || Math.min(60, Math.max(22, far)), steep ? d.normalize() : null);
+  },
+  follow(on) { setFollow(!!on); renderHud(); },
+  eachFrame(fn) { frameHooks.push(fn); },
 };
+const frameHooks = [];                                               // what the seat draws over the picture, after each frame
 async function pollThoughts() {
   try { const d = await getJSON('/api/spectate/thoughts?since=' + lastThoughtId); takeThoughts(d.thoughts); } catch (e) { /* away */ }
 }
@@ -5551,7 +5560,8 @@ function hallTake(d) {                                               // a hall a
     buildings: [{ type: 'hall', chain: d.hall, name: d.hall === 'cabildo' ? 'sala capitular' : 'sala de audiencias', workers: 0, room_for: 0 }] };
 }
 function roomBack() { const h = ROOM && ROOM.home; return (Q.get('seat') === '1' ? '/play3d' : '/vista3d') + (h ? '?at=' + h[0] + ',' + h[1] + ',14' : ''); }   // the building in the city, where Esc and the panel's link lead
-function backLink() { return BARE ? '' : '<br><a class="back" href="' + roomBack() + '">← volver a la ciudad (esc)</a>'; }   // clickable: Esc needs the page to have the keyboard
+const EMBED = Q.get('embed') === '1' && window.parent !== window;       // the room shown in a frame of the seat's screen: no way back of its own
+function backLink() { return BARE || EMBED ? '' : '<br><a class="back" href="' + roomBack() + '">← volver a la ciudad (esc)</a>'; }   // clickable: Esc needs the page to have the keyboard
 function hallHud() {
   const d = ROOM.hall, pct = n => (Math.round((n || 0) * 10) / 10).toLocaleString('es-CO') + '%', list = l => l.join(', ');
   const rates = l => list((l || []).map(t => t.name + ' ' + pct(t.rate)));
@@ -5604,7 +5614,7 @@ async function bootRoom() {
     const n = (ROOM.buildings || []).length;
     if (e.key === 'ArrowRight' && n > 1) { roomB = (roomB + 1) % n; roomBuild(); }
     else if (e.key === 'ArrowLeft' && n > 1) { roomB = (roomB + n - 1) % n; roomBuild(); }
-    else if (e.key === 'Escape') location.href = roomBack();
+    else if (e.key === 'Escape') { if (EMBED) parent.postMessage({ seat: 'room-close' }, location.origin); else location.href = roomBack(); }   // in the seat's frame (static/seat/dock.js) the dock closes it
   });
   setInterval(() => roomLoad(false).catch(() => {}), 4000);           // another page plays the turns: the room follows the log
   renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
@@ -5841,6 +5851,7 @@ async function boot() {
     const t2 = PERF ? performance.now() : 0;
     if (LABELS) { renderLabels(now, dt); renderCoins(dt); }
     drawSoundMap(now);
+    for (const f of frameHooks) f(now);
     if (!BARE) turnbar.style.width = (paused ? 0 : DAYP * 100) + '%';
     if (PERF) {
       PERF.gaps.push(gap); PERF.move += t1 - now; PERF.draw += t2 - t1; PERF.tags += performance.now() - t2; PERF.n++;

@@ -30,9 +30,13 @@ if not NEW:
     out["continued"] = {"turn": s["turn"], "over": s.get("over"), "ledgers": s["ledgers"]}
     print(json.dumps(out)); sys.exit(0)
 out["first"] = state().status_code, state().get_json()["turn"]
-for page, script in (("/play", "spectate"), ("/play3d", "vista3d/main.js")):   # the desk over either view
+for page, script, desk in (("/play", "spectate", "/static/seat.js"), ("/play3d", "vista3d/main.js", "/static/seat/dock.js")):   # the desk over the isometric view, the dock under the 3D one
     r = c.get(page); html = r.get_data(as_text=True)
-    out[page] = r.status_code, "/static/seat.js" in html, script in html
+    out[page] = r.status_code, desk in html, script in html
+s0 = state().get_json()
+out["screen"] = [[t["key"] for t in s0["tabs"]], sorted({c_["tab"] for c_ in s0["cards"]} - {t["key"] for t in s0["tabs"]}),
+                 all(c_.get("sub") and c_.get("sub_name") for c_ in s0["cards"]), bool(s0["casa"].get("buildings")),
+                 sorted(c_["sub"] for c_ in s0["cards"] if c_["verb"] == "HIRE" and not c_["sub"].startswith("obra:"))]
 step()
 out["unsealed_step_turn"] = state().get_json()["turn"]
 out["foreign_origin"] = c.post("/api/spectate/step", headers={"Origin": "http://elsewhere.example"}).status_code
@@ -84,6 +88,8 @@ def test_seat_host_end_to_end():
         assert o["first"] == [200, 1]
         assert o["start"] == ["1586", True]                        # a new game: the city after Drake's fire
         assert o["/play"] == [200, True, True] and o["/play3d"] == [200, True, True]
+        # the seat's screen (SEAT_UI_PLAN S1): the four tabs, every card on one of them, the house's works, hands on their works' own sub-tab
+        assert o["screen"] == [["persona", "casa", "gremio", "cabildo"], [], True, True, []]
         assert o["unsealed_step_turn"] == 1                        # no turn before the desk is sealed
         assert o["foreign_origin"] == 403 and o["foreign_origin_get"] == 403 and o["foreign_host"] == 403
         assert o["old_turn_route"] == 409                          # the old game UI cannot move the city
@@ -165,3 +171,13 @@ def test_the_3d_page_leaves_the_turn_to_the_desk():
     assert "closest('input, select, textarea" in page
     assert "if (SEAT) window.Vista3D = {" in page and "followHouse(" in page
     assert "IS3D ? step3() : step()" in desk and "if (!IS3D) paused = true;" in desk
+    dock = open(os.path.join(ROOT, "static", "seat", "dock.js"), encoding="utf-8").read()       # the 3D seat's screen: the same hooks
+    assert "v.step()" in dock and "v.followHouse(st.house)" in dock and "/api/seat/decide" in dock
+    places = open(os.path.join(ROOT, "static", "seat", "places.js"), encoding="utf-8").read()   # S3: the marks read the page through three calls
+    assert all(call in page for call in ("kit: () =>", "eachFrame(fn)", "look(c, r, dist)")) and "/api/spectate/places" in places
+    assert "V.kit()" in places and "V.eachFrame(frame)" in places and "P.load(st.house)" in dock
+    # S5: a room is opened in a frame of the seat's screen, and the framed room hands Esc back; the keys never act in a field
+    assert "&seat=1&embed=1" in dock and "e.data.seat === 'room-close'" in dock and "location.href = '/vista3d?room=" not in dock
+    assert "parent.postMessage({ seat: 'room-close' }, location.origin)" in page and "return BARE || EMBED ? ''" in page
+    assert "closest('input, select, textarea, [contenteditable]')" in dock and "k >= '1' && k <= '4'" in dock
+    assert "go(house, name, n)" in places and "data-n=" in dock                      # S2: one of two works of one name, by its number
