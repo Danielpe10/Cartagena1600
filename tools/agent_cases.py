@@ -228,27 +228,23 @@ def _books_for(sim: Any) -> Any:
     return books_mod.from_turns(getattr(sim, "log", None) or [], ":memory:", sim.seed, getattr(sim, "scenario", None))
 
 
-def _ask_loop(brain: Any, brain_mod: Any, name: str, city: dict, text: str, schema: dict, books: Any,
-              provider: str, out: dict) -> Optional[dict]:
-    """One decision through the agent loop (c1600/brain/loop_providers.py): the house looks through the Desk, at most
-    --looks rounds, and decides.  Each model call is charged to the brain as a call of its own (kind "case-loop").
-    Returns the decision, or None (the answer's verdict is then written here)."""
-    from c1600.brain import loop_providers as lp
-    from c1600.brain.loop_tools import Desk
-    desk = Desk(name, city["turn"], books, brain.on_preview, getattr(brain, "on_project", None),
-                schema["properties"]["orders"]["items"])
-    chat = lp.Chat(provider, brain.model or None, lp.system_text(LOOKS[0]),
-                   desk.definitions() + [lp.decide_tool(schema)], script=_script_for(provider, schema))
-
-    def charge(step: dict) -> None:
-        brain_mod.LAST_USAGE.clear()
-        brain_mod.LAST_USAGE.update(step["usage"], stop=step["stop"], thinking=step.get("thinking") or "")
-        acct = brain._account("", step.get("text") or "")
-        brain.stats["calls"] += 1
-        brain._record("case-loop", [name], time.time() - step["usage"].get("latency_s", 0.0), acct)
-
-    got = lp.run_loop(chat, desk, text, LOOKS[0], charge)
+def _ask_loop(brain: Any, sp: dict, city: dict, tl: dict, schema: dict, books: Any, provider: str, out: dict) -> Optional[dict]:
+    """One decision through the agent loop as a cast house takes it in a play (Cerebro.loop_decision, step L3): the
+    short page, at most --looks looks through the Desk, the one fix inside the conversation; nothing is carried out.
+    Each model call is charged to the brain (kind "loop"). Returns the decision, or None (its verdict is written here)."""
+    brain.books = books
+    brain.__dict__.pop("_warned", None)       # each ask starts afresh: a warning told in one ask is not kept for the next
+    if provider == "script":
+        brain.loop_script = lambda _name, _turn: _script_for(provider, schema)
+    got, page = brain.loop_decision(sp, city, tl, schema, LOOKS[0])
+    out["page_chars"] = len(page)
     out["looks"].append(got["looks"])
+    out["fixes"] = out.get("fixes", 0) + (1 if got["fix"] else 0)
+    if got["fix"]:                            # what the one fix was about, for reading a failure afterwards
+        first = got.get("first_decision") or {}
+        out.setdefault("fix_notes", []).append({"first": [_brief_order(o) for o in (first.get("orders") or [])
+                                                          if isinstance(o, dict)],
+                                                "fix": str(got["fix"])[:600]})
     out["ended"][got["ended"]] = out["ended"].get(got["ended"], 0) + 1
     out["tokens_in"] += got["in"]
     out["tokens_cached"] += got["cached"]
@@ -266,12 +262,13 @@ LOOKS = [4]                       # --looks: the most rounds of tool calls a dec
 
 
 def _script_for(provider: str, schema: dict) -> Optional[list]:
-    """The free stand-in for the loop: one look at its own books and the rules of HIRE, then hold."""
+    """The free stand-in for the loop: one look at its own books and the rules of HIRE, then hold (twice: the second
+    answers the fix, when the check or the agenda asks for one)."""
     if provider != "script":
         return None
-    return [[("books", {"figures": ["cash", "hands", "sold"], "turns": 3}), ("rules", {"verb": "HIRE"})],
-            [("decide", {"plan": "hold", "avoid": "", "orders": [], "messages": [], "expect": None,
-                         "mood": (schema["properties"]["mood"].get("enum") or [""])[0], "say": "Nada."})]]
+    hold = ("decide", {"plan": "hold", "avoid": "", "orders": [], "messages": [],
+                       "mood": (schema["properties"]["mood"].get("enum") or [""])[0], "say": "Nada."})
+    return [[("books", {"figures": ["cash", "hands", "sold"], "turns": 3}), ("rules", {"verb": "HIRE"})], [hold], [hold]]
 
 
 def run_case(case: dict, provider: str, asks: int, runs_dir: str = RUNS_DIR, budget: float = 1.0,
@@ -305,7 +302,7 @@ def run_case(case: dict, provider: str, asks: int, runs_dir: str = RUNS_DIR, bud
             break
         errors = brain.stats.get("errors", 0)
         if loop:
-            got = _ask_loop(brain, brain_mod, name, city, text, schema, books, provider, out)
+            got = _ask_loop(brain, sp, city, tl, schema, books, provider, out)
             out["asks"] += 1
             if got is None:
                 out["errors" if out["answers"] and out["answers"][-1].get("verdict") == "error" else "invalid"] += 1
@@ -357,19 +354,20 @@ def table(results: List[dict], provider: str, model: str, asks: int) -> str:
 
 
 def loop_table(results: List[dict]) -> str:
-    """How the loop went: looks a decision, how decisions ended, the tools reached for, the cached share of input."""
+    """How the loop went: looks a decision, how decisions ended, the fixes asked, the tools reached for, the page's
+    size, the cached share of input."""
     lines = ["", "## The loop", "",
-             "| Case | Looks a decision | Ended | Tools | Input tokens | Cached | Output | Seconds |",
-             "|---|---|---|---|---|---|---|---|"]
+             "| Case | Looks a decision | Ended | Fixes | Tools | Page, tokens | Input tokens | Cached | Output | Seconds |",
+             "|---|---|---|---|---|---|---|---|---|---|"]
     for r in results:
         if r["skipped"] or "looks" not in r:
             continue
         looks = r["looks"]
-        lines.append("| {} | {} | {} | {} | {} | {:.0%} | {} | {} |".format(
+        lines.append("| {} | {} | {} | {} | {} | {} | {} | {:.0%} | {} | {} |".format(
             r["id"], "{:.1f} ({})".format(sum(looks) / len(looks), ",".join(map(str, looks))) if looks else "",
-            ", ".join("{} {}".format(k, v) for k, v in sorted(r["ended"].items())),
+            ", ".join("{} {}".format(k, v) for k, v in sorted(r["ended"].items())), r.get("fixes", 0),
             ", ".join("{} {}".format(k, v) for k, v in sorted(r["tools"].items(), key=lambda x: -x[1])),
-            r["tokens_in"], (r["tokens_cached"] / r["tokens_in"]) if r["tokens_in"] else 0.0, r["tokens_out"], r["seconds"]))
+            r.get("page_chars", 0) // 4, r["tokens_in"], (r["tokens_cached"] / r["tokens_in"]) if r["tokens_in"] else 0.0, r["tokens_out"], r["seconds"]))
     return "\n".join(lines) + "\n"
 
 

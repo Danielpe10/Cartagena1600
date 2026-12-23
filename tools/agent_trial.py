@@ -75,6 +75,13 @@ def run(seed, scenario, turns, houses=None, provider="offline", budget=1.0, quie
             books = books_mod.Books(os.path.join(rec.folder, "books.sqlite"), seed, scenario).attach(sim)
         except Exception as e:    # a reused folder holding another world's store is not written into
             books, books_refused = None, "{}: {}".format(type(e).__name__, str(e)[:200])
+    if brain is not None:
+        from c1600.brain import loop_brain
+        if loop_brain.wanted(brain.provider):      # CEREBRO_LOOP=tools: the loop reads the books (in memory if unrecorded)
+            if books is None and not books_refused:
+                from c1600.brain import books as books_mod
+                books = books_mod.Books(":memory:", seed, scenario).attach(sim)
+            brain.books = books
     orders, seen = [], 0
     world = {"gremio_events": [], "messages": {}, "petitions": {}, "unexplained_max": 0.0}
     def note(tl):

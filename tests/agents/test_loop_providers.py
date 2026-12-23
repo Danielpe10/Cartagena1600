@@ -140,6 +140,8 @@ def test_anthropic_caches_the_head_returns_thinking_whole_and_answers_a_look_in_
     assert first["system"][0]["cache_control"] == {"type": "ephemeral"} and first["cache_control"] == {"type": "ephemeral"}
     assert [t["name"] for t in first["tools"]][-1] == lp.DECIDE and first["tools"][-1]["strict"] is True
     assert not any(t.get("strict") for t in first["tools"][:-1]), "only decide is held strictly"
+    marks = [i for i, t in enumerate(first["tools"]) if t.get("cache_control")]
+    assert marks == [len(first["tools"]) - 2], "the tools every house shares are one cached prefix, ending before decide"
     assert first["tools"] == second["tools"] and first["system"] == second["system"], "the cached prefix does not move"
     assert second["messages"][:len(first["messages"])] == first["messages"], "only ever added to"
     assert second["messages"][1] == {"role": "assistant", "content": look}, "thinking and tool use go back as they came"
@@ -224,3 +226,43 @@ def test_the_looks_left_are_told_to_the_desk_on_every_round(play):
         [(lp.DECIDE, DECISION)]])
     got = lp.run_loop(chat, desk, "BRIEFING")
     assert [c["error"] for c in got["calls"]] == [False, False, True] and got["probes"] == 2
+
+
+def test_a_decision_written_as_text_is_checked_once_as_a_decide_call_is(play):
+    """Review, 2026-12-22: a decision given as text skipped the one fix (4 of 22 asks of the L2 proof ended so)."""
+    desk, asked = _desk(play), []
+    note = lambda d: asked.append(d) or "fix it"
+    chat = lp.Chat("script", "m", "S", [], [json.dumps(dict(DECISION, plan="one")), json.dumps(dict(DECISION, plan="two"))])
+    got = lp.run_loop(chat, desk, "B", on_decide=note)
+    assert got["ended"] == "text" and got["decision"]["plan"] == "two" and got["first_decision"]["plan"] == "one"
+    assert len(asked) == 1 and got["fix"] == "fix it" and {"role": "user", "content": "fix it"} in chat.messages
+
+
+def test_a_host_that_can_pay_no_more_keeps_the_decision_it_paid_for(play):
+    """`on_step` answering true (the spend ceiling): a decision in that call is taken with no fix; a look is not run."""
+    asked = []
+    desk, chat = _chat(play, script=[[(lp.DECIDE, DECISION)]])
+    got = lp.run_loop(chat, desk, "B", on_step=lambda s: True, on_decide=lambda d: asked.append(d) or "fix it")
+    assert got["ended"] == "decide" and got["decision"] == DECISION and not asked
+    desk, chat = _chat(play, script=[[("rules", {"verb": "HIRE"})], [(lp.DECIDE, DECISION)]])
+    got = lp.run_loop(chat, desk, "B", on_step=lambda s: True)
+    assert got["ended"] == "budget" and got["decision"] is None and got["calls"] == [] and len(got["steps"]) == 1
+
+
+def test_a_400_that_is_not_about_strict_tools_does_not_turn_them_off(play, monkeypatch):
+    canned = _Canned([RuntimeError("HTTP 400 from x: prompt is too long"), RuntimeError("HTTP 400 from x: prompt is too long")])
+    monkeypatch.setattr(cb, "_http_json", canned)
+    monkeypatch.setattr(lp, "_strict_refused", {})
+    desk, chat = _chat(play, provider="anthropic")
+    assert lp.run_loop(chat, desk, "BRIEFING")["ended"] == "error"
+    assert "anthropic" not in lp._strict_refused and len(canned.bodies) == 2
+
+
+def test_the_decide_tool_describes_the_schema_it_is_given(play):
+    from c1600.brain import loop_brain
+    full = lp.decide_tool(play[3])["description"]
+    loop = lp.decide_tool(loop_brain.loop_schema(play[3]))["description"]
+    assert "expect" in full and "expect" not in loop
+    assert "up to {} orders".format(aa.max_orders()) in loop and "up to {} messages".format(aa.MAX_MESSAGES) in loop
+    one = dict(play[3], properties=dict(play[3]["properties"], orders={"type": "array", "maxItems": 1}))
+    assert "up to 1 order," in lp.decide_tool(one)["description"]
