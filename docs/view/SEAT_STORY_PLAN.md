@@ -126,14 +126,16 @@ Each stage is a pull request that leaves the game playable. None changes the sim
 
 | Stage | What it gives | Size |
 |---|---|---|
-| **T1. A works' standing** | The state carries each works in full (price asked, settings, what it can make, input on hand, the cause of standing idle, an open repair, the plaza's price of its goods, estimated wage, cost and margin). The sheet's flow and accounts columns. The idle reason and the greyed card | Medium |
-| **T2. Settings** | The slider, the steppers, the button and the switches in place of the works' cards; what is set, always shown | Medium |
+| **T1. A works' standing** | The state carries each works in full (price asked, settings, what it can make, input on hand, the cause of standing idle, an open repair, the plaza's price of its goods, estimated wage, cost and margin). The sheet's flow and accounts columns, and the idle reason | Medium |
+| **T2. Settings** | The slider, the steppers, the button and the switches in place of the works' cards; what is set, always shown; a setting the books say cannot work, greyed with its reason | Medium |
 | **T3. Follow-up** | The strip on each sheet, the turn's report after the seal, the orders kept for the whole game | Small to medium |
 | **T4. La Plaza** | The market sheet, with the series and the sellers; links from each works | Medium to large |
 | **T5. History** | The short series kept and saved; the small charts on the works sheet and on Resumen | Medium |
 | **T6. The rest** | The empty sub-tabs gone, Dinero's debts, Las casas sorted, facts on the thin cards, one set of words, the rivals' plans hidden, the sheet at 1366 px | Medium |
 
-T1 does not wait on any question below and is being built first.
+T1 does not wait on any question below and was built first.
+
+**T1 as built, 2026-12-23.** `/api/seat/state` gives each of the seat's own buildings a `standing` (`c1600/server/seat_sheets.py`, `standing`): the input on hand, bought and at what price; the hands, what they made and what they could; the output in store, sold and taken; the price asked beside the plaza's; the wage, and an estimate of a piece's cost and margin; what is set to stay; an open repair. It is read from the turn log, the turn's trades and the orders layer's own table of works, never from text. The spectator's room (`/api/spectate/house/<id>`) carries none of it. A works that made nothing says why in one line: no hands, no input and no order to buy it, the plaza's price above the house's ceiling, or the input came this turn and is worked the next. Three notes point at what the figures say: it sold nothing because it asks above the plaza, it loses on each piece, or it has input for more pieces than its hands can make. The sheet shows the flow and the accounts to the left of the cards, which stay until T2. Not in it yet: any history (T5), the plaza's "usual" price, and the works' share of the house's overhead in the cost of a piece. Seen on one sastrería only; a farm and a mill use the same code and were not seen. A bodega keeps its old sheet.
 
 ## 6. Questions for Daniel
 

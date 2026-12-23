@@ -66,6 +66,12 @@ try {
       if (n < 10) fail.push('empty sheet: ' + t + ' / ' + s);
       const eng = await js(`(document.querySelector('#dkSheet').textContent.match(/\\b(You are|Your |Children at home|the house's books|change nothing|not possible|cash change|Who you deal)/) || [''])[0]`);   // S4: no sheet prints a line written for the brain
       if (eng) fail.push('a briefing line on the sheet ' + t + ' / ' + s + ': "' + eng + '"');
+      if (s.startsWith('obra:')) {                                         // T1: a works shows its flow and its accounts
+        const st = await js(`(() => { const e = document.querySelector('#dkSheet'); return { flow: e.querySelectorAll('.dk-flow .dk-fl').length, acc: !!e.querySelector('.dk-stand .dk-kv'), nan: /NaN|undefined|null/.test(e.textContent) }; })()`);
+        if (st.flow < 2 || !st.acc) fail.push('a works without its standing: ' + s);
+        if (st.nan) fail.push('a works sheet prints a missing figure: ' + s);
+        await shot('hoja_obra');
+      }
       if (['familia', 'tratos', 'resumen'].includes(s)) await shot('hoja_' + s);
       sheets++;
     }

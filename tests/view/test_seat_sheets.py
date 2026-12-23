@@ -95,3 +95,63 @@ def test_the_dock_prints_none_of_the_brains_lines():
     assert all(k in dock for k in ("st.family", "st.record", "st.projection"))
     host = open(os.path.join(ROOT, "c1600", "server", "seat_play.py"), encoding="utf-8").read()
     assert all(k in host for k in ('"family": seat_sheets.family(', '"record": seat_sheets.record(', '"projection": seat_sheets.projection('))
+
+
+# ---- a works' standing (docs/view/SEAT_STORY_PLAN.md, T1) ----
+
+def _house(**b):
+    row = {"building_type": "workshop", "workers": 3, "capacity_top": 11, "condition": "sound", "ask_prices": {"clothing": 30.0},
+           "player_price_targets": {}, "player_worker_target": None, "player_input_orders": {}, "works": None}
+    row.update(b)
+    return {"name": "Casa Aguirre", "inventory": {"clothing": 6.0}, "sold_last_turn": {}, "buildings": [row]}
+
+
+def _row(**r):
+    row = {"makes": "clothing", "made": 0.0, "can_make": 1, "takes": "1.67 cloth", "on_hand": 0.0, "enough_for": 0, "wage": 4.5}
+    row.update(r)
+    return [row]
+
+
+PRICES, UM = {"clothing": 20.0, "cloth": 8.0}, [("cloth", "clothing")]
+
+
+def test_a_works_says_why_it_stood_idle():
+    w = seat_sheets.standing(_house(), [], PRICES, _row(), UM)[0]
+    assert w["idle"]["cause"] == "input" and "no has mandado tener tela" in w["idle"]["text"]
+    capped = _house(player_input_orders={"cloth": {"stock": 20, "max_price": 6}})
+    w = seat_sheets.standing(capped, [], PRICES, _row(), UM)[0]
+    assert w["idle"]["cause"] == "input" and "tu tope es 6,00" in w["idle"]["text"] and w["set"]["input"] == {"stock": 20.0, "max_price": 6.0}
+    bought = [{"buyer": "Casa Aguirre", "seller": "x", "resource": "cloth", "qty": 7, "price": 6.0}]
+    w = seat_sheets.standing(capped, bought, PRICES, _row(on_hand=7.0, enough_for=4), UM)[0]
+    assert w["idle"]["cause"] == "arrived" and (w["bought"], w["paid"]) == (7.0, 6.0)
+    assert seat_sheets.standing(_house(workers=0), [], PRICES, _row(), UM)[0]["idle"]["cause"] == "hands"
+    assert seat_sheets.standing(_house(condition="razed"), [], PRICES, _row(), UM)[0]["idle"]["cause"] == "razed"
+    assert seat_sheets.standing(_house(), [], PRICES, _row(made=1.0, on_hand=5.0, enough_for=3), UM)[0]["idle"] is None
+
+
+def test_a_works_accounts_are_its_own_sales_and_an_estimate_of_a_piece():
+    trades = [{"seller": "Casa Aguirre", "buyer": "el mercado", "resource": "clothing", "qty": 2, "price": 25.0},
+              {"seller": "Otra Casa", "buyer": "el mercado", "resource": "clothing", "qty": 9, "price": 20.0},
+              {"buyer": "Casa Aguirre", "seller": "x", "resource": "cloth", "qty": 4, "price": 7.0}]
+    w = seat_sheets.standing(_house(), trades, PRICES, _row(made=1.0, on_hand=9.0, enough_for=5), UM)[0]
+    assert (w["sold"], w["takings"], w["bought"], w["paid"]) == (2.0, 50.0, 4.0, 7.0)          # another house's sale is not this one's
+    assert w["cost"] == round(1.67 * 7.0 + 4.5 / 1, 2) and w["margin"] == round(30.0 - w["cost"], 2)
+    assert w["plaza"] == {"makes": 20.0, "uses": 8.0} and w["ask"] == 30.0
+    assert any("con más brazos haría más" in n for n in w["notes"])                               # cloth for 5 pieces, hands for 1
+    unsold = seat_sheets.standing(_house(), [], PRICES, _row(made=1.0, on_hand=2.0, enough_for=1), UM)[0]
+    assert any(n.startswith("no vendió: pides 30,00") for n in unsold["notes"])
+    loss = seat_sheets.standing(_house(ask_prices={"clothing": 10.0}), [], PRICES, _row(made=1.0, on_hand=2.0, enough_for=1), UM)[0]
+    assert loss["margin"] < 0 and "a este precio pierdes en cada pieza" in loss["notes"]
+    assert seat_sheets.standing(None, None, None, None) == []
+    bodega = {"name": "c", "buildings": [{"building_type": "bodega", "workers": 0}]}                # a building that makes nothing
+    b = seat_sheets.standing(bodega, [], PRICES, [None], [(None, None)])[0]
+    assert b["makes"] is None and b["idle"] is None and b["cost"] is None
+
+
+def test_the_seat_alone_is_sent_its_works_standing():
+    host = open(os.path.join(ROOT, "c1600", "server", "seat_play.py"), encoding="utf-8").read()
+    assert 'r["standing"] = w' in host and "seat_sheets.standing(me," in host
+    room = open(os.path.join(ROOT, "c1600", "server", "spectate.py"), encoding="utf-8").read()
+    assert "standing" not in room.split("def _house_room")[1].split("\ndef ")[0]                    # the spectator's room carries none of it
+    dock = open(os.path.join(ROOT, "static", "seat", "dock.js"), encoding="utf-8").read()
+    assert "b.standing" in dock and "dk-idle" in dock

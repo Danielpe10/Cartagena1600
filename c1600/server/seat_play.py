@@ -136,6 +136,7 @@ def _decision(body):
 def add_routes(app):
     app.config["MAX_CONTENT_LENGTH"] = 64 * 1024         # a desk's decision is a few hundred bytes
     from c1600.server import seat_desk, seat_cards, seat_sheets, spectate; from c1600.systems import relations; from c1600.systems import people
+    from c1600.sim import config
 
     def with_desk(page, script="seat.js"):
         with open(os.path.join(ROOT, "static", page), encoding="utf-8") as fh:
@@ -228,6 +229,20 @@ def add_routes(app):
                                         if not c["married"] and c["age"] >= (18 if c["sex"] == "m" else 15)],
                            "makes": makes, "rival": n != name and bool(mine & set(makes))})
         casa = spectate._house_room(me, int(p["city"]["turn"])) if me else {}       # the house in parts, as its room reads it
+        if casa:                                             # each works' standing, for the seat alone (SEAT_STORY_PLAN, T1)
+            aa, ag = S["aa"], next((x for x in sim.agents if x.name == name), None)
+            rows = iter(aa.buildings_table(ag, ag.buildings)) if ag else iter(())
+            table = []
+            for b in (ag.buildings if ag else []):
+                row = next(rows, None) if str(getattr(b, "building_type", "")) in aa._OUTPUT_ATTR else None
+                if row is not None:
+                    row["wage"] = b.workers * config.WORKER_UPKEEP * b.skill_wage_mult()
+                table.append(row)
+            market = tl.get("market") or {}
+            st = seat_sheets.standing(me, tl.get("trades"), {k: mod._price_of(market, k) for k in market}, table,
+                                      [(r.get("uses"), r.get("makes")) for r in casa.get("buildings") or []])
+            for r, w in zip(casa.get("buildings") or [], st):
+                r["standing"] = w
         g = tl.get("gremios") or {}
         gremios = [{"good": k, "name": seat_cards.good(k), "floor": v.get("floor"), "members": v.get("members") or [], "since": v.get("since"),
                     "mine": name in (v.get("members") or [])} for k, v in sorted((g.get("gremios") or {}).items())]
