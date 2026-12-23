@@ -7,13 +7,18 @@
 // minute: python play_server.py --spectate --no-browser --start 1586 --map cartagena_real --turns 1200) and the
 // Chrome or Edge already on the machine (C16_BROWSER chooses one). The window is a real one, with the browser's own
 // throttling of a hidden tab left on: that is what a stream's machine does. C16_HIDE=a-b hides the page from minute a
-// to minute b of every hour (default 20-40) by opening a blank tab in front of it; C16_WIN=x,y,w,h places the window.
+// to minute b of every hour (default 20-30) by opening a blank tab in front of it; C16_MIN=a-b minimises the window
+// in those minutes (default 35-45; "0-0" for none), as a window put away by hand is. In every other minute a window
+// found minimised (by a hand on the machine) is restored, so a visible minute is a visible one. C16_WIN=x,y,w,h places
+// the window.
 //
 // Every minute a row in out_dir/soak.jsonl: hidden or not, the turn, frames (median and 95th percentile of three
 // seconds, when visible), the page's memory, the page's elements, the renderer's geometries, textures, draw calls
 // and triangles, the music's clock against the wall clock (its drift since the start), the short sounds told this
 // minute by kind and any that started while one of the same kind still played (stacking), map redraws, page errors,
-// the server's memory. A picture every ten minutes while visible; at minute 50 of each hour one forced redraw of the
+// the server's memory, how the page was hidden (how: tab, min or null) and the window's state. The summary gives the
+// music clock's drift in seconds a minute for each way (drift_rate): the clock ran slow in a minimised window
+// (2026-12-22, run 2). A picture every ten minutes while visible; at minute 50 of each hour one forced redraw of the
 // map, its geometries before and after. At the end out_dir/soak_summary.json.
 import { spawn, execSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -24,7 +29,8 @@ const BASE = (args[0] && args[0].startsWith('http') ? args.shift() : 'http://127
 const MINUTES = Number(args.shift() || 180);
 const OUT = path.resolve(args.shift() || path.join('logs', 'soak3d'));
 const PORT = 9361, WIN = (process.env.C16_WIN || '0,0,1536,960').split(',').map(Number);
-const [HIDE_A, HIDE_B] = (process.env.C16_HIDE || '20-40').split('-').map(Number);
+const [HIDE_A, HIDE_B] = (process.env.C16_HIDE || '20-30').split('-').map(Number);
+const [MIN_A, MIN_B] = (process.env.C16_MIN || '35-45').split('-').map(Number);
 const REDRAW_AT = Number(process.env.C16_REDRAW || 50);
 const exe = [process.env.C16_BROWSER, 'C:/Program Files/Google/Chrome/Application/chrome.exe',
   'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(p => p && fs.existsSync(p));
@@ -109,15 +115,26 @@ try {
   const t0 = Date.now(); let music0 = null, blank = null, rows = [];
   for (let m = 0; m <= MINUTES; m++) {
     while (Date.now() < t0 + m * 60000) await sleep(500);
-    const inHour = m % 60, hide = inHour >= HIDE_A && inHour < HIDE_B;
+    const inHour = m % 60, hide = inHour >= HIDE_A && inHour < HIDE_B, mini = inHour >= MIN_A && inHour < MIN_B;
     if (hide && !blank) blank = (await send('Target.createTarget', { url: 'about:blank' })).targetId;      // a tab in front: the page is hidden
     if (!hide && blank) { await send('Target.closeTarget', { targetId: blank }); blank = null; await send('Target.activateTarget', { targetId: page.targetId }); await sleep(1500); }
+    let win = null, restored = false;
+    try {
+      const { windowId } = await send('Browser.getWindowForTarget', { targetId: page.targetId }, null);
+      win = (await send('Browser.getWindowBounds', { windowId }, null)).bounds.windowState;
+      if (mini && win !== 'minimized') { await send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'minimized' } }, null); win = 'minimized'; await sleep(1500); }
+      if (!mini && win === 'minimized') {                              // put away by hand, or the end of a minimised spell: back in view
+        await send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'normal' } }, null); restored = true; win = 'normal';
+        if (!blank) await send('Target.activateTarget', { targetId: page.targetId });
+        await sleep(1500);
+      }
+    } catch (e) { win = 'unknown: ' + String(e.message).slice(0, 80); }
     let r;
     try { r = await ev(ROW); } catch (e) { r = { failed: String(e.message).slice(0, 200) }; }
     const wall = (Date.now() - t0) / 1000;
     const at = r.pageNow ? (r.pageNow - t0) / 1000 : wall;            // the music's clock and the wall's, read in the page at one moment
     if (r.music && music0 == null) music0 = { t: r.music.t, wall: at };
-    const row = { min: m, wall_s: Math.round(wall), ...r, drift_s: r.music && music0 ? +((r.music.t - music0.t) - (at - music0.wall)).toFixed(2) : null,
+    const row = { min: m, wall_s: Math.round(wall), how: mini ? 'min' : hide ? 'tab' : null, win, restored, ...r, drift_s: r.music && music0 ? +((r.music.t - music0.t) - (at - music0.wall)).toFixed(2) : null,
                   errors: errors.length, serverMB: serverMB() };
     if (inHour === REDRAW_AT) {
       try { row.redraw = await ev('(async () => { const i = window.__mesh().renderer.info.memory, b = { geo: i.geometries, tex: i.textures }; const r = await window.__redraw(); return { before: b, after: { geo: i.geometries, tex: i.textures }, ms: r.all }; })()'); }
@@ -125,16 +142,20 @@ try {
     }
     if (m % 10 === 0 && !row.hidden) await shot('min' + String(m).padStart(3, '0'));
     rows.push(row); log.write(JSON.stringify(row) + '\n');
-    console.log(m, row.hidden ? 'hidden' : 'shown', 'turn', row.turn, 'heap', row.heapMB, 'geo', row.geo, 'drift', row.drift_s, 'p95', row.frames && row.frames.p95, 'errors', row.errors, 'server', row.serverMB);
+    console.log(m, row.hidden ? 'hidden (' + (row.how || 'by hand') + ')' : 'shown', row.restored ? 'restored' : '', 'turn', row.turn, 'heap', row.heapMB, 'geo', row.geo, 'drift', row.drift_s, 'p95', row.frames && row.frames.p95, 'errors', row.errors, 'server', row.serverMB);
   }
   log.end();
   const seen = rows.filter(r => !r.failed), vis = seen.filter(r => r.frames);
+  const rate = {};                                                    // the music clock's drift a minute, by the way the minute before was spent
+  for (let i = 1; i < seen.length; i++) { const a = seen[i - 1], b = seen[i]; if (a.drift_s == null || b.drift_s == null) continue;
+    const k = a.how || (a.hidden ? 'hidden by hand' : 'shown'), q = rate[k] = rate[k] || { minutes: 0, s: 0 }; q.minutes++; q.s += b.drift_s - a.drift_s; }
+  for (const q of Object.values(rate)) q.s_per_min = +(q.s / q.minutes).toFixed(3);
   const tally = k => seen.reduce((a, r) => { for (const [x, n] of Object.entries(r[k] || {})) a[x] = (a[x] || 0) + n; return a; }, {});
-  const sum = { base: BASE, minutes: MINUTES, hide: [HIDE_A, HIDE_B], turns: [seen[0]?.turn, seen.at(-1)?.turn], rows: rows.length, failed_rows: rows.length - seen.length,
+  const sum = { base: BASE, minutes: MINUTES, hide: [HIDE_A, HIDE_B], minimise: [MIN_A, MIN_B], restored: rows.filter(r => r.restored).map(r => r.min), turns: [seen[0]?.turn, seen.at(-1)?.turn], rows: rows.length, failed_rows: rows.length - seen.length,
     heapMB: { first: seen[0]?.heapMB, last: seen.at(-1)?.heapMB, max: Math.max(...seen.map(r => r.heapMB || 0)) },
     geo: { first: seen[0]?.geo, last: seen.at(-1)?.geo, max: Math.max(...seen.map(r => r.geo || 0)) }, tex: { first: seen[0]?.tex, last: seen.at(-1)?.tex },
     nodes: { first: seen[0]?.nodes, last: seen.at(-1)?.nodes }, serverMB: { first: seen[0]?.serverMB, last: seen.at(-1)?.serverMB },
-    drift_s: { last: seen.at(-1)?.drift_s, worst: Math.max(...seen.map(r => Math.abs(r.drift_s || 0))) },
+    drift_s: { last: seen.at(-1)?.drift_s, worst: Math.max(...seen.map(r => Math.abs(r.drift_s || 0))) }, drift_rate: rate,
     frames_p95: { median: vis.length ? vis.map(r => r.frames.p95).sort((a, b) => a - b)[vis.length >> 1] : null, worst: Math.max(...vis.map(r => r.frames.p95)) },
     songs: [seen[0]?.music?.song, seen.at(-1)?.music?.song], told: tally('told'), stacked: tally('stacked'),
     redraws: rows.filter(r => r.redraw).map(r => ({ min: r.min, ...r.redraw })), maps_fetched: seen.at(-1)?.maps, errors };
