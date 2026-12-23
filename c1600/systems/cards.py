@@ -54,11 +54,19 @@ def engine_part(agent: Any) -> dict:
     return {"makes": sorted(makes), "takes": sorted(takes), "holds": holds}
 
 
+_DROPPED = ("Cc", "Cf", "Cs", "Co", "Cn")   # control, format, lone surrogate, private use, unassigned
+
+
 def clean_line(text: Any) -> str:
     """A line as the card keeps it: a letter's cleaning, less every control and format character (an escape, a
-    right-to-left mark), and the quotes a model wraps it in; cut to CARD_SEEK_MAX_CHARS (QA 2026-12-23, #196, F5)."""
-    t = "".join(" " if unicodedata.category(ch) in ("Cc", "Cf") else ch for ch in str(text or ""))
-    return messages.clean_words(t).strip(" '")[:int(config.CARD_SEEK_MAX_CHARS)].strip()
+    right-to-left mark; QA 2026-12-23, #196, F5) and every character a turn log cannot write as UTF-8 (a lone
+    surrogate; round 2, N2), and less one pair of quotes that wraps the whole line, a quote inside it kept (round 2,
+    N1); cut to CARD_SEEK_MAX_CHARS."""
+    t = "".join(" " if unicodedata.category(ch) in _DROPPED else ch for ch in str(text or ""))
+    t = messages.clean_words(t).strip()             # double quotes are single ones from here
+    if len(t) >= 2 and t[0] == t[-1] == "'":
+        t = t[1:-1].strip()
+    return t[:int(config.CARD_SEEK_MAX_CHARS)].strip()
 
 
 class CardBook:

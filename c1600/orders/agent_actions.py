@@ -333,7 +333,8 @@ def _decide(sim: Any, name: str, turn: int, text: str, order: Optional[dict],
                           "seed": getattr(sim, "seed", None), "scenario": getattr(sim, "scenario", None)})
     try:
         os.makedirs(os.path.dirname(DECISIONS_FILE), exist_ok=True)
-        with open(DECISIONS_FILE, "a", encoding="utf-8") as f:
+        # errors="replace": an order's text may carry a lone surrogate (valid JSON, not writable as UTF-8; #196, N2)
+        with open(DECISIONS_FILE, "a", encoding="utf-8", errors="replace") as f:
             f.write(json.dumps(last_decision, ensure_ascii=False) + "\n")
     except OSError:
         pass
@@ -397,7 +398,7 @@ def parse_action(text: str, good_aliases: Optional[Dict[str, str]] = None) -> Op
     if verb in ("STAND", "WITHDRAW"):
         return {"verb": verb}
     if verb == "SEEK":
-        return {"verb": "SEEK", "text": rest.strip(" \"'")} if rest.strip(" \"'") else None
+        return {"verb": "SEEK", "text": rest} if rest else None          # the card's cleaning takes off wrapping quotes
     if verb in WORKS_VERBS:
         # Exactly: REPAIR <building>  |  REBUILD <building> <material>  (REBUILD mill stone, REPAIR taller,
         # REBUILD taller cal y canto). A leftover word, a second building or material: not an order.

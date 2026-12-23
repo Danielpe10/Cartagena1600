@@ -3,8 +3,9 @@
 shows none of it; the agent loop reads the cards from the turn log).
 
 Two parts: the engine writes what the house makes, what its works take and what it holds, which cannot be false and
-names no private figure (A32); the house writes one line on what it seeks (SEEK), never checked against the books,
-and every line is kept with its turn."""
+names no private figure (A32); the house writes one line on what it seeks (SEEK), never checked against the books:
+each line is an event in the turn log once, stamped with that log's turn, and the book keeps each house's latest
+BOOK_MAX_ENTRIES."""
 import os, pickle, sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -74,6 +75,8 @@ def test_every_live_house_has_a_card_in_the_turn_log_and_a_failed_one_none():
             [walk(v) for v in x]
         elif isinstance(x, (int, float)) and not isinstance(x, bool):
             numbers.append(x)
+    assert all(set(c) == {"makes", "takes", "holds", "seeks", "seeks_since"} for c in tl["cards"]["cards"].values()), \
+        "each card has exactly its fields (QA round 2, N3)"
     walk(tl["cards"]["cards"])
     assert numbers == [], "a card carries no figure: nothing to read a cash or a stock from (A32)"
     assert set(tl["cards"]["cards"]) == {a.name for a in e.agents if not a.bankrupt}
@@ -106,9 +109,11 @@ def test_seek_writes_the_house_line_and_the_card_shows_it_from_that_turn():
 
 
 def test_the_text_and_json_forms_are_one_order():
-    act = aa.parse_action('SEEK "azúcar en grano, cien arrobas"')
+    act = aa.parse_action('SEEK azúcar en grano, cien arrobas')
     assert act == {"verb": "SEEK", "text": "azúcar en grano, cien arrobas"}
     assert aa.order_from_json({"verb": "SEEK", "text": " azúcar en grano, cien arrobas "}) == (act, "")
+    wrapped = aa.parse_action('SEEK "azúcar en grano, cien arrobas"')["text"]
+    assert cards.clean_line(wrapped) == act["text"], "quotes that wrap the whole line come off when it is kept"
     assert aa.parse_action(aa.order_text(act)) == act
     assert aa.parse_action("SEEK") is None
     assert aa.order_from_json({"verb": "SEEK"})[0] is None
@@ -145,7 +150,32 @@ def test_control_and_format_characters_never_reach_a_card():
     assert not res[0]["applied"] and res[0]["gate"] == "shape", "a line of control characters is no line"
     assert aa.apply_orders(e, a.name, [{"verb": "SEEK", "text": "\x1bcrédito\u202e barato\u200b"}], e.turn)[0]["applied"]
     assert cards.book(e).seeks(a.name)["text"] == "crédito barato"
-    assert cards.clean_line('"crédito"') == cards.clean_line("crédito") == aa.parse_action('SEEK "crédito"')["text"]
+    assert cards.clean_line('"crédito"') == cards.clean_line("crédito") == cards.clean_line(aa.parse_action('SEEK "crédito"')["text"])
+
+
+def test_a_quote_inside_the_line_is_kept():
+    """Only a pair that wraps the whole line comes off (QA round 2, N1)."""
+    assert cards.clean_line("busco 'socios'") == "busco 'socios'"
+    assert cards.clean_line('"crédito" barato') == "'crédito' barato"
+    assert cards.clean_line("'busco 'socios''") == "busco 'socios'"
+    assert cards.clean_line("'") == "'" and cards.clean_line("''") == ""
+    e = _city()
+    a = _house_with(e)
+    assert aa.apply(e, a.name, "SEEK busco 'socios'", e.turn)[0]
+    assert cards.book(e).seeks(a.name)["text"] == "busco 'socios'"
+
+
+def test_a_lone_surrogate_never_reaches_a_card_or_the_log():
+    """A lone surrogate is valid JSON but cannot be written as UTF-8: on a card it would break every later turn
+    log (QA round 2, N2)."""
+    import json
+    e = _city()
+    a = _house_with(e)
+    res = aa.apply_orders(e, a.name, [{"verb": "SEEK", "text": "crédito\ud800 barato\ue000"}], e.turn)
+    assert res[0]["applied"]
+    assert cards.book(e).seeks(a.name)["text"] == "crédito barato"
+    assert not aa.apply_orders(e, a.name, [{"verb": "SEEK", "text": "\ud800"}], e.turn + 1)[0]["applied"]
+    json.dumps(e.run_turn()["cards"], ensure_ascii=False).encode("utf-8")
 
 
 def test_a_line_is_never_checked_against_the_books():
