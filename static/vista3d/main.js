@@ -811,7 +811,8 @@ function buildVats(p) {                                             // open tubs
 /* The poor quarter's bohío (plan B2, the poor housing concept, approved 2026-12-21): a one-room hut of daub or of upright
    cane under a steep palm thatch, a low door and a shuttered window on the faces the camera sees, its yard on the plot in
    front and to the side behind a fence of stakes a block wide (the concept's finer pickets are left out: the triangle
-   budget), and in the yard, by the house's own hash, pots, a hearth under a lean-to, a papaya or a plantain, hens. */
+   budget), and in the yard, by the house's own hash, pots, a hearth under a lean-to, hens, and behind the house a papaya
+   or a plantain, or else the concept's well under its plank roof or a hammock slung between two posts (2026-12-23). */
 function buildHut(p, H, rule) {
   const P = VOX.props.hut, R = VOX.roofs, h = hash(p.sprite + ':' + p.c + ',' + p.r), L = lay(p, 0.05), jit = ((h % 5) - 2) * 0.015;
   const yard = L.W >= 1.5, side = yard && L.L >= 1.5, cane = (h >>> 3) % 100 < (P.cane_share || 0) * 100;
@@ -859,7 +860,13 @@ function buildHut(p, H, rule) {
     L.put(cu - 0.3 * B, cv - 0.25 * B, cu + 0.3 * B, cv + 0.25 * B, sy + 0.2 * B, sy + 0.65 * B, P.dark);   // the cooking pot on the fire
     const q = L.w(cu - 0.35 * B, cv - 0.35 * B, cu + 0.35 * B, cv + 0.35 * B); lamp(q[0], sy, q[1], q[2], sy + 0.22 * B, q[3], h % 1000, true);   // its glow at night
   }
-  if (side && (h >>> 13) % 100 < (P.plant_share || 0) * 100) {      // in the side yard, behind: a papaya, or a plantain, its leaves clear of the wall and the fence
+  const back = (h >>> 13) % 100 < (P.plant_share || 0) * 100 ? 'plant' : (h >>> 25) % 100 < (P.well_share || 0) * 100 ? 'well' : 'hammock';   // the side yard behind the house holds one thing
+  if (side && back !== 'plant') {
+    const pu = (u1 + L.L - e - ps) / 2;
+    if (back === 'well') hutWell(L, pu, v0 + 1.75 * B, P, jit);
+    else if (v1 - v0 >= 3.5 * B) hammockAt(L, pu, v0 + 0.5 * B, v1 - 0.3 * B, P, h);   // the back post clear of the back fence's pickets (studio QA 2026-12-23)
+  }
+  if (side && back === 'plant') {                                    // in the side yard, behind: a papaya, or a plantain, its leaves clear of the wall and the fence
     const pu = (u1 + L.L - e - ps) / 2, pv = v0 + 2 * B, r = Math.max(B * 0.5, Math.min(pu - u1 - B * 0.6, L.L - e - ps - pu - B * 0.1, 1.2 * B));
     if ((h >>> 15) & 1) {
       L.put(pu - B * 0.15, pv - B * 0.15, pu + B * 0.15, pv + B * 0.15, 0, 4 * B, P.trunk);
@@ -875,6 +882,28 @@ function buildHut(p, H, rule) {
     const hu = ud + 2.2 * B, hv = L.W - e - ps - 0.75 * B;
     L.put(hu, hv, hu + 0.6 * B, hv + 0.4 * B, 0.1 * B, 0.5 * B, P.hen); L.put(hu + 0.5 * B, hv + 0.1 * B, hu + 0.75 * B, hv + 0.3 * B, 0.45 * B, 0.75 * B, P.hen); L.put(hu + 0.55 * B, hv + 0.15 * B, hu + 0.7 * B, hv + 0.25 * B, 0.75 * B, 0.85 * B, P.comb);
   }
+}
+function hutWell(L, u, v, P, jit) {                                 // the concept's yard well: a square curb of grey stones, water, two posts under a little gabled roof of planks, the windlass
+  const W = P.well || {}, s = (W.curb || 1.5) * B / 2, t = B * 0.3, top = (W.posts || 2.75) * B, k = [-0.05, 0.03, -0.02, 0.05];
+  [[u - s, v - s, u + s, v - s + t], [u - s, v + s - t, u + s, v + s], [u - s, v - s + t, u - s + t, v + s - t], [u + s - t, v - s + t, u + s, v + s - t]].forEach(([a, b, c, d], i) => L.put(a, b, c, d, 0, B, P.stone, jit + k[i]));   // the curb, a stone each side a shade apart
+  L.put(u - s + t, v - s + t, u + s - t, v + s - t, 0, B * 0.55, W.water || '#26343a');                     // the well's mouth, dark and low in the curb (studio QA 2026-12-23: bright and full it read as a basin)
+  for (const d of [-1, 1]) L.put(u - B * 0.12, v + d * s - (d > 0 ? B * 0.24 : 0), u + B * 0.12, v + d * s + (d < 0 ? B * 0.24 : 0), B, top, P.wood);
+  L.put(u - B * 0.08, v - s, u + B * 0.08, v + s, top - B * 1.1, top - B * 0.95, P.wood, -0.05);                // the windlass, post to post
+  const o = B * 0.35;
+  L.put(u - s * 0.6 - o * 0.5, v - s - o, u + s * 0.6 + o * 0.5, v + s + o, top, top + B * 0.2, W.roof || P.stake, -0.02); // the roof's two slopes, stepped
+  L.put(u - s * 0.25, v - s - o, u + s * 0.25, v + s + o, top + B * 0.2, top + B * 0.45, W.roof || P.stake, 0.03);
+}
+function hammockAt(L, u, va, vb, P, h) {                             // a hammock of cotton slung high between two posts as thick as the pickets and taller, sagging a block, its ends drawn in to the cords (studio QA 2026-12-23: low and thin it hid behind the fence)
+  const M = P.hammock || {}, w = B * 0.4, n = 8, y0 = (M.ends || 2.4) * B, sag = (M.sag || 1) * B, top = (M.posts || 2.9) * B, p = B * 0.5, c0 = va + p + B * 0.2, c1 = vb - p - B * 0.2;
+  for (const v of [va, vb - p]) L.put(u - p / 2, v, u + p / 2, v + p, 0, top, P.wood);
+  const bands = M.bands || ['#b0523c'], band = bands[(h >>> 27) % bands.length];
+  const yAt = k => y0 - sag * Math.sin(Math.PI * (k + 0.5) / n);    // the top of segment k
+  for (let k = 0; k < n; k++) {                                     // each segment hangs down to meet the next toward the middle, so the cloth runs unbroken (studio QA re-check 2026-12-23: thin slabs floated apart)
+    const t0 = k / n, t1 = (k + 1) / n, y = yAt(k), inner = k < n / 2 ? Math.min(y, yAt(k + 1)) : Math.min(y, yAt(k - 1)), end = k === 0 || k === n - 1, ww = end ? w * 0.55 : w;
+    L.put(u - ww, c0 + (c1 - c0) * t0, u + ww, c0 + (c1 - c0) * t1, inner - B * 0.1, y, end ? band : M.cloth || '#e9e1cf', k % 2 ? -0.03 : 0.02);
+  }
+  const ye = yAt(0);
+  for (const [a, b] of [[va + p, c0], [c1, vb - p]]) L.put(u - B * 0.05, a, u + B * 0.05, b, ye - B * 0.06, y0, M.rope || '#a8875a');   // the cords to the posts
 }
 function buildShed(p, H, rule) {                                    // a roof on posts: the drying shed; the market hall on white pillars; with 'hip', a shed under four slopes of tile; with 'gable', two (the quay's warehouses, as the harbour concept's). 'goods' sets wares under it
   const P = VOX.props.shed, e = 0.1, post = rule.post || P.post;
