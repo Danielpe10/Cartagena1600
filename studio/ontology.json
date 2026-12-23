@@ -2093,6 +2093,10 @@
           "kind": "rebound by a function (global)",
           "put_back_by": []
         },
+        "_schema_not_sent": {
+          "kind": "a table that code adds to",
+          "put_back_by": []
+        },
         "_schema_refused": {
           "kind": "a table that code adds to",
           "put_back_by": []

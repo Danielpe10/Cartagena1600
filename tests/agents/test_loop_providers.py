@@ -133,6 +133,7 @@ def test_anthropic_caches_the_head_returns_thinking_whole_and_answers_a_look_in_
                                  "tool_use", read=3000, wrote=200)])
     monkeypatch.setattr(cb, "_http_json", canned)
     monkeypatch.setattr(lp, "_strict_refused", {})
+    monkeypatch.setattr(cb, "schema_too_large_for_anthropic", lambda s: "")     # a decide schema it would take
     desk, chat = _chat(play, provider="anthropic")
     got = lp.run_loop(chat, desk, "BRIEFING")
     assert got["ended"] == "decide" and got["looks"] == 1
@@ -155,10 +156,23 @@ def test_anthropic_that_refuses_strict_tools_is_asked_again_without_them(play, m
                       _anthropic([{"type": "tool_use", "id": "t", "name": lp.DECIDE, "input": DECISION}], "tool_use")])
     monkeypatch.setattr(cb, "_http_json", canned)
     monkeypatch.setattr(lp, "_strict_refused", {})
+    monkeypatch.setattr(cb, "schema_too_large_for_anthropic", lambda s: "")
     desk, chat = _chat(play, provider="anthropic")
     assert lp.run_loop(chat, desk, "BRIEFING")["ended"] == "decide"
     assert canned.bodies[0]["tools"][-1].get("strict") and not canned.bodies[1]["tools"][-1].get("strict")
     assert "anthropic" in lp._strict_refused
+
+
+def test_a_decide_schema_too_large_for_anthropic_goes_loose_at_once(play, monkeypatch):
+    """The city's own decide schema has more union-typed fields than Anthropic's grammar takes (16): held strictly it
+    could only earn a 400, so it is sent loose from the first request (2026-12-23)."""
+    assert "not sent" in cb.schema_too_large_for_anthropic(play[3])
+    canned = _Canned([_anthropic([{"type": "tool_use", "id": "t", "name": lp.DECIDE, "input": DECISION}], "tool_use")])
+    monkeypatch.setattr(cb, "_http_json", canned)
+    monkeypatch.setattr(lp, "_strict_refused", {})
+    desk, chat = _chat(play, provider="anthropic")
+    assert lp.run_loop(chat, desk, "BRIEFING")["ended"] == "decide"
+    assert len(canned.bodies) == 1 and not any(t.get("strict") for t in canned.bodies[0]["tools"])
 
 
 def test_a_cut_off_answer_runs_none_of_its_tools(play, monkeypatch):
@@ -253,6 +267,7 @@ def test_a_400_that_is_not_about_strict_tools_does_not_turn_them_off(play, monke
     canned = _Canned([RuntimeError("HTTP 400 from x: prompt is too long"), RuntimeError("HTTP 400 from x: prompt is too long")])
     monkeypatch.setattr(cb, "_http_json", canned)
     monkeypatch.setattr(lp, "_strict_refused", {})
+    monkeypatch.setattr(cb, "schema_too_large_for_anthropic", lambda s: "")     # sent strict, then refused for another cause
     desk, chat = _chat(play, provider="anthropic")
     assert lp.run_loop(chat, desk, "BRIEFING")["ended"] == "error"
     assert "anthropic" not in lp._strict_refused and len(canned.bodies) == 2

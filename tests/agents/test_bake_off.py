@@ -57,6 +57,29 @@ def test_thinking_off_is_disabled_on_haiku_and_between_tools_on_sonnet(sent, mon
     assert sent.bodies[-1]["thinking"] == {"type": "between_tools"}
 
 
+def test_a_schema_too_large_for_anthropic_is_not_sent_and_the_record_says_why(sent, monkeypatch):
+    """Anthropic takes at most 16 union-typed and 24 optional parameters in one schema (its 400s, 2026-12-23). The
+    decision schema of a house in the city has far more: it is not sent, the answer is asked for in the prompt, and
+    the record names why. A schema within the limits still goes."""
+    from c1600.orders import agent_actions as aa
+    from c1600.sim.engine import SimEngine
+    monkeypatch.setattr(aa, "DECISIONS_FILE", os.devnull)
+    monkeypatch.setattr(aa, "PERSISTENT_HOUSES", set())
+    monkeypatch.setattr(c, "_schema_not_sent", {})
+    e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+    e.run_turn()
+    big = aa.decision_schema(e, "Compañía de Algodón", list(c.MOODS), c.GOOD_ES)
+    why = c.schema_too_large_for_anthropic(big)
+    assert why.startswith("not sent:") and "takes 16" in why
+    c.call_anthropic("decide", "claude-haiku-5-5", big)
+    assert "output_config" not in sent.bodies[-1] and len(sent.bodies) == 1, "no format, and no request spent on a 400"
+    assert c.schema_note("anthropic") == why and "anthropic" not in c._schema_refused
+    small = {"type": "object", "properties": {"say": {"type": ["string", "null"]}}, "required": ["say"], "additionalProperties": False}
+    assert c.schema_too_large_for_anthropic(small) == ""
+    c.call_anthropic("decide", "claude-haiku-5-5", small)
+    assert sent.bodies[-1]["output_config"] == {"format": {"type": "json_schema", "schema": small}}
+
+
 def test_effort_and_the_schema_share_output_config(sent, monkeypatch):
     monkeypatch.setenv("CEREBRO_THINKING", "adaptive")
     monkeypatch.setenv("CEREBRO_EFFORT", "medium")
