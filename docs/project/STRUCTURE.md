@@ -10,7 +10,8 @@ The game is one importable package, `c1600/`. Imports are absolute (`from c1600.
 
 ```
 c1600/
-  sim/        engine (and sea_trade, reporter, player_steps, bodega_steps, credit_steps: base classes of SimEngine),
+  sim/        engine (and sea_trade, reporter, player_steps, bodega_steps, credit_steps, income_steps, town_steps:
+              base classes of SimEngine),
               config, ledger, resources, glossary, events,
               chronicle, worldstate
   systems/    market, town, governor, gremios, politics, cabildo, residencia, intel, messages, character, laurels,

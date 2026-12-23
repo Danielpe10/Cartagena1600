@@ -2146,9 +2146,9 @@
       "brain -> world": 9,
       "orders -> foundations": 6,
       "orders -> world": 24,
-      "run -> foundations": 19,
+      "run -> foundations": 20,
       "run -> orders": 4,
-      "run -> world": 74,
+      "run -> world": 76,
       "view -> brain": 2,
       "view -> foundations": 14,
       "view -> orders": 3,
@@ -2427,6 +2427,11 @@
           "file": "c1600/sim/sea_trade.py",
           "layer": "run",
           "about": "c1600/sim/sea_trade.py  --  the turn's sea trade, part of SimEngine"
+        },
+        "c1600.sim.town_steps": {
+          "file": "c1600/sim/town_steps.py",
+          "layer": "run",
+          "about": "c1600/sim/town_steps.py  --  the town's own turn, part of SimEngine"
         },
         "c1600.sim.worldstate": {
           "file": "c1600/sim/worldstate.py",
