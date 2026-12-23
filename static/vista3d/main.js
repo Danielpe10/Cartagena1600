@@ -43,7 +43,7 @@ const SHOW_FPS = Q.get('fps') === '1' || !!SHOT;
 // rows on a bare floor instead of the city, each under its sprite id. No turns are played and nothing is asked of the game.
 const SHEET = parseInt(Q.get('sheet') || (/^sheet\d+$/.test(SHOT || '') ? SHOT.slice(5) : '0'), 10) || 0;
 const BARE = !!SHEET;                                               // the picture alone: the contact sheet. Otherwise the screen: bar, voices, deals, ticker (docs/view/VISTA_PLAN.md, A1)
-if (BARE) document.body.classList.add('bare');
+if (BARE || (Q.get('embed') === '1' && window.parent !== window)) document.body.classList.add('bare');   // also the room in the seat's frame: the picture alone, the seat's screen has the rest
 else if (!PANEL) document.body.classList.add('nopanel');            // ?panel=0 hides the side panel only, as on /spectate (Daniel, 2026-12-21, question 15)
 if (SHEET) document.getElementById('hud').classList.remove('hide');   // the sheet's own line says which page it is
 if (BARE) document.getElementById('help').classList.add('hide');   // the picture alone: no help line over it (it lay on every page of the contact sheet)
@@ -813,7 +813,8 @@ function buildVats(p) {                                             // open tubs
 /* The poor quarter's bohío (plan B2, the poor housing concept, approved 2026-12-21): a one-room hut of daub or of upright
    cane under a steep palm thatch, a low door and a shuttered window on the faces the camera sees, its yard on the plot in
    front and to the side behind a fence of stakes a block wide (the concept's finer pickets are left out: the triangle
-   budget), and in the yard, by the house's own hash, pots, a hearth under a lean-to, a papaya or a plantain, hens. */
+   budget), and in the yard, by the house's own hash, pots, a hearth under a lean-to, hens, and behind the house a papaya
+   or a plantain, or else the concept's well under its plank roof or a hammock slung between two posts (2026-12-23). */
 function buildHut(p, H, rule) {
   const P = VOX.props.hut, R = VOX.roofs, h = hash(p.sprite + ':' + p.c + ',' + p.r), L = lay(p, 0.05), jit = ((h % 5) - 2) * 0.015;
   const yard = L.W >= 1.5, side = yard && L.L >= 1.5, cane = (h >>> 3) % 100 < (P.cane_share || 0) * 100;
@@ -861,7 +862,13 @@ function buildHut(p, H, rule) {
     L.put(cu - 0.3 * B, cv - 0.25 * B, cu + 0.3 * B, cv + 0.25 * B, sy + 0.2 * B, sy + 0.65 * B, P.dark);   // the cooking pot on the fire
     const q = L.w(cu - 0.35 * B, cv - 0.35 * B, cu + 0.35 * B, cv + 0.35 * B); lamp(q[0], sy, q[1], q[2], sy + 0.22 * B, q[3], h % 1000, true);   // its glow at night
   }
-  if (side && (h >>> 13) % 100 < (P.plant_share || 0) * 100) {      // in the side yard, behind: a papaya, or a plantain, its leaves clear of the wall and the fence
+  const back = (h >>> 13) % 100 < (P.plant_share || 0) * 100 ? 'plant' : (h >>> 25) % 100 < (P.well_share || 0) * 100 ? 'well' : 'hammock';   // the side yard behind the house holds one thing
+  if (side && back !== 'plant') {
+    const pu = (u1 + L.L - e - ps) / 2;
+    if (back === 'well') hutWell(L, pu, v0 + 1.75 * B, P, jit);
+    else if (v1 - v0 >= 3.5 * B) hammockAt(L, pu, v0 + 0.5 * B, v1 - 0.3 * B, P, h);   // the back post clear of the back fence's pickets (studio QA 2026-12-23)
+  }
+  if (side && back === 'plant') {                                    // in the side yard, behind: a papaya, or a plantain, its leaves clear of the wall and the fence
     const pu = (u1 + L.L - e - ps) / 2, pv = v0 + 2 * B, r = Math.max(B * 0.5, Math.min(pu - u1 - B * 0.6, L.L - e - ps - pu - B * 0.1, 1.2 * B));
     if ((h >>> 15) & 1) {
       L.put(pu - B * 0.15, pv - B * 0.15, pu + B * 0.15, pv + B * 0.15, 0, 4 * B, P.trunk);
@@ -877,6 +884,28 @@ function buildHut(p, H, rule) {
     const hu = ud + 2.2 * B, hv = L.W - e - ps - 0.75 * B;
     L.put(hu, hv, hu + 0.6 * B, hv + 0.4 * B, 0.1 * B, 0.5 * B, P.hen); L.put(hu + 0.5 * B, hv + 0.1 * B, hu + 0.75 * B, hv + 0.3 * B, 0.45 * B, 0.75 * B, P.hen); L.put(hu + 0.55 * B, hv + 0.15 * B, hu + 0.7 * B, hv + 0.25 * B, 0.75 * B, 0.85 * B, P.comb);
   }
+}
+function hutWell(L, u, v, P, jit) {                                 // the concept's yard well: a square curb of grey stones, water, two posts under a little gabled roof of planks, the windlass
+  const W = P.well || {}, s = (W.curb || 1.5) * B / 2, t = B * 0.3, top = (W.posts || 2.75) * B, k = [-0.05, 0.03, -0.02, 0.05];
+  [[u - s, v - s, u + s, v - s + t], [u - s, v + s - t, u + s, v + s], [u - s, v - s + t, u - s + t, v + s - t], [u + s - t, v - s + t, u + s, v + s - t]].forEach(([a, b, c, d], i) => L.put(a, b, c, d, 0, B, P.stone, jit + k[i]));   // the curb, a stone each side a shade apart
+  L.put(u - s + t, v - s + t, u + s - t, v + s - t, 0, B * 0.55, W.water || '#26343a');                     // the well's mouth, dark and low in the curb (studio QA 2026-12-23: bright and full it read as a basin)
+  for (const d of [-1, 1]) L.put(u - B * 0.12, v + d * s - (d > 0 ? B * 0.24 : 0), u + B * 0.12, v + d * s + (d < 0 ? B * 0.24 : 0), B, top, P.wood);
+  L.put(u - B * 0.08, v - s, u + B * 0.08, v + s, top - B * 1.1, top - B * 0.95, P.wood, -0.05);                // the windlass, post to post
+  const o = B * 0.35;
+  L.put(u - s * 0.6 - o * 0.5, v - s - o, u + s * 0.6 + o * 0.5, v + s + o, top, top + B * 0.2, W.roof || P.stake, -0.02); // the roof's two slopes, stepped
+  L.put(u - s * 0.25, v - s - o, u + s * 0.25, v + s + o, top + B * 0.2, top + B * 0.45, W.roof || P.stake, 0.03);
+}
+function hammockAt(L, u, va, vb, P, h) {                             // a hammock of cotton slung high between two posts as thick as the pickets and taller, sagging a block, its ends drawn in to the cords (studio QA 2026-12-23: low and thin it hid behind the fence)
+  const M = P.hammock || {}, w = B * 0.4, n = 8, y0 = (M.ends || 2.4) * B, sag = (M.sag || 1) * B, top = (M.posts || 2.9) * B, p = B * 0.5, c0 = va + p + B * 0.2, c1 = vb - p - B * 0.2;
+  for (const v of [va, vb - p]) L.put(u - p / 2, v, u + p / 2, v + p, 0, top, P.wood);
+  const bands = M.bands || ['#b0523c'], band = bands[(h >>> 27) % bands.length];
+  const yAt = k => y0 - sag * Math.sin(Math.PI * (k + 0.5) / n);    // the top of segment k
+  for (let k = 0; k < n; k++) {                                     // each segment hangs down to meet the next toward the middle, so the cloth runs unbroken (studio QA re-check 2026-12-23: thin slabs floated apart)
+    const t0 = k / n, t1 = (k + 1) / n, y = yAt(k), inner = k < n / 2 ? Math.min(y, yAt(k + 1)) : Math.min(y, yAt(k - 1)), end = k === 0 || k === n - 1, ww = end ? w * 0.55 : w;
+    L.put(u - ww, c0 + (c1 - c0) * t0, u + ww, c0 + (c1 - c0) * t1, inner - B * 0.1, y, end ? band : M.cloth || '#e9e1cf', k % 2 ? -0.03 : 0.02);
+  }
+  const ye = yAt(0);
+  for (const [a, b] of [[va + p, c0], [c1, vb - p]]) L.put(u - B * 0.05, a, u + B * 0.05, b, ye - B * 0.06, y0, M.rope || '#a8875a');   // the cords to the posts
 }
 function buildShed(p, H, rule) {                                    // a roof on posts: the drying shed; the market hall on white pillars; with 'hip', a shed under four slopes of tile; with 'gable', two (the quay's warehouses, as the harbour concept's). 'goods' sets wares under it
   const P = VOX.props.shed, e = 0.1, post = rule.post || P.post;
@@ -2087,8 +2116,9 @@ function pickShadow() {
    The boxes themselves stay as they were (the line of sight, the smoke, the probes read them). */
 let cityParts = null, moverMat = null;
 const CITY_CHUNK = 32, cityCol = new THREE.Color(), cityFrustum = new THREE.Frustum(), cityPV = new THREE.Matrix4();
-function* cityFaces(list) {                                         // yields once, between which faces are kept and the writing of them
+function* cityFaces(list) {                                         // yields between which faces are kept and the writing of them, and wherever its work has taken scale.redraw_ms (plan C3: in two halves each held a frame 40 to 75 ms at every turn of the 1586 layer)
   const n = list.length, E = 1e-4, P = 0.002, X = new Float64Array(n * 6), NT = COLS * ROWS;
+  const slice = VOX.scale.redraw_ms || 10; let tY = performance.now(); const due = () => performance.now() - tY > slice;
   for (let i = 0; i < n; i++) { const b = list[i], o = i * 6; X[o] = b[0]; X[o + 1] = b[1]; X[o + 2] = b[2]; X[o + 3] = b[3]; X[o + 4] = b[4]; X[o + 5] = b[5]; }
   // which boxes stand over each tile (a start and a count in one list), for the test of a face against its neighbours
   const R4 = new Int32Array(n * 4), cnt = new Int32Array(NT + 1);
@@ -2100,10 +2130,12 @@ function* cityFaces(list) {                                         // yields on
   for (let k = 0; k < NT; k++) cnt[k + 1] += cnt[k];
   const fill = cnt.slice(0, NT), ids = new Int32Array(cnt[NT]);
   for (let i = 0; i < n; i++) for (let r = R4[i * 4 + 2]; r <= R4[i * 4 + 3]; r++) for (let c = R4[i * 4]; c <= R4[i * 4 + 1]; c++) ids[fill[r * COLS + c]++] = i;
+  if (due()) { yield; tY = performance.now(); }
   const CW = Math.ceil(COLS / CITY_CHUNK), CH = Math.ceil(ROWS / CITY_CHUNK), NC = CW * CH;
   const faces = new Int32Array(n * 6), key = new Int32Array(n * 6), bucket = new Int32Array(6 * NC + 1), hidden = new Int32Array(n * 6);
   let m = 0, h = 0;
   for (let i = 0; i < n; i++) {
+    if ((i & 511) === 511 && due()) { yield; tY = performance.now(); }
     const o = i * 6, mx = (X[o] + X[o + 3]) / 2, my = (X[o + 1] + X[o + 4]) / 2, mz = (X[o + 2] + X[o + 5]) / 2;
     const ch = Math.min(CW - 1, Math.max(0, Math.floor(mx / CITY_CHUNK))) + Math.min(CH - 1, Math.max(0, Math.floor(mz / CITY_CHUNK))) * CW;
     for (let a = 0; a < 3; a++) for (let s = 0; s < 2; s++) {
@@ -2131,7 +2163,7 @@ function* cityFaces(list) {                                         // yields on
   const at = bucket.slice(0, 6 * NC), order = new Int32Array(m + h);
   for (let t = 0; t < m; t++) order[at[key[t]]++] = faces[t];
   order.set(hidden.subarray(0, h), m);                               // the faces no eye sees go last: drawn only when the shadow is, so it falls as it did from whole boxes (without them, light came through where a box met another)
-  yield;
+  yield; tY = performance.now();
   // each box's colour once (its jitter on its own colour), as the instanced boxes had it
   const shade = new Uint16Array(n * 3), shades = new Map(), grains = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
@@ -2159,6 +2191,7 @@ function* cityFaces(list) {                                         // yields on
     const d = (k / NC) | 0, ax = d >> 1;
     let lo = Infinity, hi = -Infinity, x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
     for (let t = s0; t < s1; t++) {
+      if ((t & 2047) === 2047 && due()) { yield; tY = performance.now(); }
       const f = order[t], o = f - (f % 6), a = ((f % 6) / 2) | 0, v = f % 2 ? X[o + a + 3] : X[o + a];
       if (v < lo) lo = v; if (v > hi) hi = v;
       if (X[o] < x0) x0 = X[o]; if (X[o + 1] < y0) y0 = X[o + 1]; if (X[o + 2] < z0) z0 = X[o + 2];
@@ -2167,7 +2200,7 @@ function* cityFaces(list) {                                         // yields on
     }
     parts.push({ d, ax, plus: !(d & 1), lo, hi, box: new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1)), start: s0 * 6, count: (s1 - s0) * 6 });
   }
-  for (let t = m; t < M; t++) put(t);
+  for (let t = m; t < M; t++) { if ((t & 2047) === 2047 && due()) { yield; tY = performance.now(); } put(t); }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true));
@@ -2743,7 +2776,7 @@ function wander(a, now) {                                          // the crowd:
    night, the flying birds in a squall too. A walker steps a tile at a time to a walkable neighbour, near its home:
    no path search. */
 const animalsOn = () => Q.get('animals') !== '0' && !SHEET && !ROOM_Q && !(SHOT && Q.get('animals') !== '1');   // worked out when first needed: ROOM_Q is declared further down
-let beasts = [], beastMesh = null, beastsFor = null;
+let beasts = [], beastMesh = null, beastsFor = null, beastsKey = null;
 const bPart = (g, w, h, d, c, x, y, z) => { const p = part(w, h, d, c, y); p.position.x = x; p.position.z = z; g.add(p); return p; };   // a box hung from its top at (x, y, z)
 function joint(g, x, y, z) { const j = new THREE.Group(); j.position.set(x, y, z); g.add(j); return j; }
 function beastFrame(kind) { const g = new THREE.Group(); partsOut = []; g.userData = { parts: partsOut, legs: [], kind }; return g; }
@@ -2911,8 +2944,23 @@ function harbourWater() {                                            // the midd
   for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const c = dc + i, r = dr + j; if (c >= 0 && r >= 0 && c < COLS && r < ROWS && tileAt(c, r) === T.WATER) { tiles.push([c, r]); sx += c; sz += r; } }
   return tiles.length ? { c: sx / tiles.length + 0.5, r: sz / tiles.length + 0.5, tiles } : null;
 }
+function animalKey() {                                              // what places the animals and would move them if it changed: the landmarks, the piers and the slaughterhouse, the harbour's water, the switches. Not the huts: one going up every turn of the 1586 layer moved every flock (a new hut leaves the hens where they are; one a building now stands on steps aside)
+  const pick = (MAP.placements || []).filter(p => /^(muelle|matadero)/.test(p.sprite)).map(p => p.sprite + ':' + p.c + ',' + p.r + ',' + (p.w || 1) + ',' + (p.d || 1));
+  const W = harbourWater();
+  return JSON.stringify([MAP.landmarks || {}, pick, walkList.length > 0, animalsOn(), tradesOn(), W ? [W.tiles.length, Math.round(W.c), Math.round(W.r)] : null]);
+}
+function keepAnimals() {                                             // the map changed but not what the animals stand on: they stay where they are, and one a new building now stands on steps out to the nearest open tile (C3: making them all again was a frame of 150 to 400 ms at every turn of the 1586 layer, and every dog and hen jumped home)
+  for (const b of beasts) {
+    if (b.cart) { if (b.way.some(([c, r]) => !clearWalk(c, r))) return false; continue; }   // a building across the cart's road: all made again (rare)
+    if (b.fly || b.still || b.with) continue;
+    const c = Math.floor(b.x), r = Math.floor(b.z); if (clearWalk(c, r)) continue;
+    const at = nearWalk(c, r, 4); if (!at) return false;
+    b.x = at[0] + 0.5; b.z = at[1] + 0.5; b.path = []; if (b.home && !clearWalk(b.home[0], b.home[1])) b.home = at; b.g.position.set(b.x, b.y, b.z);
+  }
+  return true;
+}
 function spawnAnimals() {
-  beasts = []; beastsFor = MAP.rev; brand = rng(1586);
+  beasts = []; beastsFor = MAP.rev; beastsKey = animalKey(); brand = rng(1586);
   if (!VOX.animals || !walkList.length) return;
   const A = VOX.animals, P = MAP.placements || [], add = (g, b) => { b.g = g; b.salt = hash(b.kind + beasts.length); b.x = b.x ?? 0; b.z = b.z ?? 0; b.y = b.y || 0; b.path = []; b.wait = 0; b.moving = 0; beasts.push(b); return b; };
   const lm = MAP.landmarks || {};
@@ -3030,7 +3078,7 @@ function stepBeast(b, dt, now) {                                     // one walk
 }
 function updateAnimals(dt, now, MOVE) {
   if (!MAP || !walk || (beastsFor === null && !animalsOn() && !tradesOn())) return;
-  if (beastsFor !== MAP.rev) spawnAnimals();
+  if (beastsFor !== MAP.rev) { if (beastsKey !== null && animalKey() === beastsKey && keepAnimals()) beastsFor = MAP.rev; else spawnAnimals(); }   // made again only when what they stand on changed
   if (!beasts.length) return;
   const A = VOX.animals, [n0, n1] = A.night || [0.06, 0.84], sp = A.spread || [0.05, 0.3], rIn = A.rain_in ?? 0.5, t = now / 1000;
   for (const b of beasts) {
@@ -3103,7 +3151,20 @@ if (Q.get('probe') === '1') window.__look = (c, r, d, y = 0) => { look(c, r, d);
    seller at his board, holding a fish up by the tail; women with cassava bread on their heads walking the market and
    the plaza. Out of market hours they are in, each at its own moment. The ox-cart is in the animals' layer. */
 const tradesOn = () => Q.get('trades') !== '0' && !SHEET && !ROOM_Q && !(SHOT && Q.get('trades') !== '1');
-let trades = [], tradesFor = null, trand = Math.random;
+let trades = [], tradesFor = null, tradesKey = null, trand = Math.random;
+function tradeKey() {                                                // what places the trades: the working stalls, the landmarks (the crier's stops, the bread women's rounds), the quay's water, the switch
+  const st = (MAP.placements || []).filter(p => /^puesto_/.test(p.sprite)).map(p => p.sprite + ':' + p.c + ',' + p.r + ',' + (p.w || 1) + ',' + (p.d || 1) + ':' + (p.stage || ''));
+  const W = harbourWater();
+  return JSON.stringify([MAP.landmarks || {}, st, walkList.length > 0, tradesOn(), W ? [W.tiles.length, Math.round(W.c), Math.round(W.r)] : null]);
+}
+function keepTrades() {                                              // the map changed but not what places the trades: they keep their places and their walks (C3: made again at every turn of the 1586 layer, 11 to 38 ms a turn, and the crier and the bread women went back to their first spots); one a building now stands on steps aside
+  for (const a of trades) {
+    const c = Math.floor(a.x), r = Math.floor(a.z); if (walk[r * COLS + c]) continue;
+    const at = nearWalk(c, r, 4); if (!at) return false;
+    a.x = at[0] + 0.5; a.z = at[1] + 0.5; a.g.position.set(a.x, 0, a.z); if (a.path) a.path = [];
+  }
+  return true;
+}
 function tradeActor(name, kind, x, z, face, role) {
   const a = makeActor(name, kind, [Math.floor(x), Math.floor(z)], false);
   a.x = x; a.z = z; a.g.position.set(x, 0, z); a.g.rotation.y = face; a.trade = role; a.wait = Infinity; a.next = 0;
@@ -3120,7 +3181,7 @@ function quayEdge(from, R, salt) {                                  // clear qua
 }
 function spawnTrades() {
   for (const a of trades) actors.delete(a.name);
-  trades = []; tradesFor = MAP.rev; peopleDirty = true;
+  trades = []; tradesFor = MAP.rev; tradesKey = tradeKey(); peopleDirty = true;
   const TR = VOX.trades; if (!tradesOn() || !TR || !walkList.length) return;
   const P = MAP.placements || [], lm = MAP.landmarks || {}, B = VOX.scale.block, e = 0.12, t = B * 0.3;
   let n = 0; trand = rng(1600);                                      // the trades' own draw (studio QA: the crowd's moved them)
@@ -3164,7 +3225,7 @@ function spawnTrades() {
 }
 function updateTrades(now, dt, MOVE) {
   if (!MAP || !walk || (tradesFor === null && !tradesOn())) return;
-  if (tradesFor !== MAP.rev) spawnTrades();
+  if (tradesFor !== MAP.rev) { if (tradesKey !== null && tradeKey() === tradesKey && keepTrades()) tradesFor = MAP.rev; else spawnTrades(); }   // made again only when what places them changed
   if (!trades.length) return;
   const TR = VOX.trades, [h0, h1] = TR.hours || [0.08, 0.72], sp = TR.spread ?? 0.04, Cl = TR.call || {}, t = now / 1000;
   for (const a of trades) {
@@ -4836,7 +4897,16 @@ async function step() {
 if (SEAT) window.Vista3D = {                                         // for the desk (static/seat.js): the turn, and whose head the eye keeps to
   step: () => step(),
   followHouse(name) { seatHouse = name || null; if (seatHouse && !follow) setFollow(true); renderHud(); },
+  // for the seat's marks on the map (static/seat/places.js; docs/view/SEAT_UI_PLAN.md, S3): the page's own things to read, the eye, a call a frame
+  kit: () => ({ THREE, scene, camera, controls, canvas: renderer.domElement, map: MAP, vs: VS, sprites: SPR, vox: VOX, city: cityMesh, heightOf }),
+  look(c, r, dist) {                                                 // the eye to a tile, from the side it looks from now; it stops following
+    const d = camera.position.clone().sub(controls.target), far = d.length() || 1, steep = d.y / far > 0.35;
+    setFollow(false); look(c + 0.5, r + 0.5, dist || Math.min(60, Math.max(22, far)), steep ? d.normalize() : null);
+  },
+  follow(on) { setFollow(!!on); renderHud(); },
+  eachFrame(fn) { frameHooks.push(fn); },
 };
+const frameHooks = [];                                               // what the seat draws over the picture, after each frame
 async function pollThoughts() {
   try { const d = await getJSON('/api/spectate/thoughts?since=' + lastThoughtId); takeThoughts(d.thoughts); } catch (e) { /* away */ }
 }
@@ -5550,7 +5620,8 @@ function hallTake(d) {                                               // a hall a
     buildings: [{ type: 'hall', chain: d.hall, name: d.hall === 'cabildo' ? 'sala capitular' : 'sala de audiencias', workers: 0, room_for: 0 }] };
 }
 function roomBack() { const h = ROOM && ROOM.home; return (Q.get('seat') === '1' ? '/play3d' : '/vista3d') + (h ? '?at=' + h[0] + ',' + h[1] + ',14' : ''); }   // the building in the city, where Esc and the panel's link lead
-function backLink() { return BARE ? '' : '<br><a class="back" href="' + roomBack() + '">← volver a la ciudad (esc)</a>'; }   // clickable: Esc needs the page to have the keyboard
+const EMBED = Q.get('embed') === '1' && window.parent !== window;       // the room shown in a frame of the seat's screen: no way back of its own
+function backLink() { return BARE || EMBED ? '' : '<br><a class="back" href="' + roomBack() + '">← volver a la ciudad (esc)</a>'; }   // clickable: Esc needs the page to have the keyboard
 function hallHud() {
   const d = ROOM.hall, pct = n => (Math.round((n || 0) * 10) / 10).toLocaleString('es-CO') + '%', list = l => l.join(', ');
   const rates = l => list((l || []).map(t => t.name + ' ' + pct(t.rate)));
@@ -5603,7 +5674,7 @@ async function bootRoom() {
     const n = (ROOM.buildings || []).length;
     if (e.key === 'ArrowRight' && n > 1) { roomB = (roomB + 1) % n; roomBuild(); }
     else if (e.key === 'ArrowLeft' && n > 1) { roomB = (roomB + n - 1) % n; roomBuild(); }
-    else if (e.key === 'Escape') location.href = roomBack();
+    else if (e.key === 'Escape') { if (EMBED) parent.postMessage({ seat: 'room-close' }, location.origin); else location.href = roomBack(); }   // in the seat's frame (static/seat/dock.js) the dock closes it
   });
   setInterval(() => roomLoad(false).catch(() => {}), 4000);           // another page plays the turns: the room follows the log
   renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
@@ -5840,6 +5911,7 @@ async function boot() {
     const t2 = PERF ? performance.now() : 0;
     if (LABELS) { renderLabels(now, dt); renderCoins(dt); }
     drawSoundMap(now);
+    for (const f of frameHooks) f(now);
     if (!BARE) turnbar.style.width = (paused ? 0 : DAYP * 100) + '%';
     if (PERF) {
       PERF.gaps.push(gap); PERF.move += t1 - now; PERF.draw += t2 - t1; PERF.tags += performance.now() - t2; PERF.n++;

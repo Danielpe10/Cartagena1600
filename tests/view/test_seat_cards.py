@@ -1,4 +1,4 @@
-"""The seat's order cards (tools/seat_cards.py): every kind of order a house can be offered reads as a Spanish card.
+"""The seat's order cards (c1600/server/seat_cards.py): every kind of order a house can be offered reads as a Spanish card.
 
 LINES are the engine's own help lines (c1600/orders/agent_actions.py orders_open), one of each kind, gathered from
 two 1586 runs on 2026-12-22; the last eight are written from the format strings, for kinds those runs did not offer.
@@ -9,8 +9,8 @@ import json, os, re, sys
 import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, ROOT); sys.path.insert(0, os.path.join(ROOT, "tools"))
-import seat_cards  # noqa: E402
+sys.path.insert(0, ROOT)
+from c1600.server import seat_cards  # noqa: E402
 
 LINES = [
     '{"verb":"AYE","n":1} motion #1 by Saladero El Ancla: tasa de fresh fish a 2.75 la pieza',
@@ -96,6 +96,37 @@ def test_one_card_for_a_motion_and_the_sections_in_order():
     order = [rank.index(c["group"]) for c in cards]
     assert order == sorted(order)
     assert len({c["id"] for c in cards}) == len(cards) - 1      # only the two STAND lines of LINES share an id: a house is offered one
+
+
+ROOMS = [{"name": "algodonal", "type": "farm", "uses": None, "makes": "raw_cotton"}, {"name": "cañaveral", "type": "farm", "uses": None, "makes": "sugar_cane"},
+         {"name": "trapiche", "type": "mill", "uses": "sugar_cane", "makes": "molasses"}]
+
+
+def test_every_kind_of_order_has_one_place_on_the_seats_screen():
+    """docs/view/SEAT_UI_PLAN.md, S1: each card lands on one sub-tab of one of the four tabs; an order that names a
+    works, the price of what a works makes and the input a works uses land on that works' own sub-tab."""
+    cards = seat_cards.cards(LINES, OTHERS, ROOMS)
+    subs = {(t, k) for t, _, ss in seat_cards.TABS for k, _ in ss}
+    assert [t for t, _, _ in seat_cards.TABS] == ["persona", "casa", "gremio", "cabildo"]
+    for c in cards:
+        assert c["placed"], ("a kind of order with no place on the screen", c["verb"])
+        assert (c["tab"], c["sub"]) in subs or (c["tab"] == "casa" and c["sub"].startswith(seat_cards.OBRA)), (c["verb"], c["tab"], c["sub"])
+        assert c["sub_name"] and not ENGLISH.search(c["sub_name"])
+    at = lambda verb, **kw: next(c for c in cards if c["verb"] == verb and all(c["order"].get(k) == v for k, v in kw.items()))
+    assert at("HIRE")["sub"] == "obra:cañaveral" and at("HIRE")["sub_name"] == "Cañaveral"
+    assert at("FIRE")["sub"] == "obra:algodonal" and at("REPAIR")["sub"] == "obra:trapiche"
+    assert at("PRICE")["sub"] == "obra:algodonal" and at("DUMP")["sub"] == "obra:algodonal"          # the works that makes the good
+    assert at("STOCK")["sub"] == "plaza"                                                             # raw cotton is nobody's input here
+    assert (at("CENSO")["tab"], at("CENSO")["sub"]) == ("casa", "dinero")
+    assert (at("SMUGGLE")["tab"], at("SMUGGLE")["sub"]) == ("casa", "sombra") and at("OVERCHARGE")["sub"] == "sombra"
+    assert (at("DENOUNCE")["tab"], at("DENOUNCE")["sub"]) == ("cabildo", "justicia") and at("BRIBE")["sub"] == "justicia"
+    assert (at("GIFT")["tab"], at("GIFT")["sub"]) == ("persona", "honra")
+    assert (at("BID", obra="muralla")["tab"], at("BID", obra="muralla")["sub"]) == ("gremio", "abastos")
+    assert (at("BID", obra="remate-3")["tab"], at("BID", obra="remate-3")["sub"]) == ("casa", "fundar")
+    assert at("PETITION")["sub"] == "gobernador" and at("VOTE")["sub"] == "cabildo"
+    bare = seat_cards.cards(LINES, OTHERS)                                       # with no list of works, a named works still gets its sub-tab
+    assert next(c for c in bare if c["verb"] == "HIRE")["sub"] == "obra:cañaveral"
+    assert next(c for c in bare if c["verb"] == "PRICE")["sub"] == "plaza"
 
 
 @pytest.mark.slow

@@ -41,7 +41,7 @@ def main():
             s.reconfigure(encoding="utf-8")
         except Exception:
             pass
-    import seat_desk
+    from c1600.server import seat_desk
     sim, brain, brain_mod, agent_actions, name = seat_desk.setup(args.house, args.seed, "cartagena_1600")
     rows = []
     for _ in range(args.turns):

@@ -976,7 +976,7 @@ sides still reading as a road, no visible quay edge, one prop five times.
   shell reaches SJinn's file host (`curl` of the result link), so no `sync` was needed to look at it; the picture is
   kept in the git-ignored `art_raw/concept/`. Studio QA next, then Daniel.
 
-### 2026-12-23 — the Plaza Mayor recomposed (branch `plaza-mayor-ring`; ruling V21, awaits Daniel's look)
+### 2026-12-23 — the Plaza Mayor recomposed (branch `plaza-mayor-ring`; ruling V22, awaits Daniel's look)
 
 - Asked from a marked-up 3D picture: the cabildo opposite the governor's house, the stalls to another plaza, big
   houses of the most important houses round the square. `plaza_set` in `studio/maps/cartagena_real.world.json`:
@@ -994,7 +994,7 @@ sides still reading as a road, no visible quay edge, one prop five times.
 - 1586: the spared box of the fire (`burn.spared`) widened over the new fronts, so none is razed; some are shown
   scorched or under works, as the simulation's buildings they are tied to are. The view's fixture recorded again.
 
-### 2026-12-23 (later) — the ceiba twice as big; thatch that follows the middle class (ruling V22, awaits Daniel's look)
+### 2026-12-23 (later) — the ceiba twice as big; thatch that follows the middle class (ruling V23, awaits Daniel's look)
 
 - The Plaza Mayor's ceiba at scale 3 on ground 6 by 6 at the square's middle ("x2 in size all around"). The 3D
   tree's crown, trunk and tiers now grow with its scale (only its height did), and a centred set item stands on

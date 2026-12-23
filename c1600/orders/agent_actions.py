@@ -138,6 +138,10 @@ VERBS: Dict[str, dict] = {
                  "es": "manda hacer probanza de limpieza de sangre"},
     "STAND":   {"args": "", "standing": "any live house", "limit": "once; it lasts, election after election, until WITHDRAW (A31)", "es": "se presenta a la elección del Cabildo"},
     "WITHDRAW": {"args": "", "standing": "the house stands, or its candidacy lasts", "limit": "-", "es": "retira su candidatura al Cabildo"},
+    # "loop": not on the single-pass page, which is frozen (A31 (1)); the agent loop offers it
+    "SEEK":    {"args": "<one line: what your house seeks>", "standing": "any live house",
+                "limit": "one line a turn, at most CARD_SEEK_MAX_CHARS characters; it stands until the next; never checked against the books",
+                "es": "dice en su tarjeta qué busca", "loop": True},
     "VOTE":    {"args": "<candidate>", "standing": "the candidate stands for the next election", "limit": "one vote per house",
                 "es": "vota en la elección del Cabildo"},
     "TASA":    {"args": "<good> <price cap>", "standing": "holds a seat in the Cabildo", "limit": "one open motion per councillor; within the price bounds",
@@ -300,6 +304,8 @@ from c1600 import ROOT as _ROOT
 # C1600_DECISIONS_FILE moves the record (the tests set it, so a child process or a reload keeps it out of logs/).
 DECISIONS_FILE = os.environ.get("C1600_DECISIONS_FILE") or os.path.join(_ROOT, "logs", "decisions.jsonl")
 _DRY = False            # True while preview() runs: gates decide, nothing is recorded
+_ON_COPY = False        # True while project() carries a house's orders out on a copy of the city: they act there,
+                        # as they would in the city, and nothing is recorded (QA 2026-12-21, loop-tools F2)
 MAX_ORDERS = 3          # orders one decision may carry
 
 
@@ -311,12 +317,15 @@ def max_orders() -> int:
         return MAX_ORDERS
 last_decision: Dict[str, Any] = {}     # the most recent gate result, for hosts and tests
 STATE_VERSION = 0                      # bumped by every order that may change the city: projections are cached per version
+# Called with (sim, record) for every order the gates decide, from any actor; never for a preview or a projection.
+# The books of a play listen here (c1600/brain/books.py, Books.attach). A listener that fails changes nothing.
+DECISION_LISTENERS: List[Callable[[Any, dict], None]] = []
 
 
 def _decide(sim: Any, name: str, turn: int, text: str, order: Optional[dict],
             passed: bool, gate: str, message: str) -> Tuple[bool, str]:
     """Record one decision (design doc, section 9) and return apply()'s answer."""
-    if _DRY:
+    if _DRY or _ON_COPY:
         return passed, message
     global STATE_VERSION
     if passed and not (order and order.get("verb") == "HOLD" and message == "mantiene sus órdenes"):
@@ -329,10 +338,16 @@ def _decide(sim: Any, name: str, turn: int, text: str, order: Optional[dict],
                           "seed": getattr(sim, "seed", None), "scenario": getattr(sim, "scenario", None)})
     try:
         os.makedirs(os.path.dirname(DECISIONS_FILE), exist_ok=True)
-        with open(DECISIONS_FILE, "a", encoding="utf-8") as f:
+        # errors="replace": an order's text may carry a lone surrogate (valid JSON, not writable as UTF-8; #196, N2)
+        with open(DECISIONS_FILE, "a", encoding="utf-8", errors="replace") as f:
             f.write(json.dumps(last_decision, ensure_ascii=False) + "\n")
     except OSError:
         pass
+    for hear in list(DECISION_LISTENERS):
+        try:
+            hear(sim, dict(last_decision))
+        except Exception:
+            pass
     return passed, message
 
 
@@ -392,6 +407,8 @@ def parse_action(text: str, good_aliases: Optional[Dict[str, str]] = None) -> Op
         return {"verb": "OFFER", "to": parts[0], "terms": terms, "words": "|".join(parts[2:]).strip()} if terms else None
     if verb in ("STAND", "WITHDRAW"):
         return {"verb": verb}
+    if verb == "SEEK":
+        return {"verb": "SEEK", "text": rest} if rest else None          # the card's cleaning takes off wrapping quotes
     if verb in WORKS_VERBS:
         # Exactly: REPAIR <building>  |  REBUILD <building> <material>  (REBUILD mill stone, REPAIR taller,
         # REBUILD taller cal y canto). A leftover word, a second building or material: not an order.
@@ -886,6 +903,15 @@ def _execute(sim: Any, agent: Any, name: str, act: dict, turn: int,
 
     if act["verb"] == "PETITION":
         return _petition(sim, name, act, turn, label)
+
+    if act["verb"] == "SEEK":           # the house's line on its public card (A29, 2): a house with no works may write one
+        from c1600.systems import cards
+        ok, said, gate = cards.book(sim).write(name, act["text"], turn)
+        if not ok:
+            act["_gate"] = gate
+            return False, said
+        act["text"] = said
+        return True, "su tarjeta dice ahora que busca: {}".format(said)
 
     if act["verb"] == "SMUGGLE":
         return _smuggle(sim, agent, name, act, turn, label)
@@ -1392,6 +1418,8 @@ def order_text(act: dict) -> str:
         return "{} {} {}".format(v, act["house"], act["licence"])
     if v in ("STAND", "WITHDRAW"):
         return v
+    if v == "SEEK":
+        return "SEEK {}".format(act["text"])
     if v == "PROBANZA":
         return "PROBANZA" + (" {:g}".format(act["amount"]) if act.get("amount") else "")
     if v == "SMUGGLE":
@@ -1630,6 +1658,11 @@ def order_from_json(o: Any, good_aliases: Optional[Dict[str, str]] = None) -> Tu
         return dict({"verb": "OFFER", "to": to, "terms": terms, "words": str(o.get("words") or "")}, **({"claims": claims} if claims else {})), ""
     if verb in ("STAND", "WITHDRAW"):
         return {"verb": verb}, ""
+    if verb == "SEEK":
+        text = o.get("text")
+        if not isinstance(text, str) or not text.strip():
+            return None, "falta text en SEEK: una línea, qué busca su casa"
+        return {"verb": "SEEK", "text": text.strip()}, ""
     if verb == "PROBANZA":
         if o.get("amount") is None:               # no sum: an honest proof, nothing to the witnesses
             return {"verb": "PROBANZA", "amount": 0.0}, ""
@@ -1791,6 +1824,8 @@ def preview(sim: Any, name: str, orders: List[Any], turn: int,
     intel_ = copy.deepcopy(getattr(sim, "intel", None))
     pol = copy.deepcopy(getattr(sim, "politics", None))
     cab = copy.deepcopy(getattr(sim, "cabildo", None))
+    from c1600.systems import cards
+    cards_ = copy.deepcopy(cards.book(sim))      # made first: a world saved before the cards would keep the line (#196, F4)
     lics = [(a, set(a.licenses)) for a in agents if isinstance(getattr(a, "licenses", None), set)]
     snap = (copy.deepcopy(getattr(sim, "gremios", None)), copy.deepcopy(getattr(sim, "petitions", None)),
             copy.deepcopy(getattr(sim, "directives", None)), dict(_overrides),
@@ -1820,6 +1855,8 @@ def preview(sim: Any, name: str, orders: List[Any], turn: int,
             sim.cabildo = cab
             if getattr(sim, "market", None) is not None:
                 sim.market.tasas = cab.tasas
+        if cards_ is not None:
+            sim.cards = cards_
         for a, ls in lics:
             a.licenses.clear(); a.licenses.update(ls)
         g, pt, d, ov, bs = snap
@@ -2145,6 +2182,7 @@ def wire(brain: Any, sim: Any, good_aliases: Optional[Dict[str, str]] = None) ->
         return apply_orders(sim, n, orders, sim.turn, good_aliases)
     brain.on_orders  = _orders
     brain.on_preview = lambda n, orders, t, msgs=None: preview(sim, n, orders, sim.turn, good_aliases, msgs)
+    brain.on_project = lambda n, orders, turns=OPTIONS_HORIZON, follow=False: project(sim, n, orders, turns, good_aliases, follow)
     brain.on_messages = lambda n, msgs, t: apply_orders(sim, n, [as_order(m) for m in (msgs or [])], sim.turn,
                                                         good_aliases, cap=MAX_MESSAGES)
     brain.order_help = lambda n: {"open": orders_open(sim, n, good_aliases), "messages": messages_open(sim, n),
@@ -2331,7 +2369,7 @@ def _execute_terms(sim: Any, offer: dict, turn: int, label) -> Tuple[bool, str]:
     qty, price = float(t["qty"]), float(t["price"])
     have = float(seller.inventory.get(good, 0.0) or 0.0)
     if have < qty:
-        return False, "{} sólo tiene {:.0f} de {}".format(seller.name, have, label(good))
+        return False, "{} no tiene {:g} de {}".format(seller.name, qty, label(good))   # not how much it has: a rival's stock is private (A32)
     cost = qty * price
     if cost > max(0.0, buyer.gold) * config.MSG_DEAL_MAX_CASH_FRACTION:
         return False, "{} no tiene caja para {:.0f} pesos".format(buyer.name, cost)
@@ -2517,7 +2555,7 @@ def _main_good(agent: Any) -> Tuple[Optional[str], Optional[Any]]:
     return None, None
 
 
-_PROJ: Dict[str, Any] = {"key": None, "blob": None, "base": None}    # one city state: its snapshot and its baseline
+_PROJ: Dict[str, Any] = {"key": None, "blob": None, "base": None, "live": {}}     # one city state: its snapshot, the options' baseline, project's by turns
 _POOL: Dict[str, Any] = {"pool": None, "n": 0}
 
 
@@ -2579,7 +2617,7 @@ def _snapshot(sim: Any, horizon: int) -> Optional[bytes]:
             blob = None
         finally:
             sim.log = full
-        _PROJ.update(key=key, blob=blob, base=None)
+        _PROJ.update(key=key, blob=blob, base=None, live={})
     return _PROJ["blob"]
 
 
@@ -2736,6 +2774,126 @@ def options(sim: Any, name: str, good_aliases: Optional[Dict[str, str]] = None,
             L.append("  {:<31} {:>5.0f}  {:>5.0f}  {:>7.0f}  {:>+11.0f}  {:>13.0f}  {:>5}{}".format(
                 label, r["made"], r["sold"], r["takings"], r["cash"], r["unsold"], r["hands"], "" if not note else "   (" + note + ")"))
     return L
+
+
+def _house_worth(agent: Any, prices: Dict[str, float]) -> float:
+    """Worth as the score sheet counts it (tools/agent_trial.worth): cash, and stock at AGENT_WORTH_STOCK_FACTOR."""
+    return float(agent.gold) + float(config.AGENT_WORTH_STOCK_FACTOR) * sum(
+        float(q or 0.0) * float(prices.get(g, 0.0)) for g, q in (getattr(agent, "inventory", None) or {}).items())
+
+
+def _measure_house(tls: List[dict], me: Any, name: str, goods: List[str], cash0: float, worth0: float,
+                   prices: Dict[str, float]) -> dict:
+    """What `horizon` turns did to one house: cash and worth against now, hands at the end, and by good made, sold,
+    takings and unsold at the end."""
+    by: Dict[str, dict] = {}
+    for g in goods:
+        made = sold = takings = 0.0
+        for tl in tls:
+            mine = next((a for a in tl["agents"] if a.get("name") == name), {})
+            sold += float((mine.get("sold_last_turn") or {}).get(g, 0.0) or 0.0)
+            for bd in mine.get("buildings") or []:
+                made += float((bd.get("production_this_turn") or {}).get(g, 0.0) or 0.0)
+            takings += sum(tr["qty"] * tr["price"] for tr in tl["trades"] if tr["seller"] == name and tr["resource"] == g)
+        by[g] = {"made": round(made, 1), "sold": round(sold, 1), "takings": round(takings, 1),
+                 "unsold": round(float(me.inventory.get(g, 0.0) or 0.0), 1)}
+    return {"cash": round(float(me.gold) - cash0, 1), "worth": round(_house_worth(me, prices) - worth0, 1),
+            "hands": sum(int(x.workers) for x in _npc_buildings(me)), "goods": by}
+
+
+def project(sim: Any, name: str, orders: List[Any], turns: int = OPTIONS_HORIZON,
+            good_aliases: Optional[Dict[str, str]] = None, rivals_follow: bool = False) -> dict:
+    """The agent loop's `project` tool (AGENT_LOOP_DESIGN.md §5, step L1): these orders played `turns` turns ahead on a
+    copy of the city, every other house keeping the orders it has now, against changing nothing. Reported on cash and
+    on worth as the score sheet counts it (cash, and stock at AGENT_WORTH_STOCK_FACTOR of the market price), so a move
+    that buys input is not ranked as money lost (the loop audit, fix 3). With `rivals_follow`, the other makers of a
+    good answer a PRICE order in kind. The real city is untouched and nothing is recorded: on the copies the orders and
+    the turns after them are carried out (`_ON_COPY`: every house's orders act, so a rival's answer to an OFFER lands
+    in the projection, and the gates record nothing), unlike the options table's copies, which run dry. Its own
+    "change nothing" run is kept for the state, one for each number of turns. A refused order comes back with the
+    gate's answer; no gate's answer names another house's cash or stock (A32), and the Desk charges each order that
+    reaches another house a look of the decision's (loop_tools.Desk.probes_in)."""
+    global _DRY, _ON_COPY, PERSISTENT_HOUSES
+    from c1600.sim import ledger as _ledger
+    from c1600.systems import market as _market
+    import random
+    agent = _find_agent(sim, name)
+    if agent is None or getattr(agent, "bankrupt", False):
+        return {"error": "no such house in play"}
+    try:
+        turns = max(1, min(int(config.AGENT_PROJECT_MAX_TURNS), int(turns or OPTIONS_HORIZON)))
+    except (TypeError, ValueError):
+        return {"error": "turns must be a whole number"}
+    orders = list(orders or [])[:max_orders()] if isinstance(orders, (list, tuple)) else []
+    goods = sorted({g for g in (_output_good(b) for b in _npc_buildings(agent)) if g}
+                   | {o["good"] for o in orders if isinstance(o, dict) and isinstance(o.get("good"), str)
+                      and o["good"] in BASE_PRICES})
+    now = dict(BASE_PRICES)
+    now.update(getattr(getattr(sim, "market", None), "last_price", None) or {})
+    cash0, worth0 = float(agent.gold), _house_worth(agent, now)
+    saved = (dict(_overrides), _ledger.CURRENT, _market._effective_alcabala_ordinaria, dict(_market._player_alcabala_rates),
+             dict(last_decision), _DRY, _ON_COPY, set(PERSISTENT_HOUSES))
+    out: Dict[str, Any] = {"turns": turns, "orders": [], "refused": []}
+    seed = 7919 * int(getattr(sim, "seed", 0) or 0) + int(sim.turn)
+
+    def change_nothing() -> dict:
+        clone = _clone(sim, OPTIONS_HORIZON)
+        clone.verbose = False
+        clone.rng = random.Random(seed)
+        cash = {a.name: float(a.gold) for a in clone.agents}                # before the turns run (F1)
+        return {"tls": [clone.run_turn() for _ in range(turns)], "clone": clone, "cash0": cash}
+
+    try:
+        _DRY = True
+        _snapshot(sim, OPTIONS_HORIZON)          # the options table's state: a shorter look does not throw it away (F7)
+        _DRY, _ON_COPY = False, True             # the copies' turns are carried out, as the city's would be (QA r2, A)
+        live = _PROJ.setdefault("live", {})
+        if turns not in live:                    # the "change nothing" run, once for this state and length
+            live[turns] = change_nothing()
+        base = live[turns]
+        px = dict(BASE_PRICES)
+        px.update(base["clone"].market.last_price)
+        out["change_nothing"] = _measure_house(base["tls"], _find_agent(base["clone"], name), name, goods, cash0, worth0, px)
+        clone = _clone(sim, OPTIONS_HORIZON)
+        clone.verbose = False
+        clone.rng = random.Random(seed)          # as the base run
+        me = _find_agent(clone, name)
+        _ledger.use(clone.ledger)                # the orders act on the copy's own books and counters, never the city's
+        clone._use_counters()                    # (a GIFT costs its pesos, F2)
+        for o in orders:
+            act, why = order_from_json(o, good_aliases)
+            if act is None:
+                out["refused"].append({"order": o, "why": why})
+                continue
+            text = order_text(act)
+            if rivals_follow and act["verb"] == "PRICE":
+                good = act["good"]
+                for rival in _makers(clone, good):
+                    if rival.name == name:
+                        continue
+                    for rb in _npc_buildings(rival):
+                        if _output_good(rb) == good:
+                            cur = rb.player_price_targets.get(good) or rb.ask_prices.get(good, BASE_PRICES[good])
+                            lo_, hi_ = _price_bounds(good)
+                            rb.player_price_targets[good] = round(max(lo_, min(hi_, cur * (1 + act["pct"] / 100.0))), 2)
+            ok, msg = _apply_act(clone, name, text, act, clone.turn, good_aliases)
+            (out["orders"] if ok else out["refused"]).append({"order": text, "answer": msg} if ok else {"order": text, "why": msg})
+        tls = [clone.run_turn() for _ in range(turns)]
+        px = dict(BASE_PRICES)
+        px.update(clone.market.last_price)
+        out["with_orders"] = _measure_house(tls, me, name, goods, cash0, worth0, px)
+        out["difference"] = {k: round(out["with_orders"][k] - out["change_nothing"][k], 1) for k in ("cash", "worth")}
+    except Exception as e:                        # a projection must never stop a decision
+        out["error"] = "projection failed: {}".format(str(e)[:120])
+    finally:
+        sim._use_counters()                       # the copies put their own counters in use
+        _overrides.clear(); _overrides.update(saved[0])
+        _ledger.use(saved[1])
+        _market._effective_alcabala_ordinaria = saved[2]
+        _market._player_alcabala_rates = saved[3]
+        last_decision.clear(); last_decision.update(saved[4])
+        _DRY, _ON_COPY, PERSISTENT_HOUSES = saved[5], saved[6], saved[7]
+    return out
 
 
 def _probanza(sim: Any, agent: Any, name: str, act: dict, turn: int) -> Tuple[bool, str]:

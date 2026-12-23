@@ -104,7 +104,7 @@ def _wire(b: cerebro.Cerebro) -> None:
                 with _step_lock:
                     return fn(*a, **k)
             return call
-        for hook in ("on_orders", "on_preview", "on_messages", "order_help"):
+        for hook in ("on_orders", "on_preview", "on_messages", "order_help", "on_project"):
             setattr(b, hook, locked(getattr(b, hook)))
         b.on_action = _apply_action
         _wired_sim = sim
@@ -199,11 +199,9 @@ def _pick(pool: List[Coord], *key: Any) -> Coord:
     return pool[_crc(*key) % len(pool)]
 
 
-def _home_class(agent: dict) -> str:
-    if agent.get("agent_type") == "merchant":
-        return "dock"
-    b = (agent.get("buildings") or [{}])[0]
-    btype, chain = str(b.get("building_type", "")), str(b.get("chain", ""))
+def _place_class(btype: str, chain: str) -> str:
+    """The district a works of this kind stands in: fishing and bodegas by the harbour, farms in the fields, the
+    rest in town."""
     if "fish" in chain:
         return "port"
     if btype == "farm":
@@ -211,6 +209,72 @@ def _home_class(agent: dict) -> str:
     if btype == "bodega":
         return "port"
     return "town"
+
+
+def _home_class(agent: dict) -> str:
+    if agent.get("agent_type") == "merchant":
+        return "dock"
+    b = (agent.get("buildings") or [{}])[0]
+    return _place_class(str(b.get("building_type", "")), str(b.get("chain", "")))
+
+
+PORT_HOUSES = 40     # the standing houses nearest the quay are the harbour's: merchants, bodegas and fisheries take them
+DOOR_REACH = 6       # how far from a building's walls its door tile (the nearest street tile) may be
+
+_stand: Optional[Dict[str, List[Coord]]] = None      # _standing_pools(), once a map
+_plots: Dict[Coord, Coord] = {}                      # door tile -> the corner (c, r) of the building it belongs to
+
+
+def _standing_pools() -> Dict[str, List[Coord]]:
+    """On the 1586 layer, the places a house may take: the door of every house of the map that the layer's own
+    start has standing (sound, neglected or scorched; not a ruin, not an empty lot), so a home or a works is at a
+    building the view draws (Daniel, 2026-12-23; docs/view/SEAT_UI_PLAN.md, S3). The running game may draw such a
+    house under works, since the layer ties each map house to a building of the simulation by its own rule. The PORT_HOUSES nearest the quay are the harbour's,
+    the rest the town's. The fields keep their open tiles: the estates that stand in 1586 are far beyond the walk
+    to the market (home_radius), and a farm is a field. From the map alone, so a game stopped and started again
+    gives every house the same door."""
+    global _stand
+    if _stand is not None:
+        return _stand
+    from c1600.map import ashes_layer, ashes_view
+    placements = _placements()
+    layer = _ASHES_WORLD.get("ashes") or {}
+    items = ashes_layer.show(placements, city_map.plan, _ASHES_WORLD, int(layer.get("start_year", 1586)), turn=1)["items"]
+    reach = _reachable_from(city_map.MARKET_COORD)
+    rad = _WORLD.get("home_radius")
+    mc, mr = city_map.MARKET_COORD
+    quay = _POOLS["dock"]
+    doors: List[Tuple[int, Coord]] = []                  # (tiles to the quay, door)
+    _plots.clear()
+    for it in items:
+        if it.get("kind") != "house" or not it.get("show") or it.get("stage0", "en_pie") in ashes_view.RAZED:
+            continue
+        o = placements[it["i"]]
+        c0, r0, w, d = int(o["c"]), int(o["r"]), int(o.get("w", 1)), int(o.get("d", 1))
+        door = None
+        for ring in range(1, DOOR_REACH + 1):            # the nearest street tile, the side that faces the camera first
+            edge = [(c, r) for r in range(r0 + d - 1 + ring, r0 - ring - 1, -1) for c in range(c0 + w - 1 + ring, c0 - ring - 1, -1)
+                    if max(c0 - c, c - (c0 + w - 1), r0 - r, r - (r0 + d - 1)) == ring]
+            door = next((t for t in edge if t in reach and t not in _plots), None)
+            if door:
+                break
+        if door is None or (rad and abs(door[0] - mc) + abs(door[1] - mr) > rad):
+            continue
+        _plots[door] = (c0, r0)
+        doors.append((min(abs(door[0] - a) + abs(door[1] - b) for a, b in quay), door))
+    port = sorted(t for _, t in sorted(doors)[:PORT_HOUSES])
+    town = sorted(t for _, t in sorted(doors)[PORT_HOUSES:])
+    _stand = {"town": town, "port": port, "dock": port} if town and port else {}
+    return _stand
+
+
+def _pools() -> Dict[str, List[Coord]]:
+    """The pools homes and lots are drawn from: the map's open tiles (_POOLS), and on the 1586 layer the doors of
+    the buildings that stand (_standing_pools) in their place."""
+    from c1600.map import ashes_view
+    if _ASHES_WORLD is None or not ashes_view.active(_ASHES_WORLD, _get_sim()):
+        return _POOLS
+    return {**_POOLS, **_standing_pools()}
 
 
 def _assign_homes(agents: List[dict]) -> None:
@@ -222,10 +286,14 @@ def _assign_homes(agents: List[dict]) -> None:
     for a in new:
         by_class.setdefault(_home_class(a), []).append(a)
     used = set(_homes.values())
+    pools = _pools()
     for cls, group in by_class.items():
-        pool = _POOLS[cls]
+        pool = pools[cls]
         step = max(1, len(pool) // (len(group) + 1))
         for i, a in enumerate(group):
+            if all(t in used for t in pool) and pool is not _POOLS[cls]:
+                pool = _POOLS[cls]               # every standing door taken: the district's open tiles (c16-qa, 2026-12-23)
+                step = max(1, len(pool) // (len(group) + 1))
             idx = ((i + 1) * step + _crc(a.get("name")) % max(1, step // 2)) % len(pool)
             for _ in range(len(pool)):
                 if pool[idx] not in used:
@@ -266,13 +334,54 @@ def _home_of(name: Any) -> Coord:
     return _seats.get(name) or _homes.get(name, city_map.PLAZA_COORD)
 
 
+LOT_GAP = 4          # tiles between a new lot and every home and lot already given, at least (when the pool allows)
+
+
+def _lot(name: str, building: Any, held: List[Any]) -> Coord:
+    """A place of its own for one building (docs/view/SEAT_UI_PLAN.md, stage S3; ruling V21, answer 2). The first
+    building of a house stands at the house's home; each further one takes a lot in the district its kind belongs
+    to (_place_class), the free tile nearest the home that keeps LOT_GAP from every home and lot given so far. The
+    view's own, as the homes are: the simulation knows nothing of it."""
+    home = _homes[name]
+    mine = {_sites[b] for b in held if b is not building and b in _sites}
+    if home not in mine:
+        return home
+    cls = _place_class(str(getattr(building, "building_type", "")), str(getattr(building, "chain", "")))
+    used = set(_homes.values()) | set(_sites.values())
+    free = [t for t in _pools()[cls] if t not in used] or [t for t in _POOLS[cls] if t not in used]
+    if not free:
+        return home
+
+    def clear(t: Coord) -> int:
+        return min(max(abs(t[0] - u[0]), abs(t[1] - u[1])) for u in used)
+
+    def far(t: Coord) -> int:
+        return abs(t[0] - home[0]) + abs(t[1] - home[1])
+
+    apart = [t for t in free if clear(t) >= LOT_GAP]
+    if apart:
+        return min(apart, key=lambda t: (far(t), t))
+    return max(free, key=lambda t: (clear(t), -far(t), t))
+
+
 def _building_sites(agents: List[dict], sim: Any) -> Dict[str, List[Optional[Coord]]]:
-    """Where each house's buildings stand on the stream's map, in the order of the turn log's `buildings`: the home
-    of the house that held the building when the view first saw it. A building that changes house (sold at a remate,
-    censos.py) keeps its site, so its smoke stays where it stood, not at the buyer's door. Read from the live sim's
-    building objects; a house the sim does not hold as the log does gets no sites (its smoke goes by its home)."""
+    """Where each house's buildings stand on the stream's map, in the order of the turn log's `buildings`: the place
+    the view gave the building when it first saw it (_lot: the home of the house that held it then, or a lot of its
+    own if that house already had a building at home). A building that changes house (sold at a remate, censos.py)
+    keeps its site, so its smoke stays where it stood, not at the buyer's door. Read from the live sim's building
+    objects; a house the sim does not hold as the log does gets no sites (its smoke goes by its home)."""
     houses = {getattr(h, "name", None): h for h in getattr(sim, "agents", None) or []}
     out: Dict[str, List[Optional[Coord]]] = {}
+    # The lots are kept on the world (sim.view_lots), as the 1586 layer keeps what it has seen (ashes_view._seen_sound),
+    # so a game saved and continued finds every works where it stood: a lot depends on the order the works were first
+    # seen in, and a fresh view would see them all at once (c16-qa, 2026-12-23; ruling V21, answer 2: fixed for the run).
+    kept = getattr(sim, "view_lots", None)
+    kept = kept if isinstance(kept, dict) and kept.get("map") == MAP_NAME else None
+    for b, at in (kept or {}).get("lots") or []:
+        try:
+            _sites.setdefault(b, tuple(at))
+        except TypeError:
+            pass
     for a in agents:
         name = a.get("name")
         h, logged = houses.get(name), a.get("buildings") or []
@@ -283,10 +392,48 @@ def _building_sites(agents: List[dict], sim: Any) -> Dict[str, List[Optional[Coo
         sites: List[Optional[Coord]] = []
         for b in held:
             try:
-                sites.append(_sites.setdefault(b, _homes[name]))
+                if b not in _sites:
+                    _sites[b] = _lot(name, b, held)
+                    if sim is not None:
+                        if kept is None:
+                            kept = {"map": MAP_NAME, "lots": []}
+                            try:
+                                sim.view_lots = kept
+                            except AttributeError:      # a world that takes no new attribute: the lots last the sitting
+                                pass
+                        kept["lots"].append((b, _sites[b]))
+                sites.append(_sites[b])
             except TypeError:                      # an object that cannot be weakly held: no site of its own
                 sites.append(None)
         out[name] = sites
+    return out
+
+
+def _works_name(b: dict) -> str:
+    """A logged building's own name: telar, trapiche, sastrería... (the name an order calls it by)."""
+    kind = str(b.get("building_type") or "")
+    named = resources.place_es(kind, b.get("chain"))
+    return named[0] if named else _BUILDING_ES.get(kind, kind)
+
+
+def _places(agents: List[dict], sim: Any) -> List[dict]:
+    """Every house's home and the place of each works it holds, for the map's marks (stage S3). A house whose
+    buildings the sim does not hold as the log does has its works at its home."""
+    sites = _building_sites(agents, sim)
+    out = []
+    for a in agents:
+        name = a.get("name")
+        if name not in _homes:
+            continue
+        home, mine = _homes[name], sites.get(name) or []
+        works = []
+        for i, b in enumerate(a.get("buildings") or []):
+            at = mine[i] if i < len(mine) and mine[i] else home
+            works.append({"n": i, "name": _works_name(b), "type": str(b.get("building_type") or ""), "at": list(at),
+                          "plot": list(_plots[at]) if at in _plots else None})
+        out.append({"id": a.get("id"), "name": name, "home": list(home), "bankrupt": bool(a.get("bankrupt")),
+                    "plot": list(_plots[home]) if home in _plots else None,
+                    "kind": cerebro.SPRITE_KIND.get(str(a.get("archetype") or ""), "mercader"), "works": works})
     return out
 
 
@@ -726,7 +873,7 @@ def use_map(name: str) -> None:
     map, so this changes the picture only.  "standard" is city_map.py with studio/world.json, as before; any
     other name is a plan map: studio/maps/<name>.json, with its look in studio/maps/<name>.world.json.
     People and event lines stay those of studio/world.json."""
-    global city_map, _POOLS, _placements_cache, MAP_NAME, VISUAL_SCALE, BLOCK_MARGIN, _ASHES_WORLD, _seats_given
+    global city_map, _POOLS, _placements_cache, MAP_NAME, VISUAL_SCALE, BLOCK_MARGIN, _ASHES_WORLD, _stand, _seats_given
     if not name or name == "standard":
         return
     from c1600.map import real_map
@@ -743,6 +890,8 @@ def use_map(name: str) -> None:
     _seats.clear()
     _seats_given = False
     _sites.clear()
+    _plots.clear()
+    _stand = None
     _placements_cache = None
     _POOLS = _build_pools()
     MAP_NAME = name
@@ -1269,8 +1418,7 @@ def _house_room(a: dict, turn: int) -> dict:
     rooms = []
     for b in a.get("buildings") or []:
         kind = str(b.get("building_type") or "")
-        named = resources.place_es(kind, b.get("chain"))           # the works' own name: telar, trapiche, sastrería...
-        room = {"type": kind, "name": named[0] if named else _BUILDING_ES.get(kind, kind), "chain": b.get("chain"),
+        room = {"type": kind, "name": _works_name(b), "chain": b.get("chain"),
                 "workers": int(b.get("workers") or 0), "room_for": int(b.get("capacity_top") or 0),
                 "condition": b.get("condition"), "material": b.get("material"),
                 "made": _goods_list(b.get("production_this_turn"))}
@@ -1429,6 +1577,22 @@ def spectate_house(hid: str):
         return jsonify(_house_room(a, int(tl.get("turn", 0) or 0)))
 
 
+@bp.route("/api/spectate/places")
+def spectate_places():
+    """Where every house and each of its works stands on the map (read-only; stage S3 of the seat's screen). A
+    recorded run keeps no buildings, so it has none to place."""
+    if replay is not None:
+        return jsonify({"error": "Una partida grabada no guarda las obras de las casas"}), 404
+    sim = _get_sim()
+    if sim is None or not sim.log:
+        return jsonify({"error": "La partida no ha empezado"}), 503
+    with _step_lock:
+        tl = sim.log[-1]
+        agents = tl.get("agents") or []
+        _assign_homes(agents)
+        return jsonify({"turn": int(tl.get("turn", 0) or 0), "houses": _places(agents, sim)})
+
+
 def flush_view() -> None:
     """Write the thoughts that arrived since the last recorded turn (the brain answers on its own thread)."""
     _recording(lambda: view_record.thoughts(_thoughts_es(brain().thoughts_since(view_record.thought_id))))
@@ -1466,6 +1630,10 @@ def spectate_step():
             _recording(lambda: view_record.map(int(sim.turn or 0), _map_data()))   # the map the view opened on
         agent_actions.expire(sim, sim.turn)
         tl = sim.run_turn()
+        if getattr(brain(), "books", None) is not None:
+            # The agent loop's tools read the books up to the turn the house is woken on: the turn goes in before the
+            # brain hears of it (the run record's own write after it replaces it with the same rows).
+            brain().books.write_turn(tl, getattr(sim.market, "last_price", None))
         brain().submit(tl)
         state = _build_state(tl, since)
         _recording(lambda: view_record.frame(state, _map_data))

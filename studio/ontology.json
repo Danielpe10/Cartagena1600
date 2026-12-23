@@ -1412,6 +1412,13 @@
         "limit": "-",
         "es": "retira su candidatura al Cabildo"
       },
+      "SEEK": {
+        "args": "<one line: what your house seeks>",
+        "standing": "any live house",
+        "limit": "one line a turn, at most CARD_SEEK_MAX_CHARS characters; it stands until the next; never checked against the books",
+        "es": "dice en su tarjeta qué busca",
+        "loop": true
+      },
       "VOTE": {
         "args": "<candidate>",
         "standing": "the candidate stands for the next election",
@@ -1613,6 +1620,10 @@
         "class": "CabildoBook",
         "defined_in": "c1600/systems/cabildo.py"
       },
+      "cards": {
+        "class": "CardBook",
+        "defined_in": "c1600/systems/cards.py"
+      },
       "residencia": {
         "class": "Residencia",
         "defined_in": "c1600/systems/residencia.py"
@@ -1627,7 +1638,7 @@
       },
       "town": {
         "class": "Town",
-        "defined_in": "c1600/systems/town.py"
+        "defined_in": "c1600/server/seat_town.py"
       },
       "tiendas": {
         "class": "Tiendas",
@@ -1822,6 +1833,12 @@
         "set_in": "engine._snapshots",
         "from": []
       },
+      "cards": {
+        "set_in": "engine._snapshots",
+        "from": [
+          "agents"
+        ]
+      },
       "city": {
         "set_in": "engine._snapshots",
         "from": [
@@ -1967,6 +1984,10 @@
           "kind": "read from the environment when the module loads",
           "put_back_by": []
         },
+        "DECISION_LISTENERS": {
+          "kind": "a table that code adds to",
+          "put_back_by": []
+        },
         "PERSISTENT_HOUSES": {
           "kind": "rebound by a function (global)",
           "put_back_by": [
@@ -1979,6 +2000,22 @@
         },
         "_DRY": {
           "kind": "rebound by a function (global)",
+          "put_back_by": []
+        },
+        "_ON_COPY": {
+          "kind": "rebound by a function (global)",
+          "put_back_by": []
+        },
+        "_PLACE_CHAIN": {
+          "kind": "a table that code adds to",
+          "put_back_by": []
+        },
+        "_POOL": {
+          "kind": "a table that code adds to",
+          "put_back_by": []
+        },
+        "_PROJ": {
+          "kind": "a table that code adds to",
           "put_back_by": []
         },
         "_overrides": {
@@ -2046,6 +2083,10 @@
         },
         "JOURNAL_FILE": {
           "kind": "read from the environment when the module loads",
+          "put_back_by": []
+        },
+        "LAST_USAGE": {
+          "kind": "a table that code adds to",
           "put_back_by": []
         },
         "_STOCK_FACTOR": {
@@ -2140,21 +2181,21 @@
       }
     ],
     "imports_between_layers": {
-      "brain -> foundations": 6,
-      "brain -> orders": 1,
+      "brain -> foundations": 10,
+      "brain -> orders": 5,
       "brain -> run": 1,
-      "brain -> world": 9,
+      "brain -> world": 10,
       "orders -> foundations": 6,
-      "orders -> world": 24,
+      "orders -> world": 25,
       "run -> foundations": 20,
       "run -> orders": 4,
-      "run -> world": 76,
-      "view -> brain": 2,
-      "view -> foundations": 14,
-      "view -> orders": 3,
-      "view -> run": 2,
-      "view -> world": 5,
-      "world -> foundations": 81,
+      "run -> world": 77,
+      "view -> brain": 5,
+      "view -> foundations": 16,
+      "view -> orders": 4,
+      "view -> run": 4,
+      "view -> world": 10,
+      "world -> foundations": 82,
       "world -> orders": 2
     },
     "packages": {
@@ -2176,6 +2217,11 @@
           "layer": "brain",
           "about": "c1600/brain/behaviour.py -- how an agent behaved, counted from its saved memory"
         },
+        "c1600.brain.books": {
+          "file": "c1600/brain/books.py",
+          "layer": "brain",
+          "about": "c1600/brain/books.py -- the books of one play, in a store a house can query (the agent loop, step L0)."
+        },
         "c1600.brain.cerebro_cartagena": {
           "file": "c1600/brain/cerebro_cartagena.py",
           "layer": "brain",
@@ -2185,6 +2231,21 @@
           "file": "c1600/brain/house_memory.py",
           "layer": "brain",
           "about": "c1600/brain/house_memory.py -- what a model-driven house remembers"
+        },
+        "c1600.brain.loop_brain": {
+          "file": "c1600/brain/loop_brain.py",
+          "layer": "brain",
+          "about": "c1600/brain/loop_brain.py -- the agent loop, L3: what a cast house is shown when it decides through the loop."
+        },
+        "c1600.brain.loop_providers": {
+          "file": "c1600/brain/loop_providers.py",
+          "layer": "brain",
+          "about": "The agent loop, L2: the providers speak in tool calls, and a house looks before it decides."
+        },
+        "c1600.brain.loop_tools": {
+          "file": "c1600/brain/loop_tools.py",
+          "layer": "brain",
+          "about": "c1600/brain/loop_tools.py -- the tools a house reaches for before it orders (the agent loop, step L1)."
         },
         "c1600.brain.run_log": {
           "file": "c1600/brain/run_log.py",
@@ -2346,6 +2407,31 @@
           "layer": "view",
           "about": "c1600/server/run_record.py -- everything a played or watched run leaves behind, in one folder"
         },
+        "c1600.server.seat_cards": {
+          "file": "c1600/server/seat_cards.py",
+          "layer": "view",
+          "about": "c1600/server/seat_cards.py -- the seat's order cards, in Spanish, for a person (docs/view/VISTA_PLAN.md F)."
+        },
+        "c1600.server.seat_desk": {
+          "file": "c1600/server/seat_desk.py",
+          "layer": "view",
+          "about": "c1600/server/seat_desk.py -- a person at the desk of one house (docs/world/GAME_CONCEPT.md, step H1)."
+        },
+        "c1600.server.seat_play": {
+          "file": "c1600/server/seat_play.py",
+          "layer": "view",
+          "about": "c1600/server/seat_play.py -- play one house in the spectator view, with cards (docs/world/GAME_CONCEPT.md, step H5, first cut)."
+        },
+        "c1600.server.seat_sheets": {
+          "file": "c1600/server/seat_sheets.py",
+          "layer": "view",
+          "about": "c1600/server/seat_sheets.py -- the seat's sheets as data (docs/view/SEAT_UI_PLAN.md, stage S4)."
+        },
+        "c1600.server.seat_town": {
+          "file": "c1600/server/seat_town.py",
+          "layer": "view",
+          "about": "c1600/server/seat_town.py -- the rule-played houses come alive toward the person's seat (docs/world/GAME_CONCEPT.md, section 15)."
+        },
         "c1600.server.spectate": {
           "file": "c1600/server/spectate.py",
           "layer": "view",
@@ -2459,6 +2545,11 @@
           "file": "c1600/systems/cabildo.py",
           "layer": "world",
           "about": "c1600/systems/cabildo.py -- the city council: seats, elections, motions, the Governor's veto (docs/core/POLITICS_DESIGN.md, P3)."
+        },
+        "c1600.systems.cards": {
+          "file": "c1600/systems/cards.py",
+          "layer": "world",
+          "about": "c1600/systems/cards.py — a house's public card (ruling A29 (2); docs/agents/AGENT_LITERATURE_REVIEW.md §2.4)."
         },
         "c1600.systems.censos": {
           "file": "c1600/systems/censos.py",
