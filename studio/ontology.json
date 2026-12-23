@@ -2146,9 +2146,9 @@
       "brain -> world": 9,
       "orders -> foundations": 6,
       "orders -> world": 24,
-      "run -> foundations": 11,
-      "run -> orders": 2,
-      "run -> world": 49,
+      "run -> foundations": 13,
+      "run -> orders": 3,
+      "run -> world": 60,
       "view -> brain": 2,
       "view -> foundations": 14,
       "view -> orders": 3,
@@ -2387,6 +2387,11 @@
           "file": "c1600/sim/ledger.py",
           "layer": "foundations",
           "about": "c1600/sim/ledger.py  --  Cartagena | Named money flows"
+        },
+        "c1600.sim.player_steps": {
+          "file": "c1600/sim/player_steps.py",
+          "layer": "run",
+          "about": "c1600/sim/player_steps.py  --  the player's house in the engine, part of SimEngine"
         },
         "c1600.sim.prologue": {
           "file": "c1600/sim/prologue.py",
