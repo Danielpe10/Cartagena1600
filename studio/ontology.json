@@ -2146,9 +2146,9 @@
       "brain -> world": 9,
       "orders -> foundations": 6,
       "orders -> world": 24,
-      "run -> foundations": 13,
+      "run -> foundations": 14,
       "run -> orders": 3,
-      "run -> world": 60,
+      "run -> world": 62,
       "view -> brain": 2,
       "view -> foundations": 14,
       "view -> orders": 3,
@@ -2357,6 +2357,11 @@
           "file": "c1600/sim/__init__.py",
           "layer": "run",
           "about": "See c1600/__init__.py and docs/project/STRUCTURE.md."
+        },
+        "c1600.sim.bodega_steps": {
+          "file": "c1600/sim/bodega_steps.py",
+          "layer": "run",
+          "about": "c1600/sim/bodega_steps.py  --  the bodegas' turn, part of SimEngine"
         },
         "c1600.sim.chronicle": {
           "file": "c1600/sim/chronicle.py",
