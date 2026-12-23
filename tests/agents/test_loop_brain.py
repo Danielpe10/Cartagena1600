@@ -354,3 +354,37 @@ def test_the_affairs_tool_in_a_play_reads_the_asking_houses_own_lines(city, monk
     row = brain.recorder.of("looks")[-1]
     assert asked and set(asked) == {A}
     assert row["calls"][0]["name"] == "affairs" and row["calls"][0]["chars"] > 300 and not row["calls"][0]["error"]
+
+
+def test_a_late_loop_with_no_decision_gets_no_stand_in_and_a_late_stand_in_is_dropped(city, monkeypatch):
+    """A31 (8), Daniel 2026-12-23: the single pass that stands in for the loop is the loop's answer too. A loop that
+    ends late with no decision asks no one; a stand-in that comes back to a city three turns on is not carried out."""
+    e, b, brain = city
+    monkeypatch.setenv("CEREBRO_LOOP", "tools")
+    brain.books = b
+    brain.loop_script = lambda name, turn: [[("rules", {"verb": "HIRE"})]] * (lp.MAX_LOOKS + 2)
+    asks, ask = [], brain._ask
+
+    def counted(*a, **k):
+        asks.append(1)
+        return ask(*a, **k)
+
+    monkeypatch.setattr(brain, "_ask", counted)
+    brain._latest_turn = e.turn + 1 + 3
+    seen = len(brain.thoughts)
+    _turn(e, b, brain)
+    row = brain.recorder.of("looks")[-1]
+    assert row["dropped"] and row["decision"] is None and row["ended"] == "dropped" and not asks
+    assert brain.stats["loop_dropped"] == 1 and not brain.stats.get("loop_fell_back")
+
+    def slow(*a, **k):                                         # the city plays three turns while the stand-in thinks
+        out = ask(*a, **k)
+        brain._latest_turn = e.turn + 3
+        return out
+
+    monkeypatch.setattr(brain, "_ask", slow)
+    brain._latest_turn = 0
+    _turn(e, b, brain)
+    assert brain.recorder.of("looks")[-1]["ended"] == "cap" and brain.stats["loop_fell_back"] == 1
+    assert brain.stats["loop_standin_dropped"] == 1 and brain.stats["loop_dropped"] == 2
+    assert not [t for t in list(brain.thoughts)[seen:] if t["name"] == A]

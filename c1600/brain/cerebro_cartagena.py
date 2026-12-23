@@ -2017,8 +2017,15 @@ class Cerebro:
                     if made_one:                 # False: the answer came too late and was dropped (A31, 8)
                         new.append(made_one)
                     continue
+                stood_in = True                  # the loop gave no decision: the single pass stands in for it
+            else:
+                stood_in = False
             prompt = build_unified_prompt(city, batch, self.memory, self.lang, fmt)
             raw, parsed, source = self._ask(prompt, [sp["name"] for sp in batch], schema if fmt == "json" else None)
+            if stood_in and self._too_late(city["turn"]):       # the stand-in is the loop's answer too (A31, 8)
+                self.stats["loop_dropped"] = self.stats.get("loop_dropped", 0) + 1
+                self.stats["loop_standin_dropped"] = self.stats.get("loop_standin_dropped", 0) + 1
+                continue
             made = [self._take(sp, parsed, source, city, prompt if fmt == "json" else None, schema) for sp in batch]
             new.extend(made)
             self._journal(city["turn"], made, prompt, raw)
@@ -2338,9 +2345,18 @@ class Cerebro:
         return bool(loop_brain.wanted(self.provider) and self.books is not None and sp.get("_cast")
                     and not sp.get("_governor") and self.on_preview and not self.stats.get("budget_stopped"))
 
+    def _turns_late(self, turn: int) -> int:
+        """How many turns the city has played past `turn` (the live server; 0 where the brain keeps step)."""
+        return max(0, int(getattr(self, "_latest_turn", 0) or 0) - int(turn))
+
+    def _too_late(self, turn: int) -> bool:
+        from c1600.sim import config
+        return self._turns_late(turn) > int(config.LOOP_ANSWER_MAX_TURNS_LATE)
+
     def _decide_by_loop(self, sp: dict, city: dict, tl: dict, schema: dict) -> Optional[dict]:
         """One decision through the loop (`loop_decision`), then the orders through the gates as in the single pass.
-        None when the loop gave no decision: the house then decides in the single pass (A31, 1)."""
+        None when the loop gave no decision: the house then decides in the single pass (A31, 1). False when the
+        loop ended too late for the city, with a decision or without: nothing is carried out and no one stands in."""
         source = self.provider             # the spend ceiling, reached in the loop, turns the provider to offline
         got, text = self.loop_decision(sp, city, tl, schema)
         name, turn = sp["name"], city["turn"]
@@ -2451,12 +2467,11 @@ class Cerebro:
             self.stats["loop_blank_dropped"] = self.stats.get("loop_blank_dropped", 0) + loop_brain.drop_blank(got["decision"])
         # A31 (8): the live server plays on while the house thinks. An answer more than LOOP_ANSWER_MAX_TURNS_LATE
         # turns behind the city is dropped, and recorded as dropped; the house is asked again when it next wakes.
-        from c1600.sim import config
-        late = max(0, int(getattr(self, "_latest_turn", 0) or 0) - int(turn))
-        got["late"], got["dropped"] = late, bool(got["decision"] is not None and late > int(config.LOOP_ANSWER_MAX_TURNS_LATE))
+        late = self._turns_late(turn)
+        got["late"], got["dropped"] = late, self._too_late(turn)       # with a decision or without
         if got["dropped"]:
             self.stats["loop_dropped"] = self.stats.get("loop_dropped", 0) + 1
-            got["ended"] = "dropped ({} turns late)".format(late)
+            got["ended"] = "dropped"
         self.stats["loop_decisions"] = self.stats.get("loop_decisions", 0) + 1
         self.stats["loop_looks"] = self.stats.get("loop_looks", 0) + got["looks"]
         self.stats["loop_probes"] = self.stats.get("loop_probes", 0) + got["probes"]
