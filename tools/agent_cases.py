@@ -152,7 +152,7 @@ def build(case: dict, provider: str, runs_dir: str = RUNS_DIR, budget: float = 1
     """The city and a brain at the case's moment.  Returns (sim, brain, brain module, house name, turn log, note)."""
     from c1600.sim import config
     from c1600.sim.engine import SimEngine
-    import seat_desk
+    from c1600.server import seat_desk
     note = ""
     if case.get("run"):
         folder = os.path.join(runs_dir, case["run"])
@@ -212,7 +212,7 @@ def build(case: dict, provider: str, runs_dir: str = RUNS_DIR, budget: float = 1
 
 
 def _house(sim: Any, wanted: str) -> str:
-    import seat_desk
+    from c1600.server import seat_desk
     by_plain = {seat_desk._plain(a.name): a.name for a in sim.agents}
     name = by_plain.get(seat_desk._plain(wanted))
     if name is None:
@@ -224,7 +224,7 @@ def _house(sim: Any, wanted: str) -> str:
 def run_case(case: dict, provider: str, asks: int, runs_dir: str = RUNS_DIR, budget: float = 1.0,
              show: bool = False) -> dict:
     """Ask the case's house for its decision `asks` times.  Returns the counts and every answer's verdict."""
-    import seat_desk
+    from c1600.server import seat_desk
     out = {"id": case["id"], "house": case["house"], "asks": 0, "passed": 0, "broke": 0, "invalid": 0,
            "errors": 0, "skipped": "", "note": "", "answers": [], "cost_usd": 0.0}
     try:

@@ -1,4 +1,4 @@
-"""tools/seat_cards.py -- the seat's order cards, in Spanish, for a person (docs/view/VISTA_PLAN.md F).
+"""c1600/server/seat_cards.py -- the seat's order cards, in Spanish, for a person (docs/view/VISTA_PLAN.md F).
 
 The engine offers a house its orders as help lines written for the model: an example order in JSON
 and a note in English ("now 31.14; pct -30 to +30; allowed 12.0 to 120.0"). The person used to see

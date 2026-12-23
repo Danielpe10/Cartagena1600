@@ -1,4 +1,4 @@
-"""tools/seat_sheets.py -- the seat's sheets as data (docs/view/SEAT_UI_PLAN.md, stage S4).
+"""c1600/server/seat_sheets.py -- the seat's sheets as data (docs/view/SEAT_UI_PLAN.md, stage S4).
 
 What the brain reads as lines of English text, the person's screen lays out from the same record: the family
 (the turn log's `people`), the dealings with each other house (`relations`), and the books' projection (the
@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, List, Optional
 
-import seat_cards
+from c1600.server import seat_cards
 from c1600.sim import config
 
 GOVERNOR = "El Gobernador"

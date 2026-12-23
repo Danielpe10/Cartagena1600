@@ -9,7 +9,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 pytest.importorskip("flask")
-import seat_sheets                           # noqa: E402
+from c1600.server import seat_sheets         # noqa: E402
 
 PEOPLE = {"year": 3, "households": {
     "Casa Aguirre": {"surname": "Aguirre", "steward": False, "title": "don Sebastián de Aguirre", "successions": 1,
@@ -93,5 +93,5 @@ def test_the_dock_prints_none_of_the_brains_lines():
     dock = open(os.path.join(ROOT, "static", "seat", "dock.js"), encoding="utf-8").read()
     assert not any(k in dock for k in ("st.household", "st.dealings", "st.options"))
     assert all(k in dock for k in ("st.family", "st.record", "st.projection"))
-    host = open(os.path.join(ROOT, "tools", "seat_play.py"), encoding="utf-8").read()
+    host = open(os.path.join(ROOT, "c1600", "server", "seat_play.py"), encoding="utf-8").read()
     assert all(k in host for k in ('"family": seat_sheets.family(', '"record": seat_sheets.record(', '"projection": seat_sheets.projection('))

@@ -14,6 +14,7 @@ Read `docs/view/STATE.md` first: what is built, open and next in the views. This
 |------|------|
 | `play_server.py` | Flask app, the game page's values from config (`/api/game/page-values`), player REST API (the page itself: `static/game.html`) |
 | `spectate.py` | `/spectate`, `/vista3d`, `/api/spectate/{map,state,step,thoughts,voxels,stages,sprite,house/<id>,hall/<cabildo|gobernador>,sample/<kind>/<chain>}`; assigns homes and per-turn errands |
+| `seat_play.py`, `seat_desk.py`, `seat_cards.py`, `seat_sheets.py`, `seat_town.py` | The human seat (here since 2026-12-23, from `tools/`): the host of `/play`, `/play3d` and `/api/seat/{state,preview,decide}`; the desk (the brief, the take, the neighbours' brain; the agents' tools in `tools/` import it); the order cards; the sheets from data; the living town. Started with `python tools/seat_play.py`. A change to any of them changes the code version, so an earlier seat save cannot be continued (the host keeps it as `.world.old`) |
 | `run_record.py` | The run's record in `logs/runs/` |
 | `replay.py` | A recorded run in the spectator view, with no simulation |
 

@@ -1627,7 +1627,7 @@
       },
       "town": {
         "class": "Town",
-        "defined_in": "c1600/systems/town.py"
+        "defined_in": "c1600/server/seat_town.py"
       },
       "tiendas": {
         "class": "Tiendas",
@@ -2149,11 +2149,11 @@
       "run -> foundations": 20,
       "run -> orders": 4,
       "run -> world": 76,
-      "view -> brain": 2,
-      "view -> foundations": 14,
-      "view -> orders": 3,
-      "view -> run": 2,
-      "view -> world": 5,
+      "view -> brain": 3,
+      "view -> foundations": 16,
+      "view -> orders": 4,
+      "view -> run": 4,
+      "view -> world": 10,
       "world -> foundations": 81,
       "world -> orders": 2
     },
@@ -2345,6 +2345,31 @@
           "file": "c1600/server/run_record.py",
           "layer": "view",
           "about": "c1600/server/run_record.py -- everything a played or watched run leaves behind, in one folder"
+        },
+        "c1600.server.seat_cards": {
+          "file": "c1600/server/seat_cards.py",
+          "layer": "view",
+          "about": "c1600/server/seat_cards.py -- the seat's order cards, in Spanish, for a person (docs/view/VISTA_PLAN.md F)."
+        },
+        "c1600.server.seat_desk": {
+          "file": "c1600/server/seat_desk.py",
+          "layer": "view",
+          "about": "c1600/server/seat_desk.py -- a person at the desk of one house (docs/world/GAME_CONCEPT.md, step H1)."
+        },
+        "c1600.server.seat_play": {
+          "file": "c1600/server/seat_play.py",
+          "layer": "view",
+          "about": "c1600/server/seat_play.py -- play one house in the spectator view, with cards (docs/world/GAME_CONCEPT.md, step H5, first cut)."
+        },
+        "c1600.server.seat_sheets": {
+          "file": "c1600/server/seat_sheets.py",
+          "layer": "view",
+          "about": "c1600/server/seat_sheets.py -- the seat's sheets as data (docs/view/SEAT_UI_PLAN.md, stage S4)."
+        },
+        "c1600.server.seat_town": {
+          "file": "c1600/server/seat_town.py",
+          "layer": "view",
+          "about": "c1600/server/seat_town.py -- the rule-played houses come alive toward the person's seat (docs/world/GAME_CONCEPT.md, section 15)."
         },
         "c1600.server.spectate": {
           "file": "c1600/server/spectate.py",

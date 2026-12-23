@@ -1,4 +1,4 @@
-"""The seat's order cards (tools/seat_cards.py): every kind of order a house can be offered reads as a Spanish card.
+"""The seat's order cards (c1600/server/seat_cards.py): every kind of order a house can be offered reads as a Spanish card.
 
 LINES are the engine's own help lines (c1600/orders/agent_actions.py orders_open), one of each kind, gathered from
 two 1586 runs on 2026-12-22; the last eight are written from the format strings, for kinds those runs did not offer.
@@ -9,8 +9,8 @@ import json, os, re, sys
 import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.path.insert(0, ROOT); sys.path.insert(0, os.path.join(ROOT, "tools"))
-import seat_cards  # noqa: E402
+sys.path.insert(0, ROOT)
+from c1600.server import seat_cards  # noqa: E402
 
 LINES = [
     '{"verb":"AYE","n":1} motion #1 by Saladero El Ancla: tasa de fresh fish a 2.75 la pieza',
