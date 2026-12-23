@@ -290,7 +290,7 @@ It hired to the limit of 40 in nine turns, then cut its price fourteen turns run
 |---|---|---|---|
 | Creed | Agent, in reflection | 220 chars | How it means to run the house |
 | Record | Engine | 3 lines | Turns at the helm, worth and rank from start to now, peak, best and worst turn, how it has played (hirings, firings, cuts, rises, plans made) |
-| Earlier (chapters) | Engine | 6 lines | Each block of 10 older turns in one line |
+| Earlier (chapters) | Engine | 6 lines | Each block of 10 older turns in one line. Past six blocks the older ones fold: the four newest keep a line each, the era of up to 50 turns before them is one line, and all before that is one line (`HouseMemory._spans`, 2026-12-16). No turn leaves the page |
 | Trend | Engine | 10 rows | price, made, sold, takings, hands, cash, worth, rank, cheapest rival, note (e.g. "no cloth") |
 | What the numbers show | Engine | 7 lines | Computed findings: did price cuts raise takings, best takings and at what price, most the city ever bought, made-more-than-sold, sold-out runs, idle for want of inputs, gap to the cheapest rival |
 | Your last orders | Engine | 5 | Order, applied or refused, and what followed (takings before and after, cash, hands) |

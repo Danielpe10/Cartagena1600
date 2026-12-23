@@ -288,6 +288,12 @@ def building(sim: Any, player: Any, btype: str, budget: Any) -> Verdict:
     from c1600.systems import agua as _agua
     if good is None or not _agua.good_on(good):          # water while WATER_ON is off (QA 2026-12-17, F3)
         return _record(sim, player, text, False, "shape", "tipo de edificio desconocido: {}".format(btype))
+    from c1600.systems import trigo as _trigo
+    if key == "raw" and not _trigo.grown_here(good):     # wheat comes by sea (E80, S4)
+        return _record(sim, player, text, False, "legality", _trigo.NOT_GROWN_MSG)
+    from c1600.houses.player import BUILDING_CATALOGUE
+    if str(btype) not in BUILDING_CATALOGUE:              # the engine builds only the catalogue's (QA 2026-12-22, finding 6)
+        return _record(sim, player, text, False, "shape", "tipo de edificio desconocido: {}".format(btype))
     era = getattr(sim, "era", None)
     if not in_era(producer_era(good), era):
         return _record(sim, player, text, False, "legality", "{} no se hace aquí en esta época".format(good))
@@ -296,11 +302,48 @@ def building(sim: Any, player: Any, btype: str, budget: Any) -> Verdict:
         work = float((building_prices().get(str(btype)) or {}).get("work", 0.0) or 0.0)
     except Exception:          # a catalogue without prices: the engine's own check still stands
         work = 0.0
+    fee = float(player.licence_due(str(btype), _agua.material(chain_name))) if hasattr(player, "licence_due") else 0.0
+    asks = fee > 0 and hasattr(sim, "player_licence_asks") and sim.player_licence_asks(str(btype))
+    if asks and sim.politics.open_request(player.name) is not None:     # a model Governor decides (E83): one request at a time
+        return _record(sim, player, text, False, "rate", "ya pide una licencia al Gobernador: espere su respuesta")
+    if fee > 0 and not asks:                             # the licence (E38): the Governor's favour, as a house's FOUND
+        from c1600.systems import politics as _p
+        book = getattr(sim, "politics", None)
+        need_f = float(_p._cfg("GOV_RULE_FAVOUR_LICENCE"))
+        has_f = book.favour(player.name, int(getattr(sim, "turn", 0))) if book is not None else 0.0
+        if has_f < need_f:
+            return _record(sim, player, text, False, "legality",
+                           "el Gobernador no da licencia a quien no tiene en su gracia: su favor es {:.0f} y pide {:.0f} "
+                           "(regálele: Regalo al Gobernador)".format(has_f, need_f))
     gold = float(getattr(player, "gold", 0.0) or 0.0)
-    if gold < work + b:
+    if gold < work + fee + b:
         return _record(sim, player, text, False, "means",
-                       "la obra cuesta {:.0f} y el presupuesto {:.0f}; la caja tiene {:.0f}".format(work, b, gold))
-    return _record(sim, player, text, True, "ok", "compra {} ({}): obra {:.0f} + presupuesto {:.0f}".format(btype, good, work, b), b)
+                       "la obra cuesta {:.0f}, la licencia {:.0f} y el presupuesto {:.0f}; la caja tiene {:.0f}".format(work, fee, b, gold))
+    lic = "licencia {:.0f} + ".format(fee) if fee > 0 else ""
+    if asks:
+        return _record(sim, player, text, True, "ok", "pide al Gobernador licencia para {} ({}): si la da, obra {:.0f} + {}presupuesto {:.0f}".format(
+            btype, good, work, lic, b), b)
+    return _record(sim, player, text, True, "ok", "compra {} ({}): obra {:.0f} + {}presupuesto {:.0f}".format(btype, good, work, lic, b), b)
+
+
+def gift(sim: Any, player: Any, amount: Any) -> Verdict:
+    """A gift to the Governor, through a house's GIFT gates: a positive sum, no more than GIFT_MAX_SHARE of the cash,
+    GIFTS_PER_TURN a turn. The favour it buys is what the player's licence asks (E38)."""
+    from c1600.systems import politics as _p
+    text = "GIFT {} {}".format(_p.GOVERNOR, amount)
+    a = _number(amount)
+    book = getattr(sim, "politics", None)
+    if book is None:
+        return _record(sim, player, text, False, "legality", "no hay libro de favores en esta partida")
+    if a is None or a <= 0:
+        return _record(sim, player, text, False, "shape", "regalo nulo: diga cuántos pesos")
+    gold = max(0.0, float(getattr(player, "gold", 0.0) or 0.0))
+    if a > gold * float(_p._cfg("GIFT_MAX_SHARE")):
+        return _record(sim, player, text, False, "means",
+                       "un regalo de {:.0f} pasa de {:.0%} de su caja".format(a, float(_p._cfg("GIFT_MAX_SHARE"))))
+    if book.gifts_this_turn(player.name, int(getattr(sim, "turn", 0))) >= int(_p._cfg("GIFTS_PER_TURN")):
+        return _record(sim, player, text, False, "rate", "ya hizo un regalo esta vuelta")
+    return _record(sim, player, text, True, "ok", "regala {:.0f} pesos al Gobernador".format(a), a)
 
 
 def directives(sim: Any, player: Any) -> Verdict:
