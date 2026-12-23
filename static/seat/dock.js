@@ -63,6 +63,9 @@
   #dkSheet table { border-collapse: collapse; width: 100%; font-size: 13px; } #dkSheet td, #dkSheet th { text-align: left; padding: 3px 8px; border-bottom: 1px solid #d9c7a0; vertical-align: top; }
   #dkSheet tr.me td { font-weight: 700; } #dkSheet tr.rival td { color: #a12a2a; }
   #dkSheet pre { font: 12px Consolas, monospace; background: #fbf3df; border: 1px solid #c9b48a; padding: 8px; overflow: auto; margin: 0; }
+  .dk-rec { cursor: default; } .dk-rec table { margin: 4px 0; } .dk-rec th { font-weight: 400; color: #6b5a40; }
+  #dkSheet table.dk-proj td:not(:first-child), #dkSheet table.dk-proj th:not(:first-child) { text-align: right; } #dkSheet table.dk-proj td.no { text-align: left; color: #6b5a40; }
+  #dkSheet table.dk-proj tr.ans td:first-child { padding-left: 22px; color: #5b4a33; } #dkSheet table.dk-proj td.up { color: #1f6b3a; font-weight: 700; } #dkSheet table.dk-proj td.down { color: #a12a2a; font-weight: 700; }
   .dk-led { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 0 0 6px; }
   .dk-led > div { background: #fbf3df; border: 2px solid #c9b48a; border-radius: 8px; padding: 8px 12px; }
   .dk-led > div.first { border-color: #b8860b; background: #fbeec2; }
@@ -168,17 +171,51 @@
       esc(r.name.toUpperCase()) + '</b><span class="v">' + fmt(r.value) + '</span> <span class="dk-dim">' + (r.rank ? r.rank + 'º de ' + r.of : '—') + '</span>' +
       '<small>' + (r.hidden ? 'secreto hasta el final del acto' : !r.leader ? 'nadie ha escrito aún en este libro' : r.rank === 1 ? 'tu casa va primera' : 'primera: ' + esc(r.leader) + ' (' + fmt(r.leader_value) + ')') + '</small><small>' + esc(HELP[r.key]) + '</small></div>').join('') + '</div>';
   }
+  function projSheet() {              // the books' projection, as a table: each move the house could make, played forward
+    const p = st.projection, sg = n => (n > 0 ? '+' : '') + fmt(n);
+    if (!p || !p.rows.length) return '<h3>LO QUE PROYECTAN LOS LIBROS</h3><p class="dk-line dk-dim">Los libros no proyectan nada esta vuelta: la casa no tiene obra que haga algo para vender.</p>';
+    const base = p.rows.find(r => r.cash != null);
+    return '<h3>LO QUE PROYECTAN LOS LIBROS' + (p.horizon ? ' · ' + p.horizon + ' vueltas' : '') + '</h3><table class="dk-proj"><tr><th>si la casa decide</th><th>hace</th><th>vende</th><th>cobra</th><th>la caja</th><th>sin vender</th><th>brazos</th></tr>' +
+      p.rows.map(r => '<tr class="' + (r.answer ? 'ans' : '') + (r === base ? ' me' : '') + '"><td>' + esc(r.move) + '</td>' + (r.cash == null ? '<td colspan="6" class="no">no se puede' + (r.no ? ': ' + esc(r.no) : '') + '</td>' :
+        '<td>' + fmt(r.made) + '</td><td>' + fmt(r.sold) + '</td><td>' + fmt(r.takings) + '</td><td class="' + (base && r !== base ? (r.cash > base.cash ? 'up' : r.cash < base.cash ? 'down' : '') : '') + '">' + sg(r.cash) + '</td><td>' + fmt(r.unsold) + '</td><td>' + esc(r.hands) +
+        (r.note ? ' <span class="dk-dim">(' + esc(r.note) + ')</span>' : '') + '</td>') + '</tr>' +
+        (r.followed ? '<tr class="ans"><td colspan="7" class="no" style="padding-left:22px">así respondieron ' + r.followed[0] + ' de las ' + r.followed[1] + ' veces que tu casa lo hizo</td></tr>' : '')).join('') + '</table>' +
+      '<p class="dk-line dk-dim">Cada decisión se cuenta con las demás casas siguiendo como están; un cambio de precio se cuenta otra vez con los rivales respondiendo igual. Es una cuenta, no una promesa.</p>';
+  }
   const COND = { sound: 'sano', damaged: 'dañado', razed: 'en ruinas' }, MAT = { thatch: 'paja', timber: 'madera', stone: 'piedra', cut_timber: 'madera aserrada' };
 
   const SHEET = {
     persona: {
-      familia() { const me = st.houses.find(h => h.me) || {};
-        return two('<h3>LA CABEZA DE LA CASA</h3>' + kv([['Cabeza', esc(me.head || '—')], ['Edad', esc(me.age || '—')], ['Genio', esc(me.temper || '—')],
-          ['En edad de casar', (me.to_marry || []).map(c => esc(c.name) + ' (' + (c.sex === 'm' ? 'hijo' : 'hija') + ', ' + c.age + ')').join(', ') || 'nadie']]) +
-          '<p class="dk-line dk-dim">Un hijo casa desde los 18 años, una hija desde los 15. Las bodas se piden por carta.</p>',
-          '<h3>LA FAMILIA</h3>' + lines(st.household, 'Nada escrito de la familia.')); },
+      familia() { const f = st.family, me = st.houses.find(h => h.me) || {};
+        if (!f) return '<h3>LA FAMILIA</h3><p class="dk-line dk-dim">En esta partida no hay libro de familias.</p>';
+        const age = c => c.age >= (c.sex === 'm' ? 18 : 15) ? 'en edad de casar' : 'menor';
+        const kids = f.children.length ? '<table><tr><th>nombre</th><th></th><th>edad</th><th>estado</th></tr>' + f.children.map(c => '<tr><td>' + esc(c.name) + '</td><td>' + (c.sex === 'm' ? 'hijo' : 'hija') +
+          '</td><td>' + esc(c.age) + '</td><td>' + (c.married ? (c.sex === 'm' ? 'casado' : 'casada') : age(c)) + '</td></tr>').join('') + '</table>' : '<p class="dk-line dk-dim">Sin hijos en casa.</p>';
+        const b = f.blood, FAMA = { limpio: 'limpia', 'se murmura': 'se murmura de ella', nuevo: 'tenida por cristiana nueva' },
+          PROB = { pending: 'en curso', proved: 'hecha y en el archivo', failed: 'fallida', exposed: 'comprada y descubierta' };
+        const blood = !b ? '<p class="dk-line dk-dim">Nada escrito de la sangre de la casa.</p>' : kv([['Nación', esc(b.nacion)], ['Fama en la ciudad', esc(FAMA[b.fama] || b.fama)],
+          ['Tu linaje, que solo tu casa sabe', b.linaje === 'nuevo' ? 'cristiano nuevo' : 'cristiano viejo'], b.secreto ? ['En secreto', 'la casa guarda la ley de Moisés'] : null,
+          ['Probanza', b.probanza ? esc(PROB[b.probanza.status] || b.probanza.status) + (b.probanza.status === 'pending' && b.probanza.due != null ? ' · se lee en la vuelta ' + esc(b.probanza.due) : '') +
+            (b.forged && b.probanza.status === 'proved' ? ' · con testigos comprados' : '') : 'ninguna'],
+          b.kin.length ? ['Tus parientes, como los ve la ciudad', b.kin.map(k => esc(k.name) + ' (' + esc(k.nacion) + ', ' + esc(FAMA[k.fama] || k.fama) + ')').join('; ')] : null]) +
+          '<p class="dk-line dk-dim">Una casa de la que se murmura paga dotes más caras y gana menos votos. Una probanza cuesta ' + fmt(b.cost) + ' pesos y se lee en ' + b.turns + ' vueltas; con ' + fmt(b.bribe_min) +
+          ' pesos o más a los testigos sale limpia, y puede descubrirse. Se manda hacer en <button class="dk-link" data-tab="persona" data-to="honra">Favores y honra</button>.</p>';
+        return two('<h3>LA CABEZA DE LA CASA</h3>' + kv([['Cabeza', f.steward ? 'un mayordomo guarda la casa hasta que el heredero tenga edad' : esc(f.title || f.head.name)], f.steward ? null : ['Edad', esc(f.head.age)],
+            ['Genio', esc(f.head.temper || me.temper || '—')], ['Mujer', f.spouse ? 'doña ' + esc(f.spouse.name) + ', ' + esc(f.spouse.age) : 'viudo'],
+            f.successions ? ['Herencias', f.successions + ' desde que empezó la crónica'] : null, ['Año', f.year + ' de esta crónica · un año son ' + f.turns_per_year + ' vueltas']]) +
+          '<h3>SANGRE Y NOMBRE</h3>' + blood,
+          '<h3>LOS HIJOS</h3>' + kids + '<p class="dk-line dk-dim">Un hijo casa desde los 18 años, una hija desde los 15. Las bodas se piden por carta.</p>' +
+          (f.married_out.length ? '<h3>HIJAS CASADAS FUERA</h3>' + f.married_out.map(x => '<p class="dk-line">' + esc(x.name) + ', en <button class="dk-link" data-see="' + esc(x.into) + '">' + esc(x.into) + '</button></p>').join('') : '') +
+          '<h3>PARIENTES POR MATRIMONIO</h3>' + (f.kin.length ? f.kin.map(k => '<p class="dk-line"><button class="dk-link" data-see="' + esc(k) + '">' + esc(k) + '</button></p>').join('') : '<p class="dk-line dk-dim">Ninguno todavía.</p>')); },
       honra() { return orders(cardsAt('persona', 'honra')); },
-      tratos() { return '<h3>TU HISTORIA CON LAS OTRAS CASAS</h3>' + lines(st.dealings, 'Sin tratos todavía.'); },
+      tratos() { const rec = st.record || [];
+        if (!rec.length) return '<h3>TU HISTORIA CON LAS OTRAS CASAS</h3><p class="dk-line dk-dim">Sin tratos todavía. Aquí queda escrito lo que tu casa y cada otra se han hecho: ofertas, préstamos, regalos, votos, denuncias.</p>';
+        return '<h3>TU HISTORIA CON LAS OTRAS CASAS · juzga tú</h3><div class="dk-ords">' + rec.map(r => { const gov = r.other === 'El Gobernador';
+          const tags = [r.kin ? 'parientes por matrimonio' : '', r.deals ? r.deals + (r.deals === 1 ? ' venta' : ' ventas') + ' entre las dos' : '', r.guild_turns ? r.guild_turns + ' vueltas juntas en un gremio' : ''].filter(Boolean);
+          return '<div class="dk-ord dk-rec"><div class="dk-ord-h"><b>' + esc(r.other) + '</b>' + (gov ? '' : '<span><button class="dk-link" data-see="' + esc(r.other) + '">ver en el mapa</button> · <button class="dk-link" data-write="' + esc(r.other) + '">escribirle</button></span>') + '</div>' +
+            (tags.length ? '<div class="dk-what">' + esc(tags.join(' · ')) + '</div>' : '') +
+            (r.rows.length ? '<table><tr><th></th><th>tú</th><th>' + (gov ? 'él' : 'ella') + '</th></tr>' + r.rows.map(x => '<tr><td>' + esc(x.what) + '</td><td>' + x.mine + '</td><td>' + x.theirs + '</td></tr>').join('') + '</table>' : '') +
+            r.last.map((e, i) => '<div class="dk-facts"' + (i ? '' : ' style="color:#2a1c12"') + '>vuelta ' + esc(e.turn) + ' · ' + (e.mine ? 'tu casa' : esc(r.other)) + ' ' + esc(plain(e.text)) + '</div>').join('') + '</div>'; }).join('') + '</div>'; },
       casas() { return '<h3>LAS CASAS DE LA CIUDAD</h3><table><tr><th>#</th><th>casa</th><th>cabeza</th><th>carácter y deseo</th><th>en edad de casar</th><th>hace</th><th></th></tr>' +
         st.houses.map(x => '<tr class="' + (x.me ? 'me' : x.rival ? 'rival' : '') + '"><td>' + x.rank + '</td><td>' + esc(x.name) + (x.rival ? ' (rival)' : '') + '</td><td>' +
           esc(x.head) + ', ' + x.age + ' · ' + esc(x.temper) + '</td><td>' + (x.character ? esc(x.character.traits.join(', ')) + '<br><span class="dk-dim">quiere ' + esc(x.character.want_text) + '</span>' : '—') + '</td><td>' +
@@ -194,7 +231,7 @@
           '<h3>SUS OBRAS</h3>' + (bs.length ? bs.map(b => '<p class="dk-line"><button class="dk-link" data-sub="' + esc(OBRA + b.name) + '">' + esc(cap(b.name)) + '</button> <span class="dk-dim">' +
             (b.type === 'bodega' ? dec(b.used) + ' de ' + dec(b.capacity) + ' llenos' : b.workers + ' de ' + b.room_for + ' brazos') + (b.condition && b.condition !== 'sound' ? ' · ' + esc(COND[b.condition] || b.condition) : '') + '</span></p>').join('')
             : '<p class="dk-line dk-dim">La casa no tiene ninguna obra. Mira «Fundar y remates».</p>'),
-          '<h3>LO QUE PROYECTAN LOS LIBROS (tres vueltas)</h3><pre>' + esc((st.options || []).join('\n')) + '</pre>'); },
+          projSheet()); },
       plaza() { return orders(cardsAt('casa', 'plaza'), 'Los precios y los insumos de cada obra están en su pestaña.'); },
       fundar() { return orders(cardsAt('casa', 'fundar'), 'Esta vuelta no hay licencia que pedir ni remate abierto.'); },
       dinero() { return orders(cardsAt('casa', 'dinero'), 'Ni censos que tomar ni deudas que mover esta vuelta. Los préstamos entre casas se piden por carta.'); },

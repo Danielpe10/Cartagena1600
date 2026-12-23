@@ -136,7 +136,7 @@ def _decision(body):
 
 def add_routes(app):
     app.config["MAX_CONTENT_LENGTH"] = 64 * 1024         # a desk's decision is a few hundred bytes
-    import seat_desk, seat_cards; from c1600.server import spectate; from c1600.systems import relations; from c1600.systems import people
+    import seat_desk, seat_cards, seat_sheets; from c1600.server import spectate; from c1600.systems import relations; from c1600.systems import people
 
     def with_desk(page, script="seat.js"):
         with open(os.path.join(ROOT, "static", page), encoding="utf-8") as fh:
@@ -224,7 +224,7 @@ def add_routes(app):
             hd = h.get("head") or {}
             makes = seat_desk._makes(a, mod)
             houses.append({"name": n, "rank": rank[n][0], "me": n == name, "character": None if n == name else char(n),
-                           "head": hd.get("name", ""), "age": hd.get("age", ""), "temper": hd.get("temper", ""),
+                           "head": hd.get("name", ""), "age": hd.get("age", ""), "temper": seat_sheets.temper(hd.get("temper")),
                            "to_marry": [{"name": c["name"], "sex": c["sex"], "age": c["age"]} for c in h.get("children") or []
                                         if not c["married"] and c["age"] >= (18 if c["sex"] == "m" else 15)],
                            "makes": makes, "rival": n != name and bool(mine & set(makes))})
@@ -237,7 +237,9 @@ def add_routes(app):
             "ledgers": standing, "end_turn": S["end_turn"], "resumed": S.get("resumed") or "",
             "house": name, "turn": p["city"]["turn"], "score": sp.get("_score", ""), "gold": round(float(me.get("gold", 0.0)), 0),
             "good": sp.get("_good_en", ""), "decided": S["decided"], "last": S["last"],
-            "household": people.household_lines(tl.get("people") or {}, name)[1:],
+            "household": people.household_lines(tl.get("people") or {}, name)[1:],      # the three briefing texts: the desk of /play prints them; the dock reads the three below
+            "family": seat_sheets.family(tl.get("people"), name), "record": seat_sheets.record(tl.get("relations"), name),
+            "projection": seat_sheets.projection(sp.get("_options")),
             "letters": letters, "news": news,
             "dealings": relations.lines_for(tl.get("relations") or {}, name, limit=6)[1:],
             "cards": seat_cards.cards(sp.get("_orders_help"), [h["name"] for h in houses if not h["me"]], casa.get("buildings")), "options": sp.get("_options") or [],

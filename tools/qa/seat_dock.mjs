@@ -63,9 +63,15 @@ try {
       await js(`(() => { const b = [...document.querySelectorAll('#dkSubs [data-sub]')].find(b => b.dataset.sub === ${JSON.stringify(s)}); b.click(); })()`);
       const n = await js(`document.querySelector('#dkSheet').textContent.trim().length`);
       if (n < 10) fail.push('empty sheet: ' + t + ' / ' + s);
+      const eng = await js(`(document.querySelector('#dkSheet').textContent.match(/\\b(You are|Your |Children at home|the house's books|change nothing|not possible|cash change|Who you deal)/) || [''])[0]`);   // S4: no sheet prints a line written for the brain
+      if (eng) fail.push('a briefing line on the sheet ' + t + ' / ' + s + ': "' + eng + '"');
+      if (['familia', 'tratos', 'resumen'].includes(s)) await shot('hoja_' + s);
       sheets++;
     }
   }
+  const proj = await js(`fetch('/api/seat/state').then(r => r.json()).then(d => [(d.options || []).length, d.projection ? d.projection.rows.length : -1, !!d.family, (d.record || []).length])`);
+  if (proj[0] > 4 && proj[1] < proj[0] - 4) fail.push('the books project ' + (proj[0] - 4) + ' moves and the sheet has ' + proj[1]);
+  if (!proj[2]) fail.push('the family sheet has no family');
   const box = await js(`(() => { const a = document.querySelector('#stageWrap').getBoundingClientRect(), d = document.querySelector('#dock').getBoundingClientRect(); return [Math.round(a.bottom), Math.round(d.top), Math.round(a.height)]; })()`);
   if (box[0] > box[1] + 40 || box[2] < 200) fail.push('the dock covers the picture: picture ends at ' + box[0] + ', dock starts at ' + box[1] + ', picture height ' + box[2]);
   await click('#dkBar [data-mode="cartas"]');

@@ -1,6 +1,6 @@
 # The seat's screen: a plan
 
-*Written 2026-12-22. Ruled the same day: Daniel took every proposed answer of section 7 ("yes to all proposed answers"; ruling V21) and said the freeze's timing is not material to this work. S1, the dock, and S3, the places on the map, were built the same day (section 5). The statements about what exists were read from the code on `main` at `12a1371`; no page was opened or measured for this plan.*
+*Written 2026-12-22. Ruled the same day: Daniel took every proposed answer of section 7 ("yes to all proposed answers"; ruling V21) and said the freeze's timing is not material to this work. S1, the dock, and S3, the places on the map, were built the same day; on 2026-12-23 the lots moved to the buildings that stand in 1586 and S4, the sheets from data, was built (section 5). The statements about what exists were read from the code on `main` at `12a1371`; no page was opened or measured for this plan.*
 
 Daniel's ask, 2026-12-22: a professional display of the player's actions. A map with the place in town of the player's own house, of the other houses and of the works. Tabs at the bottom, CHARACTER, HOUSE, GUILD, CABILDO, and under them the sub-tabs each needs, such as one for each shop or building owned. "So that players can actually play."
 
@@ -128,6 +128,19 @@ Each stage is built on the 1586 start, shown to Daniel from a live link, and mer
 - This moved the heads: a merchant no longer lives on the quay itself but in a house near it, and a town house lives at a standing building.
 - Checked: in a 1586 game at turn 1, 34 of 52 places stand on a building the server named, and the other 18 are farms in the fields. `tests/view/test_places.py` has a test on the real map (every works that is not a farm at a building of its own, drawn, not a ruin). `node tools/qa/seat_dock.mjs` now fails if a named building carries no flag.
 - Not checked: a long game. A building the view draws standing can show works or a ruin later, because the 1586 layer ties each map house to a building of the simulation by its own rule; a works' flag can so stand on a house whose state is another works'. Tying a works' flag to the map house that shows its own state would mend that, and is not built.
+
+**S4 as built, 2026-12-23.** No sheet of the dock prints a line written for the brain any more.
+
+- Three sheets did: the family and the dealings under PERSONA, and the books' projection under CASA, all in English. `tools/seat_sheets.py` now reads the same records as data, and `/api/seat/state` carries them as `family`, `record` and `projection`. The three texts are still sent (`household`, `dealings`, `options`) because the desk of `/play` prints them.
+- **La familia**: the head (or the steward who keeps the house for an heir under age), the wife, the year; the children in a table with who is of age to marry; daughters married out and kin by marriage, each a link that turns the eye to that house. **Sangre y nombre** is always shown for the seat's own house: nation, the fama the city holds, the true descent that only the house knows, the probanza and what one costs. Of its kin it shows the fama only.
+- **Tratos**: a card for each house the seat has a record with, every one and not the six the briefing has room for, the most recent first. Each count is shown once for each side (offers made, accepted and refused, loans, gifts, votes, denunciations, the guild's floor broken, spying found, what was said and proved true or false), then the last four things written. A count the sheet has no word for is shown under its own name, so a new kind of dealing is not lost.
+- **Lo que proyectan los libros**: a table, a row for each decision the house could take, with what it makes, sells and takes in, the change in cash against changing nothing (green or red), what is left unsold and the hands. A row the engine calls not possible says why. Where the house has moved its price before, the row says how often the rivals answered in kind.
+- The head's temper is named in Spanish here and in the houses table (`seat_sheets.TEMPER`).
+- The projection is still written as a table of text by the engine (`c1600/orders/agent_actions.py`, `options`), and the brain adds a column to it (`seen_before`). `seat_sheets.projection` reads that table back and gives nothing if its heading is not the one it knows. Having `options` return rows would be cleaner; it is core and was left alone.
+- Checked: `tests/view/test_seat_sheets.py` (the family, the record, the table read from the engine's own three shapes and the brain's added column, and that the dock names none of the three texts). `node tools/qa/seat_dock.mjs` now fails if a sheet shows one of the briefing's phrases, if the books project more moves than the sheet has rows, or if the family sheet is empty; it passed on a 1586 game played to turn 8, and the three sheets were looked at.
+- A fault found on the way: after turn 1 the brain's added column made the first reading of the table fail, and the sheet said the books projected nothing. The browser check did not see it then; it does now.
+- Not checked: a house with a daughter married out, with kin, with a probanza under way or with New Christian blood was not seen in the browser (the test's own data has them); a record with the Governor; the sheets at 1366 by 768.
+- Gremio and Cabildo were already laid out from data in S1 and are unchanged.
 
 Sending the head of house by a click (question 17 of `docs/view/VISTA_PLAN.md`, "F2") stays apart. S3's click on a place does part of what it asked.
 
