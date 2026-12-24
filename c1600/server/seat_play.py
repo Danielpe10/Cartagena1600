@@ -212,21 +212,32 @@ def add_routes(app):
         letters = []
         for m in sim.messages.offers_to(name):
             hd = (hh.get(m["from"]) or {}).get("head") or {}
-            letters.append({"id": m["id"], "from": m["from"], "terms": m["terms_text"], "words": m["words"], "character": char(m["from"]),
+            letters.append({"id": m["id"], "from": m["from"], "terms": seat_cards.terms_es(m["terms_text"]), "words": seat_cards.goods_es(str(m["words"] or "")), "character": char(m["from"]),
                             "head": "{}, {} años".format(hd.get("name", ""), hd.get("age", "")) if hd else ""})
         news, told = [], set()
         for n in (town.news if town else []):
             c = char(n["from"]) or {}
-            news.append({"from": n["from"], "words": n["words"], "who": ", ".join(c.get("traits") or [])})
+            news.append({"from": n["from"], "words": seat_cards.goods_es(str(n["words"] or "")), "who": ", ".join(c.get("traits") or [])})
             told.add((n["from"], n["words"]))
         for e in (tl.get("messages") or {}).get("events") or []:
             if e.get("to") != name:
                 continue
             if e.get("kind") == "SAY" and (e["from"], e.get("words", "")) not in told:
-                news.append({"from": e["from"], "words": e.get("words", ""), "who": ", ".join((char(e["from"]) or {}).get("traits") or [])})
+                news.append({"from": e["from"], "words": seat_cards.goods_es(str(e.get("words", ""))), "who": ", ".join((char(e["from"]) or {}).get("traits") or [])})
             elif e.get("kind") == "OUTCOME":
-                news.append({"from": e["from"], "words": "", "who": "", "outcome": "responde a tu oferta ({}): {}".format(
-                    e.get("terms_text", ""), {"accepted": "ACEPTA", "rejected": "rechaza", "failed": "no pudo cumplir", "lapsed": "no contestó"}.get(str(e.get("outcome")), e.get("outcome", "")))})
+                news.append({"from": e["from"], "words": "", "who": "", "outcome": "{} tu oferta: {}.".format(
+                    {"accepted": "Aceptó", "rejected": "Rechazó", "failed": "Aceptó, pero no pudo cumplir,", "lapsed": "No contestó a"}.get(str(e.get("outcome")), str(e.get("outcome", "")).capitalize()),
+                    seat_cards.terms_es(e.get("terms_text", "")))})
+        ppl, pol = getattr(sim, "people", None), getattr(sim, "politics", None)
+
+        def lean(other):                                     # how the record leans that house toward the seat's (the rule houses' own measure)
+            try:
+                pen = config.CABILDO_FAMA_PENALTY.get(ppl.fama(name), 0.0) if ppl is not None and ppl.fama(other) == "limpio" else 0.0
+                return seat_sheets.lean((tl.get("relations") or {}).get("|".join(sorted((other, name)))), name,
+                                        pol.regard(name, other, sim.turn) if pol is not None else 0.0, pen,
+                                        S["aa"]._score(sim, other, name, sim.turn))
+            except Exception:                                # a sheet's detail never stops the seat
+                return None
         houses = []
         for a in sorted((a for a in tl.get("agents") or [] if not a.get("bankrupt")), key=lambda a: rank[a["name"]][0]):
             n = a["name"]
@@ -237,7 +248,9 @@ def add_routes(app):
                            "head": hd.get("name", ""), "age": hd.get("age", ""), "temper": seat_sheets.temper(hd.get("temper")),
                            "to_marry": [{"name": c["name"], "sex": c["sex"], "age": c["age"]} for c in h.get("children") or []
                                         if not c["married"] and c["age"] >= (18 if c["sex"] == "m" else 15)],
-                           "makes": makes, "rival": n != name and bool(mine & set(makes))})
+                           "makes": makes, "rival": n != name and bool(mine & set(makes)),
+                           "fama": h.get("fama") or "", "nacion": h.get("nacion") or "",       # as the city sees the house: public
+                           "lean": None if n == name else lean(n)})
         casa = spectate._house_room(me, int(p["city"]["turn"])) if me else {}       # the house in parts, as its room reads it
         st = []
         if casa:                                             # each works' standing, for the seat alone (SEAT_STORY_PLAN, T1)
@@ -248,10 +261,16 @@ def add_routes(app):
                 row = next(rows, None) if str(getattr(b, "building_type", "")) in aa._OUTPUT_ATTR else None
                 if row is not None:
                     row["wage"] = b.workers * config.WORKER_UPKEEP * b.skill_wage_mult()
+                    used = aa.hands_used(sim, name, b)           # what the gate on taking hands looks at: made against could, these last turns
+                    row["used"] = {"made": round(used[0], 1), "could": round(used[1], 1), "turns": used[2],
+                                   "enough": used[0] >= used[1] * config.AGENT_HIRE_MIN_USE} if used else None
+                    row["real"] = seat_sheets.real_output(b, row.get("makes"), row.get("on_hand"))   # with the tools the house holds, which the books' row leaves out
                 table.append(row)
             market = tl.get("market") or {}
             st = seat_sheets.standing(me, tl.get("trades"), {k: mod._price_of(market, k) for k in market}, table,
-                                      [(r.get("uses"), r.get("makes")) for r in casa.get("buildings") or []])
+                                      [(r.get("uses"), r.get("makes")) for r in casa.get("buildings") or []],
+                                      next((a for a in (sim.log[-2].get("agents") or []) if a.get("name") == name), None) if len(getattr(sim, "log", None) or []) > 1 and sim.log[-1] is tl else None,
+                                      (tl.get("politics") or {}).get("events"))
             for r, w in zip(casa.get("buildings") or [], st):
                 r["standing"] = w
         g = tl.get("gremios") or {}
@@ -266,6 +285,7 @@ def add_routes(app):
             "plaza": plaza, "report": next((e for e in reversed(S["orders"]) if e["turn"] < now), None), "orders_log": S["orders"],
             "casa": casa, "gremios": gremios, "good_names": seat_cards.GOOD_ES, "tabs": [{"key": t, "name": n, "subs": [{"key": k, "name": sn} for k, sn in ss]} for t, n, ss in seat_cards.TABS],
             "ledgers": standing, "end_turn": S["end_turn"], "resumed": S.get("resumed") or "",
+            "favour": round(float(favours(tl).get(name) or 0.0), 1),
             "house": name, "turn": p["city"]["turn"], "score": sp.get("_score", ""), "gold": round(float(me.get("gold", 0.0)), 0),
             "good": sp.get("_good_en", ""), "decided": S["decided"], "last": S["last"],
             "household": people.household_lines(tl.get("people") or {}, name)[1:],      # the three briefing texts: the desk of /play prints them; the dock reads the three below
@@ -289,8 +309,10 @@ def add_routes(app):
             return jsonify({"results": []})
         with spectate._step_lock:
             seen = S["brain"].on_preview(S["name"], orders, p["city"]["turn"], msgs)
-        res = [{"ok": bool(r["applied"]), "text": r["text"], "message": seat_cards.es_text(str(r["message"])), "effect": r.get("effect") or "",
+        res = [{"ok": bool(r["applied"]), "text": r["text"], "message": seat_cards.person(r["message"]), "effect": r.get("effect") or "",
                 "gate": r.get("gate") or "", "lack": r.get("lack")} for r in seen]             # what the gate found, whole (T3)
+        for r, m in zip(res[-len(msgs):] if msgs else [], msgs):                                              # a letter, in a person's words
+            r["words"] = seat_cards.letter_words(m)
         log("preview", orders=orders, letters=msgs, results=res)
         return jsonify({"results": res})
 
@@ -331,7 +353,7 @@ def add_routes(app):
             rooms = (spectate._house_room(me, int(p["city"]["turn"])) or {}).get("buildings") if me else None
             S["orders"] = [e for e in S["orders"] if e["turn"] != t["turn"]]
             S["orders"].append(seat_sheets.given(orders, caught.get("on_orders") or [], caught.get("on_messages") or [],
-                                                 p["sp"].get("_orders_help"), rooms, t["turn"], me.get("gold")))
+                                                 p["sp"].get("_orders_help"), rooms, t["turn"], me.get("gold"), msgs))
         S["sent"] = {"orders": orders, "letters": msgs}
         S["last"] = {"turn": t["turn"], "action": t["action"], "ok": bool(t["action_applied"]), "result": t["action_result"],
                      "words": [seat_cards.said(o, p["sp"].get("_orders_help")) for o in orders]}     # the orders in the cards' words, for the desk

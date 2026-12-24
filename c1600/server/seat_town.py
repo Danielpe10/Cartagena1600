@@ -66,7 +66,7 @@ WORDS = {
     "thanks": ["Recibí el presente de vuestra merced. Esta casa no olvida a quien la honra.",
                "Agradezco el regalo. Lo tendré presente cuando haya ocasión de corresponder."],
     "sell":   ["Tengo {good} en almacén y prefiero venderlo a un vecino antes que a la plaza.",
-               "Sé que su obraje gasta {good}. Le ofrezco partida segura, sin pasar por el mercado."],
+               "Sé que su casa gasta {good}. Le ofrezco partida segura, sin pasar por la plaza."],
     "buy":    ["Me hace falta {good} y vuestra merced lo fabrica. Le pago de contado.",
                "Antes que comprar en la plaza, prefiero tratar con su casa. Diga si le acomoda."],
     "borrow": ["La caja anda corta este trimestre. Le pido un préstamo y respondo con mi nombre.",
@@ -82,7 +82,7 @@ WORDS = {
     "greet":  ["No hemos tratado todavía. Sepa que esta casa mira con buenos ojos a la suya.",
                "Vecinos somos y poco nos conocemos. Si algún día le sirvo de algo, escriba."],
     "caught": ["Se dice que los oficiales hallaron género sin registro en su almacén. Mal asunto para su nombre.",
-               "Corre por el puerto que a vuestra merced le cogieron un desembarco. Yo no trato con casas señaladas."],
+               "Corre por el puerto que a vuestra merced le sorprendieron un desembarco. Yo no trato con casas señaladas."],
     "bribe_gift": ["Pequeña muestra de la estima en que tengo a su casa.", "Para que vuestra merced se acuerde de este vecino."],
 }
 

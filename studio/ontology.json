@@ -263,7 +263,7 @@
         "crown_buys": false
       },
       "indigo_cake": {
-        "label_es": "Índigo cake",
+        "label_es": "Índigo en panes",
         "spoken_es": "pan de añil",
         "base_price": 16.0,
         "chain": "indigo",
@@ -383,7 +383,7 @@
         "crown_buys": false
       },
       "cut_timber": {
-        "label_es": "Madera serrada",
+        "label_es": "Madera aserrada",
         "spoken_es": "madera",
         "base_price": 6.0,
         "chain": "timber",
@@ -2195,10 +2195,10 @@
       "run -> orders": 4,
       "run -> world": 77,
       "view -> brain": 5,
-      "view -> foundations": 16,
+      "view -> foundations": 17,
       "view -> orders": 4,
       "view -> run": 4,
-      "view -> world": 10,
+      "view -> world": 12,
       "world -> foundations": 82,
       "world -> orders": 2
     },

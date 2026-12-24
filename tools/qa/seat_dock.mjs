@@ -67,12 +67,12 @@ try {
       const eng = await js(`(document.querySelector('#dkSheet').textContent.match(/\\b(You are|Your |Children at home|the house's books|change nothing|not possible|cash change|Who you deal)/) || [''])[0]`);   // S4: no sheet prints a line written for the brain
       if (eng) fail.push('a briefing line on the sheet ' + t + ' / ' + s + ': "' + eng + '"');
       if (s.startsWith('obra:')) {                                         // T1: a works shows its flow and its accounts
-        const st = await js(`(() => { const e = document.querySelector('#dkSheet'); return { flow: e.querySelectorAll('.dk-flow .dk-fl').length, acc: !!e.querySelector('.dk-stand .dk-kv'), nan: /NaN|undefined|null/.test(e.textContent) }; })()`);
+        const st = await js(`(() => { const e = document.querySelector('#dkSheet'); return { flow: e.querySelectorAll('.dk-flow .dk-fl').length, acc: e.querySelectorAll('.dk-tiles .dk-tile').length >= 3 && !!e.querySelector('.dk-oh .dk-pill'), nan: /NaN|undefined|null/.test(e.textContent) }; })()`);
         if (st.flow < 2 || !st.acc) fail.push('a works without its standing: ' + s);
         if (st.nan) fail.push('a works sheet prints a missing figure: ' + s);
         await shot('hoja_obra');
       }
-      if (['familia', 'tratos', 'resumen'].includes(s)) await shot('hoja_' + s);
+      if (['familia', 'relaciones', 'resumen'].includes(s)) await shot('hoja_' + s);
       sheets++;
     }
   }
@@ -81,9 +81,10 @@ try {
   if (!proj[2]) fail.push('the family sheet has no family');
   const box = await js(`(() => { const a = document.querySelector('#stageWrap').getBoundingClientRect(), d = document.querySelector('#dock').getBoundingClientRect(); return [Math.round(a.bottom), Math.round(d.top), Math.round(a.height)]; })()`);
   if (box[0] > box[1] + 40 || box[2] < 200) fail.push('the dock covers the picture: picture ends at ' + box[0] + ', dock starts at ' + box[1] + ', picture height ' + box[2]);
-  await click('#dkBar [data-mode="cartas"]');
-  if (!await js(`!!document.querySelector('#dkTo')`)) fail.push('the letters sheet has no writer');
-  await shot('cartas');
+  // letters and gifts are in one place, a house's page of Relaciones (Daniel, 2026-12-24): no letters button, no Favores y honra, no loans on Dinero
+  if (await js(`!!document.querySelector('#dkBar [data-mode="cartas"]')`)) fail.push('the bar still has a letters button');
+  const moved = await js(`fetch('/api/seat/state').then(r => r.json()).then(d => { const t = k => d.tabs.find(x => x.key === k).subs.map(s => s.key); return [t('persona').join(), t('gremio').join(), t('cabildo').includes('abastos'), d.cards.filter(c => c.verb === 'GIFT').map(c => c.tab + '/' + c.sub).join()]; })`);
+  if (moved[0] !== 'familia,relaciones,libros' || moved[1] !== 'mio,ciudad' || !moved[2] || (moved[3] && moved[3] !== 'persona/relaciones')) fail.push('the tabs are not as ruled: ' + JSON.stringify(moved));
 
   // T4, the plaza: every good in a table, the seat's own first; a row pressed opens its chart and its sellers; no buyer is named
   await click('#dkBar [data-mode="plaza"]');
@@ -100,7 +101,7 @@ try {
   if (await js(`[...document.querySelectorAll('#dkSheet tr.dk-pzr')].length`) >= pz.rows) fail.push('the plaza\'s filter did not narrow the list');
   await js(`document.querySelector('#dkSheet [data-pz="todos"]').click()`);
   await click('#dkBar [data-mode="parte"]');
-  if (!/sellado ninguna vuelta|QUÉ FUE DE CADA UNA/.test(await js(`document.querySelector('#dkSheet').textContent`))) fail.push('the report sheet is empty');
+  if (!/sellado ninguna vuelta|QUÉ FUE DE TUS ÓRDENES/.test(await js(`document.querySelector('#dkSheet').textContent`))) fail.push('the report sheet is empty');
 
   // S3, the places on the map: every works on a building of its own, the seat's flagged and named; a sub-tab turns the
   // eye, a click on a flag opens the right sheet, the small plan moves the eye, the switch hides the other houses
@@ -127,14 +128,27 @@ try {
     await js(`SeatPlaces.clear()`);
     if (!at) fail.push('no flag to click for ' + other);
     else { await mouse(at[0], at[1]); await sleep(300);
-      const sub = await js(`(document.querySelector('#dkSubs .dk-sub.on') || {}).textContent || ''`);
-      if (sub !== other || !/SUS OBRAS/.test(await js(`document.querySelector('#dkSheet').textContent`))) fail.push('a click on the flag of ' + other + ' opened "' + sub + '"');
-      await shot('otra_casa'); }
+      // a flag of another house opens its page on Relaciones: what there is between the two, and the acts open on it
+      const rel = await js(`(() => { const e = document.querySelector('#dkSheet'), on = e.querySelector('.dk-rr.on'); return { sub: (document.querySelector('#dkSubs .dk-sub.on') || {}).dataset.sub || '', who: on ? on.dataset.rel : '',
+        head: (e.querySelector('.dk-rh b') || {}).textContent || '', acts: e.querySelectorAll('.dk-act').length, rows: e.querySelectorAll('.dk-rr').length, bad: /NaN|undefined|null/.test(e.textContent) }; })()`);
+      if (rel.sub !== 'relaciones' || rel.who !== other || rel.head !== other) fail.push('a click on the flag of ' + other + ' opened ' + JSON.stringify(rel));
+      if (rel.acts < 4 || rel.rows < 10) fail.push('the page of ' + other + ' has ' + rel.acts + ' acts and the list ' + rel.rows + ' houses');
+      if (rel.bad) fail.push('the page of ' + other + ' prints a missing figure');
+      // a few words written from the page are a letter in a person's words, and can be taken back
+      await js(`(() => { const i = document.querySelector('#dkSheet [data-rv="say"]'); i.value = 'Saludos; vecino'; i.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('#dkSheet [data-ract="say"]').click(); })()`);
+      const chip = await js(`[...document.querySelectorAll('#dkPicked .dk-chip')].map(c => c.textContent).join('|')`);
+      if (!chip.includes('A ' + other + ': «Saludos, vecino»')) fail.push('a letter written on the page reads "' + chip + '"');
+      // a gift chosen on the page is the gift card with this house in it
+      const gift = await js(`(() => { const b = [...document.querySelectorAll('#dkSheet [data-rord]')].find(b => b.dataset.rord.startsWith('GIFT')); if (!b) return null; b.click(); return [...document.querySelectorAll('#dkPicked .dk-chip')].map(c => c.textContent).join('|'); })()`);
+      if (gift !== null && !gift.includes('a ' + other)) fail.push('a gift chosen on the page of ' + other + ' reads "' + gift + '"');
+      await shot('relaciones');
+      await js(`(() => { for (const x of [...document.querySelectorAll('#dkPicked .dk-chip span')]) { const y = document.querySelector('#dkPicked .dk-chip span'); if (y) y.click(); } })()`);
+      if (await js(`document.querySelectorAll('#dkPicked .dk-chip').length`)) fail.push('the letter and the gift could not be taken back'); }
   }
   if (work) {
     await js(`SeatPlaces.go(${JSON.stringify(house)}, ${JSON.stringify(work)}) && true`); await sleep(500);
     const at = await js(`SeatPlaces.where(${JSON.stringify(house)}, ${JSON.stringify(work)})`);
-    await js(`SeatPlaces.clear()`); await click('#dkBar [data-tab="persona"]');
+    await js(`SeatPlaces.clear()`); await click('#dkBar [data-tab="gremio"]');
     if (at) { await mouse(at[0], at[1]); await sleep(300);
       const sub = await js(`(document.querySelector('#dkSubs .dk-sub.on') || {}).dataset.sub || ''`);
       if (sub !== 'obra:' + work) fail.push('a click on the seat\'s own ' + work + ' opened "' + sub + '"'); }
@@ -169,18 +183,18 @@ try {
       const count = () => js(`(document.querySelector('#dkCount') || {}).textContent || ''`);
       const m = await js(`(() => { const q = s => document.querySelector('#dkSheet ' + s); return { slider: !!q('[data-mprice]'), plus: !!q('[data-mhands="1"]'), stock: !!q('[data-m="stock"][data-num]') }; })()`);
       if (!m.slider || !m.plus) fail.push('the works has no settings: ' + JSON.stringify(m));
-      if (!/^1\//.test(await count())) fail.push('the price slider did not count as one order: ' + await count());
+      if (!/^1 de /.test(await count())) fail.push('the price slider did not count as one order: ' + await count());
       await click('#dkSheet [data-mhands="1"]'); await click('#dkSheet [data-mhands="1"]');
-      if (!/^2\//.test(await count())) fail.push('two more hands did not count as one order: ' + await count());
+      if (!/^2 de /.test(await count())) fail.push('two more hands did not count as one order: ' + await count());
       if (!/→/.test(await js(`document.querySelector('#dkSheet [data-mhands="1"]').closest('.dk-m').querySelector('.dk-m-r').textContent`))) fail.push('the hands row does not say the change');
       await click('#dkSheet [data-mhands="-1"]'); await click('#dkSheet [data-mhands="-1"]');
-      if (!/^1\//.test(await count())) fail.push('hands put back did not undo the order: ' + await count());
+      if (!/^1 de /.test(await count())) fail.push('hands put back did not undo the order: ' + await count());
       if (m.stock) {
         await js(`(() => { const i = document.querySelector('#dkSheet [data-m="stock"][data-num]'); i.value = 12; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-        if (!/^2\//.test(await count())) fail.push('an input level did not count as an order: ' + await count());
+        if (!/^2 de /.test(await count())) fail.push('an input level did not count as an order: ' + await count());
         await shot('mandos');
         await js(`(() => { const i = document.querySelector('#dkSheet [data-m="stock"][data-num]'); i.value = 0; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-        if (!/^1\//.test(await count())) fail.push('the input level put back did not undo the order: ' + await count());
+        if (!/^1 de /.test(await count())) fail.push('the input level put back did not undo the order: ' + await count());
       }
     }
     if (k === 0) await shot('casa_elegida');
@@ -233,10 +247,10 @@ try {
   if (await turn() !== tHeld || await onTab() !== 'El sello' || await js(`/pasa|decide/i.test(document.querySelector('#dkCount').textContent)`)) fail.push('Enter held down passed the turn');
   await key('Escape', 'Escape', 27);
   const tBefore = await turn();
-  await click('#dkBar [data-mode="cartas"]'); await js(`document.querySelector('#dkVal').focus()`);
-  await key('1', 'Digit1', 49); await key('Enter', 'Enter', 13);
-  if (await js(`document.querySelector('#dkVal').value`) !== '1' || await onTab() !== 'Cartas' || await turn() !== tBefore) fail.push('a key typed in a letter moved the screen');
-  await js(`document.querySelector('#dkVal').value = ''; document.activeElement.blur()`);
+  await key('1', 'Digit1', 49); await click('#dkSubs [data-sub="relaciones"]'); await js(`document.querySelector('[data-rv="say"]').focus()`);
+  await key('4', 'Digit4', 52);                                                              // in a field, 4 is a figure and not the fourth tab
+  if (await js(`document.querySelector('[data-rv="say"]').value`) !== '4' || await onTab() !== 'persona' || await turn() !== tBefore) fail.push('a key typed in a letter moved the screen');
+  await js(`(() => { const v = document.querySelector('[data-rv="say"]'); v.value = ''; v.dispatchEvent(new Event('input', { bubbles: true })); document.activeElement.blur(); })()`);
 
   // S5, the room opened in place: the inside of the works in a frame over the picture, the page not left, the dock still there
   await key('2', 'Digit2', 50);
@@ -256,7 +270,7 @@ try {
   // S5, the two sizes of screen: at each the bar's seal is whole on the page, the picture keeps its room, no sheet spills sideways
   for (const [w, h] of [[1366, 768], [1920, 1080]]) {
     await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await sleep(900);
-    for (const [t, sub] of [['casa', ''], ['persona', 'familia'], ['persona', 'casas'], ['cabildo', 'cabildo']]) {
+    for (const [t, sub] of [['casa', ''], ['persona', 'familia'], ['persona', 'relaciones'], ['cabildo', 'cabildo']]) {
       await key(String(['persona', 'casa', 'gremio', 'cabildo'].indexOf(t) + 1), 'Digit', 49);
       if (!await js(`document.querySelector('#dock').classList.contains('open')`)) await click(`#dkBar [data-tab="${t}"]`);
       if (sub) await js(`(() => { const b = [...document.querySelectorAll('#dkSubs [data-sub]')].find(b => b.dataset.sub === ${JSON.stringify(sub)}); if (b) b.click(); })()`);
@@ -292,7 +306,7 @@ try {
   await until(`!!document.querySelector('#dkSeal') && !!window.Vista3D && Number(document.body.dataset.places) > 0`, 90, 'the page with a doubled works');
   await js(`SeatPlaces.load(window.__seat)`); await sleep(600);
   const twin = await js(`(() => { const b = document.querySelector('#dkSubs .dk-sub.own'); b.click(); const sh = document.querySelector('#dkSheet');
-    return { tab: b.textContent, heads: [...sh.querySelectorAll('h3')].map(h => h.textContent), ways: [...sh.querySelectorAll('[data-see][data-n]')].map(x => x.dataset.n), note: /una orden nombra la obra/.test(sh.textContent),
+    return { tab: b.textContent, heads: [...sh.querySelectorAll('h3')].map(h => h.textContent), ways: [...sh.querySelectorAll('[data-see][data-n]')].map(x => x.dataset.n), note: /una orden los nombra a todos/.test(sh.textContent),
              mine: SeatPlaces.probe().mine.length, subs: document.querySelectorAll('#dkSubs .dk-sub.own').length }; })()`);
   if (!/×2/.test(twin.tab) || twin.subs !== 1) fail.push('two works of one name: the sub-tab is ' + twin.tab + ', ' + twin.subs + ' sub-tabs');
   if (twin.ways.join() !== '0,1' || !twin.note || twin.heads.filter(h => / [12]$/.test(h)).length !== 2) fail.push('two works of one name: the sheet shows ' + JSON.stringify(twin));
