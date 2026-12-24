@@ -388,3 +388,57 @@ def test_a_late_loop_with_no_decision_gets_no_stand_in_and_a_late_stand_in_is_dr
     assert brain.recorder.of("looks")[-1]["ended"] == "cap" and brain.stats["loop_fell_back"] == 1
     assert brain.stats["loop_standin_dropped"] == 1 and brain.stats["loop_dropped"] == 2
     assert not [t for t in list(brain.thoughts)[seen:] if t["name"] == A]
+
+
+def _plaza_city():
+    """A clothing plaza of three sellers (two houses and the merchants' surplus) and a fourth house that asks and
+    sold nothing; Casa Aguirre's memory holds five cuts and one rise of its own."""
+    from c1600.brain.house_memory import HouseMemory
+    tl = {"trades": [{"resource": "clothing", "qty": 20, "price": 17.0, "seller": "Casa Aguirre", "buyer": "TOWN"},
+                     {"resource": "clothing", "qty": 10, "price": 17.5, "seller": "Compañía de Algodón", "buyer": "TOWN"},
+                     {"resource": "clothing", "qty": 10, "price": 18.0, "seller": "MERCADO", "buyer": "TOWN"},
+                     {"resource": "cloth", "qty": 30, "price": 7.0, "seller": "Compañía de Algodón", "buyer": "Casa Aguirre"}],
+          "agents": [{"name": n, "buildings": [{"ask_prices": {"clothing": a}, "production_this_turn": {"clothing": 10}}]}
+                     for n, a in (("Casa Aguirre", 17.0), ("Compañía de Algodón", 17.5), ("Obraje de Getsemaní", 18.2))]}
+    m = HouseMemory("Casa Aguirre")
+    prices = [24, 24, 22, 22, 20, 20, 21.5, 19, 19, 17, 17, 17]
+    for t, p in enumerate(prices, start=1):
+        m.observe(t, "clothing", p, 20, 15 + t, 300 - 5 * t, 20, 1000, 5000, 3, 18.0, "", 4,
+                  {"Compañía de Algodón": 26 - t, "Obraje de Getsemaní": 25 - t / 2})
+
+    class Books:
+        def query(self, sql, params=()):
+            return [(t, 25.0 - t, 30.0 + t) for t in range(4, 13)]
+    return tl, m, Books()
+
+
+def test_the_loop_page_names_the_plaza_s_sellers_and_what_the_house_s_own_cuts_did():
+    """Casa Aguirre read the plaza 12 to 20 times a seed and still cut 11 to 22 times (the chain sitting, 2026-12-23):
+    the page now says who sold its good, that the cheapest sells first, and what its takings did after its moves,
+    counted as the rivals line counts them."""
+    tl, m, books = _plaza_city()
+    L = lb.plaza_lines(tl, "Casa Aguirre", "clothing", m, books, 12)
+    text = "\n".join(L)
+    assert L[0].startswith("Plaza:      clothing this turn: 40 sold at 17.4 on average, by 3 sellers")
+    assert "turns 4 to 12 the plaza's price ran 21.0 -> 19.0 -> 17.0 -> 15.0 -> 13.0" in L[0]      # every other turn, the newest last
+    assert "Casa Aguirre (you)" in text and "50% of the plaza" in text
+    assert "the merchants' surplus" in text and "MERCADO" not in text
+    assert "Obraje de Getsemaní        sold    0, asks 18.2" in text                  # it asks and sold none
+    assert "cheapest offers first" in text
+    moves = next(l for l in L if "Your price moves so far" in l)
+    assert "4 cuts of 5% or more" in moves and "1 rise of 5% or more" in moves
+    assert "After your 4 cuts" in text                                             # the rivals line counts the same
+    assert "cloth " not in text                                                    # another good's trades stay out
+
+
+def test_the_plaza_is_on_the_loop_page_only_and_not_for_a_good_no_one_else_sells():
+    tl, m, books = _plaza_city()
+    alone = {"trades": [t for t in tl["trades"] if t["seller"] == "Casa Aguirre"],
+             "agents": tl["agents"][:1]}
+    assert lb.plaza_lines(alone, "Casa Aguirre", "clothing", m, books, 12) == []
+    assert lb.plaza_lines(tl, "Casa Aguirre", None, m, books, 12) == []
+    sp = {"name": "Casa Aguirre", "_good": "clothing", "economics": ["Margin:     one clothing sells for 17.0"]}
+    page = lb.page(sp, tl, m, [], 12, books=books)
+    assert "Plaza:      clothing" in page and page.index("Margin:") < page.index("Plaza:")
+    bare = lb.page(sp, tl, None, [], 12)                         # no books, no memory: the sellers still, no trend
+    assert "Plaza:      clothing" in bare and "plaza's price ran" not in bare and "Your price moves" not in bare

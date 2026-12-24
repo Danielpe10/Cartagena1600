@@ -126,6 +126,8 @@ def _int(v: Any) -> Optional[int]:
 
 # --------------------------------------------------------------------------- the page
 AFFAIRS = ("petitions", "household", "relations", "intel")     # the single pass's tabs the loop keeps behind a tool
+PLAZA_PARTY = {"MERCADO": "the merchants' surplus", "TOWN": "the town's reserve"}   # sellers that are no house
+PLAZA_SELLERS = 5                # sellers of its good the page names (plaza_lines); the market tool names the rest
 
 
 def affairs(tl: dict, name: str) -> Dict[str, List[str]]:
@@ -146,7 +148,7 @@ def affairs(tl: dict, name: str) -> Dict[str, List[str]]:
 
 
 def page(sp: dict, tl: dict, memory: Any, items: List[dict], turn: int,
-         affairs_: Optional[Dict[str, List[str]]] = None) -> str:
+         affairs_: Optional[Dict[str, List[str]]] = None, books: Any = None) -> str:
     """The house's page for one decision: what it needs before its first look, each figure once."""
     from c1600.brain import cerebro_cartagena as cb
     name = sp["name"]
@@ -161,6 +163,8 @@ def page(sp: dict, tl: dict, memory: Any, items: List[dict], turn: int,
          "Can price:  {}".format(", ".join(sp.get("sells") or []) or "nothing")]
     L += list(sp.get("economics") or [])
     L += list(sp.get("_chain") or [])          # a house whose works feed each other: where a hand earns most, make or buy
+    L += plaza_lines(tl, name, sp.get("_good") or (sp.get("_outputs") or [None])[-1], memory, books, turn)   # its last
+    # stage's good when the cast's briefing named none: who else sells it, and what the house's own price moves did
     if sp.get("_score"):
         L.append("Standing:   {}".format(sp["_score"]))
     if sp.get("_laurels"):
@@ -191,6 +195,113 @@ def page(sp: dict, tl: dict, memory: Any, items: List[dict], turn: int,
     L.append("Look first if it can change what you do: your books, your orders and what the gates answered, the "
              "plaza, another house, the rules of an order; check or project orders before you give them. Then decide.")
     return "\n".join(L)
+
+
+def plaza_lines(tl: dict, name: str, good: Optional[str], memory: Any = None, books: Any = None,
+                turn: int = 0) -> List[str]:
+    """The plaza for the good the house sells, on the loop's page (the single pass's briefing carries the memory's
+    rivals and findings tabs, and its budget is spent). In the 100-turn Haiku sitting with the chain section
+    (2026-12-23) the Compañía de Algodón filled its sastrería and the town's clothing ran to 4,300-4,800 pieces at about
+    19, against 3,100-3,200 at about 23.5 in the rules city; Casa Aguirre read the plaza with the market tool 12 to 20
+    times a seed and still cut its price 11 to 22 times, down to 17.4, below every rival, and lost a third of its worth.
+    The tool gives a good's price and sellers; it does not say what the house's own cuts did, which the memory has
+    and the loop's page did not carry. Three things: who sold the good this turn, how much, at what price and asking
+    what (the plaza is public), and the plaza's price and pieces over the last turns (from the books); how the house's
+    takings and sales ran since its price moves began, and how many of its cuts raised its takings (the memory's own
+    figures, computed); and how each rival answered its cuts. Nothing when no one else sells the good."""
+    if not good:
+        return []
+    sold: Dict[str, List[float]] = {}
+    for t in tl.get("trades") or []:
+        if str(t.get("resource")) != good or not t.get("seller"):
+            continue
+        s = sold.setdefault(str(t["seller"]), [0.0, 0.0])
+        q = float(t.get("qty") or 0.0)
+        s[0] += q
+        s[1] += q * float(t.get("price") or 0.0)
+    asks: Dict[str, float] = {}
+    for a in tl.get("agents") or []:
+        if a.get("bankrupt"):
+            continue
+        for b in a.get("buildings") or []:
+            ask = (b.get("player_price_targets") or {}).get(good) or (b.get("ask_prices") or {}).get(good)
+            made = (b.get("production_this_turn") or {}).get(good)
+            if ask and made is not None:                        # it makes the good and asks for it
+                asks[str(a.get("name", "?"))] = float(ask)
+    if not any(h != name for h in set(sold) | set(asks)):
+        return []
+    total = sum(q for q, _ in sold.values())
+    head = "Plaza:      {} this turn: ".format(good)
+    if total > 0:
+        head += "{:.0f} sold at {:.1f} on average, by {} seller{}".format(
+            total, sum(v for _, v in sold.values()) / total, len(sold), "" if len(sold) == 1 else "s")
+    else:
+        head += "none sold"
+    if books is not None:
+        try:
+            rows = books.query("SELECT turn, price, qty FROM market_turn WHERE good = ? AND turn BETWEEN ? AND ? "
+                               "ORDER BY turn", (good, int(turn) - 8, int(turn)))
+            rows = [r for r in rows if r[1] is not None][::-2][:5][::-1]       # every other turn, ending on the newest
+            if len(rows) >= 2:
+                head += "; over turns {} to {} the plaza's price ran {} and the pieces sold {}".format(
+                    rows[0][0], rows[-1][0], " -> ".join("{:.1f}".format(float(r[1])) for r in rows),
+                    " -> ".join("{:.0f}".format(float(r[2] or 0.0)) for r in rows))
+        except Exception:
+            pass
+    L = [head + "."]
+    order = sorted(set(sold) | set(asks), key=lambda h: (-(sold.get(h) or [0.0])[0], h))
+    for h in order[:PLAZA_SELLERS]:
+        q, v = sold.get(h) or [0.0, 0.0]
+        L.append("    {:<26} sold {:>4.0f}{}{}".format(
+            (h + " (you)") if h == name else PLAZA_PARTY.get(h, h)[:26], q,
+            " at {:.1f} ({:.0f}% of the plaza)".format(v / q, 100.0 * q / total) if q > 0 and total > 0 else "",
+            ", asks {:.1f}".format(asks[h]) if h in asks else ""))
+    L.append("    The town buys the cheapest offers first: an ask under every rival's sells before theirs, until they "
+             "cut too.")
+    if memory is not None:
+        try:
+            mine = [l.strip() for l in memory.orders_tab(turn) if l.strip().startswith("PRICE {}:".format(good))]
+            L += ["Your price: " + l[len("PRICE {}:".format(good)):].strip() for l in mine[:1]]
+            L += _price_moves(memory)
+            L += ["    " + l for l in memory.findings() if l.startswith("Your price of")]    # at the plaza's bound
+            L += ["    " + l for l in memory.rivals_tab(2)]
+        except Exception:
+            pass
+    return L
+
+
+def _price_moves(memory: Any) -> List[str]:
+    """The house's own price moves and what its takings did, counted as the memory's rivals tab counts them (each change
+    of HouseMemory.MOVE or more between two turns it priced, so the page has one count: the audit found three counts
+    under one word read right 39% of the time). A move has paid when the mean takings of the turn it took effect and the
+    next are 3% or more above those of the two turns before; a move too recent to show two turns after is not judged."""
+    rows = [r for r in getattr(memory, "rows", None) or [] if float(r.get("price") or 0.0) > 0]
+    step = float(getattr(memory, "MOVE", 0.05))
+    tally = {-1: [0, 0, 0], 1: [0, 0, 0]}          # moves, judged, paid
+    for i in range(1, len(rows)):
+        p0, p1 = float(rows[i - 1]["price"]), float(rows[i]["price"])
+        if abs(p1 - p0) / p0 < step:
+            continue
+        t = tally[-1 if p1 < p0 else 1]
+        t[0] += 1
+        before, after = rows[max(0, i - 2):i], rows[i:i + 2]
+        if len(after) < 2:
+            continue
+        t[1] += 1
+        mean = lambda rs: sum(float(r.get("takings") or 0.0) for r in rs) / len(rs)
+        t[2] += mean(after) > mean(before) * 1.03
+    parts = []
+    for way, (n, judged, paid) in sorted(tally.items()):
+        if n:
+            what = "{} {} of {:.0f}% or more".format(n, ("cut" if way < 0 else "rise") + ("" if n == 1 else "s"), 100 * step)
+            if not judged:
+                parts.append(what + " (too recent to judge)")
+            elif n == 1:
+                parts.append(what + " (takings {} in the two turns after it)".format("rose" if paid else "did not rise"))
+            else:
+                parts.append(what + " (takings rose in the two turns after {} of {})".format(
+                    paid, "them" if judged == n else "the {} that have had two turns".format(judged)))
+    return ["    Your price moves so far: " + "; ".join(parts) + "."] if parts else []
 
 
 def _fabric(sp: dict) -> List[str]:
