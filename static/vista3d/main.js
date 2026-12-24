@@ -4135,23 +4135,29 @@ function boatModel(kind, crew) {                                     // boxes in
   return { kind, L, W, boxes: o, lamp, ship };
 }
 function bayGrid(N) { return new Uint8Array(N); }
+let ssSeen = null, ssPrev = null, ssQ = null, ssGen = 0;
 function seaSearch(from, to, grid, near) {                            // breadth-first over open water: the path to `to`, or (near) the first open tile of grid
-  const N = COLS * ROWS, prev = new Int32Array(N).fill(-1), q = new Int32Array(N);
-  const s = from[1] * COLS + from[0], g = to ? to[1] * COLS + to[0] : -1;
-  let qh = 0, qt = 0; q[qt++] = s; prev[s] = s;
+  const N = COLS * ROWS;                                             // its arrays kept from one search to the next, a tile counted seen by the search's number (it made two of the map's size afresh each time, and with the neighbours' loop a search across the bay took up to 76 ms in a frame: plan C3); the same order of search, so the same path
+  if (!ssSeen || ssSeen.length !== N) { ssSeen = new Int32Array(N); ssPrev = new Int32Array(N); ssQ = new Int32Array(N); ssGen = 0; }
+  if (++ssGen > 2e9) { ssSeen.fill(0); ssGen = 1; }
+  const seen = ssSeen, prev = ssPrev, q = ssQ, G = ssGen, f0 = from[0], f1 = from[1], lim = near ? near * 2 : 0;
+  const s = f1 * COLS + f0, g = to ? to[1] * COLS + to[0] : -1;
+  let qh = 0, qt = 0; q[qt++] = s; prev[s] = s; seen[s] = G;
+  const visit = (cur, nc, nr) => {
+    if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS) return;
+    const n = nr * COLS + nc;
+    if (seen[n] === G) return;
+    if (!near && !grid[n]) return;
+    if (near && Math.abs(nc - f0) + Math.abs(nr - f1) > lim) return;
+    seen[n] = G; prev[n] = cur; q[qt++] = n;
+  };
   while (qh < qt) {
     const cur = q[qh++], cc = cur % COLS, cr = (cur / COLS) | 0;
     if (near && grid[cur]) return [cc, cr];
     if (cur === g) break;
-    for (const [dc, dr] of DIRS4) {
-      const nc = cc + dc, nr = cr + dr, n = nr * COLS + nc;
-      if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS || prev[n] >= 0) continue;
-      if (!near && !grid[n]) continue;
-      if (near && Math.abs(nc - from[0]) + Math.abs(nr - from[1]) > near * 2) continue;
-      prev[n] = cur; q[qt++] = n;
-    }
+    visit(cur, cc + 1, cr); visit(cur, cc, cr + 1); visit(cur, cc - 1, cr); visit(cur, cc, cr - 1);   // DIRS4's order
   }
-  if (near || g < 0 || prev[g] < 0) return null;
+  if (near || g < 0 || seen[g] !== G) return null;
   const path = [];
   for (let cur = g; cur !== s; cur = prev[cur]) path.push([cur % COLS, (cur / COLS) | 0]);
   return path.reverse();
@@ -6013,6 +6019,7 @@ async function boot() {
   state = await getJSON('/api/spectate/state?since=0');
   applyState(state, true);
   if (!state.turn) await step();                                    // as /spectate: the first turn, so the houses stand
+  await renderer.compileAsync(scene, camera).catch(() => {});        // every shader of the scene built before the first frame, side by side; and the sun's shadow's built for a scene with its lights (three draws the shadow before it counts the lights, so at the first frame it built the shadow's shaders as for no light and at the second built them again: 130 to 160 ms; plan C2)
   turnStart = performance.now();
   if (!SHOT) setInterval(pollThoughts, 2000);
   const MOVE = Q.get('move') !== '0', LABELS = Q.get('labels') !== '0';
@@ -6021,7 +6028,7 @@ async function boot() {
     PERF.gpu = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'unknown';
     PERF.canvas = [renderer.domElement.width, renderer.domElement.height]; PERF.people = actors.size; PERF.shadows = SHADOW_MODE;
   }
-  let last = performance.now(), frames = 0, fpsAt = last;
+  let last = performance.now(), frames = 0, fpsAt = last, warmed = false;
   const turnbar = $('turnbar');
   renderer.setAnimationLoop(() => {
     const now = performance.now(), gap = now - last, dt = Math.min(0.1, gap / 1000);
@@ -6043,6 +6050,7 @@ async function boot() {
     cityGroups();                                                    // the parts of the city in view (plan C2)
     renderer.render(scene, camera);
     const t2 = PERF ? performance.now() : 0;
+    if (!warmed) { warmed = true; renderer.compileAsync(scene, camera).catch(() => {}); }   // what the first frame made and has not drawn (the smoke's blocks, drawn once there is smoke) built in the background, not in the frame that first draws it (59 to 70 ms)
     if (LABELS) { renderLabels(now, dt); renderCoins(dt); }
     drawSoundMap(now);
     for (const f of frameHooks) f(now);
