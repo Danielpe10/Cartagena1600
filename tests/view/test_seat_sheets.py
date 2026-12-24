@@ -421,3 +421,29 @@ def test_an_offers_terms_and_a_houses_words_read_in_spanish():
     assert t("ofrecería a Minas del Chocó: BORROW 200 pesos al 5% por vuelta, a 8 vueltas") == "ofrecería a Minas del Chocó: pedir prestados 200 pesos al 5% por vuelta, a 8 vueltas"
     rec = seat_sheets.record({"k": {"a": "Yo", "b": "Otra", "since": 3, "events": [{"turn": 5, "by": "Otra", "text": "entró en gremio de clothing con Yo"}]}}, "Yo")
     assert rec[0]["last"][0]["text"] == "entró en gremio de ropa con Yo"
+
+
+def test_a_works_store_is_told_step_by_step_in_the_turns_order():
+    """Daniel's turn 14 (2026-12-24): 25.6 of cloth in store, the Governor seized 26 for a landing denounced, the works
+    made nothing, and the plaza brought 17 after the work.  The sheet said only that cloth had arrived."""
+    from c1600.server import seat_sheets
+    me = {"name": "Casa Aguirre", "inventory": {"cloth": 17.0}, "buildings": [{"workers": 40, "capacity_top": 40, "condition": "damaged"}]}
+    before = {"name": "Casa Aguirre", "inventory": {"cloth": 25.6}}
+    events = [{"kind": "seized", "house": "Casa Aguirre", "to": "la Corona", "goods": {"cloth": 25.6}}, {"kind": "seized", "house": "Otra", "goods": {"cloth": 9}}]
+    trades = [{"buyer": "Casa Aguirre", "resource": "cloth", "qty": 17.0, "price": 6.4}]
+    row = {"makes": "clothing", "made": 0.0, "can_make": 15, "takes": "1.67 cloth", "on_hand": 17.0, "enough_for": 9, "wage": 60.0}
+    w = seat_sheets.standing(me, trades, {"clothing": 61.9, "cloth": 7.36}, [row], [("cloth", "clothing")], before, events)[0]
+    assert w["seized"] == 25.6 and w["idle"]["cause"] == "seized" and "embargó 25,6 de tela" in w["idle"]["text"]
+    assert w["store"]["uses"] == [{"key": "had", "n": 25.6}, {"key": "seized", "n": -25.6}, {"key": "bought", "n": 17.0}, {"key": "has", "n": 17.0}]
+    assert w["store"]["makes"] == [{"key": "had", "n": 0.0}, {"key": "has", "n": 0.0}]
+    # a landing off the books comes between the seal and the turn: a step of its own, and the line still adds up
+    steps = seat_sheets.store_steps("cloth", 7.8, 33.7, bought=7.0, used=21.1)
+    assert [x["key"] for x in steps] == ["had", "other", "used", "bought", "has"] and steps[1]["n"] == 40.0
+    assert seat_sheets.standing(me, trades, {}, [row], [("cloth", "clothing")])[0]["store"] is None      # no turn before: no steps
+    smuggle = seat_cards_card({"verb": "SMUGGLE", "good": "cloth", "n": 20}, "off the books, foreign price; 15% caught: goods lost, fine")
+    assert len(smuggle["risk"]) == 2 and "denunciarte" in smuggle["risk"][1] and "embarga" in smuggle["risk"][1]
+
+
+def seat_cards_card(order, note):
+    from c1600.server import seat_cards
+    return seat_cards.card(order, note, [])

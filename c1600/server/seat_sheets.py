@@ -7,6 +7,7 @@ readers. The words are Spanish, as the rest of the seat's screen.
 """
 from __future__ import annotations
 
+import math
 import re
 from typing import Any, Dict, List, Optional
 
@@ -161,7 +162,8 @@ def _f(x: Any) -> Optional[float]:
 
 
 def standing(me: Optional[dict], trades: Optional[List[dict]], prices: Optional[Dict[str, Any]],
-             table: Optional[List[Optional[dict]]], uses_makes: Optional[List[tuple]] = None) -> List[Dict[str, Any]]:
+             table: Optional[List[Optional[dict]]], uses_makes: Optional[List[tuple]] = None,
+             before: Optional[dict] = None, events: Optional[List[dict]] = None) -> List[Dict[str, Any]]:
     """Each works of the seat's own house as its sheet shows it: what came in, what the hands did against what they
     could, what went out, the price asked beside the plaza's, what is set to stay, and in a line why it stood idle.
 
@@ -171,7 +173,9 @@ def standing(me: Optional[dict], trades: Optional[List[dict]], prices: Optional[
     makes nothing).  `uses_makes` gives each building's input and output good.  One entry for each building, in the
     house's own order.  The wage is the house's own figure; `cost` and `margin` are worked out here (the input a piece
     takes at the price paid or the plaza's, and the wage shared over the pieces), so the page marks them as estimates.
-    The stock is the house's one store: two works of one good read the same stock."""
+    The stock is the house's one store: two works of one good read the same stock.  `before` is the house's row of
+    the turn before and `events` the turn's political events (a seizure): with them each works gets `store`, its
+    input and its output through the turn step by step (store_steps)."""
     me, prices, out = me or {}, prices or {}, []
     name, store, sold = me.get("name"), me.get("inventory") or {}, me.get("sold_last_turn") or {}
     for i, b in enumerate(me.get("buildings") or []):
@@ -222,10 +226,45 @@ def standing(me: Optional[dict], trades: Optional[List[dict]], prices: Optional[
                      "input": {"stock": _f(inp.get("stock")), "max_price": _f(inp.get("max_price"))} if isinstance(inp, dict) else None},
              "used": row.get("used"), "repair": _work(b.get("works"), prices, trades),
              "condition": b.get("condition")}
+        took = _seized(events, name)
+        used = made * per                                             # the input the turn's pieces took...
+        if real and before is not None:                               # ...with the tools held when the work was done, in whole batches
+            then = 1.0 + float(config.TOOLS_BONUS_MAX) * min(float((before.get("inventory") or {}).get("tools") or 0.0) / max(1, int(config.TOOLS_SATURATION_QTY)), 1.0)
+            used = made * per * float(real.get("mult") or 1.0) / then
+            if real.get("batch_in"):                                  # a batch gives its pieces less the fraction: the fewest batches that give so many
+                used = math.ceil(used / real["batch_in"] - 1e-9) * real["batch_in"]
+        w["seized"] = round(took.get(uses, 0.0), 1) if uses else 0.0
+        w["store"] = None if before is None else {
+            "uses": store_steps(uses, (before.get("inventory") or {}).get(uses), store.get(uses), took.get(uses, 0.0), bought=q_in, used=used) if uses else None,
+            "makes": store_steps(makes, (before.get("inventory") or {}).get(makes), store.get(makes), took.get(makes, 0.0), made=made, sold=q_out) if makes else None}
         w["idle"], w["notes"] = _idle(w), _notes(w)
         w["holds"], w["hire_no"] = holds(w), hire_no(w)
         out.append(w)
     return out
+
+
+def _seized(events: Optional[List[dict]], name: Optional[str]) -> Dict[str, float]:
+    """What the Governor took from the house's store this turn, good by good (the turn log's political events)."""
+    out: Dict[str, float] = {}
+    for e in events or []:
+        if e.get("kind") == "seized" and e.get("house") == name:
+            for g, q in (e.get("goods") or {}).items():
+                out[g] = out.get(g, 0.0) + float(q or 0.0)
+    return out
+
+
+def store_steps(good: Optional[str], had: Any, has: Any, seized: float = 0.0, bought: float = 0.0, used: float = 0.0,
+                made: float = 0.0, sold: float = 0.0) -> List[Dict[str, Any]]:
+    """One good of the house's store through the turn, in the turn's own order: what there was; what came or went
+    between the seal and the turn (a landing off the books, a deal); what the Governor seized, who acts first; what the
+    works used and made, with what was there then; what the plaza sold and bought, after the work; what there is.
+    That order is why cloth bought this turn is worked the next.  Each step is {key, n}; a step of nothing is left
+    out, save the first and the last.  What the figures do not explain is a step of its own (`other`), so the line
+    always adds up: `used` is worked out from the pieces made, and tools wear."""
+    had, has = float(had or 0.0), float(has or 0.0)
+    other = has - (had - seized - used + made - sold + bought)
+    steps = [("had", had), ("other", other), ("seized", -seized), ("used", -used), ("made", made), ("sold", -sold), ("bought", bought), ("has", has)]
+    return [{"key": k, "n": round(n, 1)} for k, n in steps if k in ("had", "has") or abs(n) >= 0.5]
 
 
 def real_output(b: Any, good: Optional[str], on_hand: Any) -> Optional[Dict[str, Any]]:
@@ -248,7 +287,7 @@ def real_output(b: Any, good: Optional[str], on_hand: Any) -> Optional[Dict[str,
         per = float(next(iter((rec.get("inputs") or {}).values()), 0.0) or 0.0)
         fed = int(int(float(on_hand or 0.0) / per) * each) if per else None
         return {"can_make": int(batches * each), "enough_for": fed, "takes": (per / each) if per and each > 0 else 0.0,
-                "tools": round(held, 1), "mult": round(mult, 2)}
+                "tools": round(held, 1), "mult": round(mult, 2), "batch_in": per}
     except Exception:
         return None
 
@@ -361,8 +400,8 @@ def hire_no(w: dict) -> str:
     can, fed = bk.get("can_make"), bk.get("enough_for")
     n = lambda x: "{:g}".format(x).replace(".", ",")                                           # noqa: E731
     if w.get("uses") and can and fed is not None and fed < can:
-        return "ahora se rechazaría: {} alcanza para {} piezas y los brazos que hay dan {}; primero {}".format(
-            seat_cards.good(w["uses"]), fed, can, seat_cards.good(w["uses"]))
+        return "ahora se rechazaría: {} alcanza para {} piezas y los brazos que hay dan {}; primero {}".format(      # the gate compares the books' row; the line says the sheet's own figures
+            seat_cards.good(w["uses"]), w.get("enough_for", fed), w.get("can_make", can), seat_cards.good(w["uses"]))
     if u and not u.get("enough"):
         return "ahora se rechazaría: en las últimas {} vueltas los brazos que hay hicieron {} de las {} piezas que podían".format(
             u["turns"], n(u["made"]), n(u["could"]))
@@ -382,6 +421,9 @@ def _idle(w: dict) -> Optional[Dict[str, str]]:
         return {"cause": "hands", "text": "sin brazos: nadie trabaja aquí"}
     if w["can_make"] == 0:
         return {"cause": "few", "text": "con {} brazos no sale ni una pieza".format(w["hands"])}
+    if w["uses"] and w.get("seized"):
+        return {"cause": "seized", "text": "el Gobernador embargó {} de {} al empezar la vuelta y no quedó con qué trabajar{}".format(
+            "{:g}".format(w["seized"]).replace(".", ","), g(w["uses"]), "; la que compraste después se trabaja la vuelta que viene" if w["bought"] else "")}
     if w["uses"] and w["enough_for"] == 0:
         s, p = w["set"]["input"], w["plaza"]["uses"]
         if not s or not s.get("stock"):
@@ -392,7 +434,7 @@ def _idle(w: dict) -> Optional[Dict[str, str]]:
             why = "no llegó la que mandaste comprar"
         return {"cause": "input", "text": "falta {}: {}".format(g(w["uses"]), why)}
     if w["uses"] and w["bought"]:
-        return {"cause": "arrived", "text": "{} llegó esta vuelta: se trabaja la que viene".format(seat_cards.good(w["uses"]))}
+        return {"cause": "arrived", "text": "no había {} al empezar a trabajar; la que compraste llegó después, con la plaza: se trabaja la vuelta que viene".format(seat_cards.good(w["uses"]))}
     return {"cause": "other", "text": "no trabajó esta vuelta"}
 
 

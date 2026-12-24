@@ -334,6 +334,12 @@ def card(example: Dict[str, Any], note: str, others: List[str]) -> Dict[str, Any
         field("n", "Traer", "piezas", 1)
         m = _m(r"(\d+)% caught", note)
         c["risk"] = ["{}% de las veces te pillan: pierdes la carga y pagas multa".format(m[1])] if m else []
+        try:                                             # what a denunciation costs afterwards: the rule's own figures
+            from c1600.systems import politics as _p
+            c["risk"].append("durante {} cualquier casa puede denunciarte: el Gobernador embarga de tu almacén hasta lo que trajiste y te multa con {} lo que pagaste".format(
+                turns(int(_p._cfg("SMUGGLE_MEMORY"))), "{} veces".format(num(_p._cfg("SMUGGLE_FINE_MULT"))) if float(_p._cfg("SMUGGLE_FINE_MULT")) != 1 else "otro tanto de"))
+        except Exception:
+            pass
         c["read"] = bool(m)
     elif v == "DENOUNCE":
         c.update(group="sombra", title="Denunciar a una casa", what="La acusas de contrabando ante el Gobernador.")

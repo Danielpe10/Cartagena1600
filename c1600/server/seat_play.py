@@ -267,7 +267,9 @@ def add_routes(app):
                 table.append(row)
             market = tl.get("market") or {}
             st = seat_sheets.standing(me, tl.get("trades"), {k: mod._price_of(market, k) for k in market}, table,
-                                      [(r.get("uses"), r.get("makes")) for r in casa.get("buildings") or []])
+                                      [(r.get("uses"), r.get("makes")) for r in casa.get("buildings") or []],
+                                      next((a for a in (sim.log[-2].get("agents") or []) if a.get("name") == name), None) if len(getattr(sim, "log", None) or []) > 1 and sim.log[-1] is tl else None,
+                                      (tl.get("politics") or {}).get("events"))
             for r, w in zip(casa.get("buildings") or [], st):
                 r["standing"] = w
         g = tl.get("gremios") or {}

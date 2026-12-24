@@ -142,6 +142,8 @@
   .dk-tile { background: #fbf3df; border: 2px solid #c9b48a; border-radius: 8px; padding: 6px 10px 7px; display: flex; flex-direction: column; min-width: 0; }
   .dk-tile b { font-size: 21px; white-space: nowrap; line-height: 1.25; } .dk-tile i { font-style: normal; font-size: 12px; color: #6b5a40; line-height: 1.3; } .dk-tile.bad b { color: #a12a2a; } .dk-tile.good b { color: #1f6b3a; }
   .dk-under { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: start; margin-top: 8px; } .dk-under.one { grid-template-columns: minmax(0, 1fr); } .dk-under .dk-holds:first-child, .dk-under .dk-idle:first-child { margin-top: 0; }
+  .dk-store { margin-top: 8px; background: #fbf3df; border: 2px solid #c9b48a; border-radius: 8px; padding: 6px 10px; font-size: 13px; line-height: 1.55; } .dk-store > div > b { display: inline-block; min-width: 52px; } .dk-store i { font-style: normal; color: #b08d3c; }
+  .dk-store small { display: block; color: #6b5a40; font-size: 12px; line-height: 1.35; margin-top: 2px; }
   .dk-accb { background: #fbf3df; border: 2px solid #c9b48a; border-radius: 8px; padding: 6px 8px; } .dk-accb > b { letter-spacing: 1.2px; font-size: 11px; color: #6b4a24; display: block; padding: 0 4px 2px; }
   #dkSheet table.dk-acc td { padding: 2px 5px; font-size: 13px; border-bottom: 0; vertical-align: baseline; } #dkSheet table.dk-acc td.n { text-align: right; white-space: nowrap; font-weight: 700; } #dkSheet table.dk-acc td.h { color: #6b5a40; font-size: 12px; }
   #dkSheet table.dk-acc tr.sum td { border-top: 1px solid #c9b48a; }
@@ -644,6 +646,11 @@
             '<span class="dk-arrow">→</span>' +
             cell('sale · ' + gname(w.makes), dec(w.stock || 0) + ' en casa', [w.ask != null ? 'pides ' + p2(w.ask) + mini(wser(n, 'ask')) : '',
               pz != null ? 'la plaza a ' + p2(pz) + mini(wser(n, 'plaza')) + (d ? ' <span class="' + (d > 0 ? 'dk-bad' : 'dk-good') + '">' + (d > 0 ? 'pides ' + d + ' % más' : 'pides ' + (-d) + ' % menos') + '</span>' : '') : '']) + '</div>';
+          const STEP = { had: 'tenía', other: v => (v > 0 ? 'entró por otra vía' : 'salió por otra vía'), seized: 'el Gobernador embargó', used: 'el trabajo gastó', made: 'se hizo', sold: 'la plaza vendió', bought: 'la plaza trajo', has: 'hay' };
+          const steps = (g, l) => !l ? '' : '<div><b>' + esc(cap(gname(g))) + '</b> ' + l.map(x => { const t = STEP[x.key], lab = typeof t === 'function' ? t(x.n) : t, ends = x.key === 'had' || x.key === 'has';
+            return '<span' + (x.key === 'seized' ? ' class="dk-bad"' : '') + '>' + lab + ' ' + (ends ? '<b>' + dec(x.n) + '</b>' : (x.n > 0 ? '+' : '−') + dec(Math.abs(x.n))) + '</span>'; }).join(' <i>→</i> ') + '</div>';
+          const store = w.store ? '<div class="dk-store"><span class="dk-fl-h">el almacén, paso a paso · esta vuelta</span>' + steps(w.uses, w.store.uses) + steps(w.makes, w.store.makes) +
+            '<small>Cada vuelta va por este orden: actúa el Gobernador, tu casa trabaja con lo que hay en almacén, y después la plaza vende y compra. Lo que la plaza trae hoy se trabaja la vuelta que viene.</small></div>' : '';
           const hold = (w.holds || []).length ? '<div class="dk-holds"><b>QUÉ LA FRENA</b>' + w.holds.map((x, i) => (i ? '<br>' : '') + (i ? '· ' : '') + esc(x.text)).join('') + '</div>' : '';
           const warn = (w.idle ? '<p class="dk-idle">⚠ PARADA · ' + esc(w.idle.text) + '</p>' : '') + hold + (hold ? '' : (w.notes || []).map(t => '<p class="dk-note">' + esc(t) + '</p>').join('')) + (r ? '<div class="dk-holds" style="background:#fbf3df;border-color:#c9b48a"><b>LA OBRA</b>' + obraLine(r) + '</div>' : '');
           const line = (a, how, v, cls) => '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + a + '</td><td class="h">' + how + '</td><td class="n">' + v + '</td></tr>';
@@ -652,7 +659,7 @@
             (w.cost_wage != null ? line('Jornales', p2(w.wage) + ' entre ' + dec(w.made || w.can_make) + ((w.made || w.can_make) === 1 ? ' pieza' : ' piezas'), p2(w.cost_wage)) : '') +
             line('Te cuesta', '', '~' + p2(w.cost), 'sum') + (w.ask != null ? line('Pides', pz != null ? 'la plaza corre a ' + p2(pz) : '', p2(w.ask)) : '') +
             (w.margin != null ? line('Te queda', '', '<span class="' + (w.margin < 0 ? 'dk-bad' : 'dk-good') + '">~' + p2(w.margin) + '</span>', 'sum') : '') + '</table></div>';
-          return head + tiles + flow + '<div class="dk-under' + (warn && acc ? '' : ' one') + '">' + (warn ? '<div>' + warn + '</div>' : '') + acc + '</div>'; };
+          return head + tiles + flow + '<div class="dk-under' + (warn && acc ? '' : ' one') + '">' + (warn ? '<div>' + warn + '</div>' : '') + acc + '</div>' + store; };
         const facts = bs.map(({ b, n }, k) => (many ? '<h3>' + esc(name.toUpperCase()) + ' ' + (k + 1) + '</h3>' : '') + (b.standing && b.standing.makes ? stand(b, n) : old(b)) + links(n)).join('');
         const bare = bs.some(x => !(x.b.standing && x.b.standing.makes));      // a bodega, or a works with no standing: the old facts under the name
         return '<div class="dk-two obra">' + '<div>' + (many || !bare ? '' : '<h3>' + esc(name.toUpperCase()) + '</h3>') + (facts || '<p class="dk-line dk-dim">Sin cifras de esta obra.</p>') +
