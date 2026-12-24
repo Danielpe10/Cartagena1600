@@ -2380,7 +2380,31 @@ async function buildCitySpread(frame) {                              // a step a
 /* A person is a small tree of joints, kept out of the scene; the boxes hanging from it are all drawn as one instanced
    mesh, one draw call for everybody (plan section 13: one mesh a box was about 900 draw calls with the city in view). */
 let partsOut = null, peopleMesh = null, peopleDirty = true;
-const pMat = new THREE.Matrix4(), pCol = new THREE.Color();
+const pMat = new THREE.Matrix4(), pCol = new THREE.Color(), ZERO4 = new THREE.Matrix4().makeScale(0, 0, 0);
+/* A figure out of the eye's view, or in, is drawn at no size and its joints are not worked out (they were, for every
+   person and animal every frame: 16% of the page's time). The eye's view is the one the frame is drawn with; a
+   figure's reach is a bound, whatever its joints' turns. Only when the shadow is drawn once: in 'frame' mode a figure
+   out of view can throw its shadow into it. */
+const figView = new THREE.Frustum(), figPV = new THREE.Matrix4(), figS = new THREE.Sphere();
+let figCull = false;
+function figViewSet() {
+  figCull = SHADOW_ONCE && Q.get('cullfig') !== '0';               // ?cullfig=0: every figure worked out, as before
+  if (!figCull) return;
+  camera.updateMatrixWorld();
+  figView.setFromProjectionMatrix(figPV.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+}
+function reach(o) {                                                  // how far any box under o reaches from o's origin, in its parent's units (a scale under 1, as a paper put away, counted as 1)
+  let r = o.userData && o.userData.size ? o.userData.size.length() : 0;
+  for (const c of o.children) r = Math.max(r, c.position.length() + reach(c));
+  return r * Math.max(1, o.scale.x, o.scale.y, o.scale.z);
+}
+function figSeen(g) {
+  if (!figCull) return true;
+  let r = g.userData.reach;
+  if (r == null) { r = 0; for (const c of g.children) r = Math.max(r, c.position.length() + reach(c)); g.userData.reach = r = r * 1.25 + 0.25; }   // with room to spare (the cloth seller's rod slides)
+  figS.center.copy(g.position); figS.radius = r * Math.max(g.scale.x, g.scale.y, g.scale.z);
+  return figView.intersectsSphere(figS);
+}
 function part(w, h, d, c, y) {
   const o = new THREE.Object3D(); o.position.y = y; o.userData = { size: new THREE.Vector3(w, h, d), colour: c };
   partsOut.push(o); return o;
@@ -2402,9 +2426,11 @@ function updatePeople() {
   }
   let i = 0; const goIn = (((VOX.weather || {}).rain || {}).go_in || 0) * RAIN;
   for (const a of actors.values()) {
-    a.g.updateMatrixWorld(true);
     const inside = a.in = !a.house && (a.home3 || (a.salt % 100) / 100 < goIn);   // in a squall most of the townsfolk go in (the 2D view's rule); heads of house keep to their errands
-    for (const p of a.g.userData.parts) { pMat.copy(p.matrixWorld).scale(p.userData.size); if (inside) pMat.makeScale(0, 0, 0); peopleMesh.setMatrixAt(i++, pMat); }
+    const parts = a.g.userData.parts;
+    if (inside || !figSeen(a.g)) { for (let k = 0; k < parts.length; k++) peopleMesh.setMatrixAt(i++, ZERO4); continue; }
+    a.g.updateMatrixWorld(true);
+    for (const p of parts) { pMat.copy(p.matrixWorld).scale(p.userData.size); peopleMesh.setMatrixAt(i++, pMat); }
   }
   peopleMesh.instanceMatrix.needsUpdate = true;
 }
@@ -3222,10 +3248,11 @@ function updateAnimals(dt, now, MOVE) {
   }
   let i = 0;
   for (const b of beasts) {
-    b.g.updateMatrixWorld(true);
-    for (const p of b.g.userData.parts) {
+    const parts = b.g.userData.parts, none = b.hidden || !figSeen(b.g);   // in, or out of view: no size, no joints worked out
+    if (!none) b.g.updateMatrixWorld(true);
+    for (const p of parts) {
       if (beastDirty) { pCol.set(p.userData.colour); beastMesh.setColorAt(i, pCol); }
-      pMat.copy(p.matrixWorld).scale(p.userData.size); if (b.hidden) pMat.makeScale(0, 0, 0); beastMesh.setMatrixAt(i++, pMat);
+      if (none) beastMesh.setMatrixAt(i++, ZERO4); else { pMat.copy(p.matrixWorld).scale(p.userData.size); beastMesh.setMatrixAt(i++, pMat); }
     }
   }
   beastMesh.count = i; beastMesh.instanceMatrix.needsUpdate = true;
@@ -4272,16 +4299,25 @@ function* bayMaker() {                                               // once a m
   window.__bay = { harbour, entry: nb.entry, berths: nb.berths, moorings: nb.moorings };
   makeBoatMeshes();
 }
-let bayKeyWas = null;
-function bayKey() {                                                  // what the bay is made from: the water and the bridges, and every placement in the water or near it
+let bayKeyWas = null, bayWet = null;
+function* bayKeyMaker() {                                            // what the bay is made from: the water and the bridges, and every placement in the water or near it; cut by time, its value the key (plan C3: 4 to 50 ms in the frame of the new city's first picture, made once a redraw and so never made fast)
+  const slice = VOX.scale.redraw_ms || 10; let tY = performance.now();
   let h = 2166136261; const mix = v => { h ^= v; h = Math.imul(h, 16777619); };
   mix(COLS); mix(ROWS); mix(BOATS_ON ? 1 : 0);
-  for (let i = 0; i < TG.length; i++) mix(TG[i] === T.WATER ? 1 : TG[i] === 11 ? 2 : 0);
+  const W = COLS + 1, n = W * (ROWS + 1);                            // the water tiles summed from the top left, so a placement asks 'any water near?' in four reads (it searched each one's surroundings: 4 to 50 ms a redraw, in the frame of the new city's first picture; plan C3)
+  if (!bayWet || bayWet.length !== n) bayWet = new Int32Array(n);
+  const S = bayWet;
+  for (let r = 0; r < ROWS; r++) {
+    if (performance.now() - tY > slice) { yield; tY = performance.now(); }
+    let run = 0; const o = r * COLS, a = r * W + 1, b = a + W;
+    for (let c = 0; c < COLS; c++) { const t = TG[o + c]; mix(t === T.WATER ? 1 : t === 11 ? 2 : 0); if (t === T.WATER) run++; S[b + c] = S[a + c] + run; }
+  }
   const K = BK(), R = Math.max(K.clear_placed == null ? 2 : K.clear_placed, K.ship_clear_placed == null ? 3 : K.ship_clear_placed) + 1;
   for (const p of MAP.placements || []) {
     const sp = SPR[p.sprite]; if (!sp || sp.kind === 'people') continue;
-    let wet = false;
-    for (let r = Math.max(0, Math.floor(p.r) - R); r <= Math.min(ROWS - 1, Math.ceil(p.r + (p.d || 1)) + R) && !wet; r++) for (let c = Math.max(0, Math.floor(p.c) - R); c <= Math.min(COLS - 1, Math.ceil(p.c + (p.w || 1)) + R); c++) if (TG[r * COLS + c] === T.WATER) { wet = true; break; }
+    const r0 = Math.max(0, Math.floor(p.r) - R), r1 = Math.min(ROWS - 1, Math.ceil(p.r + (p.d || 1)) + R);
+    const c0 = Math.max(0, Math.floor(p.c) - R), c1 = Math.min(COLS - 1, Math.ceil(p.c + (p.w || 1)) + R);
+    const wet = r0 <= r1 && c0 <= c1 && S[(r1 + 1) * W + c1 + 1] - S[r0 * W + c1 + 1] - S[(r1 + 1) * W + c0] + S[r0 * W + c0] > 0;
     if (wet) { mix(hash(p.sprite)); mix(Math.round(p.c * 8)); mix(Math.round(p.r * 8)); mix(Math.round((p.w || 1) * 8)); mix(Math.round((p.d || 1) * 8)); }
   }
   const lm = (MAP.landmarks || {}).dock; if (lm) { mix(Math.round(lm[0] * 8)); mix(Math.round(lm[1] * 8)); }
@@ -5931,7 +5967,8 @@ async function loadMap() {
   await frame();
   if (SHOT) buildCity(true); else await buildCitySpread(frame);
   await frame();                                                     // the bay in a frame of its own
-  const tbay = performance.now(), bk = bayKey();
+  let bk; { const it = bayKeyMaker(); let r, ms = 0; for (;;) { const t = performance.now(); r = it.next(); ms += performance.now() - t; if (r.done) break; await frame(); } bk = r.value; window.__rebuild.bayKey = Math.round(ms); }
+  await frame();
   if (bk !== bayKeyWas || !bay) { const it = bayMaker(); let ms = 0; for (;;) { const t = performance.now(), d = it.next().done; ms += performance.now() - t; if (d) break; await frame(); } bayKeyWas = bk; window.__rebuild.bay = Math.round(ms); }
   else { bayOcc(bay.occ); window.__rebuild.bay = 0; }   // the same water and the same things in it: the bay is kept, and the boats sail on (it was built again at every turn of the 1586 layer, 50 to 250 ms, and the boats went back to their moorings)                                                        // the boats' water, the course in, the berths and moorings (A5)
   steps.push(Math.round(performance.now() - ts)); window.__rebuild.steps = steps;   // each step of the redraw, in ms: the longest is the frame a viewer sees held
@@ -5998,9 +6035,10 @@ async function boot() {
     if (MUSIC) Music.setMood({ night: SPEED >= 45 && DAYP > 0.84, busy: Math.min(1, ((state && state.trades) || []).length / 6) });
     if (AMB) Ambience.setMood({ wind: WIND, rain: RAIN, night: DAYP > 0.86, dawn: DAYP < 0.12, ...(FX ? (window.__sound.near = placeNear()) : BOATS_ON ? saluteOnly() : {}), music:MUSIC && Music.state() === 'on' && !Music.resting() });
     easeLight(Math.min(1, dt * 0.8));
+    controls.update();
+    figViewSet();                                                    // the eye of this frame, before the figures are posed (they are drawn only in it)
     updateAnimals(dt, now, MOVE); updatePeople(); updateBlobs();
     const t1 = PERF ? performance.now() : 0;
-    controls.update();
     pickShadow();                                                    // the shadow's map for the eye's distance (plan C3)
     cityGroups();                                                    // the parts of the city in view (plan C2)
     renderer.render(scene, camera);
