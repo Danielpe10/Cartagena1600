@@ -3370,7 +3370,7 @@ function applyState(s, first) {
     let a = actors.get(ag.name);
     const home = vis(ag.home, hash(ag.name)), target = vis(ag.target, hash(ag.name + s.turn));
     if (!a) a = makeActor(ag.name, ag.kind, home, true);
-    a.home = home; a.errand = ag.errand; a.doing = ag.doing; a.plan = [];
+    a.home = home; a.errand = ag.errand; a.doing = SEAT ? String(ag.doing || '').replace(/\bPoE\b/g, 'pesos') : ag.doing; a.plan = [];
     if (!!ag.bankrupt !== !!a.bankrupt) { a.bankrupt = !!ag.bankrupt; peopleDirty = true; }   // coloured again
     if (first) continue;
     if (ag.errand !== 'work' && ag.errand !== 'home') {
@@ -4929,7 +4929,7 @@ function renderTurn(s) {                                             // once a t
     const cls = p.pct > 0 ? 'up' : p.pct < 0 ? 'down' : '';
     parts.push('<span>' + esc(p.name) + ' <b>' + (+p.price).toFixed(2) + '</b> <i class="' + cls + '">' + (p.pct > 0 ? '▲' : p.pct < 0 ? '▼' : '') + Math.abs(p.pct) + '%</i></span>');
   }
-  for (const e of s.events || []) parts.push('<span class="ev">✦ ' + esc(e) + '</span>');
+  for (const e of s.events || []) parts.push('<span class="ev">✦ ' + esc(SEAT ? String(e).replace(/\bPoE\b/g, 'pesos') : e) + '</span>');   // the seat's page says pesos
   const html = parts.join('');
   if (html !== tickerWas) { tickerWas = html; const tk = $('ticker'); tk.innerHTML = html; tk.style.animationDuration = Math.max(40, parts.length * 6) + 's'; }
   $('dealList').innerHTML = (s.trades || []).map(t =>

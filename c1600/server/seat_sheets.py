@@ -90,7 +90,7 @@ def record(relations: Optional[dict], name: str, events: int = 4) -> List[Dict[s
         for key in sorted(set(me) | set(them)):
             if key not in known and not key.startswith("offered_") and (me.get(key) or them.get(key)):
                 rows.append({"what": key.replace("_", " "), "mine": int(me.get(key, 0)), "theirs": int(them.get(key, 0))})
-        last = [{"turn": e.get("turn"), "mine": e.get("by") == name, "text": str(e.get("text", ""))}
+        last = [{"turn": e.get("turn"), "mine": e.get("by") == name, "text": seat_cards.terms_es(e.get("text", ""))}
                 for e in (p.get("events") or [])[-max(1, events):]]
         if not rows and not last and not p.get("kin") and not p.get("deals") and not p.get("guild_turns"):
             continue
@@ -210,12 +210,91 @@ def standing(me: Optional[dict], trades: Optional[List[dict]], prices: Optional[
              "set": {"price": _f((b.get("player_price_targets") or {}).get(makes)) if makes else None,
                      "hands": b.get("player_worker_target"),
                      "input": {"stock": _f(inp.get("stock")), "max_price": _f(inp.get("max_price"))} if isinstance(inp, dict) else None},
-             "repair": ({"kind": b["works"].get("kind"), "material": b["works"].get("material"), "turns_left": b["works"].get("turns_left")}
-                        if isinstance(b.get("works"), dict) else None),
+             "used": row.get("used"), "repair": _work(b.get("works"), prices, trades),
              "condition": b.get("condition")}
         w["idle"], w["notes"] = _idle(w), _notes(w)
+        w["holds"], w["hire_no"] = holds(w), hire_no(w)
         out.append(w)
     return out
+
+
+def _work(wk: Any, prices: Dict[str, Any], trades: Optional[List[dict]]) -> Optional[Dict[str, Any]]:
+    """An open repair or rebuilding as the sheet shows it: how long it has to run, since when it is open, and each
+    material it still waits for, with the plaza's price and how much of it changed hands in the city this turn (a
+    works that finds no stone stands still, and the sheet says so)."""
+    if not isinstance(wk, dict):
+        return None
+    need = []
+    for g, q in sorted((wk.get("needs") or {}).items()):
+        sold = sum(float(t.get("qty") or 0) for t in trades or [] if t.get("resource") == g)
+        need.append({"good": g, "name": seat_cards.good(g), "qty": _f(q), "price": _f(prices.get(g)), "sold": round(sold, 1)})
+    return {"kind": wk.get("kind"), "material": wk.get("material"), "turns_left": wk.get("turns_left"), "turns": wk.get("turns"),
+            "started": wk.get("started"), "paid": _f(wk.get("paid")), "needs": need}
+
+
+def holds(w: dict) -> List[Dict[str, str]]:
+    """What holds a works back, the first the one that binds: `cause` (input, hands, damaged, sales, price) and a line
+    in Spanish.  Read from the same figures the sheet shows, so the line and the figures cannot disagree.  A works'
+    output is the least of what its hands can make and what its input feeds; a damaged building makes less with the
+    same hands; and what does not sell piles up."""
+    if not w.get("makes") or w.get("condition") == "razed":
+        return []
+    g = lambda k: seat_cards.good(k) if k else ""                                              # noqa: E731
+    es = lambda x: ("{:.2f}".format(x)).replace(".", ",")                                      # noqa: E731
+    n = lambda x: "{:g}".format(x).replace(".", ",")                                           # noqa: E731
+    out, can, fed = [], w.get("can_make"), w.get("enough_for")
+    s, p = (w.get("set") or {}).get("input"), (w.get("plaza") or {}).get("uses")
+    if w.get("uses") and can and fed is not None and fed < can:
+        if not s or not s.get("stock"):
+            why = "no has mandado comprar: pon cuánta tener en almacén"
+        elif s.get("max_price") is not None and p is not None and p > s["max_price"]:
+            why = "la plaza pide {} y tu tope es {}: sube el tope".format(es(p), es(s["max_price"]))
+        elif (w.get("on_hand") or 0) < (s.get("stock") or 0):
+            why = "mandaste tener {} y hay {}: la plaza no trae más a tu precio; sube el tope o trata con quien la vende".format(
+                n(s["stock"]), n(round(w.get("on_hand") or 0, 1)))
+        else:
+            why = "manda tener más en almacén"
+        out.append({"cause": "input", "text": "{}: hay para {} piezas y tus brazos dan {}. {}".format(g(w["uses"]).capitalize(), fed, can, why[0].upper() + why[1:])})
+    if w.get("condition") == "damaged":
+        r = w.get("repair")
+        wait = [x for x in (r or {}).get("needs") or [] if (x.get("qty") or 0) > 0]
+        if r and wait:
+            why = "la obra espera {}".format(", ".join("{} de {}".format(n(x["qty"]), x["name"]) for x in wait))
+        elif r:
+            why = "en obra"
+        else:
+            why = "sin reparar"
+        out.append({"cause": "damaged", "text": "Edificio dañado: con los mismos brazos hace menos ({})".format(why)})
+    ask, pz = w.get("ask"), (w.get("plaza") or {}).get("makes")
+    if (w.get("stock") or 0) > max(1.0, 2 * (w.get("sold") or 0)) and (w.get("made") or 0) > 0:
+        over = ask is not None and pz is not None and ask > pz * 1.02
+        out.append({"cause": "sales", "text": "No se vende todo: {} en casa y vendió {}{}".format(
+            n(round(w["stock"], 1)), n(w.get("sold") or 0), ". Pides {} y la plaza corre a {}".format(es(ask), es(pz)) if over else "")})
+    if not any(x["cause"] in ("input", "sales") for x in out) and can is not None and w.get("hands", 0) < w.get("room", 0) \
+            and (w.get("made") or 0) >= (can or 0) and (w.get("stock") or 0) <= 1.0:
+        more = "" if not w.get("uses") or fed is None or fed > can else ", y más {} para darles que hacer".format(g(w["uses"]))
+        u = w.get("used")
+        if u and not u.get("enough"):                                # the gate on taking hands would refuse them: say so before an order is spent
+            more += ". Pero aún no se pueden tomar: en las últimas {} vueltas hicieron {} de las {} piezas que podían, y han de trabajar de lleno antes".format(
+                u["turns"], n(u["made"]), n(u["could"]))
+        out.insert(0, {"cause": "hands", "text": "Brazos: vende cuanto hace y sus {} brazos no dan más de {}. Hay sitio para {} más{}".format(
+            w["hands"], can, w["room"] - w["hands"], more)})
+    return out
+
+
+def hire_no(w: dict) -> str:
+    """Why an order to take hands would be refused now, in a line, or "": the two gates of the orders layer that a
+    person can see coming (the input does not feed the hands there are; those hands stood part idle these last turns).
+    The scribe's check still has the last word."""
+    can, fed, u = w.get("can_make"), w.get("enough_for"), w.get("used")
+    n = lambda x: "{:g}".format(x).replace(".", ",")                                           # noqa: E731
+    if w.get("uses") and can and fed is not None and fed < can:
+        return "ahora se rechazaría: {} alcanza para {} piezas y los brazos que hay dan {}; primero {}".format(
+            seat_cards.good(w["uses"]), fed, can, seat_cards.good(w["uses"]))
+    if u and not u.get("enough"):
+        return "ahora se rechazaría: en las últimas {} vueltas los brazos que hay hicieron {} de las {} piezas que podían".format(
+            u["turns"], n(u["made"]), n(u["could"]))
+    return ""
 
 
 def _idle(w: dict) -> Optional[Dict[str, str]]:
@@ -263,19 +342,23 @@ def _notes(w: dict) -> List[str]:
 # ---- The follow-up and the plaza (docs/view/SEAT_STORY_PLAN.md, T3 and T4) ----------------------------------------------
 
 def given(orders: List[dict], results: List[dict], letters: List[dict], help_lines: Optional[List[str]],
-          rooms: Optional[List[dict]], turn: int, gold: Any) -> Dict[str, Any]:
+          rooms: Optional[List[dict]], turn: int, gold: Any, said: Optional[List[dict]] = None) -> Dict[str, Any]:
     """One turn's entry in the seat's book of orders: each order in the cards' words with the sheet it was given on,
-    whether the gates carried it out, what they said and the figure it set; and the letters the same way. `results`
+    whether the gates carried it out, what they said and the figure it set; and the letters the same way (`said`: the letters as they were sent, for their words). `results`
     and `letters` are the orders layer's own answers (`agent_actions.apply_orders`), in the order the orders went."""
     rows = []
-    es = lambda s: seat_cards.es_text(str(s or "").replace(" PoE", " pesos"))                # noqa: E731  the gates' words, goods in Spanish
+    es = lambda s: seat_cards.terms_es(str(s or "").replace(" PoE", " pesos"))               # noqa: E731  the gates' words, goods and offers in Spanish
     for i, o in enumerate(orders or []):
         r = results[i] if i < len(results or []) else {}
         t = seat_cards.told(o, help_lines, rooms)
         rows.append({"words": t["words"] or seat_cards.es_text(str(r.get("text") or t["verb"])), "verb": t["verb"], "tab": t["tab"], "sub": t["sub"],
                      "ok": bool(r.get("applied")), "message": es(r.get("message")), "effect": str(r.get("effect") or ""),
                      "gate": str(r.get("gate") or "")})
-    sent = [{"words": str(r.get("text") or ""), "ok": bool(r.get("applied")), "message": es(r.get("message"))} for r in letters or []]
+    sent = []
+    for i, r in enumerate(letters or []):
+        m = (said or [])[i] if i < len(said or []) else None
+        sent.append({"words": seat_cards.letter_words(m) if isinstance(m, dict) else str(r.get("text") or ""), "to": (m or {}).get("to") or "",
+                     "ok": bool(r.get("applied")), "message": es(r.get("message"))})
     return {"turn": int(turn), "gold": _f(gold), "orders": rows, "letters": sent, "after": None}
 
 

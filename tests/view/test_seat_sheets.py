@@ -272,7 +272,96 @@ def test_the_seats_page_hides_what_is_not_the_seats_and_says_vuelta():
     page = open(os.path.join(ROOT, "static", "vista3d", "main.js"), encoding="utf-8").read()
     assert "t.plan && !SEAT" in page and "SEAT ? ' · vuelta '" in page and "SEAT ? ' pesos' : ' PoE'" in page    # V24, answer 4; one set of words
     dock = open(os.path.join(ROOT, "static", "seat", "dock.js"), encoding="utf-8").read()
-    assert all(k in dock for k in ("function debtsSheet(", "function cabMandos(", "function plazaFacts(", "const ONLY = {", "data-msw", "data-mvote", "data-cf"))
+    assert all(k in dock for k in ("function debtsSheet(", "function cabMandos(", "function plazaFacts(", "const ONLY = {", "data-msw", "data-mvote", "data-rf"))
     assert "cabMandos(cardsAt('cabildo', 'cabildo'))" in dock
     host = open(os.path.join(ROOT, "c1600", "server", "seat_play.py"), encoding="utf-8").read()
     assert '"series": S["series"]' in host and "seat_sheets.tick(S[\"series\"]" in host and "seat_sheets.debts(me," in host
+
+
+# ---- play fixes and the Relaciones page (Daniel, 2026-12-23) -------------------------------------------------------
+
+def _w(**kw):
+    w = {"uses": "cloth", "makes": "clothing", "hands": 22, "room": 40, "made": 3.0, "can_make": 8, "takes": 1.67, "on_hand": 7.8,
+         "enough_for": 3, "stock": 1.3, "sold": 3.0, "ask": 37.31, "plaza": {"makes": 38.16, "uses": 8.25},
+         "set": {"price": 37.31, "hands": None, "input": {"stock": 30.0, "max_price": 9.0}}, "repair": None, "condition": "sound"}
+    w.update(kw)
+    return w
+
+
+def test_what_holds_a_works_back_names_the_input_first_and_says_what_to_do():
+    h = seat_sheets.holds(_w())
+    assert h[0]["cause"] == "input" and "hay para 3 piezas y tus brazos dan 8" in h[0]["text"]
+    assert "Mandaste tener 30 y hay 7,8" in h[0]["text"]                       # the order stands, the plaza does not bring it
+    low = seat_sheets.holds(_w(set={"price": None, "hands": None, "input": {"stock": 30.0, "max_price": 6.0}}))
+    assert "tu tope es 6,00" in low[0]["text"]
+    none = seat_sheets.holds(_w(set={"price": None, "hands": None, "input": None}))
+    assert "no has mandado comprar" in none[0]["text"].lower()
+
+
+def test_a_damaged_works_says_what_its_repair_waits_for():
+    rep = seat_sheets._work({"kind": "repair", "material": "stone", "turns_left": 1, "turns": 1, "started": 2, "paid": 40.0,
+                             "needs": {"piedra": 115.0}}, {"piedra": 2.12}, [{"resource": "piedra", "qty": 8.9, "seller": "X", "buyer": "Y"}])
+    assert rep["needs"] == [{"good": "piedra", "name": "piedra coralina", "qty": 115.0, "price": 2.12, "sold": 8.9}] and rep["started"] == 2
+    h = seat_sheets.holds(_w(condition="damaged", repair=rep, enough_for=9))
+    assert [x["cause"] for x in h] == ["damaged"] and "la obra espera 115 de piedra coralina" in h[0]["text"]
+    assert seat_sheets._work(None, {}, []) is None
+
+
+def test_a_works_that_sells_all_it_makes_is_told_it_has_room_for_hands():
+    h = seat_sheets.holds(_w(made=8.0, enough_for=12, stock=0.0, sold=8.0))
+    assert [x["cause"] for x in h] == ["hands"] and "sitio para 18 más" in h[0]["text"] and "más tela" not in h[0]["text"]
+    both = seat_sheets.holds(_w(made=8.0, enough_for=8, stock=0.0, sold=8.0, condition="damaged"))
+    assert [x["cause"] for x in both] == ["hands", "damaged"] and "y más tela para darles que hacer" in both[0]["text"]
+    assert seat_sheets.holds(_w(makes=None)) == []
+
+
+def test_a_letter_is_written_down_in_a_persons_words():
+    from c1600.server import seat_cards
+    lw = seat_cards.letter_words
+    assert lw({"kind": "SAY", "to": "Bodega Castillo", "words": "Hola"}) == "A Bodega Castillo: «Hola»"
+    assert lw({"kind": "OFFER", "to": "X", "terms": {"verb": "BORROW", "amount": 200.0, "rate": 5.0, "turns": 8}}) == "A X: pides un préstamo de 200 pesos al 5 %, a 8 vueltas"
+    assert "tu hija para su hijo" in lw({"kind": "OFFER", "to": "X", "terms": {"verb": "MARRY", "son_of": "X", "dowry": 300.0}})
+    assert "su hija para tu hijo" in lw({"kind": "OFFER", "to": "X", "terms": {"verb": "MARRY", "son_of": "Casa Aguirre", "dowry": 300.0}})
+    assert lw({"kind": "SPY", "to": "X"}) == "Mandas averiguar los libros de X"
+    e = seat_sheets.given([], [], [{"applied": True, "message": "escribe a X", "text": "SAY X"}], HELP, ROOMS, 4, 1200.0,
+                          [{"kind": "SAY", "to": "X", "words": "Saludos"}])
+    assert e["letters"][0]["words"] == "A X: «Saludos»" and e["letters"][0]["to"] == "X"
+    assert "SAY" not in e["letters"][0]["words"]
+
+
+def test_a_good_already_in_spanish_is_not_translated_twice():
+    from c1600.server import seat_cards
+    assert seat_cards.es_text("repara en piedra coralina: de piedra hay 0") == "repara en piedra coralina: de piedra coralina hay 0"
+
+
+def test_persona_holds_one_page_of_relations():
+    from c1600.server import seat_cards
+    subs = [k for k, _ in next(ss for t, _, ss in seat_cards.TABS if t == "persona")]
+    assert subs == ["familia", "relaciones", "honra", "libros"]
+    js = open(os.path.join(ROOT, "static", "seat", "dock.js"), encoding="utf-8").read()
+    for word in ("relaciones()", "relSheet", "relActs", "data-ract", "data-rord", "QUÉ LA FRENA", "obraLine", "letterWords"):
+        assert word in js, word
+    assert "otherSheet" not in js and "tratos()" not in js
+
+
+def test_the_sheet_says_before_the_order_that_hands_would_be_refused():
+    idle = {"made": 2.0, "could": 5.0, "turns": 3, "enough": False}
+    w = _w(made=8.0, enough_for=12, stock=0.0, sold=8.0, used=idle)
+    assert "ahora se rechazaría: en las últimas 3 vueltas los brazos que hay hicieron 2 de las 5 piezas" in seat_sheets.hire_no(w)
+    assert "aún no se pueden tomar" in seat_sheets.holds(w)[0]["text"]
+    assert "tela alcanza para 3 piezas y los brazos que hay dan 8" in seat_sheets.hire_no(_w())
+    assert seat_sheets.hire_no(_w(enough_for=12, used={"made": 5.0, "could": 5.0, "turns": 3, "enough": True})) == ""
+
+
+def test_an_offers_terms_and_a_houses_words_read_in_spanish():
+    from c1600.server import seat_cards
+    t = seat_cards.terms_es
+    assert t("GREMIO clothing postura 32") == "un gremio de ropa con precio mínimo de 32 pesos"
+    assert t("BORROW 200 pesos al 5% por vuelta, a 8 vueltas") == "pedir prestados 200 pesos al 5% por vuelta, a 8 vueltas"
+    assert t("LOAN 100 pesos al 5% por vuelta, a 8 vueltas").startswith("un préstamo de 100 pesos")
+    assert t("MARRY hijo de Casa Aguirre con hija de la otra casa, dote 300") == "una boda: el hijo de Casa Aguirre con la hija de la otra casa, con dote de 300 pesos"
+    assert seat_cards.goods_es("He visto el precio que pone a su clothing. Vale 2.5 la pieza") == "He visto el precio que pone a su ropa. Vale 2.5 la pieza"
+    assert t("aceptó la oferta (GREMIO clothing postura 32)") == "aceptó la oferta (un gremio de ropa con precio mínimo de 32 pesos)"
+    assert t("ofrecería a Minas del Chocó: BORROW 200 pesos al 5% por vuelta, a 8 vueltas") == "ofrecería a Minas del Chocó: pedir prestados 200 pesos al 5% por vuelta, a 8 vueltas"
+    rec = seat_sheets.record({"k": {"a": "Yo", "b": "Otra", "since": 3, "events": [{"turn": 5, "by": "Otra", "text": "entró en gremio de clothing con Yo"}]}}, "Yo")
+    assert rec[0]["last"][0]["text"] == "entró en gremio de ropa con Yo"

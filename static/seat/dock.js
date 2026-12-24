@@ -123,6 +123,20 @@
   .dk-spark { vertical-align: middle; } .dk-star { color: #b8860b; } .dk-pzh { font-size: 13px; color: #4a3a22; margin: 0 0 8px; }
   .dk-mk.ts { background: #2f4f8a; }
   @media (max-width: 1500px) { .dk-pzg { grid-template-columns: auto minmax(0, 1fr); } #dkSheet table.dk-pz .x { display: none; } }
+  .dk-rel { display: grid; grid-template-columns: minmax(250px, 320px) minmax(0, 1fr); gap: 14px; align-items: start; }
+  .dk-rl { background: #fbf3df; border: 2px solid #c9b48a; border-radius: 8px; max-height: 330px; overflow: auto; position: sticky; top: 0; }
+  .dk-rr { display: grid; grid-template-columns: 26px 1fr auto; gap: 0 6px; align-items: center; padding: 5px 9px; border-bottom: 1px solid #e3d3ad; cursor: pointer; font-size: 13.5px; }
+  .dk-rr:hover { background: #f5e8c6; } .dk-rr.on { background: #f2c14e; } .dk-rr i { font-style: normal; color: #8a7a5c; font-size: 12px; text-align: right; } .dk-rr small { grid-column: 2 / 4; color: #6b5a40; font-size: 11.5px; }
+  .dk-bdg { display: inline-block; padding: 0 6px; margin-left: 4px; border-radius: 8px; font-size: 11px; line-height: 16px; background: #e2d0a8; color: #4a3520; white-space: nowrap; } .dk-bdg.r { background: #a12a2a; color: #fff; } .dk-bdg.g { background: #1f6b3a; color: #fff; } .dk-bdg.b { background: #2f4f8a; color: #fff; }
+  .dk-rh { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 0 0 6px; } .dk-rh b { font-size: 19px; } .dk-rh span { color: #5b4a33; font-size: 13.5px; }
+  .dk-rg { display: grid; grid-template-columns: minmax(0, 1fr) minmax(380px, 1.1fr); gap: 16px; align-items: start; }
+  .dk-acts { display: grid; grid-template-columns: 1fr; gap: 5px; }
+  .dk-act { display: grid; grid-template-columns: minmax(150px, auto) 1fr auto; gap: 2px 8px; align-items: center; background: #fbf3df; border: 1px solid #c9b48a; border-radius: 7px; padding: 4px 9px; font-size: 13.5px; min-height: 30px; }
+  .dk-act.on { border-color: #1f6b3a; background: #e3f1dc; } .dk-act.off { opacity: .6; } .dk-act b { font-size: 13.5px; } .dk-act small { grid-column: 1 / 4; color: #6b5a40; font-size: 12px; line-height: 1.3; }
+  .dk-act input[type=number] { width: 78px; } .dk-act input[type=text] { width: 100%; min-width: 120px; box-sizing: border-box; } .dk-act .dk-btn { margin: 0; padding: 4px 10px; }
+  .dk-kind { font-size: 10.5px; letter-spacing: .8px; text-transform: uppercase; color: #8a6d2f; margin-left: 6px; }
+  .dk-holds { margin: 6px 0 0; padding: 6px 10px; background: #fbeec2; border: 1px solid #b8860b; border-radius: 6px; font-size: 13px; line-height: 1.4; } .dk-holds b { letter-spacing: 1.2px; font-size: 11px; color: #6b4a24; display: block; }
+  @media (max-width: 1300px) { .dk-rg { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 1150px) { .dk-tab { padding: 8px 9px; letter-spacing: .5px; } .dk-two, .dk-two.obra { grid-template-columns: minmax(0, 1fr); } }`;
   document.head.appendChild(Object.assign(document.createElement('style'), { textContent: css }));
 
@@ -134,7 +148,7 @@
   for (const ev of ['keydown', 'keyup', 'wheel', 'mousedown', 'mousemove', 'dblclick']) dock.addEventListener(ev, e => e.stopPropagation());   // the city's keys and mouse stay off the dock
 
   let st = null;
-  let ui = { tab: 'casa', sub: {}, open: true, mode: '', other: '' };   // mode: '' the sheets, 'cartas' the letters, 'sello' the scribe and the seal, 'otra' another house (ui.other) chosen on the map
+  let ui = { tab: 'casa', sub: {}, open: true, mode: '', rel: '', rv: {} };   // mode: '' the sheets, 'cartas' the letters, 'sello' the scribe and the seal, 'plaza', 'parte'; rel: the house open on Relaciones
   const Q = new URLSearchParams(location.search);            // a link to one place on the screen: /play3d?tab=cabildo&sub=justicia, ?tab=cartas
   let linked = Q.get('tab');
   const picked = new Set();        // ids of the cards chosen
@@ -154,6 +168,22 @@
   const goods = l => (l || []).map(x => dec(x.qty) + ' de ' + x.name).join(', ') || '—';
   const lettersOut = () => Object.entries(answers).map(([id, a]) => a + ' ' + id).concat(written);
   const cardOf = id => st.cards.find(c => c.id === id);
+  const LK = /^(say|spy|gremio|marry|borrow|loan)\s+/;
+  function letterParts(line) {         // 'borrow Minas del Chocó 200 5 8' -> {kind, to, val}
+    const k = (line.match(LK) || [])[1]; if (!k) return null;
+    let rest = line.replace(LK, ''), to = rest, val = '';
+    if (k === 'say') { const i = rest.indexOf(':'); to = rest.slice(0, i).trim(); val = rest.slice(i + 1).trim(); }
+    else if (k !== 'spy') { const w = rest.split(' '), mine = w[w.length - 1] === 'mine', drop = k === 'gremio' ? 1 : k === 'marry' ? (mine ? 2 : 1) : 3;
+      to = w.slice(0, w.length - drop).join(' '); val = w[w.length - drop]; return { kind: k === 'marry' ? (mine ? 'marry' : 'marrytheirs') : k, to, val }; }
+    return { kind: k, to, val };
+  }
+  function letterWords(line) {         // what a letter says, as a person would put it
+    const p = letterParts(line); if (!p) return line;
+    const n = fmt(p.val) + ' pesos';
+    return p.kind === 'say' ? 'A ' + p.to + ': «' + p.val + '»' : p.kind === 'spy' ? 'Averiguar los libros de ' + p.to :
+      p.kind === 'gremio' ? 'A ' + p.to + ': un gremio, mínimo ' + p2(p.val) : p.kind === 'marry' ? 'A ' + p.to + ': su hija para tu hijo, dote ' + n :
+      p.kind === 'marrytheirs' ? 'A ' + p.to + ': tu hija para su hijo, dote ' + n : p.kind === 'borrow' ? 'A ' + p.to + ': pides prestados ' + n : 'A ' + p.to + ': le prestas ' + n;
+  }
   const OBRA = 'obra:';
   const ONLY = { persona: ['honra'], casa: ['fundar', 'sombra'], gremio: ['abastos'], cabildo: ['justicia'] };
 
@@ -240,7 +270,7 @@
       const up = hire ? Math.min(room, hands + (hire.field.max || 10)) : hands, dn = fire ? 0 : hands;
       row('Brazos', '<button class="dk-step" data-mhands="-1"' + (t <= dn ? ' disabled' : '') + '>−</button><b class="dk-num' + (d ? ' dk-chg' : '') + '">' + t + '</b><button class="dk-step" data-mhands="1"' + (t >= up ? ' disabled' : '') + '>+</button> <small>de ' + room + '</small>',
         d ? '<b class="dk-chg">' + hands + ' → ' + t + ' brazos</b>' + (each != null ? ' <small>jornales ' + p2(wage) + ' → ' + p2(each * t) + '</small>' : '') : '<b>' + hands + ' brazos</b>' + (wage ? ' <small>jornales ' + p2(wage) + ' por vuelta</small>' : ''),
-        (w.idle && w.idle.cause === 'input' && d >= 0 ? 'más brazos no harán más hasta que haya ' + esc(gname(w.uses)) : w.can_make != null ? 'con ' + hands + ' pueden hacer ' + w.can_make + ' por vuelta' : '') + (hire && hire.field.max ? ' · como mucho ' + hire.field.max + ' más por vuelta' : '')); }
+        (w.hire_no && d >= 0 ? '<span class="dk-bad">' + esc(w.hire_no) + '</span>' : w.idle && w.idle.cause === 'input' && d >= 0 ? 'más brazos no harán más hasta que haya ' + esc(gname(w.uses)) : w.can_make != null ? 'con ' + hands + ' pueden hacer ' + w.can_make + ' por vuelta' : '') + (hire && hire.field.max ? ' · como mucho ' + hire.field.max + ' más por vuelta' : '')); }
     for (const c of by('STOCK')) { if (!c.field) continue; used.add(c.id);
       const si = c.order.good === w.uses ? w.set.input : null, e = edits[c.id] || {}, on = picked.has(c.id), cur = (si && si.stock) || 0, curMax = si && si.max_price != null ? si.max_price : c.order.max_price;
       const v = on && e.num != null ? e.num : cur, mx = on && e.max != null ? e.max : (curMax != null ? curMax : '');
@@ -280,7 +310,7 @@
     const e = st.report;
     if (!e) return '<h3>EL PARTE</h3><p class="dk-line dk-dim">Aún no has sellado ninguna vuelta. Aquí verás, tras cada sello, qué fue de cada orden y qué hizo tu casa.</p>';
     const a = e.after || {}, bs = ((st.casa && st.casa.buildings) || []).filter(b => b.standing && b.standing.makes), fresh = e.turn === st.turn - 1;
-    const works = fresh ? bs.map(b => { const w = b.standing; return '<p class="dk-line"><button class="dk-link" data-tab="casa" data-to="' + esc(OBRA + b.name) + '">' + esc(cap(b.name)) + '</button> · hizo ' + dec(w.made) + (w.can_make != null ? ' de ' + w.can_make : '') +
+    const works = fresh ? bs.map(b => { const w = b.standing; return '<p class="dk-line"><button class="dk-link" data-tab="casa" data-to="' + esc(OBRA + b.name) + '">' + esc(cap(b.name)) + '</button> · hizo ' + dec(w.made) + (w.can_make != null && w.made <= w.can_make ? ' de ' + w.can_make : '') +
       ' · vendió ' + dec(w.sold) + (w.takings ? ' y cobró ' + dec(w.takings) + ' pesos' : '') + (w.bought ? ' · compró ' + dec(w.bought) + ' de ' + esc(gname(w.uses)) + ' a ' + p2(w.paid) : '') +
       (w.idle ? ' <span class="dk-no">· parada: ' + esc(w.idle.text) + '</span>' : '') + '</p>'; }).join('') : '';
     return '<div class="dk-two"><div><h3>LO QUE PASÓ EN TU CASA · vuelta ' + e.turn + '</h3>' + kv([a.gold != null && e.gold != null ? ['Caja', fmt(e.gold) + ' → ' + fmt(a.gold) + ' pesos <small class="' + (a.gold < e.gold ? 'dk-bad' : 'dk-good') + '">' + sg(a.gold - e.gold) + '</small>'] : null,
@@ -395,6 +425,96 @@
     return '<h3>TU CASA EN EL CABILDO</h3><div class="dk-mandos">' + rows.join('') + '<div class="dk-m-f' + (warn ? ' bad' : '') + '">' + (warn ? 'Solo ' + st.max_orders + ' órdenes por vuelta: deshaz un cambio para hacer otro' : picked.size + ' de ' + st.max_orders + ' órdenes · lo cambiado, en verde') + '</div></div>' +
       (rest.length ? '<div class="dk-ords dk-rest">' + rest.map(cardHtml).join('') + '</div>' : '');
   }
+  /* ------------------------------------------------------------ Relaciones: one page for each house (Daniel, 2026-12-23) */
+  // Everything the seat knows of a house and everything it can do to it, in one place: the letters that wait, what has
+  // passed between the two, and each act open this turn.  An act is the same card or the same letter as elsewhere.
+  const GOV = 'El Gobernador';
+  function relOf(name) {
+    const d = st.debts || { owe: [], owed: [] }, r = lastRep();
+    return { name, gov: name === GOV, h: st.houses.find(x => x.name === name) || null, rec: (st.record || []).find(x => x.other === name) || null,
+      owe: d.owe.filter(x => x.to === name), owed: d.owed.filter(x => x.from === name), guild: (st.gremios || []).filter(g => g.mine && g.members.includes(name)),
+      wait: st.letters.filter(l => l.from === name), wrote: st.news.filter(n => n.from === name),
+      sells: ((st.plaza || {}).goods || []).flatMap(g => g.sellers.filter(s => s.name === name).map(s => ({ name: g.name, good: g.good, qty: s.qty }))),
+      sent: r ? r.letters.filter(l => l.to === name) : [] };
+  }
+  function openRel(name, write) { ui.tab = 'persona'; ui.mode = ''; ui.sub.persona = 'relaciones'; ui.rel = name; ui.rv = {}; ui.relMsg = ''; show(true); render();
+    const row = sheet.querySelector('.dk-rr.on'); if (row) row.scrollIntoView({ block: 'nearest' });
+    if (write) { const v = sheet.querySelector('[data-rv="say"]'); if (v) v.focus(); } }
+  function relSheet() {
+    const all = [relOf(GOV)].concat(st.houses.filter(h => !h.me).map(h => relOf(h.name))), f = ui.rf || 'todas';
+    const keep = { todas: () => true, trato: x => x.rec || x.wrote.length || x.wait.length, rivales: x => x.h && x.h.rival, gremio: x => x.guild.length,
+      boda: x => (x.rec && x.rec.kin) || (x.h && x.h.to_marry.length), deuda: x => x.owe.length || x.owed.length }[f];
+    const w8 = x => (x.wait.length ? 0 : x.gov ? 1 : x.wrote.length ? 2 : x.rec ? 3 : 4);
+    const list = all.filter(keep).sort((a, b) => w8(a) - w8(b) || ((a.h || {}).rank || 0) - ((b.h || {}).rank || 0));
+    if (!list.find(x => x.name === ui.rel)) ui.rel = (list[0] || {}).name || '';
+    const cur = list.find(x => x.name === ui.rel);
+    const bdg = x => (x.wait.length ? '<span class="dk-bdg r">✉ ' + x.wait.length + '</span>' : '') + (x.h && x.h.rival ? '<span class="dk-bdg r">rival</span>' : '') + (x.rec && x.rec.kin ? '<span class="dk-bdg g">pariente</span>' : '') +
+      (x.guild.length ? '<span class="dk-bdg b">gremio</span>' : '') + (x.owed.length ? '<span class="dk-bdg g">te debe</span>' : '') + (x.owe.length ? '<span class="dk-bdg r">le debes</span>' : '') + (!x.wait.length && x.wrote.length ? '<span class="dk-bdg">te escribió</span>' : '');
+    const seg = [['todas', 'todas'], ['trato', 'con trato'], ['rivales', 'rivales'], ['gremio', 'mi gremio'], ['boda', 'bodas y parientes'], ['deuda', 'deudas']].map(([k, n]) => '<button data-rf="' + k + '" class="' + (f === k ? 'on' : '') + '">' + n + '</button>').join('');
+    const rows = list.map(x => '<div class="dk-rr' + (x.name === ui.rel ? ' on' : '') + '" data-rel="' + esc(x.name) + '"><i>' + (x.gov ? '♛' : x.h.rank + 'º') + '</i><span>' + esc(x.name) + bdg(x) + '</span><i></i>' +
+      '<small>' + (x.gov ? 'el palacio' : esc(x.h.head) + ' · ' + esc(x.h.makes.map(gname).join(', ') || 'no hace nada')) + '</small></div>').join('');
+    return '<p class="dk-pzh"><span class="dk-seg">' + seg + '</span>' + list.length + (list.length === 1 ? ' casa' : ' casas') + ' · pulsa una para ver lo que hay entre vosotros y lo que puedes hacer</p>' +
+      '<div class="dk-rel"><div class="dk-rl">' + (rows || '<p class="dk-line dk-dim" style="padding:8px">Ninguna casa en esta lista.</p>') + '</div><div>' + (cur ? relPage(cur) : '') + '</div></div>';
+  }
+  function relPage(x) {
+    const h = x.h, n = x.name, P = PL(), works = !x.gov && P ? P.of(n).filter(w => w.n >= 0) : [];
+    const head = '<div class="dk-rh"><b>' + esc(n) + '</b>' + (x.gov ? '<span>gobierna la ciudad por el Rey</span>' : '<span>' + h.rank + 'º en caudal · ' + esc(h.head) + ', ' + h.age + ' años · ' + esc(h.temper) + '</span>') +
+      (x.gov ? '<button class="dk-link" data-hall="gobernador">ver su salón</button>' : '<button class="dk-link" data-see="' + esc(n) + '">ver en el mapa</button>') + '</div>' +
+      (x.gov ? '' : kv([h.character ? ['Carácter', esc(h.character.traits.join(', ')) + (h.character.trait_notes ? ' <small>' + esc(h.character.trait_notes.join('; ')) + '</small>' : '')] : null,
+        h.character ? ['Quiere', esc(h.character.want_text)] : null, ['Hace', esc(h.makes.map(gname).join(', ')) || '—' + ''],
+        x.sells.length ? ['Vendió esta vuelta', x.sells.map(s => dec(s.qty) + ' de <button class="dk-link" data-plaza="' + esc(s.good) + '">' + esc(s.name) + '</button>').join(', ')] : null,
+        ['En edad de casar', h.to_marry.map(c => esc(c.name) + ' (' + (c.sex === 'm' ? 'hijo' : 'hija') + ', ' + c.age + ')').join(', ') || 'nadie'],
+        works.length ? ['Sus obras', works.map(w => '<button class="dk-link" data-see="' + esc(n) + '" data-work="' + esc(w.name) + '">' + esc(w.name) + '</button>').join(', ')] : null]));
+    // what has passed between the two
+    const rec = x.rec, them = x.gov ? 'él' : 'ella';
+    let mid = x.wait.map(l => '<div class="dk-card" style="margin-bottom:6px"><b>✉ Espera tu respuesta</b><div class="dk-line">' + esc(l.terms) + '</div>' + (l.words ? '<div class="dk-line"><i>«' + esc(l.words) + '»</i></div>' : '') +
+      '<button class="dk-btn alt' + (answers[l.id] === 'accept' ? ' on' : '') + '" data-ans="accept" data-id="' + esc(l.id) + '">Aceptar</button><button class="dk-btn alt bad' + (answers[l.id] === 'reject' ? ' on' : '') + '" data-ans="reject" data-id="' + esc(l.id) + '">Rechazar</button></div>').join('');
+    mid += x.wrote.map(w => '<p class="dk-line">✉ ' + (w.outcome ? esc(w.outcome) : 'te escribe: <i>«' + esc(w.words) + '»</i>') + '</p>').join('');
+    mid += x.sent.map(l => '<p class="dk-line dk-dim">' + mark(l) + 'la vuelta pasada · ' + esc(l.words) + '</p>').join('');
+    mid += x.owe.map(d => '<p class="dk-line"><span class="dk-no">Le debes ' + fmt(d.balance) + ' pesos</span>' + (d.due != null ? ' · vence en la vuelta ' + d.due : '') + '</p>').join('') +
+      x.owed.map(d => '<p class="dk-line"><span class="dk-ok">Te debe ' + fmt(d.balance) + ' pesos</span>' + (d.due != null ? ' · vence en la vuelta ' + d.due : '') + '</p>').join('');
+    mid += x.guild.map(g => '<p class="dk-line">Juntos en el gremio de ' + esc(g.name) + ' · mínimo ' + p2(g.floor) + '</p>').join('');
+    if (rec) { const tags = [rec.kin ? 'parientes por matrimonio' : '', rec.deals ? rec.deals + (rec.deals === 1 ? ' venta' : ' ventas') + ' entre las dos' : '', rec.guild_turns ? vueltas(rec.guild_turns) + ' juntas en un gremio' : ''].filter(Boolean);
+      mid += (tags.length ? '<p class="dk-line">' + esc(tags.join(' · ')) + '</p>' : '') +
+        (rec.rows.length ? '<table><tr><th></th><th>tú</th><th>' + them + '</th></tr>' + rec.rows.map(r => '<tr><td>' + esc(r.what) + '</td><td>' + r.mine + '</td><td>' + r.theirs + '</td></tr>').join('') + '</table>' : '') +
+        rec.last.map(e => '<p class="dk-line dk-dim">vuelta ' + esc(e.turn) + ' · ' + (e.mine ? 'tu casa' : esc(n)) + ' ' + esc(plain(e.text)) + '</p>').join(''); }
+    if (!mid) mid = '<p class="dk-line dk-dim">Nada escrito todavía entre tu casa y ' + (x.gov ? 'el Gobernador' : 'esta') + '. Una carta, un regalo o un trato lo empiezan.</p>';
+    return '<div class="dk-rg"><div>' + head + '<h3>ENTRE VOSOTROS</h3>' + mid + '</div><div><h3>QUÉ PUEDES HACER · ' + picked.size + '/' + st.max_orders + ' órdenes · ' + lettersOut().length + '/' + st.max_letters + ' cartas</h3>' +
+      (ui.relMsg ? '<p class="dk-line dk-no">' + esc(ui.relMsg) + '</p>' : '') + '<div class="dk-acts">' + relActs(x) + '</div><p class="dk-line dk-dim" style="font-size:12px">Deja el puntero sobre un acto para saber qué hace. Una orden cuenta entre las ' + st.max_orders + ' de la vuelta; una carta, entre las ' + st.max_letters + '.</p></div></div>';
+  }
+  function relActs(x) {
+    const n = x.name, h = x.h, rv = ui.rv || {}, out = [];
+    // an act in one line; what it does is its hint (title), and only why it cannot be done, or its risk, is written under it
+    const act = (on, off, title, kind, ctl, note, warn) => out.push('<div class="dk-act' + (on ? ' on' : '') + (off ? ' off' : '') + '" title="' + esc(String(note || '').replace(/<[^>]+>/g, '')) + '"><span><b>' + title + '</b><span class="dk-kind">' + kind + '</span></span><span>' + (off ? '<small style="grid-column:auto">' + esc(off) + '</small>' : ctl[0] || '') + '</span><span>' + (off ? '' : ctl[1] || '') + '</span>' +
+      (!off && warn ? '<small>' + warn + '</small>' : '') + '</div>');
+    const letter = (kind, title, ph, dflt, note, off) => { const i = written.findIndex(w => { const p = letterParts(w); return p && p.to === n && p.kind === kind; });
+      if (i >= 0) return act(true, '', title, 'carta', ['<span class="dk-chg">' + esc(letterWords(written[i])) + '</span>', '<button class="dk-btn alt" data-del="' + i + '">quitar</button>'], '');
+      const num = KIND[kind][1], v = rv[kind] != null ? rv[kind] : dflt;
+      act(false, off, title, 'carta', [kind === 'spy' ? '' : '<input ' + (num ? 'type="number" min="0" step="1"' : 'type="text" maxlength="300"') + ' data-rv="' + kind + '" placeholder="' + esc(ph) + '" value="' + esc(v == null ? '' : v) + '">' + (num ? ' pesos' : ''),
+        '<button class="dk-btn" data-ract="' + kind + '">' + (kind === 'say' ? 'Escribir' : kind === 'spy' ? 'Mandar' : 'Proponer') + '</button>'], note); };
+    const order = (c, title, note, off) => { const e = edits[c.id] || {}, to = c.choose ? (e.house != null ? e.house : c.choose.value) : c.order.house, on = picked.has(c.id) && (!c.choose || to === n), f = c.field;
+      const other = picked.has(c.id) && c.choose && to !== n ? 'esta vuelta ya va a ' + to + ': pulsar lo cambia a ' + n : '';
+      const v = on && e.num != null ? e.num : rv[c.id] != null ? rv[c.id] : f ? f.value : '';
+      act(on, off, title, 'orden', [f ? esc(f.before) + ' <input type="number" data-rv="' + esc(c.id) + '"' + (f.min != null ? ' min="' + f.min + '"' : '') + (f.max != null ? ' max="' + f.max + '"' : '') + ' step="' + (f.step || 1) + '" value="' + esc(v) + '"' + (on ? ' class="dk-chg"' : '') + '> ' + esc(f.after) : '',
+        '<button class="dk-btn' + (on ? ' on' : '') + '" data-rord="' + esc(c.id) + '">' + (on ? '✓ elegida' : 'Elegir') + '</button>'], [note].concat(c.facts).filter(Boolean).join(' · '), [other, c.risk.map(r => '<span class="dk-no">⚠ ' + esc(r) + '</span>').join(' ')].filter(Boolean).join(' · ')); };
+    const has = (v, test) => st.cards.find(c => c.verb === v && (test ? test(c) : true)), opt = c => c.choose && c.choose.options.some(o => o.value === n);
+    letter('say', 'Unas palabras', 'lo que le dices', '', 'No obliga a nada; una casa contesta según su carácter.');
+    const gift = has('GIFT', opt); if (gift) order(gift, 'Un regalo', 'Compra favor; nadie más lo sabe.');
+    if (x.gov) { out.push('<p class="dk-line dk-dim">La alcabala se le pide en <button class="dk-link" data-tab="cabildo" data-to="gobernador">Cabildo · El Gobernador</button>.</p>'); return out.join(''); }
+    for (const c of st.cards.filter(c => ['REPAY', 'DEMAND', 'FORGIVE'].includes(c.verb) && c.order.house === n)) order(c, esc(c.title), esc(c.what));
+    letter('borrow', 'Pedirle un préstamo', 'pesos', 200, 'Al 5 %, a 8 vueltas. Lo acepta o no según su caja y lo que haya entre vosotros.');
+    letter('loan', 'Ofrecerle un préstamo', 'pesos', 200, 'Al 5 %, a 8 vueltas. Si no paga, se reclama ante el Gobernador.');
+    const same = st.good && h.makes.includes(st.good), pz = same ? (((st.plaza || {}).goods || []).find(g => g.good === st.good) || {}).price : null;
+    letter('gremio', 'Ofrecerle un gremio de ' + esc(gname(st.good)), 'precio mínimo', pz != null ? Math.round(pz) : '', 'Los dos dejáis de vender por debajo de ese precio.', same ? '' : n + ' no hace ' + gname(st.good) + ': un gremio se ofrece a quien hace lo mismo.');
+    letter('marry', 'Pedir a su hija para tu hijo', 'dote que pides', 300, 'Una boda os hace parientes: cuenta en la honra y en los votos.', matchNo('marry', n));
+    letter('marrytheirs', 'Ofrecer a tu hija para su hijo', 'dote que ofreces', 300, 'La dote sale de tu caja el día de la boda.', matchNo('marrytheirs', n));
+    letter('spy', 'Averiguar sus libros', '', '', 'Cuesta 40 pesos. La vuelta que viene sabrás su caja y lo que guarda.');
+    const vote = has('VOTE', opt); if (vote) order(vote, 'Votarle regidor', 'Tu voto en la elección del Cabildo.');
+    const nom = has('NOMINATE', opt); if (nom) order(nom, 'Moción: licencia para su casa', esc(nom.what));
+    const ins = has('INSPECT', opt); if (ins) order(ins, 'Inspeccionarla', esc(ins.what));
+    const den = has('DENOUNCE', opt); if (den) order(den, 'Denunciarla', esc(den.what));
+    return out.join('');
+  }
   const kv = rows => '<div class="dk-facts-box"><div class="dk-kv">' + rows.filter(Boolean).map(r => '<span>' + esc(r[0]) + '</span><b>' + r[1] + '</b>').join('') + '</div></div>';
   const two = (left, right) => '<div class="dk-two">' + '<div>' + left + '</div><div>' + right + '</div></div>';
   const lines = (l, none) => (l || []).length ? l.map(x => '<p class="dk-line">' + esc(String(x).trim()) + '</p>').join('') : '<p class="dk-line dk-dim">' + esc(none) + '</p>';
@@ -416,6 +536,14 @@
         (r.note ? ' <span class="dk-dim">(' + esc(r.note) + ')</span>' : '') + '</td>') + '</tr>' +
         (r.followed ? '<tr class="ans"><td colspan="8" class="no" style="padding-left:22px">hasta hoy los rivales han respondido así ' + r.followed[0] + ' de ' + r.followed[1] + (r.followed[1] === 1 ? ' vez' : ' veces') + '</td></tr>' : '')).join('') + '</table>' +
       '<p class="dk-line dk-dim">Cada decisión se cuenta con las demás casas siguiendo como están; un cambio de precio se cuenta otra vez con los rivales respondiendo igual. «La caja» es lo que la caja sube o baja en esas vueltas. Es una cuenta, no una promesa.</p>';
+  }
+  const vueltas = n => n + (Number(n) === 1 ? ' vuelta' : ' vueltas');
+  function obraLine(r) {              // an open repair: how long, since when, and what it still waits for
+    const wait = (r.needs || []).filter(x => x.qty > 0), kind = r.kind === 'rebuild' ? 'reconstrucción' : 'reparación';
+    return kind + (r.started != null ? ', abierta en la vuelta ' + r.started : '') + ' · ' + (r.turns_left ? 'le quedan ' + vueltas(r.turns_left) + ' de trabajo' : 'el trabajo está hecho') +
+      (wait.length ? '<br><span class="dk-no">espera ' + wait.map(x => dec(x.qty) + ' de ' + esc(x.name)).join(', ') + '</span> <small>' + wait.map(x => esc(x.name) + ': ' + (x.sold ? 'en la ciudad se vendieron ' + dec(x.sold) + ' esta vuelta' : 'nadie vendió esta vuelta') +
+        (x.price != null ? ', a ' + p2(x.price) : '')).join(' · ') + '. Tu casa la compra sola cuando hay; se reparte entre todas las obras abiertas.</small>' +
+        wait.map(x => ' <button class="dk-link" data-plaza="' + esc(x.good) + '">' + esc(x.name) + ' en la plaza</button>').join('') : '');
   }
   const COND = { sound: 'sano', damaged: 'dañado', razed: 'en ruinas' }, MAT = { thatch: 'paja', timber: 'madera', stone: 'piedra', cut_timber: 'madera aserrada' };
 
@@ -443,24 +571,7 @@
           (f.married_out.length ? '<h3>HIJAS CASADAS FUERA</h3>' + f.married_out.map(x => '<p class="dk-line">' + esc(x.name) + ', en <button class="dk-link" data-see="' + esc(x.into) + '">' + esc(x.into) + '</button></p>').join('') : '') +
           '<h3>PARIENTES POR MATRIMONIO</h3>' + (f.kin.length ? f.kin.map(k => '<p class="dk-line"><button class="dk-link" data-see="' + esc(k) + '">' + esc(k) + '</button></p>').join('') : '<p class="dk-line dk-dim">Ninguno todavía.</p>')); },
       honra() { return orders(cardsAt('persona', 'honra')); },
-      tratos() { const rec = st.record || [];
-        if (!rec.length) return '<h3>TU HISTORIA CON LAS OTRAS CASAS</h3><p class="dk-line dk-dim">Sin tratos todavía. Aquí queda escrito lo que tu casa y cada otra se han hecho: ofertas, préstamos, regalos, votos, denuncias.</p>';
-        return '<h3>TU HISTORIA CON LAS OTRAS CASAS · juzga tú</h3><div class="dk-ords">' + rec.map(r => { const gov = r.other === 'El Gobernador';
-          const tags = [r.kin ? 'parientes por matrimonio' : '', r.deals ? r.deals + (r.deals === 1 ? ' venta' : ' ventas') + ' entre las dos' : '', r.guild_turns ? r.guild_turns + ' vueltas juntas en un gremio' : ''].filter(Boolean);
-          return '<div class="dk-ord dk-rec"><div class="dk-ord-h"><b>' + esc(r.other) + '</b>' + (gov ? '' : '<span><button class="dk-link" data-see="' + esc(r.other) + '">ver en el mapa</button> · <button class="dk-link" data-write="' + esc(r.other) + '">escribirle</button></span>') + '</div>' +
-            (tags.length ? '<div class="dk-what">' + esc(tags.join(' · ')) + '</div>' : '') +
-            (r.rows.length ? '<table><tr><th></th><th>tú</th><th>' + (gov ? 'él' : 'ella') + '</th></tr>' + r.rows.map(x => '<tr><td>' + esc(x.what) + '</td><td>' + x.mine + '</td><td>' + x.theirs + '</td></tr>').join('') + '</table>' : '') +
-            r.last.map((e, i) => '<div class="dk-facts"' + (i ? '' : ' style="color:#2a1c12"') + '>vuelta ' + esc(e.turn) + ' · ' + (e.mine ? 'tu casa' : esc(r.other)) + ' ' + esc(plain(e.text)) + '</div>').join('') + '</div>'; }).join('') + '</div>'; },
-      casas() { const f = ui.cf || 'todas', guild = new Set((st.gremios || []).filter(g => g.mine).flatMap(g => g.members));
-        const keep = { todas: () => true, rivales: x => x.rival, gremio: x => guild.has(x.name) && !x.me, casar: x => x.to_marry.length && !x.me }[f];
-        const list = st.houses.filter(keep).sort((a, b) => ui.cs === 'nombre' ? a.name.localeCompare(b.name, 'es') : a.rank - b.rank);
-        const seg = (attr, cur, opts) => '<span class="dk-seg">' + opts.map(([k, n]) => '<button ' + attr + '="' + k + '" class="' + (cur === k ? 'on' : '') + '">' + n + '</button>').join('') + '</span>';
-        return '<h3>LAS CASAS DE LA CIUDAD</h3><p class="dk-pzh">' + seg('data-cf', f, [['todas', 'todas'], ['rivales', 'rivales en lo que haces'], ['gremio', 'de tu gremio'], ['casar', 'con quien casar']]) + 'ordenar por ' + seg('data-cs', ui.cs || 'puesto', [['puesto', 'puesto'], ['nombre', 'nombre']]) + '</p>' +
-        (!list.length ? '<p class="dk-line dk-dim">Ninguna casa en esta lista.</p>' : '<table><tr><th>#</th><th>casa</th><th>cabeza</th><th>carácter y deseo</th><th>en edad de casar</th><th>hace</th><th></th></tr>' +
-        list.map(x => '<tr class="' + (x.me ? 'me' : x.rival ? 'rival' : '') + '"><td>' + x.rank + '</td><td>' + esc(x.name) + (x.rival ? ' (rival)' : '') + '</td><td>' +
-          esc(x.head) + ', ' + x.age + ' · ' + esc(x.temper) + '</td><td>' + (x.character ? esc(x.character.traits.join(', ')) + '<br><span class="dk-dim">quiere ' + esc(x.character.want_text) + '</span>' : '—') + '</td><td>' +
-          (x.to_marry.map(c => esc(c.name) + ' ' + (c.sex === 'm' ? 'hijo' : 'hija') + ' ' + c.age).join(', ') || '—') + '</td><td>' + esc(x.makes.map(gname).join(', ')) + '</td><td>' +
-          '<button class="dk-link" data-see="' + esc(x.name) + '">ver en el mapa</button>' + (x.me ? '' : ' · <button class="dk-link" data-write="' + esc(x.name) + '">escribirle</button>') + '</td></tr>').join('') + '</table>'); },
+      relaciones() { return relSheet(); },
       libros() { return '<h3>LOS CUATRO LIBROS</h3>' + ledgerStrip(); },
     },
     casa: {
@@ -492,16 +603,17 @@
           const flow = '<div class="dk-flow">' +
             (w.uses ? cell(gname(w.uses), dec(w.on_hand) + ' en casa', [w.bought ? 'compró ' + dec(w.bought) + ' a ' + p2(w.paid) : 'no compró', si && si.stock ? 'manda tener ' + dec(si.stock) + (si.max_price != null ? ', hasta ' + p2(si.max_price) + ' p' : '') : 'sin orden de compra',
               w.takes ? 'una pieza pide ' + dec(w.takes) : '']) + '<span class="dk-arrow">→</span>' : '') +
-            cell(b.fields ? 'tierras' : name, w.hands + ' de ' + w.room + ' brazos', ['hizo ' + dec(w.made) + (w.can_make != null ? ' de ' + w.can_make + ' que puede' : '') + mini(wser(n, 'made')), w.wage != null ? 'jornales ' + p2(w.wage) + ' por vuelta' : '', b.fields ? fmt(b.fields) + ' tierras' : '']) +
+            cell(b.fields ? 'tierras' : name, w.hands + ' de ' + w.room + ' brazos', ['hizo ' + dec(w.made) + (w.can_make != null && w.made <= w.can_make ? ' de ' + w.can_make + ' que puede' : '') + mini(wser(n, 'made')), w.wage != null ? 'jornales ' + p2(w.wage) + ' por vuelta' : '', b.fields ? fmt(b.fields) + ' tierras' : '']) +
             '<span class="dk-arrow">→</span>' +
             cell(gname(w.makes), dec(w.stock) + ' en casa', ['vendió ' + dec(w.sold) + (w.takings ? ' · cobró ' + dec(w.takings) : '') + mini(wser(n, 'sold')), w.ask != null ? 'pides ' + p2(w.ask) : '']) + '</div>';
-          const warn = (w.idle ? '<p class="dk-idle">⚠ PARADA · ' + esc(w.idle.text) + '</p>' : '') + (w.notes || []).map(t => '<p class="dk-note">' + esc(t) + '</p>').join('');
+          const hold = (w.holds || []).length ? '<div class="dk-holds"><b>QUÉ LA FRENA</b>' + w.holds.map((x, i) => (i ? '<br>' : '') + (i ? '· ' : '') + esc(x.text)).join('') + '</div>' : '';
+          const warn = (w.idle ? '<p class="dk-idle">⚠ PARADA · ' + esc(w.idle.text) + '</p>' : '') + hold + (hold ? '' : (w.notes || []).map(t => '<p class="dk-note">' + esc(t) + '</p>').join('')) + (w.repair ? '<div class="dk-holds" style="background:#fbf3df;border-color:#c9b48a"><b>LA OBRA</b>' + obraLine(w.repair) + '</div>' : '');
           const acc = kv([['Pides', w.ask != null ? p2(w.ask) + ' pesos' + mini(wser(n, 'ask')) : '—'],
             ['En la plaza', pz != null ? p2(pz) + mini(wser(n, 'plaza')) + (d == null || !d ? '' : ' <small class="' + (d > 0 ? 'dk-bad' : 'dk-good') + '">pides ' + Math.abs(d) + ' % ' + (d > 0 ? 'más' : 'menos') + '</small>') : '—'],
             w.uses ? [cap(gname(w.uses)) + ' en la plaza', w.plaza.uses != null ? p2(w.plaza.uses) : '—'] : null,
             ['Te cuesta', w.cost != null ? '~' + p2(w.cost) + ' <small>por pieza, estimado</small>' : '—'],
             ['Margen', w.margin != null ? '<span class="' + (w.margin < 0 ? 'dk-bad' : 'dk-good') + '">~' + p2(w.margin) + '</span> <small>por pieza</small>' : '—'],
-            ['Estado', state(b) + (w.repair ? ' · en obra, ' + w.repair.turns_left + ' vueltas' : '')]]);
+            ['Estado', state(b) + (w.repair ? ' · en obra' : '')]]);
           return '<div class="dk-stand">' + '<div>' + flow + warn + '</div>' + acc + '</div>'; };
         const facts = bs.map(({ b, n }, k) => (many ? '<h3>' + esc(name.toUpperCase()) + ' ' + (k + 1) + '</h3>' : '') + (b.standing && b.standing.makes ? stand(b, n) : old(b)) + links(n)).join('');
         return '<div class="dk-two obra">' + '<div>' + (many ? '' : '<h3>' + esc(name.toUpperCase()) + '</h3>') + (facts || '<p class="dk-line dk-dim">Sin cifras de esta obra.</p>') +
@@ -555,26 +667,15 @@
       '<option value="borrow">pedir un préstamo (pesos)</option><option value="loan">ofrecer un préstamo (pesos)</option></select> ' +
       '<input id="dkVal" placeholder="palabras, o la cifra" style="width:300px"> <button class="dk-btn" id="dkAdd">Añadir</button>' +
       (letterMsg ? '<p class="dk-line" style="color:#a12a2a;font-weight:700">' + esc(letterMsg) + '</p>' : '') +
-      '<div style="margin-top:6px">' + written.map((w, i) => '<span class="dk-chip">' + esc(w) + '<span data-del="' + i + '">✕</span></span>').join('') + '</div></div>';
+      '<div style="margin-top:6px">' + written.map((w, i) => '<span class="dk-chip">' + esc(letterWords(w)) + '<span data-del="' + i + '">✕</span></span>').join('') + '</div></div>';
     return h;
-  }
-  function otherSheet() {             // another house, chosen on the map: what the houses table says of it, and where its works stand
-    const x = st.houses.find(h => h.name === ui.other), P = PL(), works = P ? P.of(ui.other) : [];
-    if (!x) return '<p class="dk-line dk-dim">De ' + esc(ui.other) + ' no hay nada escrito en tus libros.</p>';
-    return two('<h3>' + esc(x.name.toUpperCase()) + (x.rival ? ' · RIVAL' : '') + '</h3>' + kv([['Puesto', x.rank + 'º'], ['Cabeza', esc(x.head) + ', ' + x.age + ' · ' + esc(x.temper)],
-        x.character ? ['Carácter', esc(x.character.traits.join(', '))] : null, x.character ? ['Quiere', esc(x.character.want_text)] : null,
-        ['En edad de casar', x.to_marry.map(c => esc(c.name) + ' ' + (c.sex === 'm' ? 'hijo' : 'hija') + ' ' + c.age).join(', ') || 'nadie'], ['Hace', esc(x.makes.map(gname).join(', ')) || '—']]) +
-      '<p class="dk-line"><button class="dk-btn" data-write="' + esc(x.name) + '">Escribirle</button><button class="dk-btn alt" data-tab="persona" data-to="casas">Todas las casas</button></p>',
-      '<h3>SUS OBRAS EN LA CIUDAD</h3>' + (works.filter(w => w.n >= 0).length ? works.filter(w => w.n >= 0).map(w => '<p class="dk-line"><button class="dk-link" data-see="' + esc(x.name) + '" data-work="' + esc(w.name) + '">' + esc(cap(w.name)) + '</button></p>').join('')
-        : '<p class="dk-line dk-dim">No se le conoce obra en la ciudad; su casa está donde ondea su color.</p>') +
-      '<p class="dk-line dk-dim">Lo que hay dentro de una casa ajena no se ve desde la calle: sus libros se averiguan por carta.</p>');
   }
   function sealSheet() {              // the scribe's word on what is about to be sealed, and the seal
     const n = picked.size + lettersOut().length;
     let h = '<h3>TU ESCRIBANO DICE</h3>';
     if (scribe && scribe.error) h += '<p class="dk-line" style="color:#a12a2a">' + esc(scribe.error) + '</p>';
     else if (scribe && scribe.results) { const mine = [...picked].map(cardOf).filter(Boolean);
-      h += '<div class="dk-row">' + scribe.results.map((r, k) => '<div class="dk-card ' + (r.ok ? 'on' : 'no') + '"><b>' + esc(k < mine.length ? said(mine[k]) : r.text) + '</b><small>' + (r.ok ? 'pasará: ' : 'SERÁ RECHAZADA: ') + esc(plain(r.message)) + '</small>' + (r.ok && r.effect && !(mine[k] && mine[k].verb === 'PRICE') ? '<small>quedará en <b style="display:inline;font-size:13px">' + esc(r.effect) + '</b></small>' : '') + '</div>').join('') + '</div>'; }
+      h += '<div class="dk-row">' + scribe.results.map((r, k) => '<div class="dk-card ' + (r.ok ? 'on' : 'no') + '"><b>' + esc(k < mine.length ? said(mine[k]) : r.words || r.text) + '</b><small>' + (r.ok ? 'pasará: ' : 'SERÁ RECHAZADA: ') + esc(plain(r.message)) + '</small>' + (r.ok && r.effect && !(mine[k] && mine[k].verb === 'PRICE') ? '<small>quedará en <b style="display:inline;font-size:13px">' + esc(r.effect) + '</b></small>' : '') + '</div>').join('') + '</div>'; }
     else h += '<p class="dk-line dk-dim">' + (n ? 'El escribano lee tus órdenes…' : 'Sin órdenes ni cartas: la casa sigue como está.') + '</p>';
     h += '<p class="dk-line" style="margin-top:12px"><button class="dk-btn" id="dkSend" style="font-size:15px;padding:9px 18px"' + (n && !scribe ? ' disabled' : '') + '>' + (st.decided ? 'La vuelta está sellada: pasarla' : n ? 'Enviar y pasar la vuelta' : 'Pasar la vuelta') + '</button>' +
       '<button class="dk-btn alt" id="dkBack">Volver a las órdenes</button> <span class="dk-dim" style="margin-left:14px">o deja las órdenes como están durante ' +
@@ -629,7 +730,6 @@
     else if (ui.mode === 'sello') { subsEl.innerHTML = '<button class="dk-sub on">El sello</button>' + fold; sheet.innerHTML = sealSheet(); }
     else if (ui.mode === 'parte') { subsEl.innerHTML = '<button class="dk-sub on">El parte de la vuelta</button>' + fold; sheet.innerHTML = parteSheet(); }
     else if (ui.mode === 'plaza') { subsEl.innerHTML = '<button class="dk-sub on">La plaza · vuelta ' + st.turn + '</button>' + fold; sheet.innerHTML = plazaSheet(); const r = sheet.querySelector('tr.open'); if (r && ui.jump) r.scrollIntoView({ block: 'start' }); ui.jump = false; }
-    else if (ui.mode === 'otra') { subsEl.innerHTML = '<button class="dk-sub on">' + esc(ui.other) + '</button>' + fold; sheet.innerHTML = otherSheet(); }
     else {
       const cur = curSub();
       subsEl.innerHTML = subsOf(ui.tab).map(s => { const all = cardsAt(ui.tab, s.key), k = all.filter(c => picked.has(c.id)).length;
@@ -644,8 +744,9 @@
     const chosen = [...picked].map(cardOf).filter(Boolean);
     pickedEl.innerHTML = hint() + (chosen.length || written.length || Object.keys(answers).length ? 'Para esta vuelta: ' + chosen.map(c => '<span class="dk-chip">' + esc(said(c)) + '<span data-unpick="' + esc(c.id) + '">✕</span></span>').join('') +
       Object.entries(answers).map(([id, a]) => '<span class="dk-chip">' + (a === 'accept' ? 'aceptar' : 'rechazar') + ' la carta ' + esc(id) + '<span data-unans="' + esc(id) + '">✕</span></span>').join('') +
-      written.map((w, i) => '<span class="dk-chip">✉ ' + esc(w) + '<span data-del="' + i + '">✕</span></span>').join('') : '');
+      written.map((w, i) => '<span class="dk-chip">✉ ' + esc(letterWords(w)) + '<span data-del="' + i + '">✕</span></span>').join('') : '');
     kindHint();
+    if (ui.relJump) { ui.relJump = false; const on = sheet.querySelector('.dk-rr.on'); if (on) on.scrollIntoView({ block: 'nearest' }); }
   }
   function kindHint() {
     const k = sheet.querySelector('#dkKind'), v = sheet.querySelector('#dkVal');
@@ -697,7 +798,7 @@
 
   /* ------------------------------------------------------------ the person's hand */
   dock.addEventListener('click', async e => {
-    const t = e.target.closest('[data-tab],[data-mode],[data-sub],[data-fold],[data-card],[data-ans],[data-del],[data-unpick],[data-unans],[data-write],[data-inside],[data-hall],[data-see],[data-head],[data-hint],[data-plaza],[data-pz],[data-good],button,input,select') || e.target;
+    const t = e.target.closest('[data-tab],[data-mode],[data-sub],[data-fold],[data-card],[data-ans],[data-del],[data-unpick],[data-unans],[data-write],[data-inside],[data-hall],[data-see],[data-head],[data-hint],[data-plaza],[data-pz],[data-good],[data-rel],button,input,select') || e.target;
     if (!st) return;
     if (t.id === 'dkFold' || t.dataset.fold) { show(!ui.open); render(); return; }
     if (t.dataset.hint) { hintOff = true; try { localStorage.setItem('c16.seat.hints', '0'); } catch (x) { /* not kept */ } render(); return; }
@@ -708,16 +809,25 @@
     if (t.dataset.sub) { ui.tab = t.closest('#dkSheet') ? 'casa' : ui.tab; ui.sub[ui.tab] = t.dataset.sub; ui.mode = ''; render();
       if (ui.tab === 'casa' && t.dataset.sub.startsWith(OBRA)) seeHouse(st.house, t.dataset.sub.slice(OBRA.length));   // the works' sub-tab turns the eye to its building
       return; }
-    if (t.dataset.write) { letterTo = t.dataset.write; ui.mode = 'cartas'; show(true); render(); const v = sheet.querySelector('#dkVal'); if (v) v.focus(); return; }
+    if (t.dataset.write) { openRel(t.dataset.write, true); return; }
     if (t.dataset.plaza != null) { ui.mode = 'plaza'; ui.good = t.dataset.plaza; ui.pz = 'todos'; ui.jump = true; show(true); render(); return; }
     if (t.dataset.pz) { ui.pz = t.dataset.pz; render(); return; }
-    if (t.dataset.cf) { ui.cf = t.dataset.cf; render(); return; }
-    if (t.dataset.cs) { ui.cs = t.dataset.cs; render(); return; }
+    if (t.dataset.rf) { ui.rf = t.dataset.rf; render(); return; }
+    if (t.dataset.ract) { const k = t.dataset.ract, inp = sheet.querySelector('[data-rv="' + k + '"]'), [line, err] = mkLetter(k, ui.rel, inp ? inp.value : '');
+      if (line) { written.push(line); delete ui.rv[k]; ui.relMsg = ''; dirty(); } else ui.relMsg = err;
+      render(); if (!line && inp) { const again = sheet.querySelector('[data-rv="' + k + '"]'); if (again) again.focus(); } return; }
+    if (t.dataset.rord) { const id = t.dataset.rord, c = cardOf(id), e = edits[id] || {}, to = c.choose ? (e.house != null ? e.house : c.choose.value) : null, on = picked.has(id) && (!c.choose || to === ui.rel);
+      ui.relMsg = '';
+      if (on) picked.delete(id);
+      else if (setPick(id, true)) { const x = edits[id] = edits[id] || {}; if (c.choose) x.house = ui.rel; const inp = sheet.querySelector('[data-rv="' + CSS.escape(id) + '"]'); if (inp && inp.value !== '') x.num = inp.value; }
+      else { capWarn = false; ui.relMsg = 'Solo ' + st.max_orders + ' órdenes por vuelta: quita una para elegir otra.'; }
+      dirty(); render(); return; }
     if (t.dataset.loan) { letterKind = t.dataset.loan; ui.mode = 'cartas'; show(true); render(); const v = sheet.querySelector('#dkVal'); if (v) v.focus(); return; }
     if (t.dataset.msw) { const c = cardOf(t.dataset.msw), now = c.verb === 'WITHDRAW'; setPick(c.id, (t.dataset.want === '1') !== now); dirty(); render(); return; }
     if (t.dataset.mvote) { const id = t.dataset.id, c = cardOf(id), cur = (edits[id] || {}).house || c.choose.value;
       if (picked.has(id) && cur === t.dataset.mvote) picked.delete(id); else if (setPick(id, true)) (edits[id] = edits[id] || {}).house = t.dataset.mvote;
       dirty(); render(); return; }
+    if (t.dataset.rel && t.tagName !== 'BUTTON') { ui.rel = t.dataset.rel; ui.rv = {}; ui.relMsg = ''; render(); return; }
     if (t.dataset.good) { ui.good = ui.good === t.dataset.good ? '' : t.dataset.good; render(); return; }
     if (t.id === 'dkGo') { ui.mode = ''; render(); return; }
     if (t.dataset.inside) { openRoom('room=' + encodeURIComponent(st.house) + '&b=' + (Number(t.dataset.inside) || 0), 'Tu casa por dentro'); return; }
@@ -761,8 +871,10 @@
     const e = edits[id] = edits[id] || {}; e.num = lv; e.max = mx;
     if (diff && lv !== '') { if (!setPick(id, true)) { delete e.num; delete e.max; } } else picked.delete(id);
   }
+  dock.addEventListener('keydown', e => { const k = e.target.dataset && e.target.dataset.rv; if (e.key === 'Enter' && k) { const b = sheet.querySelector('[data-ract="' + CSS.escape(k) + '"],[data-rord="' + CSS.escape(k) + '"]'); if (b) b.click(); } });
   dock.addEventListener('input', e => {
     const d = e.target.dataset;
+    if (d.rv != null) { (ui.rv = ui.rv || {})[d.rv] = e.target.value; const c = cardOf(d.rv); if (c && picked.has(d.rv)) { (edits[d.rv] = edits[d.rv] || {}).num = e.target.value; scribe = null; } return; }
     if (d.mprice != null) { const id = d.mprice, c = cardOf(id), v = Number(e.target.value);
       if (v && !setPick(id, true)) { e.target.value = 0; } else { (edits[id] = edits[id] || {}).num = Number(e.target.value); if (!v) picked.delete(id); }
       const el = sheet.querySelector('[data-mread="' + CSS.escape(id) + '"]'); if (el) el.innerHTML = priceRead(c); scribe = null; return; }
@@ -777,20 +889,28 @@
     if ((d.num != null && picked.has(d.num)) || (d.house != null && picked.has(d.house))) render();   // the chip says the new figure
   });
 
-  function addLetter() {
-    const fail = m => { letterMsg = m; render(); const v = sheet.querySelector('#dkVal'); if (v) v.focus(); };
-    if (lettersOut().length >= st.max_letters) return fail('Ya van ' + st.max_letters + ' cartas esta vuelta. Quita una (✕) para escribir otra.');
-    const to = sheet.querySelector('#dkTo').value, kind = sheet.querySelector('#dkKind').value, val = sheet.querySelector('#dkVal').value.trim();
-    const line = kind === 'say' ? (val ? 'say ' + to + ': ' + val : '') : kind === 'spy' ? 'spy ' + to :
+  function mkLetter(kind, to, val) {  // [the line the host reads, or '', and why not]
+    val = String(val == null ? '' : val).trim();
+    if (lettersOut().length >= st.max_letters) return ['', 'Ya van ' + st.max_letters + ' cartas esta vuelta. Quita una (✕) para escribir otra.'];
+    const line = kind === 'say' ? (val ? 'say ' + to + ': ' + val.replace(/;/g, ',') : '') : kind === 'spy' ? 'spy ' + to :
       !val || isNaN(Number(val)) ? '' : kind === 'gremio' ? 'gremio ' + to + ' ' + val : kind === 'marry' ? 'marry ' + to + ' ' + val + ' mine' :
       kind === 'marrytheirs' ? 'marry ' + to + ' ' + val : kind + ' ' + to + ' ' + val + ' 5 8';
-    if (kind === 'marry' || kind === 'marrytheirs') {            // the engine refuses a match with nobody of age: say so here
-      const mine = st.houses.find(x => x.me), theirs = st.houses.find(x => x.name === to);
-      const need = kind === 'marry' ? ['m', 'f'] : ['f', 'm'], has = (x, sex) => x && x.to_marry.some(c => c.sex === sex);
-      if (!has(mine, need[0])) return fail('Tu casa no tiene ' + (need[0] === 'm' ? 'hijo soltero' : 'hija soltera') + ' en edad de casar. Un hijo casa desde los 18 años, una hija desde los 15.');
-      if (!has(theirs, need[1])) return fail(to + ' no tiene ' + (need[1] === 'm' ? 'hijo soltero' : 'hija soltera') + ' en edad de casar. Mira «Persona · Las casas».');
-    }
-    if (!line) return fail(KIND[kind][1] ? 'Aquí va una cifra en pesos, no palabras. Para escribirle unas palabras, elige «unas palabras».' : 'Escribe lo que le dices.');
+    const no = matchNo(kind, to);
+    if (no) return ['', no];
+    if (!line) return ['', KIND[kind][1] ? 'Aquí va una cifra en pesos, no palabras.' : 'Escribe lo que le dices.'];
+    return [line, ''];
+  }
+  function matchNo(kind, to) {        // the engine refuses a match with nobody of age: say so here
+    if (kind !== 'marry' && kind !== 'marrytheirs') return '';
+    const mine = st.houses.find(x => x.me), theirs = st.houses.find(x => x.name === to);
+    const need = kind === 'marry' ? ['m', 'f'] : ['f', 'm'], has = (x, sex) => x && x.to_marry.some(c => c.sex === sex);
+    if (!has(mine, need[0])) return 'Tu casa no tiene ' + (need[0] === 'm' ? 'hijo soltero' : 'hija soltera') + ' en edad de casar.';
+    if (!has(theirs, need[1])) return to + ' no tiene ' + (need[1] === 'm' ? 'hijo soltero' : 'hija soltera') + ' en edad de casar.';
+    return '';
+  }
+  function addLetter() {
+    const to = sheet.querySelector('#dkTo').value, kind = sheet.querySelector('#dkKind').value, [line, err] = mkLetter(kind, to, sheet.querySelector('#dkVal').value);
+    if (!line) { letterMsg = err; render(); const v = sheet.querySelector('#dkVal'); if (v) v.focus(); return; }
     written.push(line); letterMsg = ''; sheet.querySelector('#dkVal').value = ''; dirty(); ui.mode = 'cartas'; render();
   }
 
@@ -841,7 +961,7 @@
     if (!st.over) for (const w of ['cabildo', 'gobernador']) fetch('/api/spectate/hall/' + w).then(x => x.ok ? x.json() : null).then(h => { halls[w] = h; if (ui.tab === 'cabildo' && !ui.mode) render(); }).catch(() => {});
     if (st.over) { ui.open = true; ui.mode = ''; }
     else if (linked) {                                            // the link's place, once
-      if (linked === 'cartas' || linked === 'plaza' || linked === 'parte') { ui.mode = linked; ui.good = Q.get('good') || ''; ui.jump = true; } else if (st.tabs.some(t => t.key === linked)) { ui.tab = linked; if (Q.get('sub')) ui.sub[linked] = Q.get('sub'); }
+      if (linked === 'cartas' || linked === 'plaza' || linked === 'parte') { ui.mode = linked; ui.good = Q.get('good') || ''; ui.jump = true; } else if (st.tabs.some(t => t.key === linked)) { ui.tab = linked; const sb = Q.get('sub'); if (sb) ui.sub[linked] = sb === 'casas' || sb === 'tratos' ? 'relaciones' : sb; if (Q.get('house')) { ui.rel = Q.get('house'); ui.relJump = true; } }
       linked = null;
     }
     else if (report && lastRep()) ui.mode = 'parte';              // after the seal, the turn's report first (T3); it says if a letter waits
@@ -853,10 +973,10 @@
   window.addEventListener('seat:place', e => {                    // a place chosen on the map: the seat's own works opens its sub-tab, another house its sheet
     const d = e.detail;
     if (!st || st.over || busy) return;
-    if (!d) { if (ui.mode === 'otra') { ui.mode = ''; render(); } return; }
+    if (!d) return;
     if (ui.mode === 'sello') return;                               // the scribe's sheet is not left by a click on the town
     if (d.mine) { ui.tab = 'casa'; ui.mode = ''; ui.sub.casa = d.n < 0 ? 'resumen' : OBRA + d.name; }
-    else { ui.mode = 'otra'; ui.other = d.house; }
+    else { ui.tab = 'persona'; ui.mode = ''; ui.sub.persona = 'relaciones'; ui.rel = d.house; ui.rv = {}; ui.relMsg = ''; ui.relJump = true; }
     show(true); render();
   });
   window.addEventListener('resize', e => { if (e.isTrusted) layout(); });

@@ -23,8 +23,8 @@ GROUPS = [("taller", "Tu taller"), ("dinero", "Dinero y deudas"), ("tratos", "Gr
 
 # The seat's screen (docs/view/SEAT_UI_PLAN.md, ruling V21): four tabs at the foot of the city, each with its sub-tabs.
 # CASA also gets one sub-tab for each works the house holds ("obra:<its name>"), put after Resumen by the page.
-TABS = [("persona", "PERSONA", [("familia", "La familia"), ("honra", "Favores y honra"), ("tratos", "Tratos"),
-                                ("casas", "Las casas"), ("libros", "Los libros")]),
+TABS = [("persona", "PERSONA", [("familia", "La familia"), ("relaciones", "Relaciones"), ("honra", "Favores y honra"),
+                                ("libros", "Los libros")]),
         ("casa", "CASA", [("resumen", "Resumen"), ("ordenes", "Órdenes dadas"), ("fundar", "Fundar y remates"),
                           ("dinero", "Dinero"), ("sombra", "En la sombra")]),
         ("gremio", "GREMIO", [("mio", "Mi gremio"), ("abastos", "Abastos y obras"), ("ciudad", "Los gremios de la ciudad")]),
@@ -74,13 +74,36 @@ def de(g: str) -> str:
     return "del " + g
 
 
+def goods_es(s: str) -> str:
+    """The goods' ids in a line ("su clothing y el mío"), in Spanish; nothing else is touched."""
+    for k in sorted(GOOD_ES, key=len, reverse=True):
+        es = GOOD_ES[k]
+        rest = r"(?!" + re.escape(es[len(k):]) + r")" if es.startswith(k + " ") else ""     # "piedra coralina" is not made "piedra coralina coralina"
+        s = re.sub(r"\b" + re.escape(k) + r"\b" + rest, es, s)
+        s = re.sub(r"\b" + re.escape(k.replace("_", " ")) + r"\b" + rest, es, s)
+    return s
+
+
 def es_text(s: str) -> str:
     """An engine phrase with the goods' ids in it ("tasa de fresh fish a 2.75"): the goods in Spanish."""
-    for k in sorted(GOOD_ES, key=len, reverse=True):
-        s = re.sub(r"\b" + re.escape(k) + r"\b", GOOD_ES[k], s)
-        s = re.sub(r"\b" + re.escape(k.replace("_", " ")) + r"\b", GOOD_ES[k], s)
-    s = re.sub(r"(\d)\.(\d)", r"\1,\2", s)
+    s = re.sub(r"(\d)\.(\d)", r"\1,\2", goods_es(s))
     return s.replace(" la pieza", " pesos la pieza")
+
+
+_TERMS = [(r"\bGREMIO (.+?) postura ([\d.,]+)", r"un gremio de \1 con precio mínimo de \2 pesos"),
+          (r"\bMARRY hijo de (.+?) con hija de la otra casa, dote ([\d.,]+)", r"una boda: el hijo de \1 con la hija de la otra casa, con dote de \2 pesos"),
+          (r"\bBRIBE ", "un soborno de "), (r"\bSELL (.+?) ([\d.,]+) a ", r"vender \2 de \1 a "), (r"\bBUY (.+?) ([\d.,]+) a ", r"comprar \2 de \1 a "),
+          (r"\bLOAN ", "un préstamo de "), (r"\bBORROW ", "pedir prestados "), (r"\bINTEL sobre ", "una noticia sobre ")]
+
+
+def terms_es(s: Any) -> str:
+    """An offer's terms as the messages write them for the model ("GREMIO clothing postura 32", "BORROW 200 pesos al
+    5% por vuelta, a 8 vueltas"), for a person: "un gremio de ropa con precio mínimo de 32 pesos".  The terms may stand
+    inside a longer line ("aceptó la oferta (GREMIO clothing postura 32)")."""
+    s = str(s or "")
+    for pat, to in _TERMS:
+        s = re.sub(pat, to, s)
+    return es_text(s)
 
 
 def num(x: Any) -> str:
@@ -440,6 +463,30 @@ def place(deck: List[Dict[str, Any]], rooms: Optional[List[Dict[str, Any]]] = No
         c["tab"], c["sub"] = tab, sub
         c["sub_name"] = at[0].upper() + at[1:] if at else subs.get((tab, sub), PLAZA_NAME)
     return deck
+
+
+def letter_words(m: Dict[str, Any], good_name: str = "") -> str:
+    """A letter sent, in a person's words: "A Bodega Castillo: «Hola»", "A Minas del Chocó: pides un préstamo de 200 pesos".
+    `m` is the message as the orders layer takes it (kind, to, words, terms, ref)."""
+    kind, to, t = str(m.get("kind") or "").upper(), str(m.get("to") or ""), m.get("terms") or {}
+    if kind == "SAY":
+        return "A {}: «{}»".format(to, str(m.get("words") or "").strip())
+    if kind == "SPY":
+        return "Mandas averiguar los libros de {}".format(to)
+    if kind in ("ACCEPT", "REJECT"):
+        return "{} la carta {}".format("Aceptas" if kind == "ACCEPT" else "Rechazas", m.get("ref"))
+    v = str(t.get("verb") or "").upper()
+    if v == "GREMIO":
+        return "A {}: ofreces un gremio de {} con precio mínimo de {}".format(to, good(t.get("good")) or good_name, pesos(t.get("floor")))
+    if v in ("LOAN", "BORROW"):
+        return "A {}: {} un préstamo de {} al {} %, a {}".format(to, "ofreces" if v == "LOAN" else "pides", pesos(t.get("amount")),
+                                                                 num(t.get("rate")), turns(t.get("turns")))
+    if v == "MARRY":
+        mine = t.get("son_of") and t.get("son_of") != to
+        return "A {}: {} con dote de {}".format(to, "pides a su hija para tu hijo" if mine else "ofreces a tu hija para su hijo", pesos(t.get("dowry")))
+    if v == "BUY":
+        return "A {}: ofreces comprarle {} de {} a {}".format(to, num(t.get("qty")), good(t.get("good")), pesos(t.get("price")))
+    return "Carta a {}".format(to) if to else "Carta"
 
 
 def _key(order: Dict[str, Any]) -> str:

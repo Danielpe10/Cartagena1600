@@ -212,21 +212,21 @@ def add_routes(app):
         letters = []
         for m in sim.messages.offers_to(name):
             hd = (hh.get(m["from"]) or {}).get("head") or {}
-            letters.append({"id": m["id"], "from": m["from"], "terms": m["terms_text"], "words": m["words"], "character": char(m["from"]),
+            letters.append({"id": m["id"], "from": m["from"], "terms": seat_cards.terms_es(m["terms_text"]), "words": seat_cards.goods_es(str(m["words"] or "")), "character": char(m["from"]),
                             "head": "{}, {} años".format(hd.get("name", ""), hd.get("age", "")) if hd else ""})
         news, told = [], set()
         for n in (town.news if town else []):
             c = char(n["from"]) or {}
-            news.append({"from": n["from"], "words": n["words"], "who": ", ".join(c.get("traits") or [])})
+            news.append({"from": n["from"], "words": seat_cards.goods_es(str(n["words"] or "")), "who": ", ".join(c.get("traits") or [])})
             told.add((n["from"], n["words"]))
         for e in (tl.get("messages") or {}).get("events") or []:
             if e.get("to") != name:
                 continue
             if e.get("kind") == "SAY" and (e["from"], e.get("words", "")) not in told:
-                news.append({"from": e["from"], "words": e.get("words", ""), "who": ", ".join((char(e["from"]) or {}).get("traits") or [])})
+                news.append({"from": e["from"], "words": seat_cards.goods_es(str(e.get("words", ""))), "who": ", ".join((char(e["from"]) or {}).get("traits") or [])})
             elif e.get("kind") == "OUTCOME":
                 news.append({"from": e["from"], "words": "", "who": "", "outcome": "responde a tu oferta ({}): {}".format(
-                    e.get("terms_text", ""), {"accepted": "ACEPTA", "rejected": "rechaza", "failed": "no pudo cumplir", "lapsed": "no contestó"}.get(str(e.get("outcome")), e.get("outcome", "")))})
+                    seat_cards.terms_es(e.get("terms_text", "")), {"accepted": "ACEPTA", "rejected": "rechaza", "failed": "no pudo cumplir", "lapsed": "no contestó"}.get(str(e.get("outcome")), e.get("outcome", "")))})
         houses = []
         for a in sorted((a for a in tl.get("agents") or [] if not a.get("bankrupt")), key=lambda a: rank[a["name"]][0]):
             n = a["name"]
@@ -248,6 +248,9 @@ def add_routes(app):
                 row = next(rows, None) if str(getattr(b, "building_type", "")) in aa._OUTPUT_ATTR else None
                 if row is not None:
                     row["wage"] = b.workers * config.WORKER_UPKEEP * b.skill_wage_mult()
+                    used = aa.hands_used(sim, name, b)           # what the gate on taking hands looks at: made against could, these last turns
+                    row["used"] = {"made": round(used[0], 1), "could": round(used[1], 1), "turns": used[2],
+                                   "enough": used[0] >= used[1] * config.AGENT_HIRE_MIN_USE} if used else None
                 table.append(row)
             market = tl.get("market") or {}
             st = seat_sheets.standing(me, tl.get("trades"), {k: mod._price_of(market, k) for k in market}, table,
@@ -289,8 +292,10 @@ def add_routes(app):
             return jsonify({"results": []})
         with spectate._step_lock:
             seen = S["brain"].on_preview(S["name"], orders, p["city"]["turn"], msgs)
-        res = [{"ok": bool(r["applied"]), "text": r["text"], "message": seat_cards.es_text(str(r["message"])), "effect": r.get("effect") or "",
+        res = [{"ok": bool(r["applied"]), "text": r["text"], "message": seat_cards.terms_es(str(r["message"]).replace(" PoE", " pesos")), "effect": r.get("effect") or "",
                 "gate": r.get("gate") or "", "lack": r.get("lack")} for r in seen]             # what the gate found, whole (T3)
+        for r, m in zip(res[-len(msgs):] if msgs else [], msgs):                                              # a letter, in a person's words
+            r["words"] = seat_cards.letter_words(m)
         log("preview", orders=orders, letters=msgs, results=res)
         return jsonify({"results": res})
 
@@ -331,7 +336,7 @@ def add_routes(app):
             rooms = (spectate._house_room(me, int(p["city"]["turn"])) or {}).get("buildings") if me else None
             S["orders"] = [e for e in S["orders"] if e["turn"] != t["turn"]]
             S["orders"].append(seat_sheets.given(orders, caught.get("on_orders") or [], caught.get("on_messages") or [],
-                                                 p["sp"].get("_orders_help"), rooms, t["turn"], me.get("gold")))
+                                                 p["sp"].get("_orders_help"), rooms, t["turn"], me.get("gold"), msgs))
         S["sent"] = {"orders": orders, "letters": msgs}
         S["last"] = {"turn": t["turn"], "action": t["action"], "ok": bool(t["action_applied"]), "result": t["action_result"],
                      "words": [seat_cards.said(o, p["sp"].get("_orders_help")) for o in orders]}     # the orders in the cards' words, for the desk

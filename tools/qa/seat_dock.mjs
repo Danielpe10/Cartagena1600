@@ -72,7 +72,7 @@ try {
         if (st.nan) fail.push('a works sheet prints a missing figure: ' + s);
         await shot('hoja_obra');
       }
-      if (['familia', 'tratos', 'resumen'].includes(s)) await shot('hoja_' + s);
+      if (['familia', 'relaciones', 'resumen'].includes(s)) await shot('hoja_' + s);
       sheets++;
     }
   }
@@ -127,14 +127,27 @@ try {
     await js(`SeatPlaces.clear()`);
     if (!at) fail.push('no flag to click for ' + other);
     else { await mouse(at[0], at[1]); await sleep(300);
-      const sub = await js(`(document.querySelector('#dkSubs .dk-sub.on') || {}).textContent || ''`);
-      if (sub !== other || !/SUS OBRAS/.test(await js(`document.querySelector('#dkSheet').textContent`))) fail.push('a click on the flag of ' + other + ' opened "' + sub + '"');
-      await shot('otra_casa'); }
+      // a flag of another house opens its page on Relaciones: what there is between the two, and the acts open on it
+      const rel = await js(`(() => { const e = document.querySelector('#dkSheet'), on = e.querySelector('.dk-rr.on'); return { sub: (document.querySelector('#dkSubs .dk-sub.on') || {}).dataset.sub || '', who: on ? on.dataset.rel : '',
+        head: (e.querySelector('.dk-rh b') || {}).textContent || '', acts: e.querySelectorAll('.dk-act').length, rows: e.querySelectorAll('.dk-rr').length, bad: /NaN|undefined|null/.test(e.textContent) }; })()`);
+      if (rel.sub !== 'relaciones' || rel.who !== other || rel.head !== other) fail.push('a click on the flag of ' + other + ' opened ' + JSON.stringify(rel));
+      if (rel.acts < 4 || rel.rows < 10) fail.push('the page of ' + other + ' has ' + rel.acts + ' acts and the list ' + rel.rows + ' houses');
+      if (rel.bad) fail.push('the page of ' + other + ' prints a missing figure');
+      // a few words written from the page are a letter in a person's words, and can be taken back
+      await js(`(() => { const i = document.querySelector('#dkSheet [data-rv="say"]'); i.value = 'Saludos; vecino'; i.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('#dkSheet [data-ract="say"]').click(); })()`);
+      const chip = await js(`[...document.querySelectorAll('#dkPicked .dk-chip')].map(c => c.textContent).join('|')`);
+      if (!chip.includes('A ' + other + ': «Saludos, vecino»')) fail.push('a letter written on the page reads "' + chip + '"');
+      // a gift chosen on the page is the gift card with this house in it
+      const gift = await js(`(() => { const b = [...document.querySelectorAll('#dkSheet [data-rord]')].find(b => b.dataset.rord.startsWith('GIFT')); if (!b) return null; b.click(); return [...document.querySelectorAll('#dkPicked .dk-chip')].map(c => c.textContent).join('|'); })()`);
+      if (gift !== null && !gift.includes('a ' + other)) fail.push('a gift chosen on the page of ' + other + ' reads "' + gift + '"');
+      await shot('relaciones');
+      await js(`(() => { for (const x of [...document.querySelectorAll('#dkPicked .dk-chip span')]) { const y = document.querySelector('#dkPicked .dk-chip span'); if (y) y.click(); } })()`);
+      if (await js(`document.querySelectorAll('#dkPicked .dk-chip').length`)) fail.push('the letter and the gift could not be taken back'); }
   }
   if (work) {
     await js(`SeatPlaces.go(${JSON.stringify(house)}, ${JSON.stringify(work)}) && true`); await sleep(500);
     const at = await js(`SeatPlaces.where(${JSON.stringify(house)}, ${JSON.stringify(work)})`);
-    await js(`SeatPlaces.clear()`); await click('#dkBar [data-tab="persona"]');
+    await js(`SeatPlaces.clear()`); await click('#dkBar [data-tab="gremio"]');
     if (at) { await mouse(at[0], at[1]); await sleep(300);
       const sub = await js(`(document.querySelector('#dkSubs .dk-sub.on') || {}).dataset.sub || ''`);
       if (sub !== 'obra:' + work) fail.push('a click on the seat\'s own ' + work + ' opened "' + sub + '"'); }
@@ -256,7 +269,7 @@ try {
   // S5, the two sizes of screen: at each the bar's seal is whole on the page, the picture keeps its room, no sheet spills sideways
   for (const [w, h] of [[1366, 768], [1920, 1080]]) {
     await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await sleep(900);
-    for (const [t, sub] of [['casa', ''], ['persona', 'familia'], ['persona', 'casas'], ['cabildo', 'cabildo']]) {
+    for (const [t, sub] of [['casa', ''], ['persona', 'familia'], ['persona', 'relaciones'], ['cabildo', 'cabildo']]) {
       await key(String(['persona', 'casa', 'gremio', 'cabildo'].indexOf(t) + 1), 'Digit', 49);
       if (!await js(`document.querySelector('#dock').classList.contains('open')`)) await click(`#dkBar [data-tab="${t}"]`);
       if (sub) await js(`(() => { const b = [...document.querySelectorAll('#dkSubs [data-sub]')].find(b => b.dataset.sub === ${JSON.stringify(sub)}); if (b) b.click(); })()`);
