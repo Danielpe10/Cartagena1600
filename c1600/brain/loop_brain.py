@@ -293,9 +293,14 @@ def _price_moves(memory: Any) -> List[str]:
     parts = []
     for way, (n, judged, paid) in sorted(tally.items()):
         if n:
-            parts.append("{} {} of {:.0f}% or more (takings rose in the two turns after {} of {})".format(
-                n, ("cut" if way < 0 else "rise") + ("" if n == 1 else "s"), 100 * step, paid,
-                ("it" if n == 1 else "them") if judged == n else "the {} that have had two turns".format(judged)))
+            what = "{} {} of {:.0f}% or more".format(n, ("cut" if way < 0 else "rise") + ("" if n == 1 else "s"), 100 * step)
+            if not judged:
+                parts.append(what + " (too recent to judge)")
+            elif n == 1:
+                parts.append(what + " (takings {} in the two turns after it)".format("rose" if paid else "did not rise"))
+            else:
+                parts.append(what + " (takings rose in the two turns after {} of {})".format(
+                    paid, "them" if judged == n else "the {} that have had two turns".format(judged)))
     return ["    Your price moves so far: " + "; ".join(parts) + "."] if parts else []
 
 
