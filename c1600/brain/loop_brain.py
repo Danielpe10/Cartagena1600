@@ -160,6 +160,7 @@ def page(sp: dict, tl: dict, memory: Any, items: List[dict], turn: int,
          "Sold:       {}".format(sp.get("sold", "")),
          "Can price:  {}".format(", ".join(sp.get("sells") or []) or "nothing")]
     L += list(sp.get("economics") or [])
+    L += list(sp.get("_chain") or [])          # a house whose works feed each other: where a hand earns most, make or buy
     if sp.get("_score"):
         L.append("Standing:   {}".format(sp["_score"]))
     if sp.get("_laurels"):
