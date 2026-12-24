@@ -206,7 +206,8 @@
 
   /* ------------------------------------------------------------ the tabs and what each holds */
   function subsOf(tabKey) {           // the tab's sub-tabs; under CASA, one for each works the house holds, after Resumen
-    const t = st.tabs.find(x => x.key === tabKey), out = t.subs.map(s => ({ key: s.key, name: s.name }));
+    const t = st.tabs.find(x => x.key === tabKey); let out = t.subs.map(s => ({ key: s.key, name: s.name }));
+    if (tabKey === 'persona' && !out.some(s => s.key === 'relaciones')) { out = out.filter(s => s.key !== 'tratos' && s.key !== 'casas'); out.splice(1, 0, { key: 'relaciones', name: 'Relaciones' }); }   // a game whose host was started before Relaciones
     const full = l => l.filter(s => !(ONLY[tabKey] || []).includes(s.key) || cardsAt(tabKey, s.key).length);   // a sub-tab that only holds orders, with none to give, is not shown (T6)
     if (tabKey !== 'casa') return full(out);
     const own = [], seen = new Set();
