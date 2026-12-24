@@ -225,8 +225,9 @@ def add_routes(app):
             if e.get("kind") == "SAY" and (e["from"], e.get("words", "")) not in told:
                 news.append({"from": e["from"], "words": seat_cards.goods_es(str(e.get("words", ""))), "who": ", ".join((char(e["from"]) or {}).get("traits") or [])})
             elif e.get("kind") == "OUTCOME":
-                news.append({"from": e["from"], "words": "", "who": "", "outcome": "responde a tu oferta ({}): {}".format(
-                    seat_cards.terms_es(e.get("terms_text", "")), {"accepted": "ACEPTA", "rejected": "rechaza", "failed": "no pudo cumplir", "lapsed": "no contestó"}.get(str(e.get("outcome")), e.get("outcome", "")))})
+                news.append({"from": e["from"], "words": "", "who": "", "outcome": "{} tu oferta: {}.".format(
+                    {"accepted": "Aceptó", "rejected": "Rechazó", "failed": "Aceptó, pero no pudo cumplir,", "lapsed": "No contestó a"}.get(str(e.get("outcome")), str(e.get("outcome", "")).capitalize()),
+                    seat_cards.terms_es(e.get("terms_text", "")))})
         ppl, pol = getattr(sim, "people", None), getattr(sim, "politics", None)
 
         def lean(other):                                     # how the record leans that house toward the seat's (the rule houses' own measure)
@@ -308,7 +309,7 @@ def add_routes(app):
             return jsonify({"results": []})
         with spectate._step_lock:
             seen = S["brain"].on_preview(S["name"], orders, p["city"]["turn"], msgs)
-        res = [{"ok": bool(r["applied"]), "text": r["text"], "message": seat_cards.terms_es(str(r["message"]).replace(" PoE", " pesos")), "effect": r.get("effect") or "",
+        res = [{"ok": bool(r["applied"]), "text": r["text"], "message": seat_cards.person(r["message"]), "effect": r.get("effect") or "",
                 "gate": r.get("gate") or "", "lack": r.get("lack")} for r in seen]             # what the gate found, whole (T3)
         for r, m in zip(res[-len(msgs):] if msgs else [], msgs):                                              # a letter, in a person's words
             r["words"] = seat_cards.letter_words(m)

@@ -101,7 +101,7 @@ try {
   if (await js(`[...document.querySelectorAll('#dkSheet tr.dk-pzr')].length`) >= pz.rows) fail.push('the plaza\'s filter did not narrow the list');
   await js(`document.querySelector('#dkSheet [data-pz="todos"]').click()`);
   await click('#dkBar [data-mode="parte"]');
-  if (!/sellado ninguna vuelta|QUÉ FUE DE CADA UNA/.test(await js(`document.querySelector('#dkSheet').textContent`))) fail.push('the report sheet is empty');
+  if (!/sellado ninguna vuelta|QUÉ FUE DE TUS ÓRDENES/.test(await js(`document.querySelector('#dkSheet').textContent`))) fail.push('the report sheet is empty');
 
   // S3, the places on the map: every works on a building of its own, the seat's flagged and named; a sub-tab turns the
   // eye, a click on a flag opens the right sheet, the small plan moves the eye, the switch hides the other houses
@@ -183,18 +183,18 @@ try {
       const count = () => js(`(document.querySelector('#dkCount') || {}).textContent || ''`);
       const m = await js(`(() => { const q = s => document.querySelector('#dkSheet ' + s); return { slider: !!q('[data-mprice]'), plus: !!q('[data-mhands="1"]'), stock: !!q('[data-m="stock"][data-num]') }; })()`);
       if (!m.slider || !m.plus) fail.push('the works has no settings: ' + JSON.stringify(m));
-      if (!/^1\//.test(await count())) fail.push('the price slider did not count as one order: ' + await count());
+      if (!/^1 de /.test(await count())) fail.push('the price slider did not count as one order: ' + await count());
       await click('#dkSheet [data-mhands="1"]'); await click('#dkSheet [data-mhands="1"]');
-      if (!/^2\//.test(await count())) fail.push('two more hands did not count as one order: ' + await count());
+      if (!/^2 de /.test(await count())) fail.push('two more hands did not count as one order: ' + await count());
       if (!/→/.test(await js(`document.querySelector('#dkSheet [data-mhands="1"]').closest('.dk-m').querySelector('.dk-m-r').textContent`))) fail.push('the hands row does not say the change');
       await click('#dkSheet [data-mhands="-1"]'); await click('#dkSheet [data-mhands="-1"]');
-      if (!/^1\//.test(await count())) fail.push('hands put back did not undo the order: ' + await count());
+      if (!/^1 de /.test(await count())) fail.push('hands put back did not undo the order: ' + await count());
       if (m.stock) {
         await js(`(() => { const i = document.querySelector('#dkSheet [data-m="stock"][data-num]'); i.value = 12; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-        if (!/^2\//.test(await count())) fail.push('an input level did not count as an order: ' + await count());
+        if (!/^2 de /.test(await count())) fail.push('an input level did not count as an order: ' + await count());
         await shot('mandos');
         await js(`(() => { const i = document.querySelector('#dkSheet [data-m="stock"][data-num]'); i.value = 0; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-        if (!/^1\//.test(await count())) fail.push('the input level put back did not undo the order: ' + await count());
+        if (!/^1 de /.test(await count())) fail.push('the input level put back did not undo the order: ' + await count());
       }
     }
     if (k === 0) await shot('casa_elegida');
@@ -306,7 +306,7 @@ try {
   await until(`!!document.querySelector('#dkSeal') && !!window.Vista3D && Number(document.body.dataset.places) > 0`, 90, 'the page with a doubled works');
   await js(`SeatPlaces.load(window.__seat)`); await sleep(600);
   const twin = await js(`(() => { const b = document.querySelector('#dkSubs .dk-sub.own'); b.click(); const sh = document.querySelector('#dkSheet');
-    return { tab: b.textContent, heads: [...sh.querySelectorAll('h3')].map(h => h.textContent), ways: [...sh.querySelectorAll('[data-see][data-n]')].map(x => x.dataset.n), note: /una orden nombra la obra/.test(sh.textContent),
+    return { tab: b.textContent, heads: [...sh.querySelectorAll('h3')].map(h => h.textContent), ways: [...sh.querySelectorAll('[data-see][data-n]')].map(x => x.dataset.n), note: /una orden los nombra a todos/.test(sh.textContent),
              mine: SeatPlaces.probe().mine.length, subs: document.querySelectorAll('#dkSubs .dk-sub.own').length }; })()`);
   if (!/×2/.test(twin.tab) || twin.subs !== 1) fail.push('two works of one name: the sub-tab is ' + twin.tab + ', ' + twin.subs + ' sub-tabs');
   if (twin.ways.join() !== '0,1' || !twin.note || twin.heads.filter(h => / [12]$/.test(h)).length !== 2) fail.push('two works of one name: the sheet shows ' + JSON.stringify(twin));
