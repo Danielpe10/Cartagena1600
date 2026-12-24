@@ -2417,22 +2417,38 @@ function updatePeople() {
       const g = new THREE.BoxGeometry(1, 1, 1); g.translate(0, -0.5, 0);   // a box hangs from its top, as a limb from its joint
       peopleMesh = new THREE.InstancedMesh(g, clouded(new THREE.MeshLambertMaterial()), Math.max(1024, n * 2));
       peopleMesh.frustumCulled = false; peopleMesh.castShadow = !SHADOW_ONCE;
-      scene.add(peopleMesh);
+      scene.add(peopleMesh); peopleNew = true;
     }
     const BK = (VOX.people || {}).bankrupt || {}, bkTo = new THREE.Color(BK.toward || '#c9c3b6'), bkK = BK.share == null ? 0.55 : BK.share;   // a bankrupt house's people washed out, as the isometric page draws them faded
     let i = 0; for (const a of actors.values()) for (const p of a.g.userData.parts) { pCol.set(p.userData.colour); if (a.bankrupt) pCol.lerp(bkTo, bkK); peopleMesh.setColorAt(i++, pCol); }
     peopleMesh.count = n; if (peopleMesh.instanceColor) peopleMesh.instanceColor.needsUpdate = true;
     peopleDirty = false;
   }
-  let i = 0; const goIn = (((VOX.weather || {}).rain || {}).go_in || 0) * RAIN;
+  let i = 0; const goIn = (((VOX.weather || {}).rain || {}).go_in || 0) * RAIN, all = peopleNew; peopleNew = false;
   for (const a of actors.values()) {
     const inside = a.in = !a.house && (a.home3 || (a.salt % 100) / 100 < goIn);   // in a squall most of the townsfolk go in (the 2D view's rule); heads of house keep to their errands
-    const parts = a.g.userData.parts;
-    if (inside || !figSeen(a.g)) { for (let k = 0; k < parts.length; k++) peopleMesh.setMatrixAt(i++, ZERO4); continue; }
-    a.g.updateMatrixWorld(true);
+    const G = a.g, parts = G.userData.parts, none = inside || !figSeen(G), at = a.at; a.at = i;
+    const still = !none && figStill(G), same = !all && at === i && a.was === G && a.drawn === !none && (none || still);   // as in its last frame drawn: its boxes stand (C3: two in three of the figures in view, in a frame)
+    a.was = G; a.drawn = !none;
+    if (same) { i += parts.length; continue; }
+    if (none) { for (let k = 0; k < parts.length; k++) peopleMesh.setMatrixAt(i++, ZERO4); continue; }
+    G.updateMatrixWorld(true);
     for (const p of parts) { pMat.copy(p.matrixWorld).scale(p.userData.size); peopleMesh.setMatrixAt(i++, pMat); }
   }
   peopleMesh.instanceMatrix.needsUpdate = true;
+}
+let peopleNew = false;
+function figStill(G) {                                               // every joint and prop of the figure where it was when last asked (and the answer kept for the next asking)
+  const U = G.userData;
+  if (!U.nodes) { U.nodes = []; G.traverse(o => U.nodes.push(o)); U.was = new Float64Array(U.nodes.length * 10).fill(NaN); }
+  const N = U.nodes, W = U.was; let still = true;
+  for (let k = 0, q = 0; k < N.length; k++, q += 10) {
+    const o = N[k], P = o.position, R = o.quaternion, S = o.scale;
+    if (W[q] !== P.x || W[q + 1] !== P.y || W[q + 2] !== P.z || W[q + 3] !== R.x || W[q + 4] !== R.y || W[q + 5] !== R.z || W[q + 6] !== R.w || W[q + 7] !== S.x || W[q + 8] !== S.y || W[q + 9] !== S.z) {
+      still = false; W[q] = P.x; W[q + 1] = P.y; W[q + 2] = P.z; W[q + 3] = R.x; W[q + 4] = R.y; W[q + 5] = R.z; W[q + 6] = R.w; W[q + 7] = S.x; W[q + 8] = S.y; W[q + 9] = S.z;
+    }
+  }
+  return still;
 }
 
 function makePerson(kind, name, head, face) {                       // face: whose face, when the clothes are a stand-in's (a notable's own kind)
@@ -3195,6 +3211,8 @@ function stepBeast(b, dt, now) {                                     // one walk
   }
   return moving;
 }
+let jMoved = false;                                                 // a joint of this animal turned this frame (C3: every joint was set every frame, in view or not, each set working out its turn again)
+const jx = (o, v) => { if (o.rotation.x !== v) { o.rotation.x = v; jMoved = true; } }, jz = (o, v) => { if (o.rotation.z !== v) { o.rotation.z = v; jMoved = true; } }, jy = (o, v) => { if (o.rotation.y !== v) { o.rotation.y = v; jMoved = true; } };
 function updateAnimals(dt, now, MOVE) {
   if (!MAP || !walk || (beastsFor === null && !animalsOn() && !tradesOn())) return;
   if (beastsFor !== MAP.rev && !placing) { if (beastsKey !== null && animalKey() === beastsKey && keepAnimals()) beastsFor = MAP.rev; else spawnAnimals(); }   // made again only when what they stand on changed
@@ -3222,22 +3240,28 @@ function updateAnimals(dt, now, MOVE) {
       g.rotation.set(0, Math.atan2(-Math.sin(a) * b.dir, Math.cos(a) * b.dir), -b.dir * (b.soar ? 0.25 : 0.15));
       const beat = b.soar ? Math.sin(t * 0.8 + b.ph) * 0.05 : (Math.sin(t * 5 * (b.flap || 1) + b.ph) > -0.2 ? Math.sin(t * 9 * (b.flap || 1) + b.ph) * 0.5 : 0);   // a gull flaps a while, then glides
       const [ci, co] = b.soar ? [0.3, -0.02] : b.kind === 'pelican' ? [0.12, -0.16] : [0.25, -0.3];   // the crank held while gliding: arm up, hand down; a vulture's wings in a shallow V
-      for (const j of U.wings || []) { j.rotation.z = j.userData.s * (ci + beat); j.userData.hand.rotation.z = j.userData.s * (co + beat * 0.6); }
+      b.arm = ci + beat; b.hand = co + beat * 0.6;
     } else if (b.cart) {                                             // the trades' hours, not the animals': in only at a halt, never mid-street (studio QA)
       const [h0, h1] = VOX.trades.hours || [0.08, 0.72]; b.out = FX && !(DAYP > h0 && DAYP < h1); b.hidden = b.out && !b.path.length;
       if (MOVE) b.moving += ((cartStep(b, dt, now) ? 1 : 0) - b.moving) * Math.min(1, dt * 6);
-      for (const w of U.wheels) w.rotation.x = b.roll || 0;
-      const m = U.man.userData, sw = Math.sin(t * 6 + b.salt) * 0.6 * b.moving; m.hipL.rotation.x = sw; m.hipR.rotation.x = -sw; m.shR.rotation.x = -sw * 0.6;
     } else if (b.still && b.kind === 'dog' && MOVE && (b.near = (b.near || 0) + dt) > 0.3) {   // a lying dog gets up and trots off when someone comes by (studio QA: people walked through him)
       b.near = 0; const R = A.dog.wake || 0.7;
       for (const a of actors.values()) if (!a.in && Math.abs(a.x - b.x) < R && Math.abs(a.z - b.z) < R) { const ry = g.rotation.y; b.g = makeDog(b.coat, false); b.g.rotation.y = ry; b.g.position.set(b.x, b.y, b.z); b.still = false; b.wait = 0; beastDirty = true; break; }
     } else if (!b.still && MOVE) {
       b.moving += ((stepBeast(b, dt, now) ? 1 : 0) - b.moving) * Math.min(1, dt * 8);
     }
-    if (U.legs.length) { const sw = Math.sin(t * 9 * (b.speed || 1) + b.salt) * 0.6 * b.moving; for (const j of U.legs) j.rotation.x = sw * j.userData.s; }
-    if (U.neck) U.neck.rotation.x = b.moving > 0.3 ? 0 : (Math.sin(t * 2.3 + b.salt) > 0.6 ? 1.0 : 0);   // standing, a hen pecks now and then
-    if (U.tail && b.kind === 'dog' && !b.still) U.tail.rotation.y = Math.sin(t * 8 + b.salt) * 0.4;
-    g.position.set(b.x, b.y, b.z);
+    if (b.moving < 1e-3) b.moving = 0;                               // come to rest: the legs still, not an endless ease toward still
+    const G = b.g, V = G.userData;                                   // (a lying dog that got up is a new figure)
+    G.position.set(b.x, b.y, b.z);
+    b.none = b.hidden || !figSeen(G);                                // in, or out of view: not posed, not drawn
+    jMoved = G !== b.was || G.position.x !== b.px || G.position.y !== b.py || G.position.z !== b.pz || G.rotation.x !== b.rx || G.rotation.y !== b.ry || G.rotation.z !== b.rz;
+    if (b.none) continue;
+    if (b.fly) for (const j of V.wings || []) { jz(j, j.userData.s * b.arm); jz(j.userData.hand, j.userData.s * b.hand); }
+    if (b.cart) { for (const w of V.wheels) jx(w, b.roll || 0); const m = V.man.userData, sw = Math.sin(t * 6 + b.salt) * 0.6 * b.moving; jx(m.hipL, sw); jx(m.hipR, -sw); jx(m.shR, -sw * 0.6); }
+    if (V.legs.length) { const sw = Math.sin(t * 9 * (b.speed || 1) + b.salt) * 0.6 * b.moving; for (const j of V.legs) jx(j, sw * j.userData.s); }
+    if (V.neck) jx(V.neck, b.moving > 0.3 ? 0 : (Math.sin(t * 2.3 + b.salt) > 0.6 ? 1.0 : 0));   // standing, a hen pecks now and then
+    if (V.tail && b.kind === 'dog' && !b.still) jy(V.tail, Math.sin(t * 8 + b.salt) * 0.4);
+    b.changed = jMoved;
   }
   let n = 0; for (const b of beasts) n += b.g.userData.parts.length;
   if (!beastMesh || beastMesh.instanceMatrix.count < n) {
@@ -3248,8 +3272,10 @@ function updateAnimals(dt, now, MOVE) {
   }
   let i = 0;
   for (const b of beasts) {
-    const parts = b.g.userData.parts, none = b.hidden || !figSeen(b.g);   // in, or out of view: no size, no joints worked out
-    if (!none) b.g.updateMatrixWorld(true);
+    const G = b.g, parts = G.userData.parts, none = b.none;           // in, or out of view: no size, no joints worked out
+    if (!beastDirty && b.at === i && (none ? !b.drawn : b.drawn && !b.changed)) { i += parts.length; continue; }   // as it was in its last frame: its boxes stand (C3: a lying dog, a perched bird, a hen between steps)
+    b.at = i; b.drawn = !none; b.was = G; b.px = G.position.x; b.py = G.position.y; b.pz = G.position.z; b.rx = G.rotation.x; b.ry = G.rotation.y; b.rz = G.rotation.z;
+    if (!none) G.updateMatrixWorld(true);
     for (const p of parts) {
       if (beastDirty) { pCol.set(p.userData.colour); beastMesh.setColorAt(i, pCol); }
       if (none) beastMesh.setMatrixAt(i++, ZERO4); else { pMat.copy(p.matrixWorld).scale(p.userData.size); beastMesh.setMatrixAt(i++, pMat); }
