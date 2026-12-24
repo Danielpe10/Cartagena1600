@@ -192,16 +192,26 @@ def standing(me: Optional[dict], trades: Optional[List[dict]], prices: Optional[
         except (IndexError, ValueError):
             per = 0.0
         hands, made, can = int(b.get("workers") or 0), float(row.get("made") or 0.0), row.get("can_make")
+        books = {"can_make": can, "enough_for": row.get("enough_for")}    # the orders layer's own row: what its gate on taking hands compares
+        real = row.get("real") or {}
+        if real:                                                          # what the works makes with the tools the house holds
+            can, per = real["can_make"], real["takes"]
+        fed = real["enough_for"] if real and real.get("enough_for") is not None else row.get("enough_for")
         wage = _f(row.get("wage"))
         pieces = made or (can or 0)
         in_price = (spent / q_in) if q_in else plaza["uses"]
-        cost = None
+        cost = cost_in = cost_wage = None
         if makes and pieces and wage is not None and (not per or in_price is not None):
+            cost_in, cost_wage = round(per * (in_price or 0.0), 2), round(wage / pieces, 2)
             cost = round(per * (in_price or 0.0) + wage / pieces, 2)
         inp = (b.get("player_input_orders") or {}).get(uses) if uses else None
         w = {"uses": uses, "makes": makes, "hands": hands, "room": int(b.get("capacity_top") or 0),
              "made": round(made, 1), "can_make": can, "takes": round(per, 2) if per else None,
-             "on_hand": _f(row.get("on_hand")), "enough_for": row.get("enough_for"),
+             "on_hand": _f(row.get("on_hand")), "enough_for": fed, "books": books,
+             "tools": {"held": real.get("tools"), "mult": real.get("mult")} if real else None,
+             "skill": row.get("skill"), "quality": row.get("quality"),
+             "cost_in": cost_in, "cost_wage": cost_wage, "in_price": _f(in_price),
+             "left": round(takings - (wage or 0.0) - spent, 1) if makes else None,     # what the turn left: takings, less the wages and the input bought
              "stock": _f(store.get(makes)) if makes else None,
              "sold": round(q_out or float(sold.get(makes) or 0.0), 1) if makes else None, "takings": round(takings, 1),
              "bought": round(q_in, 1), "paid": _f(spent / q_in) if q_in else None,
@@ -216,6 +226,67 @@ def standing(me: Optional[dict], trades: Optional[List[dict]], prices: Optional[
         w["holds"], w["hire_no"] = holds(w), hire_no(w)
         out.append(w)
     return out
+
+
+def real_output(b: Any, good: Optional[str], on_hand: Any) -> Optional[Dict[str, Any]]:
+    """What a mill or a workshop makes with the tools its house holds: the pieces its hands can make, the pieces its
+    input feeds, and the input one piece takes.  The orders layer's row (`agent_actions.buildings_table`) counts no
+    tools, and a house with three of them makes twice that row's figure; the sheet shows what the works does.  The
+    same sum as the building's own `produce`, read and never written (the tools' wear is production's to count).
+    None for a farm (its sum is another, and the row stands) or where the sum cannot be done."""
+    from c1600.sim.resources import RECIPES
+    from c1600.systems import obras
+    try:
+        if str(getattr(b, "building_type", "")) not in ("mill", "workshop") or not good:
+            return None
+        rec = RECIPES[good]
+        held = float(b.inventory.get("tools", 0.0) or 0.0)
+        mult = 1.0 + float(config.TOOLS_BONUS_MAX) * min(held / max(1, int(config.TOOLS_SATURATION_QTY)), 1.0)
+        prod = config.PLAYER_PRODUCTIVITY_MULT if getattr(b, "is_player_owned", False) else config.NPC_PRODUCTIVITY_MULT
+        each = float(rec.get("output_qty", 1) or 1) * float(b.capital_efficiency()) * mult * float(prod) * float(b.skill_mult()) * obras.output_factor(b)
+        batches = int(int(b.workers) * float(config.STAPLE_LABOUR_MULT.get(good, 1.0))) // max(1, int(rec.get("workers", 1) or 1))
+        per = float(next(iter((rec.get("inputs") or {}).values()), 0.0) or 0.0)
+        fed = int(int(float(on_hand or 0.0) / per) * each) if per else None
+        return {"can_make": int(batches * each), "enough_for": fed, "takes": (per / each) if per and each > 0 else 0.0,
+                "tools": round(held, 1), "mult": round(mult, 2)}
+    except Exception:
+        return None
+
+
+def lean(pair: Optional[dict], seat: str, regard: float, fama_penalty: float, total: Optional[float] = None) -> Dict[str, Any]:
+    """How the record leans another house toward the seat's, with what it is made of: the rule houses' own measure
+    (`agent_actions._score`), which they vote by in the Cabildo.  `pair` is the two houses' row of the turn log's
+    `relations`, `regard` the seat's gifts to that house as they fade, `fama_penalty` what a doubted name costs
+    with a house of clean name, `total` the measure itself.  Each part is a line in Spanish and its weight; if the
+    parts do not add up to `total` (the measure changed), the difference is shown as its own line, never hidden."""
+    me = ((pair or {}).get("by") or {}).get(seat, {})
+    parts: List[Dict[str, Any]] = []
+
+    def add(n: float, text: str) -> None:
+        if abs(n) >= 0.05:
+            parts.append({"n": round(n, 1), "text": text})
+    k = lambda key: float(me.get(key, 0) or 0)                                                 # noqa: E731
+    veces = lambda x: "{:g} {}".format(x, "vez" if x == 1 else "veces")                         # noqa: E731
+    if (pair or {}).get("kin"):
+        add(5.0, "sois parientes")
+    add(float((pair or {}).get("deals", 0) or 0), "ventas entre las dos casas")
+    add(k("accepted"), "ofertas suyas que aceptaste")
+    add(k("voted_for"), "tus votos por ella en el Cabildo")
+    if k("broke_floor"):
+        add(-3.0 * k("broke_floor"), "rompiste el precio del gremio {}".format(veces(k("broke_floor"))))
+    if k("defaulted"):
+        add(-3.0 * k("defaulted"), "no le pagaste una deuda {}".format(veces(k("defaulted"))))
+    if k("demanded"):
+        add(-3.0 * k("demanded"), "la reclamaste ante el Gobernador {}".format(veces(k("demanded"))))
+    add(float(regard or 0.0) / 20.0, "tus regalos, que se van olvidando")
+    add(-float(fama_penalty or 0.0), "lo que se dice de tu sangre")
+    got = sum(p["n"] for p in parts)
+    score = float(total) if total is not None else got
+    if abs(score - got) >= 0.15:
+        add(score - got, "otras cuentas")
+    word, tone = ("te tiene por amiga", "good") if score >= 4 else ("bien dispuesta", "good") if score >= 0.5 else \
+        ("ni a favor ni en contra", "") if score > -0.5 else ("recelosa", "bad") if score > -4 else ("te tiene por enemiga", "bad")
+    return {"score": round(score, 1), "word": word, "tone": tone, "parts": parts}
 
 
 def _work(wk: Any, prices: Dict[str, Any], trades: Optional[List[dict]]) -> Optional[Dict[str, Any]]:
@@ -286,7 +357,8 @@ def hire_no(w: dict) -> str:
     """Why an order to take hands would be refused now, in a line, or "": the two gates of the orders layer that a
     person can see coming (the input does not feed the hands there are; those hands stood part idle these last turns).
     The scribe's check still has the last word."""
-    can, fed, u = w.get("can_make"), w.get("enough_for"), w.get("used")
+    bk, u = w.get("books") or w, w.get("used")
+    can, fed = bk.get("can_make"), bk.get("enough_for")
     n = lambda x: "{:g}".format(x).replace(".", ",")                                           # noqa: E731
     if w.get("uses") and can and fed is not None and fed < can:
         return "ahora se rechazaría: {} alcanza para {} piezas y los brazos que hay dan {}; primero {}".format(

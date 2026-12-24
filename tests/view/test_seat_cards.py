@@ -121,8 +121,8 @@ def test_every_kind_of_order_has_one_place_on_the_seats_screen():
     assert (at("CENSO")["tab"], at("CENSO")["sub"]) == ("casa", "dinero")
     assert (at("SMUGGLE")["tab"], at("SMUGGLE")["sub"]) == ("casa", "sombra") and at("OVERCHARGE")["sub"] == "sombra"
     assert (at("DENOUNCE")["tab"], at("DENOUNCE")["sub"]) == ("cabildo", "justicia") and at("BRIBE")["sub"] == "justicia"
-    assert (at("GIFT")["tab"], at("GIFT")["sub"]) == ("persona", "honra")
-    assert (at("BID", obra="muralla")["tab"], at("BID", obra="muralla")["sub"]) == ("gremio", "abastos")
+    assert (at("GIFT")["tab"], at("GIFT")["sub"]) == ("persona", "relaciones")                       # a gift is an act on a house's page (2026-12-24)
+    assert (at("BID", obra="muralla")["tab"], at("BID", obra="muralla")["sub"]) == ("cabildo", "abastos")   # the city's contracts are the Cabildo's
     assert (at("BID", obra="remate-3")["tab"], at("BID", obra="remate-3")["sub"]) == ("casa", "fundar")
     assert at("PETITION")["sub"] == "gobernador" and at("VOTE")["sub"] == "cabildo"
     bare = seat_cards.cards(LINES, OTHERS)                                       # with no list of works, a named works still gets its sub-tab

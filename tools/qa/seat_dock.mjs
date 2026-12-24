@@ -67,7 +67,7 @@ try {
       const eng = await js(`(document.querySelector('#dkSheet').textContent.match(/\\b(You are|Your |Children at home|the house's books|change nothing|not possible|cash change|Who you deal)/) || [''])[0]`);   // S4: no sheet prints a line written for the brain
       if (eng) fail.push('a briefing line on the sheet ' + t + ' / ' + s + ': "' + eng + '"');
       if (s.startsWith('obra:')) {                                         // T1: a works shows its flow and its accounts
-        const st = await js(`(() => { const e = document.querySelector('#dkSheet'); return { flow: e.querySelectorAll('.dk-flow .dk-fl').length, acc: !!e.querySelector('.dk-stand .dk-kv'), nan: /NaN|undefined|null/.test(e.textContent) }; })()`);
+        const st = await js(`(() => { const e = document.querySelector('#dkSheet'); return { flow: e.querySelectorAll('.dk-flow .dk-fl').length, acc: e.querySelectorAll('.dk-tiles .dk-tile').length >= 3 && !!e.querySelector('.dk-oh .dk-pill'), nan: /NaN|undefined|null/.test(e.textContent) }; })()`);
         if (st.flow < 2 || !st.acc) fail.push('a works without its standing: ' + s);
         if (st.nan) fail.push('a works sheet prints a missing figure: ' + s);
         await shot('hoja_obra');
@@ -81,9 +81,10 @@ try {
   if (!proj[2]) fail.push('the family sheet has no family');
   const box = await js(`(() => { const a = document.querySelector('#stageWrap').getBoundingClientRect(), d = document.querySelector('#dock').getBoundingClientRect(); return [Math.round(a.bottom), Math.round(d.top), Math.round(a.height)]; })()`);
   if (box[0] > box[1] + 40 || box[2] < 200) fail.push('the dock covers the picture: picture ends at ' + box[0] + ', dock starts at ' + box[1] + ', picture height ' + box[2]);
-  await click('#dkBar [data-mode="cartas"]');
-  if (!await js(`!!document.querySelector('#dkTo')`)) fail.push('the letters sheet has no writer');
-  await shot('cartas');
+  // letters and gifts are in one place, a house's page of Relaciones (Daniel, 2026-12-24): no letters button, no Favores y honra, no loans on Dinero
+  if (await js(`!!document.querySelector('#dkBar [data-mode="cartas"]')`)) fail.push('the bar still has a letters button');
+  const moved = await js(`fetch('/api/seat/state').then(r => r.json()).then(d => { const t = k => d.tabs.find(x => x.key === k).subs.map(s => s.key); return [t('persona').join(), t('gremio').join(), t('cabildo').includes('abastos'), d.cards.filter(c => c.verb === 'GIFT').map(c => c.tab + '/' + c.sub).join()]; })`);
+  if (moved[0] !== 'familia,relaciones,libros' || moved[1] !== 'mio,ciudad' || !moved[2] || (moved[3] && moved[3] !== 'persona/relaciones')) fail.push('the tabs are not as ruled: ' + JSON.stringify(moved));
 
   // T4, the plaza: every good in a table, the seat's own first; a row pressed opens its chart and its sellers; no buyer is named
   await click('#dkBar [data-mode="plaza"]');
@@ -246,10 +247,10 @@ try {
   if (await turn() !== tHeld || await onTab() !== 'El sello' || await js(`/pasa|decide/i.test(document.querySelector('#dkCount').textContent)`)) fail.push('Enter held down passed the turn');
   await key('Escape', 'Escape', 27);
   const tBefore = await turn();
-  await click('#dkBar [data-mode="cartas"]'); await js(`document.querySelector('#dkVal').focus()`);
-  await key('1', 'Digit1', 49); await key('Enter', 'Enter', 13);
-  if (await js(`document.querySelector('#dkVal').value`) !== '1' || await onTab() !== 'Cartas' || await turn() !== tBefore) fail.push('a key typed in a letter moved the screen');
-  await js(`document.querySelector('#dkVal').value = ''; document.activeElement.blur()`);
+  await key('1', 'Digit1', 49); await click('#dkSubs [data-sub="relaciones"]'); await js(`document.querySelector('[data-rv="say"]').focus()`);
+  await key('4', 'Digit4', 52);                                                              // in a field, 4 is a figure and not the fourth tab
+  if (await js(`document.querySelector('[data-rv="say"]').value`) !== '4' || await onTab() !== 'persona' || await turn() !== tBefore) fail.push('a key typed in a letter moved the screen');
+  await js(`(() => { const v = document.querySelector('[data-rv="say"]'); v.value = ''; v.dispatchEvent(new Event('input', { bubbles: true })); document.activeElement.blur(); })()`);
 
   // S5, the room opened in place: the inside of the works in a frame over the picture, the page not left, the dock still there
   await key('2', 'Digit2', 50);

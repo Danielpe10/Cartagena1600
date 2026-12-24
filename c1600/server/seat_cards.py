@@ -23,13 +23,12 @@ GROUPS = [("taller", "Tu taller"), ("dinero", "Dinero y deudas"), ("tratos", "Gr
 
 # The seat's screen (docs/view/SEAT_UI_PLAN.md, ruling V21): four tabs at the foot of the city, each with its sub-tabs.
 # CASA also gets one sub-tab for each works the house holds ("obra:<its name>"), put after Resumen by the page.
-TABS = [("persona", "PERSONA", [("familia", "La familia"), ("relaciones", "Relaciones"), ("honra", "Favores y honra"),
-                                ("libros", "Los libros")]),
+TABS = [("persona", "PERSONA", [("familia", "La familia"), ("relaciones", "Relaciones"), ("libros", "Los libros")]),
         ("casa", "CASA", [("resumen", "Resumen"), ("ordenes", "Órdenes dadas"), ("fundar", "Fundar y remates"),
                           ("dinero", "Dinero"), ("sombra", "En la sombra")]),
-        ("gremio", "GREMIO", [("mio", "Mi gremio"), ("abastos", "Abastos y obras"), ("ciudad", "Los gremios de la ciudad")]),
-        ("cabildo", "CABILDO", [("cabildo", "El Cabildo"), ("gobernador", "El Gobernador"), ("justicia", "Justicia"),
-                                ("cronica", "Crónica")])]
+        ("gremio", "GREMIO", [("mio", "Mi gremio"), ("ciudad", "Los gremios de la ciudad")]),
+        ("cabildo", "CABILDO", [("cabildo", "El Cabildo"), ("gobernador", "El Gobernador"), ("abastos", "Abastos y obras"),
+                                ("justicia", "Justicia"), ("cronica", "Crónica")])]
 OBRA = "obra:"                                  # a works' own sub-tab under CASA
 PLAZA = ("plaza", "plaza")                      # the market sheet, opened from the bar (ruling V24): no tab of the four
 PLAZA_NAME = "La plaza"
@@ -37,8 +36,8 @@ PLACE = {"PRICE": PLAZA, "DUMP": PLAZA, "STOCK": PLAZA,      # on their works' s
          "HIRE": PLAZA, "FIRE": PLAZA, "REPAIR": PLAZA, "REBUILD": PLAZA,
          "FOUND": ("casa", "fundar"), "CENSO": ("casa", "dinero"), "REDIMIR": ("casa", "dinero"), "REPAY": ("casa", "dinero"),
          "DEMAND": ("casa", "dinero"), "FORGIVE": ("casa", "dinero"), "SMUGGLE": ("casa", "sombra"), "OVERCHARGE": ("casa", "sombra"),
-         "GIFT": ("persona", "honra"), "PROBANZA": ("persona", "honra"),
-         "GREMIO": ("gremio", "mio"), "JOIN": ("gremio", "mio"), "LEAVE": ("gremio", "mio"), "BID": ("gremio", "abastos"),
+         "GIFT": ("persona", "relaciones"), "PROBANZA": ("persona", "familia"),     # a gift is an act on a house's page; the proof is the family's own (Daniel, 2026-12-24)
+         "GREMIO": ("gremio", "mio"), "JOIN": ("gremio", "mio"), "LEAVE": ("gremio", "mio"), "BID": ("cabildo", "abastos"),
          "STAND": ("cabildo", "cabildo"), "WITHDRAW": ("cabildo", "cabildo"), "VOTE": ("cabildo", "cabildo"), "AYE": ("cabildo", "cabildo"),
          "NAY": ("cabildo", "cabildo"), "TASA": ("cabildo", "cabildo"), "BREAK": ("cabildo", "cabildo"), "NOMINATE": ("cabildo", "cabildo"),
          "RESOLVE": ("cabildo", "cabildo"), "INSPECT": ("cabildo", "cabildo"), "PETITION": ("cabildo", "gobernador"),

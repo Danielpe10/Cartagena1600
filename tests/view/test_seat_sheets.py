@@ -188,7 +188,7 @@ def test_an_order_given_is_kept_with_its_sheet_and_what_the_gates_said():
     assert (price["tab"], price["sub"], price["ok"], price["effect"]) == ("casa", "obra:sastrería", True, "27 pesos")
     assert price["words"] == "Precio de la ropa · -10 %" and "PoE" not in price["message"] and "27,0 pesos" in price["message"]
     assert (hire["sub"], hire["ok"], hire["gate"]) == ("obra:sastrería", False, "means") and "(tela)" in hire["message"]   # the good in Spanish
-    assert (gift["tab"], gift["sub"]) == ("persona", "honra")
+    assert (gift["tab"], gift["sub"]) == ("persona", "relaciones")
     assert bad["ok"] is False and bad["tab"] == "" and bad["words"]                          # an order with no verb is refused, not an error
     assert e["turn"] == 4 and e["gold"] == 1200.0 and e["after"] is None and e["letters"][0]["ok"]
     seat_sheets.close(e, {"gold": 1310.4, "revenue_this_turn": 150.0, "cost_this_turn": 39.6, "workers": 3})
@@ -337,11 +337,67 @@ def test_a_good_already_in_spanish_is_not_translated_twice():
 def test_persona_holds_one_page_of_relations():
     from c1600.server import seat_cards
     subs = [k for k, _ in next(ss for t, _, ss in seat_cards.TABS if t == "persona")]
-    assert subs == ["familia", "relaciones", "honra", "libros"]
+    assert subs == ["familia", "relaciones", "libros"]                                       # no Favores y honra: the gift is on Relaciones, the proof on La familia
+    tabs = {t: [k for k, _ in ss] for t, _, ss in seat_cards.TABS}
+    assert "abastos" in tabs["cabildo"] and "abastos" not in tabs["gremio"]
+    assert seat_cards.PLACE["PROBANZA"] == ("persona", "familia")
     js = open(os.path.join(ROOT, "static", "seat", "dock.js"), encoding="utf-8").read()
     for word in ("relaciones()", "relSheet", "relActs", "data-ract", "data-rord", "QUÉ LA FRENA", "obraLine", "letterWords"):
         assert word in js, word
     assert "otherSheet" not in js and "tratos()" not in js
+    for gone in ("lettersSheet", "data-loan", 'data-mode="cartas"', "honra()"):               # letters, gifts and loans: on a house's page only
+        assert gone not in js, gone
+
+
+def test_lean_says_how_a_house_looks_at_the_seat_and_why():
+    from c1600.server import seat_sheets
+    none = seat_sheets.lean(None, "Casa Aguirre", 0.0, 0.0, 0.0)
+    assert none["score"] == 0 and none["parts"] == [] and none["tone"] == ""
+    gift = seat_sheets.lean({"by": {"Casa Aguirre": {"gave_gift": 1}}}, "Casa Aguirre", 10.0, 0.0, 0.5)
+    assert gift["score"] == 0.5 and gift["tone"] == "good" and gift["parts"] == [{"n": 0.5, "text": "tus regalos, que se van olvidando"}]
+    pair = {"kin": True, "deals": 2, "by": {"Casa Aguirre": {"accepted": 1, "voted_for": 1, "defaulted": 1, "demanded": 2}, "Otra": {"accepted": 9}}}
+    bad = seat_sheets.lean(pair, "Casa Aguirre", 40.0, 1.0, 5 + 2 + 1 + 1 - 3 - 6 + 2 - 1)
+    assert bad["score"] == 1.0 and sum(p["n"] for p in bad["parts"]) == 1.0                  # the other side's own deeds are not counted for it
+    assert any("no le pagaste" in p["text"] and p["n"] == -3.0 for p in bad["parts"])
+    off = seat_sheets.lean(None, "Casa Aguirre", 0.0, 0.0, -6.0)                             # a measure the parts do not explain is shown, not hidden
+    assert off["parts"] == [{"n": -6.0, "text": "otras cuentas"}] and off["tone"] == "bad" and "enemiga" in off["word"]
+
+
+def test_lean_is_the_rule_houses_own_measure():
+    """The parts the sheet lists add up to agent_actions._score on a pair with every kind of deed in it."""
+    from types import SimpleNamespace
+    from c1600.orders import agent_actions
+    from c1600.server import seat_sheets
+    pair = {"a": "Casa Aguirre", "b": "Otra", "kin": True, "deals": 3,
+            "by": {"Casa Aguirre": {"accepted": 2, "voted_for": 1, "broke_floor": 1, "defaulted": 1, "demanded": 1}, "Otra": {"accepted": 5, "defaulted": 4}}}
+    sim = SimpleNamespace(relations=SimpleNamespace(pairs={"Casa Aguirre|Otra": pair}), politics=SimpleNamespace(regard=lambda frm, to, turn: 30.0 if frm == "Casa Aguirre" else 0.0),
+                          people=SimpleNamespace(fama=lambda h: "se murmura" if h == "Casa Aguirre" else "limpio"))
+    total = agent_actions._score(sim, "Otra", "Casa Aguirre", 7)
+    got = seat_sheets.lean(pair, "Casa Aguirre", 30.0, 1.0, total)
+    assert got["score"] == round(total, 1) and not any(p["text"] == "otras cuentas" for p in got["parts"])
+
+
+def test_a_works_sheet_counts_the_tools_the_house_holds():
+    from types import SimpleNamespace
+    from c1600.server import seat_sheets
+    from c1600.sim import config
+    from c1600.sim.resources import RECIPES
+    rec = RECIPES["clothing"]
+    b = SimpleNamespace(building_type="workshop", workers=22, inventory={"tools": 4.5}, condition="damaged", capital_efficiency=lambda: 1.0, skill_mult=lambda: 1.0)
+    with_tools = seat_sheets.real_output(b, "clothing", 33.7)
+    b.inventory = {}
+    without = seat_sheets.real_output(b, "clothing", 33.7)
+    assert with_tools["mult"] == 1 + config.TOOLS_BONUS_MAX and without["mult"] == 1.0
+    assert with_tools["can_make"] > without["can_make"] > 0 and with_tools["takes"] < without["takes"]
+    assert without["can_make"] == int((22 // rec["workers"]) * rec["output_qty"] * config.NPC_PRODUCTIVITY_MULT * config.BUILD_CONDITION_OUTPUT["damaged"])
+    assert seat_sheets.real_output(SimpleNamespace(building_type="farm"), "grain", 0) is None
+    # the sheet shows the works' own figure; the gate on taking hands still reads the books' row
+    row = {"makes": "clothing", "made": 16.0, "can_make": 8, "takes": "1.67 cloth", "on_hand": 33.7, "enough_for": 19, "wage": 33.0, "real": with_tools, "skill": 2.1}
+    me = {"name": "Casa Aguirre", "inventory": {}, "buildings": [{"workers": 22, "capacity_top": 40, "condition": "damaged"}]}
+    w = seat_sheets.standing(me, [], {"clothing": 42.9, "cloth": 7.88}, [row], [("cloth", "clothing")])[0]
+    assert w["can_make"] == with_tools["can_make"] and w["books"] == {"can_make": 8, "enough_for": 19}
+    assert w["tools"] == {"held": 4.5, "mult": with_tools["mult"]} and w["skill"] == 2.1
+    assert w["cost"] == round(w["cost_in"] + w["cost_wage"], 2) and w["left"] == -33.0     # nothing sold in this made-up turn: the wages
 
 
 def test_the_sheet_says_before_the_order_that_hands_would_be_refused():
