@@ -2502,7 +2502,7 @@ class Cerebro:
         m = self.mem.get(name)
         items = loop_brain.agenda(tl, name, list(sp.get("_why") or []))
         affairs = loop_brain.affairs(tl, name)
-        text = loop_brain.page(sp, tl, m, items, turn, affairs)
+        text = loop_brain.page(sp, tl, m, items, turn, affairs, books=self.books)
         sch = loop_brain.loop_schema(schema)
         desk = Desk(name, turn, self.books, self.on_preview, self.on_project, sch["properties"]["orders"]["items"],
                     affairs=affairs)
