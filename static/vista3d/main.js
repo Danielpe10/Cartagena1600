@@ -59,7 +59,7 @@ let STAGES = {};                                                   // /api/spect
 let MAP = null, VOX = null, SPR = {}, SIM_COLS = 80, SIM_ROWS = 48, VS = 1, COLS = 80, ROWS = 48, PLAN = false;
 let B = 0.25;                                                      // one block, in picture tiles
 let walk = null, walkList = [], state = null, lastThoughtId = 0, stepping = false, ended = null, turnStart = 0;
-let cityMesh = null, mapRev = null;
+let cityMesh = null, mapRev = null, mapWant = null;                 // mapWant: the newest town a turn has announced
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
@@ -95,10 +95,23 @@ window.addEventListener('resize', resize);
 /* ---------------------------------------------------------------- the map */
 let TG = null, groundJit = null;                                   // the tile code of every picture tile, worked out once a map (the ground asks for each many times); each tile's own small change of shade
 function tileAt(c, r) { return TG && c >= 0 && r >= 0 && c < COLS && r < ROWS ? TG[(r | 0) * COLS + (c | 0)] : tileSlow(c, r); }
-function tileGrid() {
-  TG = null; const g = new Uint8Array(COLS * ROWS);
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) g[r * COLS + c] = tileSlow(c, r);
-  TG = g;
+function tileGrid() { TG = null; const it = tileMaker(); while (!it.next().done); }
+function* tileMaker() {                                              // the tile grid and the walk grid, made aside and put in place whole at the end, yielding wherever the work has taken scale.redraw_ms (plan C3: 14 to 22 ms in one frame at every 1586 turn)
+  const slice = VOX.scale.redraw_ms || 10; let tY = performance.now(); const N = COLS * ROWS;
+  const g = new Uint8Array(N);
+  for (let r = 0; r < ROWS; r++) { if (due()) { yield; tY = performance.now(); } for (let c = 0; c < COLS; c++) g[r * COLS + c] = tileSlow(c, r); }
+  const w = new Uint8Array(N);
+  for (let i = 0; i < N; i++) { if ((i & 16383) === 16383 && due()) { yield; tY = performance.now(); } w[i] = WALKABLE.has(g[i]) ? 1 : 0; }
+  for (const p of MAP.placements || []) {                          // a building on a walkable tile blocks it
+    if (p.walk) continue;
+    for (let j = 0; j < p.d; j++) for (let i = 0; i < p.w; i++) {
+      const c = p.c + i, r = p.r + j;
+      if (c >= 0 && r >= 0 && c < COLS && r < ROWS) w[r * COLS + c] = 0;
+    }
+  }
+  const list = []; for (let i = 0; i < N; i++) if (w[i]) list.push(i);
+  TG = g; walk = w; walkList = list;
+  function due() { return performance.now() - tY > slice; }
   if (!groundJit || groundJit.length !== COLS * ROWS) { groundJit = new Int8Array(COLS * ROWS); for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) groundJit[r * COLS + c] = (hash(c + ':' + r) % 7) - 3; }
 }
 function tileSlow(c, r) {                                          // tile code of a picture tile (as /spectate)
@@ -111,19 +124,6 @@ function tileSlow(c, r) {                                          // tile code 
 function zoneAt(c, r) {
   const sc = Math.min(SIM_COLS - 1, Math.max(0, (c / VS) | 0)), sr = Math.min(SIM_ROWS - 1, Math.max(0, (r / VS) | 0));
   return (MAP.zones || [])[sr * SIM_COLS + sc] || 'default';
-}
-function computeWalk() {
-  walk = new Uint8Array(COLS * ROWS);
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) walk[r * COLS + c] = WALKABLE.has(tileAt(c, r)) ? 1 : 0;
-  for (const p of MAP.placements || []) {                          // a building on a walkable tile blocks it
-    if (p.walk) continue;
-    for (let j = 0; j < p.d; j++) for (let i = 0; i < p.w; i++) {
-      const c = p.c + i, r = p.r + j;
-      if (c >= 0 && r >= 0 && c < COLS && r < ROWS) walk[r * COLS + c] = 0;
-    }
-  }
-  walkList = [];
-  for (let i = 0; i < walk.length; i++) if (walk[i]) walkList.push(i);
 }
 function snapWalk(p) {
   if (p[0] >= 0 && p[1] >= 0 && p[0] < COLS && p[1] < ROWS && walk[p[1] * COLS + p[0]]) return p;
@@ -393,17 +393,22 @@ function buildSeaMap(tops) {                                        // the land 
   const sd = S.swell_dir || [1, 0.4], sl = Math.hypot(sd[0], sd[1]) || 1, k = 6.2832 / (S.swell_length || 9);
   seaU.uSeaSwell.value.set(sd[0] / sl * k, sd[1] / sl * k, (S.swell_speed == null ? 0.6 : S.swell_speed) * k, S.swell == null ? 0.06 : S.swell);
 }
-function buildGround() {
+function buildGround() { const it = groundMaker(); while (!it.next().done); }
+function* groundMaker() {                                            // yields wherever its work has taken scale.redraw_ms (plan C3: 25 to 32 ms in one frame at every 1586 turn, most turns to find that no tile changed); nothing is written before the last step
+  const slice = VOX.scale.redraw_ms || 10; let tY = performance.now(); const due = () => performance.now() - tY > slice;
   const tg0 = performance.now(), G = VOX.ground, tops = new Float32Array(COLS * ROWS), cols = new Array(COLS * ROWS);
+  const GT = []; for (const k in G) if (/^\d+$/.test(k)) GT[+k] = G[k];   // the tile codes' entries, by number (String(t) at every tile was most of this loop)
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-    const t = tileAt(c, r), g = G[String(t)] || ['#8f8f8f', 0];
+    const t = tileAt(c, r), g = GT[t] || ['#8f8f8f', 0];
     tops[r * COLS + c] = (t === T.WALL && !MAP.wall_art) ? 6 * B : g[1] * B;   // no wall art: the simulation's wall as raised stone
     cols[r * COLS + c] = g[0];
   }
+  if (due()) { yield; tY = performance.now(); }
   const openTile = t => (G.open_tiles || [1, 4, 6, 7]).includes(t);   // street, dock, plaza, market
   const covered = new Uint8Array(COLS * ROWS), isOpen = p => { const sp = SPR[p.sprite], sh = sp && ruleFor(p.sprite).shape; return !!sp && sp.kind !== 'people' && p.w <= 2 && p.d <= 2 && (G.open_shapes || []).includes(sh || (/objects/.test(sp.kind || '') ? 'prop' : '')); };
   const over = (p, fn) => { for (let r = Math.max(0, Math.floor(p.r)); r < Math.min(ROWS, Math.ceil(p.r + p.d)); r++) for (let c = Math.max(0, Math.floor(p.c)); c < Math.min(COLS, Math.ceil(p.c + p.w)); c++) fn(c, r); };
   for (const p of MAP.placements || []) if (!isOpen(p)) over(p, (c, r) => { covered[r * COLS + c] = 1; });
+  if (due()) { yield; tY = performance.now(); }
   for (const p of MAP.placements || []) {                           // a small thing in the open (a stall, a tree, a heap of sacks) stands on the ground around it, not on a building's dark plot; so does the bare plot beside it, a few tiles out
     if (!isOpen(p)) continue;
     let ring = 0, free = 0;                                         // only where it stands in the open: most of the ground round it is street or square. A tree in a block's yard keeps the block's ground (studio QA, 2026-12-16: the first rule bit notches out of every block)
@@ -427,7 +432,8 @@ function buildGround() {
   }
   {                                                                 // an island of bare plot in the open (a patch of a few tiles with nothing built on it and street or square all round) is open ground too
     const done = new Uint8Array(COLS * ROWS), N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]], max = G.open_island || 8;
-    for (let r0 = 0; r0 < ROWS; r0++) for (let c0 = 0; c0 < COLS; c0++) {
+    if (due()) { yield; tY = performance.now(); }
+    for (let r0 = 0; r0 < ROWS; r0++) { if (due()) { yield; tY = performance.now(); } for (let c0 = 0; c0 < COLS; c0++) {
       const i0 = r0 * COLS + c0; if (done[i0] || covered[i0] || tileAt(c0, r0) !== T.BUILDING) continue;
       const comp = [[c0, r0]]; done[i0] = 1; let island = true, found = null;
       for (let k = 0; k < comp.length; k++) for (const [dc, dr] of N4) {
@@ -439,8 +445,9 @@ function buildGround() {
         else island = false;
       }
       if (island && found && comp.length <= max) for (const [c, r] of comp) cols[r * COLS + c] = found[0];
-    }
+    } }
   }
+  if (due()) { yield; tY = performance.now(); }
   const topAt = (c, r) => (c < 0 || r < 0 || c >= COLS || r >= ROWS) ? GROUND_FLOOR : tops[r * COLS + c];
   const col = new THREE.Color(), shades = new Map();
   const shadeOf = i => {                                            // a colour and its shade are worked out once, not once a tile (a redraw of the map froze the picture for half a second: studio QA, 2026-12-16)
@@ -2023,12 +2030,15 @@ function turnBuilt(f, p, nb, nl) {
   for (let i = nb; i < boxes.length; i++) turn(boxes[i]);
   for (let i = nl; i < lamps.length; i++) { turn(lamps[i]); lamps[i][8] = TURN_FACE[f][lamps[i][8] || 0]; }
 }
-function buildPlacements() {
+function buildPlacements() { const it = placementsMaker(); while (!it.next().done); }
+function* placementsMaker() {                                        // yields between buildings, wherever its work has taken scale.redraw_ms
+  const slice = VOX.scale.redraw_ms || 10; let tY = performance.now();
   if (!MAP.wall_runs || MAP.wall_runs.some(r => r && r.length)) for (const g of MAP.gates || []) { const x = g[0] * VS + 0.5, z = g[1] * VS + 0.5; lamp(x - 0.1, 1.3, z - 0.1, x + 0.1, 1.55, z + 0.1, (g[0] * 31 + g[1]) % 1000, true); }   // a torch at each gate, once the wall stands
   const PL = MAP.placements || [];
   plotOwn = new Int32Array(COLS * ROWS);                             // which building stands on each tile: a house stands farther in on a side it shares with another (plan B4)
   PL.forEach((q, i) => { const s = SPR[q.sprite]; if (!s || s.kind !== 'buildings') return; for (let r = q.r; r < q.r + (q.d || 1); r++) for (let c = q.c; c < q.c + (q.w || 1); c++) if (c >= 0 && r >= 0 && c < COLS && r < ROWS) plotOwn[r * COLS + c] = i + 1; });
   for (let i = 0; i < PL.length; i++) {
+    if (performance.now() - tY > slice) { yield; tY = performance.now(); }
     const p0 = PL[i], sp = SPR[p0.sprite];
     if (!sp || sp.kind === 'people') continue;
     plotIdx = i + 1;
@@ -2294,21 +2304,26 @@ function cityGroups() {                                              // before e
    the placements and the moving boxes; the faces, cut by time; their sending to the chip, in parts (cityUpload); the
    line-of-sight grid, cut by time; the dark corners' map, drawn and then sent; then the new faces take the old ones'
    place in one frame. Until then the old mesh is drawn. */
-function cityStart(groundDone) {
+function cityStart(groundDone) { const it = cityStartMaker(groundDone); while (!it.next().done); }
+let placing = false, boxesGen = 0, moverSrc = null;                                   // placing: the city's boxes are being made again, over frames, and are not whole; boxesGen: counted up each time they are whole again
+function* cityStartMaker(groundDone) {                               // yields between buildings wherever its work has taken scale.redraw_ms (plan C3: 25 to 45 ms in one frame at every 1586 turn). Meanwhile the moving boxes and the lamps hold still and nothing new is placed from the boxes
+  placing = true;
   boxes.length = 0; lamps.length = 0; lampsDirty = true; dynBoxes.length = 0; movers.length = 0;
-  const tb0 = performance.now();
+  const tb0 = performance.now(); let tp = 0;
   if (!groundDone) buildGround();
   const tb1 = performance.now();
-  buildPlacements();
+  { const it = placementsMaker(); let t = performance.now(); while (!it.next().done) { tp += performance.now() - t; yield; t = performance.now(); } tp += performance.now() - t; }
   if (ROOM_Q && ROOM) buildRoom();                                  // the inside of a building (plan D)
+  placing = false; lampsDirty = true; boxesGen++;
   const tb2 = performance.now(), col = new THREE.Color();
   if (moverMesh) { scene.remove(moverMesh); moverMesh.geometry.dispose(); }
   if (!moverMat) moverMat = clouded(new THREE.MeshLambertMaterial({ vertexColors: false }));
   moverMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), moverMat, Math.max(1, dynBoxes.length));
   dynBoxes.forEach((b, i) => { col.set(b[6]); if (b[7]) col.offsetHSL(0, 0, b[7]); moverMesh.setColorAt(i, col); });
   moverMesh.count = dynBoxes.length; moverMesh.castShadow = true; moverMesh.receiveShadow = true; moverMesh.frustumCulled = false;
+  moverSrc = { dyn: dynBoxes.slice(), mov: movers.slice() };
   scene.add(moverMesh); updateMovers(0, true);
-  window.__rebuild = Object.assign(window.__rebuild || {}, { ground: groundDone ? (window.__rebuild || {}).ground : Math.round(tb1 - tb0), places: Math.round(tb2 - tb1), movers: Math.round(performance.now() - tb2), boxes: boxes.length });
+  window.__rebuild = Object.assign(window.__rebuild || {}, { ground: groundDone ? (window.__rebuild || {}).ground : Math.round(tb1 - tb0), places: Math.round(tp), movers: Math.round(performance.now() - tb2), boxes: boxes.length });
 }
 function cityFinish(made, facesMs, pre) {                            // pre: the corner map and the sight grid, made in steps of their own before (buildCitySpread)
   const tm = performance.now(), geom = made.g, S = made.slot;
@@ -2342,7 +2357,7 @@ function buildCity(groundDone) {                                     // all at o
   cityFinish(r.value, Math.round(performance.now() - t));
 }
 async function buildCitySpread(frame) {                              // a step a frame (a redraw while the page runs)
-  cityStart(true);
+  { const it = cityStartMaker(true); while (!it.next().done) await frame(); }   // the buildings' boxes, cut by time
   await frame();
   const it = cityFaces(boxes); let r, ms = 0;
   for (;;) { const t = performance.now(); r = it.next(); ms += performance.now() - t; if (r.done) break; await frame(); }
@@ -2974,8 +2989,8 @@ function makeCart() {                                               // the ox-ca
 }
 let clutter = null, clutterFor = null;
 function cluttered(c, r) {                                           // a walkable tile with something standing on it (a crate, a stall, cargo, a trunk): no animal there (studio QA: a dog jammed into a cargo stack)
-  if (!clutter || clutterFor !== MAP.rev) {
-    clutter = new Uint8Array(COLS * ROWS); clutterFor = MAP.rev; const lim = (VOX.animals || {}).clutter_y ?? 0.06;
+  if (!clutter || (clutterFor !== boxesGen && !placing)) {           // made again when the boxes are whole again (keyed on the map's revision, it was read in the frames between the new map and its new boxes, and kept the old ones a whole turn)
+    clutter = new Uint8Array(COLS * ROWS); clutterFor = boxesGen; const lim = (VOX.animals || {}).clutter_y ?? 0.06;
     for (const b of [...boxes, ...dynBoxes]) {                       // the still city and what sways: a tree's trunk and the crown over it (a crier under a crown was lost from above)
       if (b[4] <= lim) continue;
       const m = (VOX.animals || {}).clutter_margin ?? 0.05, c0 = Math.max(0, Math.floor(b[0] - (1 - m)) + 1), c1 = Math.min(COLS - 1, Math.ceil(b[3] - m) - 1), r0 = Math.max(0, Math.floor(b[2] - (1 - m)) + 1), r1 = Math.min(ROWS - 1, Math.ceil(b[5] - m) - 1);   // anything within the tile but its outer rim: a dog lying there reaches 0.3 from its middle
@@ -2993,8 +3008,8 @@ function nearWalk(c, r, R) {                                         // a clear 
 const openAround = (c, r, R) => { for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) if (!clearWalk(c + i, r + j)) return false; return true; };
 let crowns = null, crownsFor = null;
 function crowned(c, r, R) {                                         // a tree's crown (or a ship's rigging) within R tiles: one standing there is lost from the stream's height (studio QA of the trades: the crier under the ceiba)
-  if (!crowns || crownsFor !== MAP.rev) {
-    crowns = new Uint8Array(COLS * ROWS); crownsFor = MAP.rev;
+  if (!crowns || (crownsFor !== boxesGen && !placing)) {
+    crowns = new Uint8Array(COLS * ROWS); crownsFor = boxesGen;
     for (const b of dynBoxes) if (b[1] > 0.8) for (let rr = Math.max(0, Math.floor(b[2])); rr <= Math.min(ROWS - 1, Math.floor(b[5] - 1e-6)); rr++) for (let cc = Math.max(0, Math.floor(b[0])); cc <= Math.min(COLS - 1, Math.floor(b[3] - 1e-6)); cc++) crowns[rr * COLS + cc] = 1;
   }
   for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const c2 = c + i, r2 = r + j; if (c2 >= 0 && r2 >= 0 && c2 < COLS && r2 < ROWS && crowns[r2 * COLS + c2]) return true; }
@@ -3156,7 +3171,7 @@ function stepBeast(b, dt, now) {                                     // one walk
 }
 function updateAnimals(dt, now, MOVE) {
   if (!MAP || !walk || (beastsFor === null && !animalsOn() && !tradesOn())) return;
-  if (beastsFor !== MAP.rev) { if (beastsKey !== null && animalKey() === beastsKey && keepAnimals()) beastsFor = MAP.rev; else spawnAnimals(); }   // made again only when what they stand on changed
+  if (beastsFor !== MAP.rev && !placing) { if (beastsKey !== null && animalKey() === beastsKey && keepAnimals()) beastsFor = MAP.rev; else spawnAnimals(); }   // made again only when what they stand on changed
   if (!beasts.length) return;
   const A = VOX.animals, [n0, n1] = A.night || [0.06, 0.84], sp = A.spread || [0.05, 0.3], rIn = A.rain_in ?? 0.5, t = now / 1000;
   for (const b of beasts) {
@@ -3303,7 +3318,7 @@ function spawnTrades() {
 }
 function updateTrades(now, dt, MOVE) {
   if (!MAP || !walk || (tradesFor === null && !tradesOn())) return;
-  if (tradesFor !== MAP.rev) { if (tradesKey !== null && tradeKey() === tradesKey && keepTrades()) tradesFor = MAP.rev; else spawnTrades(); }   // made again only when what places them changed
+  if (tradesFor !== MAP.rev && !placing) { if (tradesKey !== null && tradeKey() === tradesKey && keepTrades()) tradesFor = MAP.rev; else spawnTrades(); }   // made again only when what places them changed
   if (!trades.length) return;
   const TR = VOX.trades, [h0, h1] = TR.hours || [0.08, 0.72], sp = TR.spread ?? 0.04, Cl = TR.call || {}, t = now / 1000;
   for (const a of trades) {
@@ -3349,7 +3364,7 @@ if (Q.get('probe') === '1') window.__trades = () => trades.map(a => ({ name: a.n
 
 function applyState(s, first) {
   state = s;
-  if (s.map_rev && s.map_rev !== mapRev) { reloadMap(); }
+  if (s.map_rev && s.map_rev !== mapRev) { mapWant = s.map_rev; reloadMap(); }
   const now = performance.now();
   for (const ag of s.agents || []) {
     let a = actors.get(ag.name);
@@ -3730,7 +3745,8 @@ function placeNear() {                                              // for the s
 const DAY_FORCED = Q.get('day');
 let moverMesh = null, splashMesh = null, splashes = [];
 function updateMovers(now, still) {                                 // ships ride the swell; trees lean with the wind, the crown more than the trunk (the 2D view's, FX plan stage 1)
-  if (!moverMesh) return;
+  if (!moverMesh || !moverSrc) return;
+  const dynBoxes = moverSrc.dyn, movers = moverSrc.mov;              // the lists the mesh was made from: they sway on while the city's next boxes are being made
   const Mv = (VOX.weather || {}).movers || {}, bob = still ? 0 : (Mv.bob == null ? 0.05 : Mv.bob), lean = still ? 0 : (Mv.lean == null ? 0.05 : Mv.lean) + (Mv.lean_wind == null ? 0.16 : Mv.lean_wind) * WIND, swing = still ? 0 : (Mv.sway == null ? 0.025 : Mv.sway) + (Mv.sway_wind == null ? 0.06 : Mv.sway_wind) * WIND;
   for (const [kind, i0, n, salt, top] of movers) {
     const dy = kind === 'ship' ? Math.sin(now / 900 + salt) * bob : 0, sway = kind === 'tree' ? lean + swing * (0.6 * Math.sin(now / 800 + salt) + 0.4 * Math.sin(now / 330 + salt * 2.3)) : 0;   // a lean with the wind, and a swing about it that the eye can see (Daniel, 2026-12-16: "I do not yet see trees moving")
@@ -4477,7 +4493,7 @@ function nightAt(p) {
 function updateNight(now) {
   const N = (VOX.weather || {}).night || {};
   NIGHT = nightAt(DAYP);
-  if (lampsDirty) {
+  if (lampsDirty && !(placing && lampMesh)) {                        // not from a half-made list (the old lamps stay lit a few frames)
     const lm = lampMesh ? lampMesh.material : new THREE.MeshBasicMaterial({ color: N.lamp || '#ffc46e', transparent: true, opacity: 0, fog: false });   // the materials stay from one redraw to the next: no program to compile again
     if (lampMesh) { scene.remove(lampMesh); lampMesh.geometry.dispose(); }
     lampMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), lm, Math.max(1, lamps.length));
@@ -5908,11 +5924,10 @@ async function loadMap() {
   mapRev = MAP.rev || null;
   const tw = performance.now(), steps = []; let ts = tw;
   const frame = () => { steps.push(Math.round(performance.now() - ts)); return SHOT ? null : new Promise(r => { requestAnimationFrame(r); setTimeout(r, 60); }).then(() => { ts = performance.now(); }); };   // the work is spread over three frames, so no one frame waits for all of it (a redraw froze the picture for half a second: studio QA, 2026-12-16)
-  tileGrid();
-  computeWalk();
-  window.__rebuild = { walk: Math.round(performance.now() - tw) };
+  window.__rebuild = {};
+  { const it = tileMaker(); let ms = 0; for (;;) { const t = performance.now(), d = it.next().done; ms += performance.now() - t; if (d) break; await frame(); } window.__rebuild.walk = Math.round(ms); }   // the tile and walk grids, cut by time (plan C3); the old ones serve until the new are whole
   await frame();
-  const tg = performance.now(); buildGround(); window.__rebuild.ground = Math.round(performance.now() - tg);
+  { const it = groundMaker(); let ms = 0; for (;;) { const t = performance.now(), d = it.next().done; ms += performance.now() - t; if (d) break; await frame(); } window.__rebuild.ground = Math.round(ms); }   // cut by time (plan C3)
   await frame();
   if (SHOT) buildCity(true); else await buildCitySpread(frame);
   await frame();                                                     // the bay in a frame of its own
@@ -5926,7 +5941,7 @@ let reloading = false;
 async function reloadMap() {                                       // the 1586 layer changed the town
   if (reloading) return;
   reloading = true;
-  try { await loadMap(); if (state) await spreadFx(state); } finally { reloading = false; }   // the plumes and the crews move to the new houses, over a few frames
+  try { let n = 0; do { await loadMap(); if (state) await spreadFx(state); } while (mapWant && mapWant !== mapRev && ++n < 3); } finally { reloading = false; }   // a town announced while one was being drawn is drawn after it (it was dropped, and the view stayed a turn behind, or for good once the turns stopped)   // the plumes and the crews move to the new houses, over a few frames
 }
 
 async function boot() {
