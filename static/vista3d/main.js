@@ -4904,13 +4904,13 @@ function renderHud() {
   if (BARE) { $('help').classList.add('hide'); return; }
   const s = state || {}, c = s.city;
   if (c && s.turn) {
-    if (s.year) $('week').textContent = 'Anno Domini ' + s.year + ' · turno ' + s.turn + (s.wall ? ' · muralla ' + s.wall.built + '/' + s.wall.total + ' lienzos' : '');   // the 1586 start: the simulation's own year
+    if (s.year) $('week').textContent = 'Anno Domini ' + s.year + (SEAT ? ' · vuelta ' : ' · turno ') + s.turn + (s.wall ? ' · muralla ' + s.wall.built + '/' + s.wall.total + ' lienzos' : '');   // the 1586 start: the simulation's own year
     else $('week').textContent = 'Anno Domini ' + (1600 + Math.floor((s.turn - 1) / 52)) + ' · semana ' + (((s.turn - 1) % 52) + 1) + ' · turno ' + s.turn;
     $('cPop').textContent = fmt(c.population);
     const hap = c.happiness || 0, hapEl = $('cHap');
     hapEl.textContent = Math.round(hap * 100) + '%';
     hapEl.style.color = hap >= 0.55 ? 'var(--good)' : hap >= 0.4 ? 'var(--warn)' : 'var(--bad)';
-    $('cTre').textContent = fmt(c.treasury) + ' PoE';
+    $('cTre').textContent = fmt(c.treasury) + (SEAT ? ' pesos' : ' PoE');   // the seat's page says vuelta and pesos (docs/view/SEAT_STORY_PLAN.md, T6)
     $('cTax').textContent = ((c.tax || 0) * 100).toFixed(1) + '%';
     const f = s.fleets || {};
     $('cSea').textContent = (f.sailing || 0) + (f.attacked ? ' (' + f.attacked + ' atacadas)' : '');
@@ -4918,7 +4918,7 @@ function renderHud() {
   }
   const sound = (AMB || MUSIC) ? ({ waiting: ' · ♪ clic para oír', muted: ' · ♪ en silencio' }[(MUSIC ? Music : Ambience).state()] || '') : '';
   $('statusText').textContent = !online ? 'sin conexión con el servidor'
-    : (ended ? ended : SEAT ? 'el turno espera tu despacho' : paused ? 'en pausa' : 'en vivo') + (follow && followed ? ' · siguiendo a ' + followed.name : '') + sound + (SHOW_FPS ? ' · ' + fps + ' fps' : '');
+    : (ended ? ended : SEAT ? 'la vuelta espera tu sello' : paused ? 'en pausa' : 'en vivo') + (follow && followed ? ' · siguiendo a ' + followed.name : '') + sound + (SHOW_FPS ? ' · ' + fps + ' fps' : '');
   document.body.classList.toggle('paused', paused || !online);
 }
 let tickerWas = '';
@@ -4940,7 +4940,7 @@ function addCard(t) {                                                // a though
   const feed = $('feed'), el = document.createElement('div');
   el.className = 'card ' + String(t.mood || '').replace(/[^a-záéíóúñ]/gi, '');
   el.innerHTML = '<div class="head"><span class="name">' + esc(t.name) + '</span><span>' + esc(t.mood) + ' · T' + esc(t.turn) + '</span></div>' +
-    '<div class="voice">«' + esc(t.voice) + '»</div>' + (t.plan ? '<div class="plan"><b>Plan:</b> ' + esc(t.plan) + '</div>' : '') +
+    '<div class="voice">«' + esc(t.voice) + '»</div>' + (t.plan && !SEAT ? '<div class="plan"><b>Plan:</b> ' + esc(t.plan) + '</div>' : '') +
     (t.action_result ? '<div class="plan order ' + (t.action_applied ? 'ok' : 'no') + '">' + (t.action_applied ? '⚑ Orden: ' : '✗ Orden rechazada: ') + esc(t.action_result) + '</div>' : '');
   feed.prepend(el);
   while (feed.children.length > 6 || (feed.children.length > 1 && feed.scrollHeight > feed.clientHeight)) feed.lastChild.remove();   // only whole cards: the oldest goes when it no longer fits

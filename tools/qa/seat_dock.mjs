@@ -66,6 +66,12 @@ try {
       if (n < 10) fail.push('empty sheet: ' + t + ' / ' + s);
       const eng = await js(`(document.querySelector('#dkSheet').textContent.match(/\\b(You are|Your |Children at home|the house's books|change nothing|not possible|cash change|Who you deal)/) || [''])[0]`);   // S4: no sheet prints a line written for the brain
       if (eng) fail.push('a briefing line on the sheet ' + t + ' / ' + s + ': "' + eng + '"');
+      if (s.startsWith('obra:')) {                                         // T1: a works shows its flow and its accounts
+        const st = await js(`(() => { const e = document.querySelector('#dkSheet'); return { flow: e.querySelectorAll('.dk-flow .dk-fl').length, acc: !!e.querySelector('.dk-stand .dk-kv'), nan: /NaN|undefined|null/.test(e.textContent) }; })()`);
+        if (st.flow < 2 || !st.acc) fail.push('a works without its standing: ' + s);
+        if (st.nan) fail.push('a works sheet prints a missing figure: ' + s);
+        await shot('hoja_obra');
+      }
       if (['familia', 'tratos', 'resumen'].includes(s)) await shot('hoja_' + s);
       sheets++;
     }
@@ -78,6 +84,23 @@ try {
   await click('#dkBar [data-mode="cartas"]');
   if (!await js(`!!document.querySelector('#dkTo')`)) fail.push('the letters sheet has no writer');
   await shot('cartas');
+
+  // T4, the plaza: every good in a table, the seat's own first; a row pressed opens its chart and its sellers; no buyer is named
+  await click('#dkBar [data-mode="plaza"]');
+  const pz = await js(`(() => { const e = document.querySelector('#dkSheet'), rows = [...e.querySelectorAll('tr.dk-pzr')]; const mine = rows.find(r => r.classList.contains('mine'));
+    if (mine) mine.click(); const d = document.querySelector('#dkSheet tr.dk-pzd');
+    return { rows: rows.length, mine: rows.filter(r => r.classList.contains('mine')).length, first: rows[0] ? rows[0].classList.contains('mine') : false, open: !!d, chart: !!(d && d.querySelector('svg')), sellers: d ? d.querySelectorAll('table tr').length : 0,
+             nan: /NaN|undefined|null/.test(document.querySelector('#dkSheet').textContent), sparks: document.querySelectorAll('#dkSheet .dk-spark').length }; })()`);
+  if (pz.rows < 20) fail.push('the plaza lists ' + pz.rows + ' goods');
+  if (!pz.mine || !pz.first) fail.push('the plaza does not put the seat\'s own goods first: ' + JSON.stringify(pz));
+  if (!pz.open) fail.push('a good pressed in the plaza did not open');
+  if (pz.nan) fail.push('the plaza prints a missing figure');
+  await shot('plaza');
+  await js(`document.querySelector('#dkSheet [data-pz="falta"]').click()`);
+  if (await js(`[...document.querySelectorAll('#dkSheet tr.dk-pzr')].length`) >= pz.rows) fail.push('the plaza\'s filter did not narrow the list');
+  await js(`document.querySelector('#dkSheet [data-pz="todos"]').click()`);
+  await click('#dkBar [data-mode="parte"]');
+  if (!/sellado ninguna vuelta|QUÉ FUE DE CADA UNA/.test(await js(`document.querySelector('#dkSheet').textContent`))) fail.push('the report sheet is empty');
 
   // S3, the places on the map: every works on a building of its own, the seat's flagged and named; a sub-tab turns the
   // eye, a click on a flag opens the right sheet, the small plan moves the eye, the switch hides the other houses
@@ -137,7 +160,29 @@ try {
     await click('#dkBar [data-tab="casa"]');
     if (!await js(`document.querySelector('#dock').classList.contains('open')`)) await click('#dkBar [data-tab="casa"]');
     const own = await js(`(() => { const b = document.querySelector('#dkSubs .dk-sub.own'); if (!b) return ''; b.click(); return b.dataset.sub; })()`);
-    const picked = own && await js(`(() => { const c = document.querySelector('#dkSheet [data-card]'); if (!c) return ''; c.querySelector('b').click(); return c.querySelector('b').textContent; })()`);
+    // T2: a works' orders are settings. Move the price slider down ten, as a person would, and read what the sheet says of it.
+    const picked = own && await js(`(() => { const r = document.querySelector('#dkSheet [data-mprice]');
+      if (!r) { const c = document.querySelector('#dkSheet [data-card]'); if (!c) return ''; c.querySelector('b').click(); return c.querySelector('b').textContent; }
+      r.value = -10; r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true }));
+      return 'precio ' + document.querySelector('#dkSheet [data-mread]').textContent; })()`);
+    if (k === 0 && own) {                                                     // the hands stepper and the input boxes pick and unpick their orders
+      const count = () => js(`(document.querySelector('#dkCount') || {}).textContent || ''`);
+      const m = await js(`(() => { const q = s => document.querySelector('#dkSheet ' + s); return { slider: !!q('[data-mprice]'), plus: !!q('[data-mhands="1"]'), stock: !!q('[data-m="stock"][data-num]') }; })()`);
+      if (!m.slider || !m.plus) fail.push('the works has no settings: ' + JSON.stringify(m));
+      if (!/^1\//.test(await count())) fail.push('the price slider did not count as one order: ' + await count());
+      await click('#dkSheet [data-mhands="1"]'); await click('#dkSheet [data-mhands="1"]');
+      if (!/^2\//.test(await count())) fail.push('two more hands did not count as one order: ' + await count());
+      if (!/→/.test(await js(`document.querySelector('#dkSheet [data-mhands="1"]').closest('.dk-m').querySelector('.dk-m-r').textContent`))) fail.push('the hands row does not say the change');
+      await click('#dkSheet [data-mhands="-1"]'); await click('#dkSheet [data-mhands="-1"]');
+      if (!/^1\//.test(await count())) fail.push('hands put back did not undo the order: ' + await count());
+      if (m.stock) {
+        await js(`(() => { const i = document.querySelector('#dkSheet [data-m="stock"][data-num]'); i.value = 12; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+        if (!/^2\//.test(await count())) fail.push('an input level did not count as an order: ' + await count());
+        await shot('mandos');
+        await js(`(() => { const i = document.querySelector('#dkSheet [data-m="stock"][data-num]'); i.value = 0; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+        if (!/^1\//.test(await count())) fail.push('the input level put back did not undo the order: ' + await count());
+      }
+    }
     if (k === 0) await shot('casa_elegida');
     await click('#dkSeal');
     if (picked) { await until(`!!document.querySelector('#dkSheet .dk-card.on, #dkSheet .dk-card.no') || /no responde/.test(document.querySelector('#dkSheet').textContent)`, 30, 'the scribe');
@@ -146,6 +191,29 @@ try {
     await until(`!!document.querySelector('#dkSend') && !document.querySelector('#dkSend').disabled`, 30, 'the send button');
     await click('#dkSend');
     const now = await until(`(() => { const m = document.querySelector('#dkWho') && document.querySelector('#dkWho').textContent.match(/vuelta (\\d+)/); return m && Number(m[1]) > ${was} && !!document.querySelector('#dkSeal') && !document.querySelector('#dkSeal').disabled ? Number(m[1]) : 0; })()`, 240, 'turn ' + (was + 1));
+    // T3: after the seal the turn's report shows first, with each order and what came of it; then the works' sheet carries the strip
+    const rep = await js(`(() => { const e = document.querySelector('#dkSheet'); return { on: (document.querySelector('#dkSubs .dk-sub.on') || {}).textContent || '', cards: e.querySelectorAll('.dk-card.on, .dk-card.no').length, text: e.textContent.slice(0, 400), nan: /NaN|undefined|null/.test(e.textContent) }; })()`);
+    if (!/parte/i.test(rep.on)) fail.push('after the seal the report did not show first: "' + rep.on + '"');
+    if (picked && !rep.cards) fail.push('the report shows no order: ' + rep.text);
+    if (rep.nan) fail.push('the report prints a missing figure: ' + rep.text);
+    if (k === TURNS - 1) {                                                   // T5: after some turns the works' sheet and Resumen carry their small charts
+      await js(`(() => { const b = document.querySelector('#dkSheet [data-tab="casa"][data-to^="obra:"]'); if (b) b.click(); })()`);
+      if (own && await js(`document.querySelectorAll('#dkSheet .dk-stand .dk-spark, #dkSheet .dk-flow .dk-spark').length`) < 2) fail.push('the works\' sheet has no small charts after ' + TURNS + ' turns');
+      await shot('obra_series');
+      await js(`(() => { const b = [...document.querySelectorAll('#dkSubs [data-sub]')].find(b => b.dataset.sub === 'resumen'); if (b) b.click(); })()`);
+      if (!await js(`!!document.querySelector('#dkSheet .dk-kv .dk-spark')`)) fail.push('Resumen has no small chart');
+      await js(`(() => { const b = [...document.querySelectorAll('#dkSubs [data-sub]')].find(b => b.dataset.sub === 'dinero'); if (b) b.click(); })()`);
+      if (!/LO QUE DEBES/.test(await js(`document.querySelector('#dkSheet').textContent`))) fail.push('Dinero has no table of debts');
+      await shot('dinero');
+      if (await js(`[...document.querySelectorAll('.plan')].some(e => e.offsetParent)`)) fail.push('a rival\'s plan shows on the seat\'s page');
+      if (/turno|PoE/.test(await js(`(document.querySelector('#week') || {}).textContent + ' ' + (document.querySelector('#cTre') || {}).textContent`))) fail.push('the top bar still says turno or PoE'); }
+    if (k === 0) { await shot('parte');
+      await js(`(() => { const b = document.querySelector('#dkSheet [data-tab="casa"][data-to^="obra:"]'); if (b) b.click(); })()`);
+      if (picked && !await js(`!!document.querySelector('#dkSheet .dk-strip')`)) fail.push('the works\' sheet has no strip of last turn\'s orders');
+      await shot('tira');
+      await js(`(() => { const b = [...document.querySelectorAll('#dkSubs [data-sub]')].find(b => b.dataset.sub === 'ordenes'); if (b) b.click(); })()`);
+      if (await js(`document.querySelectorAll('#dkSheet table tr').length`) < 2) fail.push('the book of orders is empty after a turn');
+      await shot('ordenes'); }
     console.log('turn ' + was + ' -> ' + now + (picked ? '   ' + own + ': ' + picked + '   | ' + word.slice(0, 110) : '   no card on the first works'));
   }
 
@@ -202,6 +270,12 @@ try {
       if (!m.tabs || m.over > 0) fail.push(w + 'x' + h + ' ' + t + ': the tabs are squeezed or covered');
       await shot('talla_' + w + '_' + t + (sub ? '_' + sub : ''));
     }
+    await click('#dkBar [data-mode="plaza"]'); await sleep(250);
+    if (!await js(`!!document.querySelector('#dkSheet table.dk-pz')`)) await click('#dkBar [data-mode="plaza"]');
+    const sp = await js(`(() => { const sh = document.querySelector('#dkSheet'), r = sh.querySelector('tr.dk-pzr.mine'); if (r && !sh.querySelector('tr.dk-pzd')) r.click(); return sh.scrollWidth - sh.clientWidth; })()`);
+    if (sp > 2) fail.push(w + 'x' + h + ' plaza: the sheet spills ' + sp + ' px sideways');
+    await shot('talla_' + w + '_plaza');
+    await key('Escape', 'Escape', 27);
   }
   await send('Emulation.clearDeviceMetricsOverride');
 

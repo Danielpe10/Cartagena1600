@@ -9,7 +9,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 pytest.importorskip("flask")
-from c1600.server import seat_sheets         # noqa: E402
+from c1600.server import seat_cards, seat_sheets         # noqa: E402
 
 PEOPLE = {"year": 3, "households": {
     "Casa Aguirre": {"surname": "Aguirre", "steward": False, "title": "don Sebastián de Aguirre", "successions": 1,
@@ -95,3 +95,184 @@ def test_the_dock_prints_none_of_the_brains_lines():
     assert all(k in dock for k in ("st.family", "st.record", "st.projection"))
     host = open(os.path.join(ROOT, "c1600", "server", "seat_play.py"), encoding="utf-8").read()
     assert all(k in host for k in ('"family": seat_sheets.family(', '"record": seat_sheets.record(', '"projection": seat_sheets.projection('))
+
+
+# ---- a works' standing (docs/view/SEAT_STORY_PLAN.md, T1) ----
+
+def _house(**b):
+    row = {"building_type": "workshop", "workers": 3, "capacity_top": 11, "condition": "sound", "ask_prices": {"clothing": 30.0},
+           "player_price_targets": {}, "player_worker_target": None, "player_input_orders": {}, "works": None}
+    row.update(b)
+    return {"name": "Casa Aguirre", "inventory": {"clothing": 6.0}, "sold_last_turn": {}, "buildings": [row]}
+
+
+def _row(**r):
+    row = {"makes": "clothing", "made": 0.0, "can_make": 1, "takes": "1.67 cloth", "on_hand": 0.0, "enough_for": 0, "wage": 4.5}
+    row.update(r)
+    return [row]
+
+
+PRICES, UM = {"clothing": 20.0, "cloth": 8.0}, [("cloth", "clothing")]
+
+
+def test_a_works_says_why_it_stood_idle():
+    w = seat_sheets.standing(_house(), [], PRICES, _row(), UM)[0]
+    assert w["idle"]["cause"] == "input" and "no has mandado tener tela" in w["idle"]["text"]
+    capped = _house(player_input_orders={"cloth": {"stock": 20, "max_price": 6}})
+    w = seat_sheets.standing(capped, [], PRICES, _row(), UM)[0]
+    assert w["idle"]["cause"] == "input" and "tu tope es 6,00" in w["idle"]["text"] and w["set"]["input"] == {"stock": 20.0, "max_price": 6.0}
+    bought = [{"buyer": "Casa Aguirre", "seller": "x", "resource": "cloth", "qty": 7, "price": 6.0}]
+    w = seat_sheets.standing(capped, bought, PRICES, _row(on_hand=7.0, enough_for=4), UM)[0]
+    assert w["idle"]["cause"] == "arrived" and (w["bought"], w["paid"]) == (7.0, 6.0)
+    assert seat_sheets.standing(_house(workers=0), [], PRICES, _row(), UM)[0]["idle"]["cause"] == "hands"
+    assert seat_sheets.standing(_house(condition="razed"), [], PRICES, _row(), UM)[0]["idle"]["cause"] == "razed"
+    assert seat_sheets.standing(_house(), [], PRICES, _row(made=1.0, on_hand=5.0, enough_for=3), UM)[0]["idle"] is None
+
+
+def test_a_works_accounts_are_its_own_sales_and_an_estimate_of_a_piece():
+    trades = [{"seller": "Casa Aguirre", "buyer": "el mercado", "resource": "clothing", "qty": 2, "price": 25.0},
+              {"seller": "Otra Casa", "buyer": "el mercado", "resource": "clothing", "qty": 9, "price": 20.0},
+              {"buyer": "Casa Aguirre", "seller": "x", "resource": "cloth", "qty": 4, "price": 7.0}]
+    w = seat_sheets.standing(_house(), trades, PRICES, _row(made=1.0, on_hand=9.0, enough_for=5), UM)[0]
+    assert (w["sold"], w["takings"], w["bought"], w["paid"]) == (2.0, 50.0, 4.0, 7.0)          # another house's sale is not this one's
+    assert w["cost"] == round(1.67 * 7.0 + 4.5 / 1, 2) and w["margin"] == round(30.0 - w["cost"], 2)
+    assert w["plaza"] == {"makes": 20.0, "uses": 8.0} and w["ask"] == 30.0
+    assert any("con más brazos haría más" in n for n in w["notes"])                               # cloth for 5 pieces, hands for 1
+    unsold = seat_sheets.standing(_house(), [], PRICES, _row(made=1.0, on_hand=2.0, enough_for=1), UM)[0]
+    assert any(n.startswith("no vendió: pides 30,00") for n in unsold["notes"])
+    loss = seat_sheets.standing(_house(ask_prices={"clothing": 10.0}), [], PRICES, _row(made=1.0, on_hand=2.0, enough_for=1), UM)[0]
+    assert loss["margin"] < 0 and "a este precio pierdes en cada pieza" in loss["notes"]
+    assert seat_sheets.standing(None, None, None, None) == []
+    bodega = {"name": "c", "buildings": [{"building_type": "bodega", "workers": 0}]}                # a building that makes nothing
+    b = seat_sheets.standing(bodega, [], PRICES, [None], [(None, None)])[0]
+    assert b["makes"] is None and b["idle"] is None and b["cost"] is None
+
+
+def test_the_seat_alone_is_sent_its_works_standing():
+    host = open(os.path.join(ROOT, "c1600", "server", "seat_play.py"), encoding="utf-8").read()
+    assert 'r["standing"] = w' in host and "seat_sheets.standing(me," in host
+    room = open(os.path.join(ROOT, "c1600", "server", "spectate.py"), encoding="utf-8").read()
+    assert "standing" not in room.split("def _house_room")[1].split("\ndef ")[0]                    # the spectator's room carries none of it
+    dock = open(os.path.join(ROOT, "static", "seat", "dock.js"), encoding="utf-8").read()
+    assert "b.standing" in dock and "dk-idle" in dock
+
+
+def test_a_works_orders_are_settings_that_send_the_cards_own_orders():
+    """T2: the slider, the steppers and the button pick the card they stand for; none builds an order of its own."""
+    dock = open(os.path.join(ROOT, "static", "seat", "dock.js"), encoding="utf-8").read()
+    assert all(k in dock for k in ("function mandos(", "data-mprice", "data-mhands", 'data-m="stock"', "data-mtoggle", "function setPick("))
+    assert "mandos(cardsAt('casa', key), bs)" in dock
+    assert dock.count("orders: [...picked].map(cardOf).filter(Boolean).map(orderOf)") == 1       # one way out for every order
+    assert "picked.size >= st.max_orders" in dock                                              # a setting counts against the cap (V24)
+    cards = open(os.path.join(ROOT, "c1600", "server", "seat_cards.py"), encoding="utf-8").read()
+    assert 'c["bounds"] = [float(m[4]), float(m[5])]' in cards
+
+
+# ---- the follow-up and the plaza (docs/view/SEAT_STORY_PLAN.md, T3 and T4) ----
+
+HELP = ['{"verb":"PRICE","good":"clothing","pct":-10} now 30.0; pct -30 to +30; allowed 12.0 to 120.0',
+        '{"verb":"HIRE","where":"sastrería","n":1} 3 of 11 hands; at most 10 per order',
+        '{"verb":"GIFT","house":"El Gobernador","amount":20} a private gift buys favour; at most 200']
+ROOMS = [{"name": "sastrería", "type": "workshop", "uses": "cloth", "makes": "clothing"}]
+
+
+def test_an_order_given_is_kept_with_its_sheet_and_what_the_gates_said():
+    orders = [{"verb": "PRICE", "good": "clothing", "pct": -10}, {"verb": "HIRE", "where": "sastrería", "n": 5},
+              {"verb": "GIFT", "house": "El Gobernador", "amount": 40}, {"nonsense": 1}]
+    results = [{"applied": True, "message": "baja ropa: 30.0 → 27.0 PoE", "text": "PRICE clothing -10%", "gate": "passed", "effect": "27 pesos"},
+               {"applied": False, "message": "el insumo (cloth) alcanza para 0", "text": "HIRE 5 sastrería", "gate": "means", "effect": ""},
+               {"applied": True, "message": "regala 40", "text": "GIFT", "gate": "passed", "effect": ""},
+               {"applied": False, "message": "más de 3 en una decisión", "text": '{"nonsense": 1}', "gate": "rate", "effect": ""}]
+    e = seat_sheets.given(orders, results, [{"applied": True, "message": "escribe a X", "text": "SAY X"}], HELP, ROOMS, 4, 1200.0)
+    price, hire, gift, bad = e["orders"]
+    assert (price["tab"], price["sub"], price["ok"], price["effect"]) == ("casa", "obra:sastrería", True, "27 pesos")
+    assert price["words"] == "Precio de la ropa · -10 %" and "PoE" not in price["message"] and "27,0 pesos" in price["message"]
+    assert (hire["sub"], hire["ok"], hire["gate"]) == ("obra:sastrería", False, "means") and "(tela)" in hire["message"]   # the good in Spanish
+    assert (gift["tab"], gift["sub"]) == ("persona", "honra")
+    assert bad["ok"] is False and bad["tab"] == "" and bad["words"]                          # an order with no verb is refused, not an error
+    assert e["turn"] == 4 and e["gold"] == 1200.0 and e["after"] is None and e["letters"][0]["ok"]
+    seat_sheets.close(e, {"gold": 1310.4, "revenue_this_turn": 150.0, "cost_this_turn": 39.6, "workers": 3})
+    assert e["after"] == {"gold": 1310.4, "income": 150.0, "costs": 39.6, "hands": 3}
+    seat_sheets.close(e, {"gold": 1.0})                                                      # a turn is closed once
+    assert e["after"]["gold"] == 1310.4
+    assert seat_cards.said({"nonsense": 1}, HELP) == "None" and seat_cards.said(orders[2], HELP).startswith("Hacer un regalo · 40 pesos")
+
+
+def test_the_plaza_names_the_sellers_and_never_the_buyers():
+    trades = [{"resource": "clothing", "qty": 6.0, "price": 30.0, "buyer": "TOWN", "seller": "Casa Aguirre"},
+              {"resource": "clothing", "qty": 2.0, "price": 34.0, "buyer": "Casa Rica", "seller": "Obraje de Getsemaní"},
+              {"resource": "clothing", "qty": 1.0, "price": 34.0, "buyer": "TOWN", "seller": "ENDOWMENT"},
+              {"resource": "clothing", "qty": 1.0, "price": 34.0, "buyer": "TOWN", "seller": "TOWN"},
+              {"resource": "cloth", "qty": 4.0, "price": 7.0, "buyer": "Casa Aguirre", "seller": "IMPORT"}]
+    town = {"strata_demand": {"poor": {"clothing": 12.0}, "high": {"clothing": 8.0}}, "strata_filled": {"poor": {"clothing": 3.0}, "high": {"clothing": 5.0}}}
+    works = [{"uses": "cloth", "makes": "clothing", "ask": 36.0, "stock": 2.0, "set": {"input": {"stock": 20.0, "max_price": 6.0}}}]
+    p = seat_sheets.plaza({"clothing": 33.0, "cloth": 7.0, "tools": 61.6}, trades, town, {"clothing": list(range(1, 30)), "cloth": [16.1, 7.0]},
+                          {"clothing": 40.0, "cloth": 14.0}, {"gremios": {"clothing": {"floor": 25.0, "members": ["x"]}}}, {"cloth": {"cap": 9.0, "until": 12}},
+                          works, ["Casa Aguirre", "Obraje de Getsemaní", "Casa Rica"], 0.04, [{"state": "docked"}, {"state": "sailing"}], "Casa Aguirre")
+    by = {g["good"]: g for g in p["goods"]}
+    c = by["clothing"]
+    assert (c["price"], c["usual"], c["sold"], c["wanted"], c["got"], c["short"], c["floor"]) == (33.0, 40.0, 10.0, 20.0, 8.0, 12.0, 25.0)
+    assert len(c["series"]) == 12 and c["series"][-1] == 29.0
+    assert [(s["name"], s["qty"], s["house"], s["me"]) for s in c["sellers"]] == [("Casa Aguirre", 6.0, False, True), ("Obraje de Getsemaní", 2.0, True, False),
+                                                                                  ("los graneros de la ciudad", 2.0, False, False)]
+    assert "Casa Rica" not in str(p) and "buyer" not in str(p)                                # who buys is not told (V24)
+    assert (c["role"], c["ask"]) == ("makes", 36.0)
+    t = by["cloth"]
+    assert (t["role"], t["buy_max"], t["cap"], t["cap_until"], t["wanted"], t["short"]) == ("uses", 6.0, 9.0, 12, None, None)   # what only workshops buy: not recorded
+    assert t["sellers"][0]["name"] == "género de fuera, por mar"
+    assert by["tools"]["sold"] == 0.0 and by["tools"]["role"] == ""
+    assert (p["tax"], p["docked"], p["tasas"][0]["name"]) == (4.0, 1, "tela")
+    assert seat_sheets.plaza(None, None, None, None, None, None, None, None, None)["goods"] == []
+
+
+def test_the_seat_keeps_its_orders_for_the_game_and_shows_them_where_they_were_given():
+    host = open(os.path.join(ROOT, "c1600", "server", "seat_play.py"), encoding="utf-8").read()
+    assert '"orders": S["orders"]' in host and 'orders=list(side.get("orders") or [])' in host   # saved with the desk, read back
+    assert "seat_sheets.given(orders," in host and "seat_sheets.close(S[\"orders\"][-1]" in host
+    assert '"plaza": plaza, "report":' in host and '"orders_log": S["orders"]' in host
+    dock = open(os.path.join(ROOT, "static", "seat", "dock.js"), encoding="utf-8").read()
+    assert all(k in dock for k in ("function strip(", "function parteSheet(", "function ordersBook(", "function plazaSheet(", 'data-mode="plaza"', 'data-mode="parte"'))
+    assert "strip(ui.tab, cur)" in dock and "Tus órdenes: " not in dock                        # the follow-up left the Crónica
+    assert "buyer" not in dock
+
+
+# ---- history, debts and the rest (docs/view/SEAT_STORY_PLAN.md, T5 and T6) ----
+
+def test_the_series_take_one_point_a_turn_and_a_fixed_price_is_the_price_asked():
+    me = {"name": "Casa Aguirre", "gold": 1200.0, "revenue_this_turn": 90.0, "cost_this_turn": 30.0, "workers": 3,
+          "buildings": [{"ask_prices": {"clothing": 34.6}, "player_price_targets": {"clothing": 30.0}}, {"ask_prices": {}}]}
+    rooms = [{"name": "sastrería", "makes": "clothing", "made": [{"qty": 2.0, "name": "ropa"}]}, {"name": "bodega", "makes": None}]
+    trades = [{"seller": "Casa Aguirre", "resource": "clothing", "qty": 1.5, "price": 30.0}, {"seller": "Otra", "resource": "clothing", "qty": 9, "price": 30.0}]
+    s = seat_sheets.tick(None, 3, me, rooms, {"clothing": 28.0}, trades)
+    assert s["house"] == [{"turn": 3, "gold": 1200.0, "income": 90.0, "costs": 30.0, "hands": 3}]
+    assert s["works"] == {"0": [{"turn": 3, "ask": 30.0, "plaza": 28.0, "made": 2.0, "sold": 1.5}]}      # the bodega makes nothing: no series
+    assert seat_sheets.tick(s, 3, me, rooms, {}, []) is s and len(s["house"]) == 1                    # a game opened again does not write the turn twice
+    for t in range(4, 200):
+        seat_sheets.tick(s, t, me, rooms, {}, [])
+    assert len(s["house"]) == 120 and len(s["works"]["0"]) == 120 and s["house"][-1]["turn"] == 199
+    w = seat_sheets.standing(_house(player_price_targets={"clothing": 25.0}), [], PRICES, _row(), UM)[0]
+    assert w["ask"] == 25.0 and w["set"]["price"] == 25.0                                             # not the works' own 30.0: it sells at what the house fixed
+
+
+def test_the_debts_are_the_seats_own():
+    me = {"name": "Casa Aguirre", "active_loans": [{"lender": "Compañía de Algodón", "balance": 120.0, "rate": 0.05, "due": 10}]}
+    agents = [me, {"name": "Casa Rica", "active_loans": [{"lender": "Casa Aguirre", "balance": 50.0, "rate": 0.05, "due": 4},
+                                                         {"lender": "Otra Casa", "balance": 999.0, "rate": 0.05, "due": 9}]}]
+    censos = {"lender": "Convento de San Francisco", "censos": {"1": {"house": "Casa Aguirre", "place": "sastrería", "principal": 200.0, "arrears": 7.2, "arrears_turns": 2},
+                                                               "2": {"house": "Casa Rica", "place": "x", "principal": 500.0}}}
+    d = seat_sheets.debts(me, agents, censos, 6)
+    assert d["owe"][0] == {"kind": "loan", "to": "Compañía de Algodón", "balance": 120.0, "rate": 5.0, "due": 10, "left": 4}
+    assert (d["owe"][1]["kind"], d["owe"][1]["on"], d["owe"][1]["balance"], d["owe"][1]["behind"]) == ("censo", "sastrería", 200.0, 2)
+    assert d["owed"] == [{"kind": "loan", "from": "Casa Rica", "balance": 50.0, "rate": 5.0, "due": 4, "left": -2}]
+    assert "999" not in str(d) and "500" not in str(d)                                              # what one house owes another is not the seat's to read
+    assert seat_sheets.debts(None, None, None, 1) == {"owe": [], "owed": []}
+
+
+def test_the_seats_page_hides_what_is_not_the_seats_and_says_vuelta():
+    page = open(os.path.join(ROOT, "static", "vista3d", "main.js"), encoding="utf-8").read()
+    assert "t.plan && !SEAT" in page and "SEAT ? ' · vuelta '" in page and "SEAT ? ' pesos' : ' PoE'" in page    # V24, answer 4; one set of words
+    dock = open(os.path.join(ROOT, "static", "seat", "dock.js"), encoding="utf-8").read()
+    assert all(k in dock for k in ("function debtsSheet(", "function cabMandos(", "function plazaFacts(", "const ONLY = {", "data-msw", "data-mvote", "data-cf"))
+    assert "cabMandos(cardsAt('cabildo', 'cabildo'))" in dock
+    host = open(os.path.join(ROOT, "c1600", "server", "seat_play.py"), encoding="utf-8").read()
+    assert '"series": S["series"]' in host and "seat_sheets.tick(S[\"series\"]" in host and "seat_sheets.debts(me," in host

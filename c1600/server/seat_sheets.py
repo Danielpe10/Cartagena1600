@@ -149,3 +149,252 @@ def projection(lines: Optional[List[str]]) -> Optional[Dict[str, Any]]:
             row["no"] = ""
         rows.append(row)
     return {"horizon": int(m.group(1)) if m else None, "rows": rows}
+
+
+# ---- A works' standing (docs/view/SEAT_STORY_PLAN.md, T1) ----------------------------------------------------------------
+
+def _f(x: Any) -> Optional[float]:
+    try:
+        return None if x is None else round(float(x), 2)
+    except (TypeError, ValueError):
+        return None
+
+
+def standing(me: Optional[dict], trades: Optional[List[dict]], prices: Optional[Dict[str, Any]],
+             table: Optional[List[Optional[dict]]], uses_makes: Optional[List[tuple]] = None) -> List[Dict[str, Any]]:
+    """Each works of the seat's own house as its sheet shows it: what came in, what the hands did against what they
+    could, what went out, the price asked beside the plaza's, what is set to stay, and in a line why it stood idle.
+
+    Read from records the game already keeps and never from the orders' text: `me` is the house's row of the turn log,
+    `trades` the turn's trades, `prices` the plaza's price of each good, and `table` one row for each building from the
+    books of the orders layer (`agent_actions.buildings_table`, with the works' `wage` added; None for a building that
+    makes nothing).  `uses_makes` gives each building's input and output good.  One entry for each building, in the
+    house's own order.  The wage is the house's own figure; `cost` and `margin` are worked out here (the input a piece
+    takes at the price paid or the plaza's, and the wage shared over the pieces), so the page marks them as estimates.
+    The stock is the house's one store: two works of one good read the same stock."""
+    me, prices, out = me or {}, prices or {}, []
+    name, store, sold = me.get("name"), me.get("inventory") or {}, me.get("sold_last_turn") or {}
+    for i, b in enumerate(me.get("buildings") or []):
+        row = (table[i] if table and i < len(table) else None) or {}
+        uses, makes = (uses_makes[i] if uses_makes and i < len(uses_makes) else (None, None))
+        makes = makes or row.get("makes")
+        ask = _f((b.get("ask_prices") or {}).get(makes)) if makes else None
+        fixed = _f((b.get("player_price_targets") or {}).get(makes)) if makes else None
+        ask = fixed if fixed is not None else ask                     # a price the house fixed is the price it asks: the works sells at it
+        plaza = {"makes": _f(prices.get(makes)), "uses": _f(prices.get(uses))}
+        got = [t for t in trades or [] if t.get("seller") == name and t.get("resource") == makes] if makes else []
+        paid = [t for t in trades or [] if t.get("buyer") == name and t.get("resource") == uses] if uses else []
+        q_out, q_in = sum(float(t.get("qty") or 0) for t in got), sum(float(t.get("qty") or 0) for t in paid)
+        takings = sum(float(t.get("qty") or 0) * float(t.get("price") or 0) for t in got)
+        spent = sum(float(t.get("qty") or 0) * float(t.get("price") or 0) for t in paid)
+        try:
+            per = float(str(row.get("takes") or "").split()[0])
+        except (IndexError, ValueError):
+            per = 0.0
+        hands, made, can = int(b.get("workers") or 0), float(row.get("made") or 0.0), row.get("can_make")
+        wage = _f(row.get("wage"))
+        pieces = made or (can or 0)
+        in_price = (spent / q_in) if q_in else plaza["uses"]
+        cost = None
+        if makes and pieces and wage is not None and (not per or in_price is not None):
+            cost = round(per * (in_price or 0.0) + wage / pieces, 2)
+        inp = (b.get("player_input_orders") or {}).get(uses) if uses else None
+        w = {"uses": uses, "makes": makes, "hands": hands, "room": int(b.get("capacity_top") or 0),
+             "made": round(made, 1), "can_make": can, "takes": round(per, 2) if per else None,
+             "on_hand": _f(row.get("on_hand")), "enough_for": row.get("enough_for"),
+             "stock": _f(store.get(makes)) if makes else None,
+             "sold": round(q_out or float(sold.get(makes) or 0.0), 1) if makes else None, "takings": round(takings, 1),
+             "bought": round(q_in, 1), "paid": _f(spent / q_in) if q_in else None,
+             "ask": ask, "plaza": plaza, "wage": wage, "cost": cost,
+             "margin": round(ask - cost, 2) if ask is not None and cost is not None else None,
+             "set": {"price": _f((b.get("player_price_targets") or {}).get(makes)) if makes else None,
+                     "hands": b.get("player_worker_target"),
+                     "input": {"stock": _f(inp.get("stock")), "max_price": _f(inp.get("max_price"))} if isinstance(inp, dict) else None},
+             "repair": ({"kind": b["works"].get("kind"), "material": b["works"].get("material"), "turns_left": b["works"].get("turns_left")}
+                        if isinstance(b.get("works"), dict) else None),
+             "condition": b.get("condition")}
+        w["idle"], w["notes"] = _idle(w), _notes(w)
+        out.append(w)
+    return out
+
+
+def _idle(w: dict) -> Optional[Dict[str, str]]:
+    """Why a works made nothing this turn, as a cause the page can act on and a line in Spanish; None if it worked or
+    makes nothing."""
+    if not w["makes"] or w["made"] > 0:
+        return None
+    g = lambda k: seat_cards.good(k) if k else ""                                              # noqa: E731
+    es = lambda x: ("{:.2f}".format(x)).replace(".", ",")                                      # noqa: E731
+    if w["condition"] == "razed":
+        return {"cause": "razed", "text": "arrasada: no trabaja hasta que se reconstruya"}
+    if not w["hands"]:
+        return {"cause": "hands", "text": "sin brazos: nadie trabaja aquí"}
+    if w["can_make"] == 0:
+        return {"cause": "few", "text": "con {} brazos no sale ni una pieza".format(w["hands"])}
+    if w["uses"] and w["enough_for"] == 0:
+        s, p = w["set"]["input"], w["plaza"]["uses"]
+        if not s or not s.get("stock"):
+            why = "y no has mandado tener {} en almacén".format(g(w["uses"]))
+        elif s.get("max_price") is not None and p is not None and p > s["max_price"]:
+            why = "la plaza pide {} pesos y tu tope es {}".format(es(p), es(s["max_price"]))
+        else:
+            why = "no llegó la que mandaste comprar"
+        return {"cause": "input", "text": "falta {}: {}".format(g(w["uses"]), why)}
+    if w["uses"] and w["bought"]:
+        return {"cause": "arrived", "text": "{} llegó esta vuelta: se trabaja la que viene".format(seat_cards.good(w["uses"]))}
+    return {"cause": "other", "text": "no trabajó esta vuelta"}
+
+
+def _notes(w: dict) -> List[str]:
+    """What else the figures say that a person would want pointed out."""
+    es = lambda x: ("{:.2f}".format(x)).replace(".", ",")                                      # noqa: E731
+    out, ask, p = [], w["ask"], w["plaza"]["makes"]
+    if w["made"] > 0 and w["can_make"] and w["made"] < w["can_make"] and w["uses"] and (w["enough_for"] or 0) < w["can_make"]:
+        out.append("hizo {:g} de {} que podía: faltó {}".format(w["made"], w["can_make"], seat_cards.good(w["uses"])))
+    if w["uses"] and w["can_make"] and (w["enough_for"] or 0) > w["can_make"] and w["hands"] < w["room"]:
+        out.append("hay {} para {} piezas y brazos para {}: con más brazos haría más".format(seat_cards.good(w["uses"]), w["enough_for"], w["can_make"]))
+    if ask is not None and p is not None and w["stock"] and not w["sold"] and ask > p * 1.02:
+        out.append("no vendió: pides {} y en la plaza corre a {}".format(es(ask), es(p)))
+    if w["margin"] is not None and w["margin"] < 0:
+        out.append("a este precio pierdes en cada pieza")
+    return out
+
+
+# ---- The follow-up and the plaza (docs/view/SEAT_STORY_PLAN.md, T3 and T4) ----------------------------------------------
+
+def given(orders: List[dict], results: List[dict], letters: List[dict], help_lines: Optional[List[str]],
+          rooms: Optional[List[dict]], turn: int, gold: Any) -> Dict[str, Any]:
+    """One turn's entry in the seat's book of orders: each order in the cards' words with the sheet it was given on,
+    whether the gates carried it out, what they said and the figure it set; and the letters the same way. `results`
+    and `letters` are the orders layer's own answers (`agent_actions.apply_orders`), in the order the orders went."""
+    rows = []
+    es = lambda s: seat_cards.es_text(str(s or "").replace(" PoE", " pesos"))                # noqa: E731  the gates' words, goods in Spanish
+    for i, o in enumerate(orders or []):
+        r = results[i] if i < len(results or []) else {}
+        t = seat_cards.told(o, help_lines, rooms)
+        rows.append({"words": t["words"] or seat_cards.es_text(str(r.get("text") or t["verb"])), "verb": t["verb"], "tab": t["tab"], "sub": t["sub"],
+                     "ok": bool(r.get("applied")), "message": es(r.get("message")), "effect": str(r.get("effect") or ""),
+                     "gate": str(r.get("gate") or "")})
+    sent = [{"words": str(r.get("text") or ""), "ok": bool(r.get("applied")), "message": es(r.get("message"))} for r in letters or []]
+    return {"turn": int(turn), "gold": _f(gold), "orders": rows, "letters": sent, "after": None}
+
+
+def close(entry: Optional[dict], me: Optional[dict]) -> None:
+    """The turn those orders were given for has run: what the house had at its end, beside what it had when it sealed."""
+    if entry is not None and entry.get("after") is None and me:
+        entry["after"] = {"gold": _f(me.get("gold")), "income": _f(me.get("revenue_this_turn")), "costs": _f(me.get("cost_this_turn")),
+                          "hands": int(me.get("workers") or 0)}
+
+
+SELLERS = {"IMPORT": "género de fuera, por mar", "PUEBLOS": "los pueblos de indios", "AGUADORES": "los aguadores",
+           "TOWN": "los graneros de la ciudad", "ENDOWMENT": "los graneros de la ciudad", "MERCADO": "los mercaderes",
+           "STOCK": "de su propio almacén", "UNKNOWN": "otros"}
+
+
+def plaza(prices: Optional[Dict[str, Any]], trades: Optional[List[dict]], town: Optional[dict], history: Optional[Dict[str, list]],
+          usual: Optional[Dict[str, float]], gremios: Optional[dict], tasas: Optional[dict], works: Optional[List[dict]],
+          houses: Optional[List[str]], tax: Any = None, fleets: Optional[List[dict]] = None, me: str = "", span: int = 12) -> Dict[str, Any]:
+    """The market sheet: for every good its price, the usual price, the last turns' prices, what was sold this turn
+    and who sold it, what the town's people wanted and got, a guild's floor and a tasa's cap, and the seat's own hand
+    in it (what it asks for what it makes, what it will pay for what it uses).
+
+    A plaza is public (ruling V24): the sellers are named with their amounts; the buyers are not, and nothing of
+    another house's store or cash is read.  `prices` is the plaza's price of each good, `trades` the turn's trades,
+    `town` the turn log's town (what each estate wanted and got), `history` the market's own series, `usual` the
+    goods' base prices, `works` the seat's own standing rows (seat_sheets.standing).  What went unmet for goods only
+    workshops buy is not recorded by the game: `wanted` is None for them."""
+    prices, town, history, usual = prices or {}, town or {}, history or {}, usual or {}
+    known = set(houses or [])
+    mine: Dict[str, Dict[str, Any]] = {}
+    for w in works or []:
+        if w.get("uses"):
+            inp = (w.get("set") or {}).get("input") or {}
+            mine.setdefault(w["uses"], {}).update(role="uses", buy_max=inp.get("max_price"), buy_level=inp.get("stock"))
+        if w.get("makes"):                                            # what the house makes wins over what it also uses
+            mine.setdefault(w["makes"], {}).update(role="makes", ask=w.get("ask"), stock=w.get("stock"))
+    want: Dict[str, float] = {}
+    got: Dict[str, float] = {}
+    for src, into in ((town.get("strata_demand"), want), (town.get("strata_filled"), got)):
+        for row in (src or {}).values():
+            for g, q in (row or {}).items():
+                into[g] = into.get(g, 0.0) + float(q or 0.0)
+    by: Dict[str, Dict[str, Any]] = {}
+    for t in trades or []:
+        g, q = t.get("resource"), float(t.get("qty") or 0.0)
+        if not g or q <= 0:
+            continue
+        d = by.setdefault(g, {"qty": 0.0, "value": 0.0, "sellers": {}})
+        d["qty"] += q
+        d["value"] += q * float(t.get("price") or 0.0)
+        s = str(t.get("seller") or "UNKNOWN")
+        s = SELLERS.get(s, s)                                         # the game's own sellers by one name each
+        d["sellers"][s] = d["sellers"].get(s, 0.0) + q
+    floors = {g: v.get("floor") for g, v in ((gremios or {}).get("gremios") or {}).items() if v.get("floor")}
+    goods = []
+    for g in sorted(set(prices) | set(by), key=lambda k: seat_cards.good(k)):
+        d, p = by.get(g) or {"qty": 0.0, "value": 0.0, "sellers": {}}, _f(prices.get(g))
+        if p is None and not d["qty"]:
+            continue
+        cap = (tasas or {}).get(g) or {}
+        sellers = [{"name": n, "qty": round(q, 1), "house": n in known and n != me, "me": n == me}
+                   for n, q in sorted(d["sellers"].items(), key=lambda kv: -kv[1])]
+        w = want.get(g)
+        row = {"good": g, "name": seat_cards.good(g), "price": p, "usual": _f(usual.get(g)),
+               "series": [round(float(x), 2) for x in (history.get(g) or [])[-span:]],
+               "sold": round(d["qty"], 1), "paid": _f(d["value"] / d["qty"]) if d["qty"] else None, "sellers": sellers,
+               "wanted": round(w, 1) if w is not None else None, "got": round(got.get(g, 0.0), 1) if w is not None else None,
+               "short": round(max(0.0, w - got.get(g, 0.0)), 1) if w is not None else None,
+               "floor": _f(floors.get(g)), "cap": _f(cap.get("cap")), "cap_until": cap.get("until")}
+        row.update(mine.get(g) or {"role": ""})
+        goods.append(row)
+    return {"tax": _f(float(tax) * 100) if tax is not None else None,
+            "tasas": [{"good": g, "name": seat_cards.good(g), "cap": _f((t or {}).get("cap")), "until": (t or {}).get("until")} for g, t in sorted((tasas or {}).items())],
+            "docked": sum(1 for f in fleets or [] if str(f.get("state")) == "docked"), "goods": goods}
+
+
+# ---- History and debts (docs/view/SEAT_STORY_PLAN.md, T5 and T6) --------------------------------------------------------
+
+def tick(series: Optional[dict], turn: int, me: Optional[dict], rooms: Optional[List[dict]], prices: Optional[Dict[str, Any]],
+         trades: Optional[List[dict]], keep: int = 120) -> Dict[str, Any]:
+    """One turn more in the seat's short series, for the small charts: the house's cash, takings, costs and hands, and
+    for each works (by its place in the house's list) the price asked, the plaza's price, what it made and what the
+    house sold of its good.  Read from the turn log; a turn already written is not written twice.  The host keeps the
+    series and saves them with the desk."""
+    series = series if isinstance(series, dict) else {}
+    house, works = series.setdefault("house", []), series.setdefault("works", {})
+    if not me or (house and house[-1]["turn"] >= int(turn)):
+        return series
+    name, prices = me.get("name"), prices or {}
+    house.append({"turn": int(turn), "gold": _f(me.get("gold")), "income": _f(me.get("revenue_this_turn")), "costs": _f(me.get("cost_this_turn")),
+                  "hands": int(me.get("workers") or 0)})
+    for i, (b, r) in enumerate(zip(me.get("buildings") or [], rooms or [])):
+        makes = r.get("makes")
+        if not makes:
+            continue
+        fixed = (b.get("player_price_targets") or {}).get(makes)
+        made = sum(float(x.get("qty") or 0.0) for x in r.get("made") or [] if isinstance(x, dict))
+        sold = sum(float(t.get("qty") or 0.0) for t in trades or [] if t.get("seller") == name and t.get("resource") == makes)
+        works.setdefault(str(i), []).append({"turn": int(turn), "ask": _f(fixed if fixed is not None else (b.get("ask_prices") or {}).get(makes)),
+                                             "plaza": _f(prices.get(makes)), "made": round(made, 1), "sold": round(sold, 1)})
+    del house[:-keep]
+    for k in works:
+        del works[k][:-keep]
+    return series
+
+
+def debts(me: Optional[dict], agents: Optional[List[dict]], censos: Optional[dict], turn: int) -> Dict[str, List[dict]]:
+    """What the house owes and what it is owed, as a table: loans between houses (the balance, the interest, the turn
+    it falls due and the turns left) and censos on its buildings (no due date; the turns it is behind).  Only the
+    seat's own debts and its own loans to others: another house's debts to a third are not read."""
+    me, name = me or {}, (me or {}).get("name")
+    owe = [{"kind": "loan", "to": l.get("lender"), "balance": _f(l.get("balance")), "rate": _f(float(l.get("rate") or 0) * 100),
+            "due": l.get("due"), "left": (int(l["due"]) - int(turn)) if l.get("due") is not None else None}
+           for l in me.get("active_loans") or [] if isinstance(l, dict)]
+    for c in ((censos or {}).get("censos") or {}).values():
+        if c.get("house") == name:
+            owe.append({"kind": "censo", "to": (censos or {}).get("lender"), "on": c.get("place"), "balance": _f(c.get("principal")), "rate": None,
+                        "due": None, "left": None, "arrears": _f(c.get("arrears")), "behind": int(c.get("arrears_turns") or 0)})
+    owed = [{"kind": "loan", "from": a.get("name"), "balance": _f(l.get("balance")), "rate": _f(float(l.get("rate") or 0) * 100),
+             "due": l.get("due"), "left": (int(l["due"]) - int(turn)) if l.get("due") is not None else None}
+            for a in agents or [] if a.get("name") != name for l in a.get("active_loans") or [] if isinstance(l, dict) and l.get("lender") == name]
+    return {"owe": owe, "owed": owed}
