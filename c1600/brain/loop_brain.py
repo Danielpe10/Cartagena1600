@@ -128,6 +128,7 @@ def _int(v: Any) -> Optional[int]:
 AFFAIRS = ("petitions", "household", "relations", "intel")     # the single pass's tabs the loop keeps behind a tool
 PLAZA_PARTY = {"MERCADO": "the merchants' surplus", "TOWN": "the town's reserve"}   # sellers that are no house
 PLAZA_SELLERS = 5                # sellers of its good the page names (plaza_lines); the market tool names the rest
+PRICE_JUDGE = 6                  # turns before and after a price move that judge it (_price_moves)
 
 
 def affairs(tl: dict, name: str) -> Dict[str, List[str]]:
@@ -207,8 +208,10 @@ def plaza_lines(tl: dict, name: str, good: Optional[str], memory: Any = None, bo
     The tool gives a good's price and sellers; it does not say what the house's own cuts did, which the memory has
     and the loop's page did not carry. Three things: who sold the good this turn, how much, at what price and asking
     what (the plaza is public), and the plaza's price and pieces over the last turns (from the books); how the house's
-    takings and sales ran since its price moves began, and how many of its cuts raised its takings (the memory's own
-    figures, computed); and how each rival answered its cuts. Nothing when no one else sells the good."""
+    takings and sales ran since its price moves began, and how many of its moves raised its earnings over six turns
+    and over two (the memory's own figures, computed: _price_moves); and how each rival answered its cuts. The plaza
+    sitting (2026-12-23) read "an ask under every rival's sells before theirs" as advice and both houses cut; the line
+    now says that a cut wins sales only until the rivals match it. Nothing when no one else sells the good."""
     if not good:
         return []
     sold: Dict[str, List[float]] = {}
@@ -256,8 +259,8 @@ def plaza_lines(tl: dict, name: str, good: Optional[str], memory: Any = None, bo
             (h + " (you)") if h == name else PLAZA_PARTY.get(h, h)[:26], q,
             " at {:.1f} ({:.0f}% of the plaza)".format(v / q, 100.0 * q / total) if q > 0 and total > 0 else "",
             ", asks {:.1f}".format(asks[h]) if h in asks else ""))
-    L.append("    The town buys the cheapest offers first: an ask under every rival's sells before theirs, until they "
-             "cut too.")
+    L.append("    The town buys the cheapest offers first, so a cut wins sales only until the rivals match it; then all sell "
+             "at the lower price.")
     if memory is not None:
         try:
             mine = [l.strip() for l in memory.orders_tab(turn) if l.strip().startswith("PRICE {}:".format(good))]
@@ -271,37 +274,76 @@ def plaza_lines(tl: dict, name: str, good: Optional[str], memory: Any = None, bo
 
 
 def _price_moves(memory: Any) -> List[str]:
-    """The house's own price moves and what its takings did, counted as the memory's rivals tab counts them (each change
-    of HouseMemory.MOVE or more between two turns it priced, so the page has one count: the audit found three counts
-    under one word read right 39% of the time). A move has paid when the mean takings of the turn it took effect and the
-    next are 3% or more above those of the two turns before; a move too recent to show two turns after is not judged."""
+    """The house's own price moves and what they earned, counted as the memory's rivals tab counts them (each change of
+    HouseMemory.MOVE or more between two turns it priced, so the page has one count: the audit found three counts under
+    one word read right 39% of the time). A move is judged on the PRICE_JUDGE turns after it against the PRICE_JUDGE
+    before, on its earnings on sales (pieces sold times margin per piece, a turn without a margin keeping the last
+    one known; its takings where the memory has none);
+    it has paid when they are 3% or more above. In the plaza sitting (2026-12-23) moves were judged on two turns:
+    a cut sells more until the rivals match it, so 5 of Casa Aguirre's 8 cuts "paid" while its takings fell from 391
+    to 261 a turn and its margin from +12 to +4 a piece, and it cut 34 times in three seeds against 6 rises. The two-turn
+    count is still given beside the six, so the page shows the cut that wins two turns and loses six. One line more:
+    what it sold, asked and earned before its first move against the last turns."""
     rows = [r for r in getattr(memory, "rows", None) or [] if float(r.get("price") or 0.0) > 0]
     step = float(getattr(memory, "MOVE", 0.05))
-    tally = {-1: [0, 0, 0], 1: [0, 0, 0]}          # moves, judged, paid
+    known = [r.get("margin") for r in rows]
+    margins = any(k is not None for k in known)
+    last = next((float(k) for k in known if k is not None), 0.0)
+    for j, k in enumerate(known):                 # a turn with no margin (nothing made) keeps the last one known
+        last = float(k) if k is not None else last
+        known[j] = last
+    per = {id(r): k for r, k in zip(rows, known)}
+    gain = (lambda r: float(r.get("sold") or 0.0) * per[id(r)]) if margins else \
+        (lambda r: float(r.get("takings") or 0.0))
+    mean = lambda rs, f: sum(f(r) for r in rs) / len(rs)
+    up = lambda after, before: after > before + 0.03 * abs(before)
+    n = PRICE_JUDGE
+    tally = {-1: [0, 0, 0, 0, 0], 1: [0, 0, 0, 0, 0]}          # moves, judged on two, rose on two, judged on n, paid on n
+    first = None
     for i in range(1, len(rows)):
         p0, p1 = float(rows[i - 1]["price"]), float(rows[i]["price"])
         if abs(p1 - p0) / p0 < step:
             continue
+        first = i if first is None else first
         t = tally[-1 if p1 < p0 else 1]
         t[0] += 1
-        before, after = rows[max(0, i - 2):i], rows[i:i + 2]
-        if len(after) < 2:
-            continue
-        t[1] += 1
-        mean = lambda rs: sum(float(r.get("takings") or 0.0) for r in rs) / len(rs)
-        t[2] += mean(after) > mean(before) * 1.03
+        before = rows[max(0, i - n):i]
+        if len(rows) - i >= 2:
+            t[1] += 1
+            t[2] += up(mean(rows[i:i + 2], gain), mean(rows[max(0, i - 2):i], gain))
+        if len(rows) - i >= n:
+            t[3] += 1
+            t[4] += up(mean(rows[i:i + n], gain), mean(before, gain))
+    what_ = "earnings on sales" if margins else "takings"
     parts = []
-    for way, (n, judged, paid) in sorted(tally.items()):
-        if n:
-            what = "{} {} of {:.0f}% or more".format(n, ("cut" if way < 0 else "rise") + ("" if n == 1 else "s"), 100 * step)
-            if not judged:
-                parts.append(what + " (too recent to judge)")
-            elif n == 1:
-                parts.append(what + " (takings {} in the two turns after it)".format("rose" if paid else "did not rise"))
-            else:
-                parts.append(what + " (takings rose in the two turns after {} of {})".format(
-                    paid, "them" if judged == n else "the {} that have had two turns".format(judged)))
-    return ["    Your price moves so far: " + "; ".join(parts) + "."] if parts else []
+    for way, (moves, two, rose2, judged, paid) in sorted(tally.items()):
+        if not moves:
+            continue
+        what = "{} {} of {:.0f}% or more".format(moves, ("cut" if way < 0 else "rise") + ("" if moves == 1 else "s"),
+                                                 100 * step)
+        if not judged:
+            parts.append(what + " (too recent to judge on {} turns)".format(n))
+            continue
+        if moves == 1:
+            did = lambda y: "rose" if y else "did not rise"
+            parts.append(what + " (your {} {} over the {} turns after it, and {} over the two turns after)".format(
+                what_, did(paid), n, did(rose2)))
+            continue
+        of = "them" if judged == moves else "the {} that have had {} turns".format(judged, n)
+        parts.append(what + " (your {} over the {} turns after rose after {} of {}; over the two turns after, {} of {})".format(
+            what_, n, paid, of, rose2, two))
+    if not parts:
+        return []
+    L = ["    Your price moves so far: " + "; ".join(parts) + "."]
+    if first is not None and len(rows) - first >= 1:
+        before, last = rows[max(0, first - n):first], rows[max(first, len(rows) - n):]
+        fmt = lambda rs: "sold {:.0f} a turn asking {:.1f}, takings {:.0f}{}".format(
+            mean(rs, lambda r: float(r.get("sold") or 0.0)), mean(rs, lambda r: float(r["price"])),
+            mean(rs, lambda r: float(r.get("takings") or 0.0)),
+            ", earnings on sales {:.0f}".format(mean(rs, gain)) if margins else "")
+        L.append("    Before your first price move (turn {}) you {}; in the last {} turns you {}.".format(
+            rows[first]["turn"], fmt(before), len(last), fmt(last)))
+    return L
 
 
 def _fabric(sp: dict) -> List[str]:

@@ -424,11 +424,35 @@ def test_the_loop_page_names_the_plaza_s_sellers_and_what_the_house_s_own_cuts_d
     assert "Casa Aguirre (you)" in text and "50% of the plaza" in text
     assert "the merchants' surplus" in text and "MERCADO" not in text
     assert "Obraje de Getsemaní        sold    0, asks 18.2" in text                  # it asks and sold none
-    assert "cheapest offers first" in text
+    assert "cheapest offers first, so a cut wins sales only until the rivals match it" in text
+    assert "an ask under every rival's" not in text                                # read as advice to undercut
     moves = next(l for l in L if "Your price moves so far" in l)
     assert "4 cuts of 5% or more" in moves and "1 rise of 5% or more" in moves
+    assert "1 rise of 5% or more (your takings did not rise over the 6 turns after it" in moves   # no margin: takings
     assert "After your 4 cuts" in text                                             # the rivals line counts the same
     assert "cloth " not in text                                                    # another good's trades stay out
+
+
+def test_a_cut_that_wins_two_turns_and_loses_six_is_judged_on_six():
+    """The plaza sitting (2026-12-23) judged a move on two turns: a cut sells more until the rivals match it, so the
+    page said 5 of 8 cuts paid while the house's takings and margin fell, and it cut 34 times against 6 rises. Here
+    each cut sells 14 for two turns and 10 after, at a lower margin: it wins on two turns and loses on six, and the
+    page says both, on earnings (pieces sold times margin), with what the house earned before its first cut."""
+    from c1600.brain.house_memory import HouseMemory
+    m = HouseMemory("Casa Aguirre")
+    price, since = 30.0, 99
+    for t in range(1, 21):
+        if t in (5, 9, 13):
+            price, since = round(price * 0.9, 1), 0
+        sold = 14 if since < 2 else 10
+        since += 1
+        m.observe(t, "clothing", price, 12, sold, sold * price, 10, 1000, 5000, 3, 18.0, "", 4, {}, margin=price - 12)
+    L = lb._price_moves(m)
+    assert L[0] == ("    Your price moves so far: 3 cuts of 5% or more (your earnings on sales over the 6 turns after "
+                    "rose after 0 of them; over the two turns after, 3 of 3).")
+    assert L[1] == ("    Before your first price move (turn 5) you sold 10 a turn asking 30.0, takings 300, earnings on "
+                    "sales 180; in the last 6 turns you sold 10 a turn asking 21.9, takings 219, earnings on sales 99.")
+    assert lb._price_moves(HouseMemory("Casa Aguirre")) == []                     # no moves, no line
 
 
 def test_the_plaza_is_on_the_loop_page_only_and_not_for_a_good_no_one_else_sells():
