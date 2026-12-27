@@ -31,7 +31,7 @@ OPPOSED = [("codicioso", "generoso"), ("piadoso", "astuto"), ("prudente", "orgul
 WANTS = {
     "oficio":  "un oficio en el Cabildo",
     "boda":    "casar bien a los suyos",
-    "caudal":  "ser la casa más rica de su trato",
+    "caudal":  "ser la casa más rica de su oficio",
     "favor":   "el favor del Gobernador",
     "ruina":   "ver caer a {rival}",
     "paz":     "vivir en paz con sus vecinos",
@@ -47,8 +47,8 @@ RATES = {
 WORDS = {
     "reply": {
         "orgulloso": ["Recibí la de vuestra merced. Mi casa no necesita de nadie, pero tomo nota de la cortesía.",
-                      "Vuestra merced escribe con soltura. Veremos si sus obras valen lo que sus palabras."],
-        "codicioso": ["Leí su carta. Las palabras son baratas; si trae negocio, diga cifra y lo hablamos.",
+                      "Vuestra merced escribe con soltura. Veremos si sus hechos valen lo que sus palabras."],
+        "codicioso": ["Leí su carta. Palabras, el viento se las lleva; si trae negocio, diga cifra y lo hablamos.",
                       "Bien está la cortesía, pero a mí me mueve el género y el precio. Diga qué ofrece."],
         "piadoso":   ["Agradezco sus letras. Tenga vuestra merced salud y sus cuentas, claridad.",
                       "Recibo su carta con gusto. Entre vecinos honrados poco hace falta decir."],
@@ -65,18 +65,18 @@ WORDS = {
     },
     "thanks": ["Recibí el presente de vuestra merced. Esta casa no olvida a quien la honra.",
                "Agradezco el regalo. Lo tendré presente cuando haya ocasión de corresponder."],
-    "sell":   ["Tengo {good} en almacén y prefiero venderlo a un vecino antes que a la plaza.",
+    "sell":   ["Tengo {good} en almacén y prefiero vender{lo} a un vecino antes que a la plaza.",
                "Sé que su casa gasta {good}. Le ofrezco partida segura, sin pasar por la plaza."],
-    "buy":    ["Me hace falta {good} y vuestra merced lo fabrica. Le pago de contado.",
+    "buy":    ["Me hace falta {good} y vuestra merced {lo} hace. Le pago de contado.",
                "Antes que comprar en la plaza, prefiero tratar con su casa. Diga si le acomoda."],
     "borrow": ["La caja anda corta este trimestre. Le pido un préstamo y respondo con mi nombre.",
                "Me veo apretado de dinero. Si vuestra merced me fía, no lo olvidaré."],
-    "gremio": ["Nos quitamos el pan vendiendo uno más barato que el otro. Pongamos postura y ganemos todos.",
+    "gremio": ["Nos quitamos el pan vendiendo uno más barato que el otro. Pongamos precio mínimo y ganemos todos.",
                "Vuestra merced y yo hacemos el mismo género. Mejor aliados que rivales."],
     "marry":  ["Tengo una hija en edad de tomar estado y su casa un hijo. Juntemos los apellidos.",
                "Un matrimonio entre nuestras casas nos haría más fuertes a ambos. Ofrezco dote."],
     "rival":  ["He visto el precio que pone a su {good}. Si sigue bajando, yo también sé bajar.",
-               "Su {good} y el mío van a la misma plaza. Conviene que no nos hagamos daño."],
+               "Lo que hace vuestra merced y lo que hago yo va a la misma plaza. Conviene que no nos hagamos daño."],
     "rich":   ["Su casa crece, y en esta ciudad eso se mira. Cuide vuestra merced con quién se sienta.",
                "Se habla de su casa en la plaza. Unos con respeto y otros con menos."],
     "greet":  ["No hemos tratado todavía. Sepa que esta casa mira con buenos ojos a la suya.",
@@ -274,7 +274,9 @@ class Town:
         pick = r.choices(ideas, weights=[i[0] for i in ideas], k=1)[0]
         _, n, kind, d = pick
         self.said[(n, kind)] = turn
-        w = r.choice(WORDS["bribe_gift" if kind == "gift" else kind]).format(good=str(d.get("good", "")).replace("_", " "))
+        from c1600.server import seat_cards                # the good by its name on screen, and the pronoun that agrees with it ("venderla")
+        g = seat_cards.good(d.get("good")) if d.get("good") else ""
+        w = r.choice(WORDS["bribe_gift" if kind == "gift" else kind]).format(good=g, lo=seat_cards.lo(g) if g else "lo")
         if kind == "sell":
             text = "OFFER {} | SELL {} {} {} | {}".format(seat, d["good"], d["qty"], d["price"], w)
         elif kind == "buy":
@@ -287,8 +289,10 @@ class Town:
             text = "OFFER {} | MARRY {} {} | {}".format(seat, seat, d["dowry"], w)
         elif kind == "gift":
             if self._apply(n, "GIFT {} {}".format(seat, d["amount"]), turn, "generoso: a gift to the person"):
-                self.news.append({"from": n, "words": "(envía {} pesos de regalo)".format(d["amount"])})
-                self._say(n, turn, w, "words with the gift")
+                if self._say(n, turn, w, "words with the gift"):      # the gift is news of the letter, not the house's own words
+                    self.news[-1]["gift"] = d["amount"]
+                else:
+                    self.news.append({"from": n, "words": "", "gift": d["amount"]})
             return
         else:
             self._say(n, turn, w, kind)

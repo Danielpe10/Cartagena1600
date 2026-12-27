@@ -92,6 +92,19 @@ def over():
     return bool(S["fallen"]) or S["sim"].turn >= S["end_turn"]
 
 
+def works_open():
+    """The seat's open works by the building's name, for a refusal that should say when the work ends: {"works":
+    {"sastrería": {"kind": "repair", "left": 1}}} (read from the house's buildings; nothing is written)."""
+    from c1600.systems import obras
+    ag = next((x for x in S["sim"].agents if x.name == S["name"]), None)
+    out = {}
+    for b in getattr(ag, "buildings", None) or []:
+        w = obras.open_work(b)
+        if isinstance(w, dict):
+            out[obras.place_of(b)] = {"kind": w.get("kind"), "left": w.get("turns_left")}
+    return {"works": out}
+
+
 def step():
     """One turn of the city, then the brief for the person's seat."""
     from c1600.server import spectate
@@ -137,8 +150,9 @@ def _decision(body):
     letters = [str(x)[:400] for x in (body.get("letters") or [])[:10] if str(x).strip()]
     if letters:
         d, err = seat_desk.plain_words("; ".join(letters), S["name"], S["sim"], p["sp"])
-        if d is None:
-            return None, None, err
+        if d is None:                                        # the reader's own error is for a developer (in the sitting log)
+            log("letters_unread", letters=letters, error=err)
+            return None, None, "El escribano no entiende esa carta: quítala y vuelve a escribirla."
         orders, msgs = orders + d["orders"], d["messages"]
     return orders, msgs, ""
 
@@ -202,22 +216,24 @@ def add_routes(app):
             laurels = [r["name"] for r in standing if r["rank"] == 1 and r["value"] > 0 and not S["fallen"]]
             return jsonify({"over": True, "fallen": S["fallen"], "house": name, "turn": sim.turn, "end_turn": S["end_turn"],
                             "ledgers": standing, "laurels": laurels, "deeds": led.deeds_of(name),
-                            "chronicle": tl.get("chronicle") or [], "save": S.get("save") or ""})
+                            "chronicle": seat_cards.chronicle(tl.get("chronicle"), name), "save": S.get("save") or ""})
         hh = (tl.get("people") or {}).get("households") or {}
         rank = seat_desk._worth_rank(tl, mod)
         me = next((a for a in tl.get("agents") or [] if a.get("name") == name), {})
         mine = set(seat_desk._makes(me, mod))
         town = S.get("town")
-        char = (lambda h: town.character(h, tl)) if town else (lambda h: None)
+        def char(h):                                         # the head's traits and want; "trato" is not the screen's word for a trade (SEAT_WORDS, rule 5)
+            c = town.character(h, tl) if town else None
+            return dict(c, want_text=str(c.get("want_text") or "").replace("de su trato", "de su oficio")) if c else c
         letters = []
         for m in sim.messages.offers_to(name):
             hd = (hh.get(m["from"]) or {}).get("head") or {}
-            letters.append({"id": m["id"], "from": m["from"], "terms": seat_cards.terms_es(m["terms_text"]), "words": seat_cards.goods_es(str(m["words"] or "")), "character": char(m["from"]),
+            letters.append({"id": m["id"], "from": m["from"], "terms": seat_cards.sentence(seat_cards.terms_es(m["terms_text"], "theirs", name, m["from"])), "words": seat_cards.goods_es(str(m["words"] or "")), "character": char(m["from"]),
                             "head": "{}, {} años".format(hd.get("name", ""), hd.get("age", "")) if hd else ""})
         news, told = [], set()
         for n in (town.news if town else []):
             c = char(n["from"]) or {}
-            news.append({"from": n["from"], "words": seat_cards.goods_es(str(n["words"] or "")), "who": ", ".join(c.get("traits") or [])})
+            news.append({"from": n["from"], "words": seat_cards.goods_es(str(n["words"] or "")), "who": ", ".join(c.get("traits") or []), "gift": n.get("gift")})
             told.add((n["from"], n["words"]))
         for e in (tl.get("messages") or {}).get("events") or []:
             if e.get("to") != name:
@@ -225,9 +241,7 @@ def add_routes(app):
             if e.get("kind") == "SAY" and (e["from"], e.get("words", "")) not in told:
                 news.append({"from": e["from"], "words": seat_cards.goods_es(str(e.get("words", ""))), "who": ", ".join((char(e["from"]) or {}).get("traits") or [])})
             elif e.get("kind") == "OUTCOME":
-                news.append({"from": e["from"], "words": "", "who": "", "outcome": "{} tu oferta: {}.".format(
-                    {"accepted": "Aceptó", "rejected": "Rechazó", "failed": "Aceptó, pero no pudo cumplir,", "lapsed": "No contestó a"}.get(str(e.get("outcome")), str(e.get("outcome", "")).capitalize()),
-                    seat_cards.terms_es(e.get("terms_text", "")))})
+                news.append({"from": e["from"], "words": "", "who": "", "outcome": seat_cards.outcome_es(e.get("outcome"), e.get("terms_text", ""), name, e["from"])})
         ppl, pol = getattr(sim, "people", None), getattr(sim, "politics", None)
 
         def lean(other):                                     # how the record leans that house toward the seat's (the rule houses' own measure)
@@ -281,7 +295,7 @@ def add_routes(app):
                                   getattr(sim.market, "price_history", None), mod._BASE, g, (tl.get("cabildo") or {}).get("tasas"), st,
                                   [h["name"] for h in houses], (tl.get("governor") or {}).get("tax_rate"), tl.get("fleets"), name)
         return jsonify({
-            "series": S["series"], "debts": seat_sheets.debts(me, tl.get("agents"), tl.get("censos"), now),
+            "series": S["series"], "debts": seat_sheets.debts(me, tl.get("agents"), tl.get("censos"), now, {l["id"]: l.get("principal_left", l.get("principal")) for l in (pol.open_loans() if pol is not None else [])}),
             "plaza": plaza, "report": next((e for e in reversed(S["orders"]) if e["turn"] < now), None), "orders_log": S["orders"],
             "casa": casa, "gremios": gremios, "good_names": seat_cards.GOOD_ES, "tabs": [{"key": t, "name": n, "subs": [{"key": k, "name": sn} for k, sn in ss]} for t, n, ss in seat_cards.TABS],
             "ledgers": standing, "end_turn": S["end_turn"], "resumed": S.get("resumed") or "",
@@ -294,7 +308,9 @@ def add_routes(app):
             "letters": letters, "news": news,
             "dealings": relations.lines_for(tl.get("relations") or {}, name, limit=6)[1:],
             "cards": seat_cards.cards(sp.get("_orders_help"), [h["name"] for h in houses if not h["me"]], casa.get("buildings")), "options": sp.get("_options") or [],
-            "houses": houses, "chronicle": tl.get("chronicle") or [], "said": S["said"],
+            "houses": houses, "chronicle": seat_cards.chronicle(tl.get("chronicle"), name), "said": S["said"],
+            "articles": seat_cards.ARTICLES,                 # each good's and each building's article, for the page's own lines
+            "motions": [{"by": m.get("by") or "", "text": seat_cards.es_text(str(m.get("text") or ""))} for m in (tl.get("cabildo") or {}).get("motions") or [] if isinstance(m, dict)],
             "max_orders": S["aa"].MAX_ORDERS, "max_letters": S["aa"].MAX_MESSAGES, "hood_secs": round(S["hood_secs"], 0)})
 
     @app.route("/api/seat/preview", methods=["POST"])
@@ -309,12 +325,29 @@ def add_routes(app):
             return jsonify({"results": []})
         with spectate._step_lock:
             seen = S["brain"].on_preview(S["name"], orders, p["city"]["turn"], msgs)
-        res = [{"ok": bool(r["applied"]), "text": r["text"], "message": seat_cards.person(r["message"]), "effect": r.get("effect") or "",
+        res = [{"ok": bool(r["applied"]), "text": r["text"], "message": seat_cards.person(r["message"], S["name"], works_open()), "effect": r.get("effect") or "",
                 "gate": r.get("gate") or "", "lack": r.get("lack")} for r in seen]             # what the gate found, whole (T3)
+        for i, why in seat_sheets.batch_no(orders).items():                                    # what one order of the batch does to another: the gates read each alone
+            if i < len(res) and res[i]["ok"]:
+                res[i].update(ok=False, message=why, gate="batch")
         for r, m in zip(res[-len(msgs):] if msgs else [], msgs):                                              # a letter, in a person's words
             r["words"] = seat_cards.letter_words(m)
         log("preview", orders=orders, letters=msgs, results=res)
         return jsonify({"results": res})
+
+    @app.route("/api/seat/words", methods=["POST"])
+    def seat_words():
+        """The letters the person has written this turn, each in a person's words (seat_cards.letter_words): the one
+        place a letter is worded, so the chip reads as the book of orders will.  Nothing is sent or kept."""
+        p = S["pending"]
+        letters = [str(x)[:400] for x in ((request.get_json(silent=True) or {}).get("letters") or [])[:10] if str(x).strip()]
+        out = []
+        with spectate._step_lock:
+            for line in letters:
+                d, _ = (None, "") if over() else seat_desk.plain_words(line, S["name"], S["sim"], p["sp"])
+                ms = (d or {}).get("messages") or []
+                out.append(seat_cards.letter_words(ms[0]) if ms else "")
+        return jsonify({"words": out})
 
     @app.route("/api/seat/decide", methods=["POST"])
     def seat_decide():
@@ -353,7 +386,7 @@ def add_routes(app):
             rooms = (spectate._house_room(me, int(p["city"]["turn"])) or {}).get("buildings") if me else None
             S["orders"] = [e for e in S["orders"] if e["turn"] != t["turn"]]
             S["orders"].append(seat_sheets.given(orders, caught.get("on_orders") or [], caught.get("on_messages") or [],
-                                                 p["sp"].get("_orders_help"), rooms, t["turn"], me.get("gold"), msgs))
+                                                 p["sp"].get("_orders_help"), rooms, t["turn"], me.get("gold"), msgs, S["name"], works_open()))
         S["sent"] = {"orders": orders, "letters": msgs}
         S["last"] = {"turn": t["turn"], "action": t["action"], "ok": bool(t["action_applied"]), "result": t["action_result"],
                      "words": [seat_cards.said(o, p["sp"].get("_orders_help")) for o in orders]}     # the orders in the cards' words, for the desk

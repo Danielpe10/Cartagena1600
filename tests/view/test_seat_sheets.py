@@ -25,7 +25,7 @@ PEOPLE = {"year": 3, "households": {
 def test_the_family_is_the_houses_own_and_shows_of_its_kin_only_what_the_city_sees():
     f = seat_sheets.family(PEOPLE, "Casa Aguirre")
     assert f["title"] == "don Sebastián de Aguirre" and f["spouse"] == {"name": "Magdalena", "age": 51} and f["year"] == 3
-    assert f["head"] == {"name": "Sebastián", "age": 56, "temper": "especulador audaz"}
+    assert f["head"] == {"name": "Sebastián", "age": 56, "temper": "especulador audaz", "kind": "especuladora audaz"}
     assert f["children"] == [{"name": "Luis", "sex": "m", "age": 13, "married": False}]
     assert f["married_out"] == [{"name": "Ana", "into": "Finca Rodrigues"}] and f["successions"] == 1
     b = f["blood"]
@@ -51,7 +51,7 @@ def test_the_record_counts_each_side_once_and_loses_no_kind_of_dealing():
     assert rows["regalos"] == (1, 0) and rows["votos en el Cabildo por la otra casa"] == (0, 5)
     assert rows["a new kind"] == (4, 0)                                # a count the sheet has no word for is still shown
     assert r["kin"] and r["deals"] == 3 and len(r["last"]) == 4
-    assert r["last"][0] == {"turn": 8, "mine": True, "text": "hizo algo"} and r["last"][1]["mine"] is False
+    assert r["last"][0] == {"turn": 8, "mine": True, "text": "hizo algo", "said": "tu casa hizo algo"} and r["last"][1]["mine"] is False
     assert seat_sheets.record(None, "Casa Aguirre") == []
 
 
@@ -141,7 +141,7 @@ def test_a_works_accounts_are_its_own_sales_and_an_estimate_of_a_piece():
     unsold = seat_sheets.standing(_house(), [], PRICES, _row(made=1.0, on_hand=2.0, enough_for=1), UM)[0]
     assert any(n.startswith("No vendió: vendes a 30,00") for n in unsold["notes"])
     loss = seat_sheets.standing(_house(ask_prices={"clothing": 10.0}), [], PRICES, _row(made=1.0, on_hand=2.0, enough_for=1), UM)[0]
-    assert loss["margin"] < 0 and "A este precio pierdes en cada pieza." in loss["notes"]
+    assert loss["margin"] < 0 and "A este precio pierdes en cada pieza. Sube el precio o baja lo que pagas por la tela." in loss["notes"]
     assert seat_sheets.standing(None, None, None, None) == []
     bodega = {"name": "c", "buildings": [{"building_type": "bodega", "workers": 0}]}                # a building that makes nothing
     b = seat_sheets.standing(bodega, [], PRICES, [None], [(None, None)])[0]
@@ -219,7 +219,7 @@ def test_the_plaza_names_the_sellers_and_never_the_buyers():
     assert (c["role"], c["ask"]) == ("makes", 36.0)
     t = by["cloth"]
     assert (t["role"], t["buy_max"], t["cap"], t["cap_until"], t["wanted"], t["short"]) == ("uses", 6.0, 9.0, 12, None, None)   # what only workshops buy: not recorded
-    assert t["sellers"][0]["name"] == "mercaderes de ultramar"
+    assert t["sellers"][0]["name"] == "los mercaderes de ultramar"
     assert by["tools"]["sold"] == 0.0 and by["tools"]["role"] == ""
     assert (p["tax"], p["docked"], p["tasas"][0]["name"]) == (4.0, 1, "tela")
     assert seat_sheets.plaza(None, None, None, None, None, None, None, None, None)["goods"] == []
@@ -261,9 +261,11 @@ def test_the_debts_are_the_seats_own():
     censos = {"lender": "Convento de San Francisco", "censos": {"1": {"house": "Casa Aguirre", "place": "sastrería", "principal": 200.0, "arrears": 7.2, "arrears_turns": 2},
                                                                "2": {"house": "Casa Rica", "place": "x", "principal": 500.0}}}
     d = seat_sheets.debts(me, agents, censos, 6)
-    assert d["owe"][0] == {"kind": "loan", "to": "Compañía de Algodón", "balance": 120.0, "rate": 5.0, "due": 10, "left": 4}
+    assert d["owe"][0] == {"kind": "loan", "to": "Compañía de Algodón", "balance": 120.0, "rate": 5.0, "due": 10, "left": 4, "each": None}
     assert (d["owe"][1]["kind"], d["owe"][1]["on"], d["owe"][1]["balance"], d["owe"][1]["behind"]) == ("censo", "sastrería", 200.0, 2)
-    assert d["owed"] == [{"kind": "loan", "from": "Casa Rica", "balance": 50.0, "rate": 5.0, "due": 4, "left": -2}]
+    assert d["owed"] == [{"kind": "loan", "from": "Casa Rica", "balance": 50.0, "rate": 5.0, "due": 4, "left": -2, "each": None}]
+    me["active_loans"][0]["id"] = 7                                                                 # with the debts' book, the réditos in pesos a turn
+    assert seat_sheets.debts(me, agents, censos, 6, {7: 100.0})["owe"][0]["each"] == 5.0
     assert "999" not in str(d) and "500" not in str(d)                                              # what one house owes another is not the seat's to read
     assert seat_sheets.debts(None, None, None, 1) == {"owe": [], "owed": []}
 
@@ -303,13 +305,13 @@ def test_a_damaged_works_says_what_its_repair_waits_for():
                              "needs": {"piedra": 115.0}}, {"piedra": 2.12}, [{"resource": "piedra", "qty": 8.9, "seller": "X", "buyer": "Y"}])
     assert rep["needs"] == [{"good": "piedra", "name": "piedra coralina", "qty": 115.0, "price": 2.12, "sold": 8.9}] and rep["started"] == 2
     h = seat_sheets.holds(_w(condition="damaged", repair=rep, enough_for=9))
-    assert [x["cause"] for x in h] == ["damaged"] and "La obra espera materiales." in h[0]["text"]
+    assert [x["cause"] for x in h] == ["damaged"] and "La obra espera materiales: tu casa los compra sola en cuanto alguien los vende" in h[0]["text"]
     assert seat_sheets._work(None, {}, []) is None
 
 
 def test_a_works_that_sells_all_it_makes_is_told_it_has_room_for_hands():
     h = seat_sheets.holds(_w(made=8.0, enough_for=12, stock=0.0, sold=8.0))
-    assert [x["cause"] for x in h] == ["hands"] and "Caben 18 más" in h[0]["text"] and "más tela" not in h[0]["text"]
+    assert [x["cause"] for x in h] == ["hands"] and "Toma más brazos: caben 18." in h[0]["text"] and "más tela" not in h[0]["text"]
     both = seat_sheets.holds(_w(made=8.0, enough_for=8, stock=0.0, sold=8.0, condition="damaged"))
     assert [x["cause"] for x in both] == ["hands", "damaged"] and "y hará falta más tela para ellos" in both[0]["text"]
     assert seat_sheets.holds(_w(makes=None)) == []
@@ -319,8 +321,8 @@ def test_a_letter_is_written_down_in_a_persons_words():
     from c1600.server import seat_cards
     lw = seat_cards.letter_words
     assert lw({"kind": "SAY", "to": "Bodega Castillo", "words": "Hola"}) == "A Bodega Castillo: «Hola»"
-    assert lw({"kind": "OFFER", "to": "X", "terms": {"verb": "BORROW", "amount": 200.0, "rate": 5.0, "turns": 8}}) == "A X: le pides 200 pesos prestados: 10 pesos de réditos por vuelta, a devolver en 8 vueltas (unos 280 pesos en total)"
-    assert "la mano de tu hija a su hijo" in lw({"kind": "OFFER", "to": "X", "terms": {"verb": "MARRY", "son_of": "X", "dowry": 300.0}})
+    assert lw({"kind": "OFFER", "to": "X", "terms": {"verb": "BORROW", "amount": 200.0, "rate": 5.0, "turns": 8}}) == "A X: le pides 200 pesos prestados, con 10 pesos de réditos por vuelta, a devolver en 8 vueltas (unos 280 pesos en total)"
+    assert "la mano de tu hija para su hijo" in lw({"kind": "OFFER", "to": "X", "terms": {"verb": "MARRY", "son_of": "X", "dowry": 300.0}})
     assert "la mano de su hija para tu hijo" in lw({"kind": "OFFER", "to": "X", "terms": {"verb": "MARRY", "son_of": "Casa Aguirre", "dowry": 300.0}})
     assert lw({"kind": "SPY", "to": "X"}) == "Mandas averiguar las cuentas de X"
     e = seat_sheets.given([], [], [{"applied": True, "message": "escribe a X", "text": "SAY X"}], HELP, ROOMS, 4, 1200.0,
@@ -412,15 +414,17 @@ def test_the_sheet_says_before_the_order_that_hands_would_be_refused():
 def test_an_offers_terms_and_a_houses_words_read_in_spanish():
     from c1600.server import seat_cards
     t = seat_cards.terms_es
-    assert t("GREMIO clothing postura 32") == "un gremio de ropa con precio mínimo de 32 pesos"
-    assert t("BORROW 200 pesos al 5% por vuelta, a 8 vueltas") == "tomar prestados 200 pesos con réditos del 5 % por vuelta, a 8 vueltas"
+    assert t("GREMIO clothing postura 32") == "un gremio de la ropa con precio mínimo de 32,00 pesos"
+    assert t("BORROW 200 pesos al 5% por vuelta, a 8 vueltas") == ("una petición de 200 pesos prestados, con 10 pesos de réditos por vuelta, "
+                                                                 "a devolver en 8 vueltas (unos 280 pesos en total)")
     assert t("LOAN 100 pesos al 5% por vuelta, a 8 vueltas").startswith("un préstamo de 100 pesos")
     assert t("MARRY hijo de Casa Aguirre con hija de la otra casa, dote 300") == "una boda: el hijo de Casa Aguirre con la hija de la otra casa, con dote de 300 pesos"
     assert seat_cards.goods_es("He visto el precio que pone a su clothing. Vale 2.5 la pieza") == "He visto el precio que pone a su ropa. Vale 2.5 la pieza"
-    assert t("aceptó la oferta (GREMIO clothing postura 32)") == "aceptó la oferta (un gremio de ropa con precio mínimo de 32 pesos)"
-    assert t("ofrecería a Minas del Chocó: BORROW 200 pesos al 5% por vuelta, a 8 vueltas") == "ofrecería a Minas del Chocó: tomar prestados 200 pesos con réditos del 5 % por vuelta, a 8 vueltas"
+    assert t("aceptó la oferta (GREMIO clothing postura 32)") == "aceptó la oferta (un gremio de la ropa con precio mínimo de 32,00 pesos)"
+    assert t("ofrecería a Minas del Chocó: BORROW 200 pesos al 5% por vuelta, a 8 vueltas") .startswith("ofrecería a Minas del Chocó: una petición de 200 pesos prestados, con 10 pesos de réditos por vuelta")
     rec = seat_sheets.record({"k": {"a": "Yo", "b": "Otra", "since": 3, "events": [{"turn": 5, "by": "Otra", "text": "entró en gremio de clothing con Yo"}]}}, "Yo")
     assert rec[0]["last"][0]["text"] == "entró en gremio de ropa con Yo"
+    assert rec[0]["last"][0]["said"] == "Otra entró contigo en el gremio de la ropa"
 
 
 def test_a_works_store_is_told_step_by_step_in_the_turns_order():

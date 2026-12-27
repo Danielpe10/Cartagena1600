@@ -32,6 +32,10 @@ COUNTS = (
 )
 
 # The head's temper, as the people's book names it, in the screen's words.
+# The same, said of the house ("Tipo de casa"), which is what it describes while a steward keeps it.
+HOUSE_KIND = {"Aggressive Speculator": "especuladora audaz", "Cautious Merchant": "mercader prudente",
+              "Efficient Producer": "productora aplicada", "Smuggler": "contrabandista", "Royal Monopolist": "monopolista del Rey",
+              "Grande Hacienda": "gran hacienda", "Pequeño Agricultor": "de pequeños labradores"}
 TEMPER = {"Aggressive Speculator": "especulador audaz", "Cautious Merchant": "mercader prudente",
           "Efficient Producer": "productor aplicado", "Smuggler": "contrabandista", "Royal Monopolist": "monopolista del Rey",
           "Grande Hacienda": "gran hacendado", "Pequeño Agricultor": "pequeño labrador"}
@@ -61,7 +65,8 @@ def family(people: Optional[dict], name: str) -> Optional[Dict[str, Any]]:
     return {"year": int((people or {}).get("year", 0) or 0), "turns_per_year": int(config.TURNS_PER_YEAR),
             "surname": h.get("surname", ""), "title": h.get("title", ""), "steward": bool(h.get("steward")),
             "successions": int(h.get("successions", 0) or 0),
-            "head": {"name": hd.get("name", ""), "age": hd.get("age", ""), "temper": temper(hd.get("temper"))},
+            "head": {"name": hd.get("name", ""), "age": hd.get("age", ""), "temper": temper(hd.get("temper")),
+                     "kind": HOUSE_KIND.get(str(hd.get("temper") or ""), temper(hd.get("temper")))},
             "spouse": {"name": h["spouse"].get("name", ""), "age": h["spouse"].get("age", "")} if h.get("spouse") else None,
             "children": [{"name": c.get("name", ""), "sex": c.get("sex", ""), "age": c.get("age", ""),
                           "married": bool(c.get("married"))} for c in h.get("children") or []],
@@ -91,7 +96,8 @@ def record(relations: Optional[dict], name: str, events: int = 4) -> List[Dict[s
         for key in sorted(set(me) | set(them)):
             if key not in known and not key.startswith("offered_") and (me.get(key) or them.get(key)):
                 rows.append({"what": key.replace("_", " "), "mine": int(me.get(key, 0)), "theirs": int(them.get(key, 0))})
-        last = [{"turn": e.get("turn"), "mine": e.get("by") == name, "text": seat_cards.terms_es(e.get("text", ""))}
+        last = [{"turn": e.get("turn"), "mine": e.get("by") == name, "text": seat_cards.terms_es(e.get("text", "")),
+                 "said": seat_cards.history_es(e.get("text", ""), e.get("by") == name, other, name)}       # the line whole, as the page tells it
                 for e in (p.get("events") or [])[-max(1, events):]]
         if not rows and not last and not p.get("kin") and not p.get("deals") and not p.get("guild_turns"):
             continue
@@ -364,12 +370,13 @@ def holds(w: dict) -> List[Dict[str, str]]:
                 n(s["stock"]), n(round(w.get("on_hand") or 0, 1)))
         else:
             why = "ordena tener más en almacén."
-        out.append({"cause": "input", "text": "Falta {}: hay para {} piezas y tus brazos pueden hacer {}. {}".format(g(w["uses"]), fed, can, why[0].upper() + why[1:])})
+        out.append({"cause": "input", "text": "Falta {}: {} y tus brazos pueden hacer {}. {}".format(
+            g(w["uses"]), "hay para " + seat_cards.units(fed, "piezas") if fed else "no hay para ninguna pieza", can, why[0].upper() + why[1:])})
     if w.get("condition") == "damaged":
         r = w.get("repair")
         wait = [x for x in (r or {}).get("needs") or [] if (x.get("qty") or 0) > 0]
         if r and wait:
-            why = "La obra espera materiales."
+            why = "La obra espera materiales: tu casa los compra sola en cuanto alguien los vende; si tienes prisa, escribe a quien los hace."
         elif r:
             why = "Está en obra."
         else:
@@ -387,8 +394,8 @@ def holds(w: dict) -> List[Dict[str, str]]:
         if u and not u.get("enough"):                                # the gate on taking hands would refuse them: say so before an order is spent
             more += ". Pero aún no puedes tomarlos: en las últimas {} vueltas hicieron {} de las {} piezas que podían, y antes han de trabajar de lleno".format(
                 u["turns"], n(u["made"]), n(u["could"]))
-        out.insert(0, {"cause": "hands", "text": "Faltan brazos: vende cuanto hace y sus {} brazos no pueden hacer más de {}. Caben {} más{}.".format(
-            w["hands"], can, w["room"] - w["hands"], more)})
+        out.insert(0, {"cause": "hands", "text": "Faltan brazos: vende todo lo que hace, y con {} no hace más de {}. Toma más brazos: caben {}{}.".format(
+            seat_cards.units(w["hands"], "brazos"), seat_cards.units(can, "piezas"), w["room"] - w["hands"], more)})
     return out
 
 
@@ -431,7 +438,7 @@ def _idle(w: dict) -> Optional[Dict[str, str]]:
         elif s.get("max_price") is not None and p is not None and p > s["max_price"]:
             why = "en la plaza está a {} pesos y tu tope es {}. Sube el tope".format(es(p), es(s["max_price"]))
         else:
-            why = "no llegó lo que ordenaste comprar"
+            why = "no llegó lo que ordenaste comprar. Sube el tope o escribe a quien {} vende".format(seat_cards.lo(g(w["uses"])))
         return {"cause": "input", "text": "Falta {}: {}.".format(g(w["uses"]), why)}
     if w["uses"] and w["bought"]:
         return {"cause": "arrived", "text": "No había {} al empezar a trabajar. Lo que compraste llegó después: se trabaja la vuelta que viene.".format(seat_cards.good(w["uses"]))}
@@ -449,19 +456,20 @@ def _notes(w: dict) -> List[str]:
     if ask is not None and p is not None and w["stock"] and not w["sold"] and ask > p * 1.02:
         out.append("No vendió: vendes a {} pesos y en la plaza está a {}.".format(es(ask), es(p)))
     if w["margin"] is not None and w["margin"] < 0:
-        out.append("A este precio pierdes en cada pieza.")
+        out.append("A este precio pierdes en cada pieza. Sube el precio{}.".format(" o baja lo que pagas por {}".format(seat_cards.el(seat_cards.good(w["uses"]))) if w["uses"] else ""))
     return out
 
 
 # ---- The follow-up and the plaza (docs/view/SEAT_STORY_PLAN.md, T3 and T4) ----------------------------------------------
 
 def given(orders: List[dict], results: List[dict], letters: List[dict], help_lines: Optional[List[str]],
-          rooms: Optional[List[dict]], turn: int, gold: Any, said: Optional[List[dict]] = None) -> Dict[str, Any]:
+          rooms: Optional[List[dict]], turn: int, gold: Any, said: Optional[List[dict]] = None, me: str = "",
+          ctx: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """One turn's entry in the seat's book of orders: each order in the cards' words with the sheet it was given on,
     whether the gates carried it out, what they said and the figure it set; and the letters the same way (`said`: the letters as they were sent, for their words). `results`
     and `letters` are the orders layer's own answers (`agent_actions.apply_orders`), in the order the orders went."""
     rows = []
-    es = seat_cards.person                                                                   # the gates' words, as a sentence for a person
+    es = lambda t: seat_cards.person(t, me, ctx)                                             # noqa: E731  the gates' words, as a sentence for a person
     for i, o in enumerate(orders or []):
         r = results[i] if i < len(results or []) else {}
         t = seat_cards.told(o, help_lines, rooms)
@@ -476,6 +484,31 @@ def given(orders: List[dict], results: List[dict], letters: List[dict], help_lin
     return {"turn": int(turn), "gold": _f(gold), "orders": rows, "letters": sent, "after": None}
 
 
+def batch_no(orders: Optional[List[dict]]) -> Dict[int, str]:
+    """What the scribe must say of an order that another order of the same batch will undo: {its place in the
+    list: why}.  The gates read each order alone, and the orders are carried out in the list's order: a censo on a
+    building that an earlier order of the batch sets to repair is refused when its turn comes, for the convent does
+    not lend on a building in works (censos.unfit).  Nothing is decided here: the line says what the gate will."""
+    out: Dict[int, str] = {}
+    opened: Dict[str, str] = {}
+    for i, o in enumerate(orders or []):
+        v, where = str(o.get("verb") or ""), str(o.get("where") or "")
+        if v in ("REPAIR", "REBUILD"):
+            opened.setdefault(where, v)
+        elif v == "CENSO" and where in opened:
+            rep = opened[where] == "REPAIR"
+            out[i] = ("El convento no presta sobre un edificio en obra, y esta vuelta mandas {} antes. Quita las dos órdenes y "
+                      "elige primero el censo, o tómalo cuando acabe la {}.").format("repararlo" if rep else "reconstruirlo", "reparación" if rep else "reconstrucción")
+    return out
+
+
+def abc(name: Any) -> str:
+    """A name as Spanish puts it in order: the accents folded ("Índigo" among the i, not after the z)."""
+    import unicodedata
+    s = unicodedata.normalize("NFD", str(name or "").lower()).replace("n\u0303", "n\uffff")     # the ñ is its own letter, after the n
+    return "".join(c for c in s if not unicodedata.combining(c))
+
+
 def close(entry: Optional[dict], me: Optional[dict]) -> None:
     """The turn those orders were given for has run: what the house had at its end, beside what it had when it sealed."""
     if entry is not None and entry.get("after") is None and me:
@@ -483,7 +516,7 @@ def close(entry: Optional[dict], me: Optional[dict]) -> None:
                           "hands": int(me.get("workers") or 0)}
 
 
-SELLERS = {"IMPORT": "mercaderes de ultramar", "PUEBLOS": "los pueblos de indios", "AGUADORES": "los aguadores",
+SELLERS = {"IMPORT": "los mercaderes de ultramar", "PUEBLOS": "los pueblos de indios", "AGUADORES": "los aguadores",
            "TOWN": "los almacenes de la ciudad", "ENDOWMENT": "los almacenes de la ciudad", "MERCADO": "los mercaderes",
            "STOCK": "otros vendedores", "UNKNOWN": "otros vendedores"}
 
@@ -528,7 +561,7 @@ def plaza(prices: Optional[Dict[str, Any]], trades: Optional[List[dict]], town: 
         d["sellers"][s] = d["sellers"].get(s, 0.0) + q
     floors = {g: v.get("floor") for g, v in ((gremios or {}).get("gremios") or {}).items() if v.get("floor")}
     goods = []
-    for g in sorted(set(prices) | set(by), key=lambda k: seat_cards.good(k)):
+    for g in sorted(set(prices) | set(by), key=lambda k: abc(seat_cards.good(k))):
         d, p = by.get(g) or {"qty": 0.0, "value": 0.0, "sellers": {}}, _f(prices.get(g))
         if p is None and not d["qty"]:
             continue
@@ -579,19 +612,26 @@ def tick(series: Optional[dict], turn: int, me: Optional[dict], rooms: Optional[
     return series
 
 
-def debts(me: Optional[dict], agents: Optional[List[dict]], censos: Optional[dict], turn: int) -> Dict[str, List[dict]]:
+def debts(me: Optional[dict], agents: Optional[List[dict]], censos: Optional[dict], turn: int,
+          lent: Optional[Dict[Any, float]] = None) -> Dict[str, List[dict]]:
     """What the house owes and what it is owed, as a table: loans between houses (the balance, the interest, the turn
     it falls due and the turns left) and censos on its buildings (no due date; the turns it is behind).  Only the
-    seat's own debts and its own loans to others: another house's debts to a third are not read."""
+    seat's own debts and its own loans to others: another house's debts to a third are not read.  `lent`: what is
+    still owed of what was lent in each loan, by the loan's id (the debts' book keeps it; the house's row does not): with it a loan says its
+    réditos in pesos a turn (`each`), which the standard asks for in place of a rate."""
     me, name = me or {}, (me or {}).get("name")
-    owe = [{"kind": "loan", "to": l.get("lender"), "balance": _f(l.get("balance")), "rate": _f(float(l.get("rate") or 0) * 100),
+
+    def each(l: dict) -> Optional[float]:
+        p = (lent or {}).get(l.get("id"))
+        return _f(float(p) * float(l.get("rate") or 0)) if p is not None else None
+    owe = [{"kind": "loan", "to": l.get("lender"), "balance": _f(l.get("balance")), "rate": _f(float(l.get("rate") or 0) * 100), "each": each(l),
             "due": l.get("due"), "left": (int(l["due"]) - int(turn)) if l.get("due") is not None else None}
            for l in me.get("active_loans") or [] if isinstance(l, dict)]
     for c in ((censos or {}).get("censos") or {}).values():
         if c.get("house") == name:
             owe.append({"kind": "censo", "to": (censos or {}).get("lender"), "on": c.get("place"), "balance": _f(c.get("principal")), "rate": None,
                         "due": None, "left": None, "arrears": _f(c.get("arrears")), "behind": int(c.get("arrears_turns") or 0)})
-    owed = [{"kind": "loan", "from": a.get("name"), "balance": _f(l.get("balance")), "rate": _f(float(l.get("rate") or 0) * 100),
+    owed = [{"kind": "loan", "from": a.get("name"), "balance": _f(l.get("balance")), "rate": _f(float(l.get("rate") or 0) * 100), "each": each(l),
              "due": l.get("due"), "left": (int(l["due"]) - int(turn)) if l.get("due") is not None else None}
             for a in agents or [] if a.get("name") != name for l in a.get("active_loans") or [] if isinstance(l, dict) and l.get("lender") == name]
     return {"owe": owe, "owed": owed}
