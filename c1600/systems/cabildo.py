@@ -396,8 +396,10 @@ def chronicle_lines(events: Optional[List[dict]]) -> List[str]:
         k = e.get("kind")
         if k == "elected":
             alc = [h for h, o in e["seats"].items() if o == "alcalde"]
-            out.append("Elecciones del Cabildo: resultan alcaldes {}{}.".format(" y ".join(alc) or "nadie",
-                       "; entran de regidores " + ", ".join(h for h in e["new"] if h not in alc) if [h for h in e["new"] if h not in alc] else ""))
+            reg = [h for h in e["new"] if h not in alc]
+            out.append("Elecciones del Cabildo: {} {}{}.".format(
+                "resulta alcalde" if len(alc) == 1 else "resultan alcaldes", " y ".join(alc) or "nadie",
+                "; {} {}".format("entra de regidor" if len(reg) == 1 else "entran de regidores", ", ".join(reg)) if reg else ""))
             if e.get("out"):
                 out.append("Pierden su asiento en el Cabildo: {}.".format(", ".join(e["out"])))
         elif k == "withdrew":

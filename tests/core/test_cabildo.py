@@ -654,3 +654,32 @@ def test_a_vote_is_not_offered_for_the_candidate_the_house_already_voted_for(wor
     assert line().endswith("candidates: " + A)
     mine = next(l for l in aa.orders_open(e, C)["help"] if '"verb":"VOTE"' in l)  # a house that stands is shown its own name
     assert '"house":"{}"'.format(C) in mine
+
+
+def test_the_cabildos_lines_name_a_good_by_its_name_and_one_house_in_the_singular(world):
+    """Daniel's play (2026-12): "tasa de fresh fish a 2.75 la pieza", "se embarga a X 20 de raw_cotton" and
+    "entran de regidores X" for one house. Only the good's name and the number changed: the words did not."""
+    from c1600.sim import chronicle
+    from c1600.systems import politics
+    e, aa = world
+    _seat(e, aa, [A, B, C])
+    assert aa.apply(e, A, "TASA fresh_fish 2.75", e.turn)[0]                 # a house with no words of its own for the goods
+    m = e.cabildo.open_motions()[0]
+    assert m["text"] == "tasa de pescado fresco a 2.75 la pieza"
+    assert aa._enact(e, m, e.turn) == m["text"] and e.cabildo.tasas["fresh_fish"] == 2.75
+    assert aa._enact(e, {"kind": "TASA", "args": {"good": "fresh_fish", "amount": 2.5}}, e.turn) == "tasa de pescado fresco a 2.5 la pieza"
+    assert aa._motion_good("fresh_fish", lambda g: "pescado") == "pescado"   # the mover's own word, where it has one
+    assert aa._motion_good("cut_timber") == "cut timber" == chronicle._g("cut_timber")   # no name in the chronicle's table
+    # the seizure for the Crown
+    ev = [{"kind": "seized", "house": A, "to": politics.CROWN, "cash": 0, "goods": {"raw_cotton": 20.0}}]
+    assert politics.chronicle_lines(ev) == ["Por orden del Gobernador se embarga a {} 20 de algodón.".format(A)]
+    ev[0].update(cash=50.0, goods={"raw_cotton": 20.0, "bread": 3.0})
+    assert politics.chronicle_lines(ev) == ["Por orden del Gobernador se embarga a {} 50 pesos y 20 de algodón, 3 de pan.".format(A)]
+    # the election: singular for one house, plural for more, as before
+    line = lambda seats, new: cabildo.chronicle_lines([{"kind": "elected", "seats": seats, "new": new}])[0]
+    assert line({A: "alcalde", B: "alcalde", C: "regidor"}, [A, B, C]) == \
+        "Elecciones del Cabildo: resultan alcaldes {} y {}; entra de regidor {}.".format(A, B, C)
+    assert line({A: "alcalde", B: "regidor", C: "regidor"}, [A, B, C]) == \
+        "Elecciones del Cabildo: resulta alcalde {}; entran de regidores {}, {}.".format(A, B, C)
+    assert line({A: "alcalde", B: "alcalde"}, [A, B]) == "Elecciones del Cabildo: resultan alcaldes {} y {}.".format(A, B)
+    assert line({}, []) == "Elecciones del Cabildo: resultan alcaldes nadie."

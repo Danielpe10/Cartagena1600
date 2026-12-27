@@ -3810,7 +3810,7 @@ def _cabildo(sim: Any, agent: Any, name: str, act: dict, turn: int, label) -> Tu
             return False, "{} ya tiene licencia de comercio".format(h)
         act["house"] = h
         args = {"house": h}
-    text = _CAB_TEXT[v].format(**{**args, "good": label(args["good"]) if args.get("good") else ""})
+    text = _CAB_TEXT[v].format(**{**args, "good": _motion_good(args["good"], label) if args.get("good") else ""})
     if _DRY:
         return True, "propondría al Cabildo: " + text
     m = book.move(turn, name, v, args, text)
@@ -3828,6 +3828,14 @@ def _veto(sim: Any, act: dict, turn: int) -> Tuple[bool, str]:
     return True, "veta el acuerdo del Cabildo: {}".format(m["text"])
 
 
+def _motion_good(good: str, label=None) -> str:
+    """A good as a motion's text and its enactment name it: the mover's own word for it where it has one, else the
+    chronicle's (Daniel's play, 2026-12: "tasa de fresh fish a 2.75 la pieza", and the raw id once enacted)."""
+    from c1600.sim import chronicle
+    named = label(good) if label is not None else None
+    return named if named and named != good.replace("_", " ") else chronicle._g(good)
+
+
 def _enact(sim: Any, m: dict, turn: int) -> str:
     book, a = sim.cabildo, m["args"]
     if m["kind"] == "TASA":
@@ -3837,7 +3845,7 @@ def _enact(sim: Any, m: dict, turn: int) -> str:
             # carried the same turn, and the dearer one, enacted last, would undo the council's.
             return "sin efecto: rige una tasa más baja de {} ({:g}), que sigue hasta su término".format(a["good"], held)
         book.set_tasa(a["good"], a["amount"], turn)
-        return "tasa de {} a {:g} la pieza".format(a["good"], a["amount"])
+        return m.get("text") or _CAB_TEXT["TASA"].format(good=_motion_good(a["good"]), amount=a["amount"])   # as it was moved
     if m["kind"] == "BREAK":
         gb = getattr(sim, "gremios", None)
         if gb is not None and a["good"] in gb.gremios:
