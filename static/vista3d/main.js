@@ -5842,7 +5842,7 @@ async function bootRoom() {
     else if (e.key === 'Escape') { if (EMBED) parent.postMessage({ seat: 'room-close' }, location.origin); else location.href = roomBack(); }   // in the seat's frame (static/seat/dock.js) the dock closes it
   });
   setInterval(() => roomLoad(false).catch(() => {}), 4000);           // another page plays the turns: the room follows the log
-  renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+  renderer.setAnimationLoop(() => { controls.update(); cityGroups(); renderer.render(scene, camera); });
   showHelp();
   document.body.dataset.ready = '1';
 }
@@ -6032,7 +6032,7 @@ async function boot() {
     { let a = 1e9, b = 1e9, c = -1e9, d = -1e9;                       // the eye goes as near as the page's pieces allow, so small things are not specks
       for (const q of MAP.placements) { a = Math.min(a, q.c); b = Math.min(b, q.r); c = Math.max(c, q.c + q.w); d = Math.max(d, q.r + q.d); }
       look((a + c) / 2, (b + d) / 2 + 1, Math.max(MAP.placements.size ? 18 : 12, (c - a) * 1.5 + 3, (d - b + 5) * 1.5) * 1.28); }
-    renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); renderSheetTags(); });
+    renderer.setAnimationLoop(() => { controls.update(); cityGroups(); renderer.render(scene, camera); renderSheetTags(); });   // cityGroups: the mesh is drawn by its groups, and nothing else sets them (the sheet drew only the corners' shade without it)
     document.body.dataset.ready = '1'; document.body.dataset.boxes = String(boxes.length);
     return;
   }
