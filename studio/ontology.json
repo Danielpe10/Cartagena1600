@@ -2255,6 +2255,11 @@
           "file": "c1600/brain/run_log.py",
           "layer": "brain",
           "about": "c1600/brain/run_log.py -- everything one play leaves behind, written as it goes."
+        },
+        "c1600.brain.undertakings": {
+          "file": "c1600/brain/undertakings.py",
+          "layer": "brain",
+          "about": "c1600/brain/undertakings.py -- what a house is trying to bring about, and what stands in its way (the loop, L4)."
         }
       },
       "c1600.buildings": {

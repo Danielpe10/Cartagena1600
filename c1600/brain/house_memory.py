@@ -73,6 +73,8 @@ class HouseMemory:
         self.calendar_seen: Dict[str, int] = {}  # calendar event -> times this house has lived through it
         self.calendar_quiet: List[int] = []      # turns on which a known event explains a fall in the books
         self.expectations: List[dict] = []   # forecasts of the cheapest rival, scored by the books
+        self.undertakings: List[dict] = []   # what the house is trying to bring about (c1600/brain/undertakings.py)
+        self.undertakings_made = 0           # numbers given so far: the next one takes this plus one
 
     # ------------------------------------------------------------------ facts
     def observe(self, turn: int, good: Optional[str], price: float, made: float, sold: float,
@@ -224,7 +226,8 @@ class HouseMemory:
         why: List[str] = []
         if since >= max(1, every):
             why.append("{} turns since your last order".format(since))
-        if since >= 1 and not last["applied"] and (last.get("lack") or {}).get("what") != "price_bound":
+        if since >= 1 and not last["applied"] and (last.get("lack") or {}).get("what") != "price_bound" \
+                and not last.get("blocks"):     # a refusal that blocked an undertaking: its lifting wakes the house
             # A price already on the plaza's bound is no news the next turn: the finding says so at its next decision.
             why.append("your last order was refused")
         if len(r) >= 3 and since >= 1:
@@ -793,14 +796,15 @@ class HouseMemory:
                 "plan": self.plan, "plans_made": self.plans_made, "lessons": self.lessons, "creed": self.creed,
                 "creed_turn": self.creed_turn, "expectations": self.expectations,
                 "lessons_refused": self.lessons_refused, "reflections": self.reflections,
-                "calendar_seen": self.calendar_seen, "calendar_quiet": self.calendar_quiet}
+                "calendar_seen": self.calendar_seen, "calendar_quiet": self.calendar_quiet,
+                "undertakings": self.undertakings, "undertakings_made": self.undertakings_made}
 
     @classmethod
     def from_dict(cls, d: dict) -> "HouseMemory":
         """The inverse of to_dict. Unknown or missing keys keep their defaults, so a file written by an older
         version still loads; the lists are copied, not shared with the dict."""
         m = cls(str(d.get("name", "")))
-        for key in ("rows", "orders", "lessons", "expectations", "lessons_refused", "calendar_quiet"):
+        for key in ("rows", "orders", "lessons", "expectations", "lessons_refused", "calendar_quiet", "undertakings"):
             v = d.get(key)
             if isinstance(v, list):
                 setattr(m, key, [dict(x) if isinstance(x, dict) else x for x in v])
@@ -809,7 +813,7 @@ class HouseMemory:
         if isinstance(d.get("calendar_seen"), dict):
             m.calendar_seen = {str(k): int(v) for k, v in d["calendar_seen"].items()}
         m.creed = str(d.get("creed") or "")
-        for key in ("plans_made", "creed_turn", "reflections"):
+        for key in ("plans_made", "creed_turn", "reflections", "undertakings_made"):
             setattr(m, key, int(d.get(key) or 0))
         return m
 
@@ -857,7 +861,8 @@ class OfficeMemory(HouseMemory):
         why: List[str] = []
         if since >= max(1, every):
             why.append("{} turns since your last order".format(since))
-        if since >= 1 and not last["applied"] and (last.get("lack") or {}).get("what") != "price_bound":
+        if since >= 1 and not last["applied"] and (last.get("lack") or {}).get("what") != "price_bound" \
+                and not last.get("blocks"):     # a refusal that blocked an undertaking: its lifting wakes the house
             # A price already on the plaza's bound is no news the next turn: the finding says so at its next decision.
             why.append("your last order was refused")
         if len(r) >= 2 and since >= 1:

@@ -46,6 +46,7 @@ Try it without the server:
 
 from __future__ import annotations
 
+import copy
 import json
 import logging
 import os
@@ -2103,6 +2104,7 @@ class Cerebro:
                 if m and isinstance(m, HouseMemory) and not isinstance(m, OfficeMemory):
                     m.note_calendar(city["turn"], _calendar)
                 why = m.wake_reasons(city["turn"], self.decide_every) if m else ["first turn"]
+                why = list(why) + [w for w in sp.get("_undertaking_news") or [] if w not in why]
                 why = self._news_that_wakes(sp, m, tl, why)
                 if why:
                     sp["_why"] = why
@@ -2484,14 +2486,59 @@ class Cerebro:
             if got["error"]:
                 self.stats["last_error"] = "loop: " + got["error"][:280]
             return None
-        typed = parse_json_decision(json.dumps(got["decision"], ensure_ascii=False))
+        from c1600.brain import undertakings as U
+        d = copy.deepcopy(got["decision"])
+        m = self.mem.setdefault(name, HouseMemory(name))
+        opens, closes, tags = U.take_apart(d)            # the gates see the orders as they know them
+        events = U.apply(m, turn, opens, closes)
+        events += self._withhold(name, turn, m, d, tags)
+        typed = parse_json_decision(json.dumps(d, ensure_ascii=False))
         if typed is None:
             self.stats["loop_fell_back"] = self.stats.get("loop_fell_back", 0) + 1
             return None
+        self.__dict__.setdefault("_results_of", {}).pop(name, None)
         made = self._take(sp, {name: typed}, source, city, None, schema)
+        res = [r for r in self._results_of.pop(name, None) or [] if not r.get("message_")]
+        U.record(m, turn, tags, d.get("orders") or [], res)
+        if events or any(tags):
+            self._record_undertakings(name, turn, m, events)
         made["looks"] = [_look_line(c) for c in got["calls"]][:8]
         self._journal(turn, [made], text, json.dumps(got["decision"], ensure_ascii=False))
         return made
+
+    def _withhold(self, name: str, turn: int, m: Any, d: dict, tags: List[int]) -> List[str]:
+        """Take out of the decision, in place, the orders for a blocked undertaking that the gates would still refuse
+        (A22, 2); each is kept with its undertaking as withheld. Returns a line for each."""
+        from c1600.brain import undertakings as U
+        orders = d.get("orders") or []
+        cand = [i for i, t in enumerate(tags) if t and (U.find(m, t) or {}).get("state") == "blocked"]
+        if not cand or not self.on_preview:
+            return []
+        try:
+            seen = self.on_preview(name, [orders[i] for i in cand], turn) or []
+        except Exception:
+            return []
+        drop = [cand[j] for j in U.withhold(m, [orders[i] for i in cand], [tags[i] for i in cand], seen)]
+        lines = []
+        for i in sorted(drop, reverse=True):
+            u, r = U.find(m, tags[i]), seen[cand.index(i)]
+            u["orders"] = (u["orders"] + [{"turn": int(turn), "text": str(r.get("text") or ""), "applied": False,
+                                           "result": "withheld: blocked since turn {}".format(u["blocker"]["since"])}])[-U.ORDERS_KEPT:]
+            lines.append("withheld {} for undertaking {} (blocked since turn {})".format(r.get("text"), u["id"], u["blocker"]["since"]))
+            del orders[i]
+            del tags[i]
+        self.stats["loop_withheld"] = self.stats.get("loop_withheld", 0) + len(drop)
+        return lines
+
+    def _record_undertakings(self, name: str, turn: int, m: Any, events: List[str]) -> None:
+        """What changed in a house's undertakings, and the list as it stands, for the run's record."""
+        if self.recorder is None:
+            return
+        try:
+            self.recorder.write("undertakings", {"turn": turn, "house": name, "events": list(events),
+                                                 "undertakings": copy.deepcopy(m.undertakings)})
+        except Exception:
+            pass
 
     def loop_decision(self, sp: dict, city: dict, tl: dict, schema: dict, max_looks: Optional[int] = None) -> Tuple[dict, str]:
         """The loop alone, nothing carried out: the short page, up to MAX_LOOKS looks, the one fix inside the
@@ -2503,7 +2550,10 @@ class Cerebro:
         items = loop_brain.agenda(tl, name, list(sp.get("_why") or []))
         affairs = loop_brain.affairs(tl, name)
         text = loop_brain.page(sp, tl, m, items, turn, affairs, books=self.books)
+        from c1600.brain import undertakings as U
         sch = loop_brain.loop_schema(schema)
+        goods = [g for g in ((sch["properties"].get("orders") or {}).get("items") or {}).get("properties", {})
+                 .get("good", {}).get("enum") or [] if isinstance(g, str) and g]
         desk = Desk(name, turn, self.books, self.on_preview, self.on_project, sch["properties"]["orders"]["items"],
                     affairs=affairs)
         looks = lp.MAX_LOOKS if max_looks is None else int(max_looks)
@@ -2528,7 +2578,12 @@ class Cerebro:
 
         def on_decide(d: dict) -> Optional[str]:
             self.stats["loop_blank_dropped"] = self.stats.get("loop_blank_dropped", 0) + loop_brain.drop_blank(d)
-            orders = [o for o in d.get("orders") or [] if isinstance(o, dict)]
+            mine = copy.deepcopy(d)
+            opens, closes, tags = U.take_apart(mine)     # `for` is the brain's, not the gates'
+            um = self.mem.setdefault(name, HouseMemory(name))
+            about = U.problems(um, opens, closes, tags, goods)      # the undertakings, told in the fix
+            orders = mine.get("orders") or []
+            serves = list(zip(orders, tags))
             msgs = [x for x in d.get("messages") or [] if isinstance(x, dict)]
             bad: List[dict] = []
             unchecked: List[str] = []
@@ -2553,6 +2608,7 @@ class Cerebro:
 
             from c1600.orders.agent_actions import as_order as aa_as_order
             orders, msgs = afford(orders), afford(msgs)
+            tags = [t for o, t in serves if any(o is k for k in orders)]
             if orders or msgs:
                 try:
                     seen = self.on_preview(name, orders, turn, msgs)
@@ -2574,7 +2630,14 @@ class Cerebro:
                             continue                     # warned before and kept: the house's own decision
                         told.add(key)
                     bad.append(r)
-            note = loop_brain.fix_note(bad, loop_brain.owed_left(items, d), unchecked)
+                ours = list(seen or [])[:len(orders)]
+                for i in U.withhold(um, orders, tags, ours):
+                    u = U.find(um, tags[i])
+                    bad = [r for r in bad if r is not ours[i]]
+                    about.append("{} is for undertaking {}, blocked since turn {} ({}): it would be withheld, not sent to "
+                                "the gates, until the cause clears".format(ours[i].get("text"), u["id"],
+                                                                          u["blocker"]["since"], u["blocker"]["why"][:120]))
+            note = loop_brain.fix_note(bad, loop_brain.owed_left(items, d), unchecked, about)
             if note:
                 self.stats["loop_fixes"] = self.stats.get("loop_fixes", 0) + 1
             return note
@@ -2634,6 +2697,7 @@ class Cerebro:
         if (isinstance(got.get("orders"), list) and src != "offline" and self.actions_enabled and self.on_orders
                 and self.cast and name in self.cast):
             got, results = self._typed_orders(sp, got, city, prompt, schema)
+            self.__dict__.setdefault("_results_of", {})[name] = list(results or [])   # the loop's undertakings read them
             if not results:
                 results = [{"applied": True, "message": "mantiene sus órdenes", "text": "HOLD", "effect": ""}]
             action = "; ".join(r["text"] for r in results)
@@ -2741,6 +2805,13 @@ class Cerebro:
                       margin=margins.get(good) if good else None)
             m.close_last_order()
             m.score_expectations()
+            if m.undertakings:                            # L4: met, stale, a blocker lifted (undertakings.check)
+                from c1600.brain import undertakings as U
+                pv = (lambda orders, _n=name, _t=city["turn"]: self.on_preview(_n, orders, _t)) if self.on_preview else None
+                news = U.check(m, city["turn"], U.facts(me, margins, sp["_gold"], sp["_rev"], w), pv)
+                sp["_undertaking_news"] = news
+                if news:
+                    self._record_undertakings(name, city["turn"], m, news)
             sp["_score"] = "worth {:,.0f} PoE (cash + stock), rank {} of {} houses".format(w, rank, len(ranking))
             page = m.tabs(city["turn"])
             self.stats["memory_pages"] = self.stats.get("memory_pages", 0) + 1

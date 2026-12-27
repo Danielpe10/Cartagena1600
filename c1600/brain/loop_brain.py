@@ -30,6 +30,7 @@ GAME = """HOW THE GAME IS PLAYED
 - STOCK <input> <level> keeps that level in store, rebought every turn: a level, not a purchase. Set it to several turns of what your hands use; below one turn's use leaves hands idle while you pay them. Unsure: STOCK <input> auto, the house's own rule.
 - Your orders STAY IN FORCE until you change them; an empty list of orders changes nothing. You are asked only every few turns or when something changes: give orders that will still be right for the next few.
 - Keep your plan until its HASTA QUE condition is met or your books prove it wrong. Changing plan every turn is how houses fail.
+- Undertakings are what you are trying to bring about over several turns, each with a figure your books check: "hands making clothing at least 12, within 10 turns". Open one in decide (undertake), and name it in each order that serves it (for). The books close it when it is met, or when its turns run out. An order for it the gates refuse blocks it: an order of that kind is then withheld, and you are woken when the cause clears. Meanwhile open another for the cause ("cloth in store at least 40"), or give it up (close).
 
 HOW A DECISION IS WRITTEN (the decide tool)
 - plan: "KEEP" if your plan still stands; otherwise a new plan, one line: the aim, the steps over the coming turns, then HASTA QUE and the fact that would make you drop it.
@@ -56,10 +57,21 @@ def system_text(lang: str = "Spanish", max_looks: Optional[int] = None) -> str:
 
 
 def loop_schema(schema: dict) -> dict:
-    """The decision schema without `expect` (§7: dropped in the loop)."""
+    """The decision schema without `expect` (§7: dropped in the loop), and with the undertakings (L4): `undertake`
+    and `close` beside the orders, and `for` in each order (c1600/brain/undertakings.py)."""
+    from c1600.brain import undertakings
     s = copy.deepcopy(schema)
-    s.get("properties", {}).pop("expect", None)
+    props = s.setdefault("properties", {})
+    props.pop("expect", None)
     s["required"] = [k for k in s.get("required", []) if k != "expect"]
+    item = (props.get("orders") or {}).get("items")
+    goods = [g for g in ((item or {}).get("properties", {}).get("good") or {}).get("enum") or [] if isinstance(g, str) and g]
+    undertake, close, serves = undertakings.schema(goods)
+    props["undertake"], props["close"] = undertake, close
+    s["required"] += [k for k in ("undertake", "close") if k not in s["required"]]
+    if isinstance(item, dict) and isinstance(item.get("properties"), dict):
+        item["properties"]["for"] = serves
+        item["required"] = list(item.get("required") or []) + (["for"] if "for" not in (item.get("required") or []) else [])
     return s
 
 
@@ -175,6 +187,9 @@ def page(sp: dict, tl: dict, memory: Any, items: List[dict], turn: int,
     L += _fabric(sp)
     L.append("")
     L += _memory_lines(memory, turn)
+    if memory is not None and hasattr(memory, "undertakings"):
+        from c1600.brain import undertakings
+        L += undertakings.page_lines(memory, turn)
     affairs = _affairs(tl, name, sp)
     if affairs:
         L.append("")
@@ -433,13 +448,18 @@ def drop_blank(decision: Any) -> int:
     return n
 
 
-def fix_note(bad: List[dict], owed: List[str], unchecked: Optional[List[str]] = None) -> Optional[str]:
+def fix_note(bad: List[dict], owed: List[str], unchecked: Optional[List[str]] = None,
+             told: Optional[List[str]] = None) -> Optional[str]:
     """The one check told back: the orders the gates would refuse or warn of, and the owed items left. None if neither.
     `unchecked`: entries that reach another house and were not checked, for want of looks (A32); they are named in a
-    note that is sent anyway, and ask for none by themselves."""
-    if not bad and not owed:
+    note that is sent anyway, and ask for none by themselves. `told`: what is wrong with the decision's undertakings,
+    and the orders that would be withheld for a blocked one (undertakings.problems, withhold)."""
+    if not bad and not owed and not told:
         return None
     L = [FIX_HEAD]
+    if told:
+        L.append("Your undertakings:")
+        L += ["- " + x for x in told]
     if bad:
         L.append("These would be REFUSED or carry a WARNING:")
         L += ["- {}: {} ({})".format(r.get("text"), r.get("message"), "refused" if not r.get("applied") else

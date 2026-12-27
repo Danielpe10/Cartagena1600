@@ -68,6 +68,9 @@ def _full_memory():
     m.lessons = m.lessons or [{"turn": 6, "text": "vender antes de la flota"}]
     m.expectations = m.expectations or [{"turn": 7, "rival": "X", "call": "CUT", "right": None}]
     m.creed, m.creed_turn = m.creed or "cuentas claras", m.creed_turn or 8
+    from c1600.brain import undertakings
+    undertakings.apply(m, 9, [{"aim": "más oficiales", "figure": "hands", "good": "clothing", "op": "at least",
+                               "value": 9, "within": 10}], [])
     d = m.to_dict()
     empty = [k for k, v in d.items() if v in ([], {}, "", 0, None)]
     assert not empty, empty
