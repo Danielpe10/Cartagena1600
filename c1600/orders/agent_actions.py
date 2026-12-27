@@ -3721,7 +3721,7 @@ def _cabildo(sim: Any, agent: Any, name: str, act: dict, turn: int, label) -> Tu
             act["_gate"] = "standing"
             return False, "{} no se presenta a la elección".format(act.get("house"))
         act["house"] = cand
-        if book.ballots.get(name) == cand:
+        if cand not in _may_vote_for(book, name):
             act["_gate"] = "rate"
             return False, "ya votó por {}".format(cand)
         if not _DRY:
@@ -4204,6 +4204,12 @@ def _hurt_by(sim: Any, m: dict) -> List[str]:
     return sorted(x.name for x in _makers(sim, mine) if x.name != args["house"]) if mine else []
 
 
+def _may_vote_for(book: Any, name: str) -> List[str]:
+    """The candidates a house's VOTE is taken for: every one who stands but the one its ballot already names (a vote
+    for another moves the ballot). The order's check and the list of orders open both read this."""
+    return [c for c in book.candidates if c != book.ballots.get(name)]
+
+
 def _cabildo_open(sim: Any, name: str, agent: Any, out: dict, add) -> None:
     book = getattr(sim, "cabildo", None)
     if book is None:
@@ -4217,15 +4223,18 @@ def _cabildo_open(sim: Any, name: str, agent: Any, out: dict, add) -> None:
         add("STAND", '{"verb":"STAND"}', "for the Cabildo, election turn {}; it lasts until you WITHDRAW".format(book.next_election(turn + 1)) + (
             "; your head wants an office: no seat without standing" if _want(sim, name)[0] == "oficio" else "") + (
             "" if name in book.seats else "; a seat may move a price cap{}".format(" on what you buy: " + ", ".join(dear[:2]) if dear else "")))
-    others = [c for c in book.candidates if c != book.ballots.get(name)]
+    others = _may_vote_for(book, name)        # the candidates a VOTE would not be refused for: not the one it voted for
     if others:
         out["houses"] = sorted(set(out["houses"]) | set(book.candidates))
         # The example is not a choice made for the house (the audit of 2026-12-21: a model copies it; standing
         # houses voted for the first candidate named). A house that stands is shown its own name.
-        mine = name in book.candidates and book.ballots.get(name) != name
+        mine = name in others
         add("VOTE", '{{"verb":"VOTE","house":"{}"}}'.format(name if mine else "<a candidate>"),
             ("one vote; you stand, and a vote for yourself counts; " if mine else "one vote; ")
-            + "candidates: {}".format(", ".join(book.candidates)))   # every one: a house votes on its ties, not on Honra (QA 2026-12-21, F2)
+            + ("you voted for {}, a new vote moves it; ".format(book.ballots[name]) if name in book.ballots else "")
+            # every one it may still vote for: a house votes on its ties, not on Honra (QA 2026-12-21, F2); the one it
+            # voted for is left out, since the order would be refused ("ya votó por ...": Daniel's play, 2026-12)
+            + "candidates: {}".format(", ".join(others)))
     if name not in book.seats:
         return
     for m in book.open_motions():

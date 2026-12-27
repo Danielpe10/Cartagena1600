@@ -630,3 +630,27 @@ def test_a_lasting_candidacy_ends_with_death_with_the_cast_and_with_standing(wor
     book.sweep(turn, alive=set())
     assert not book.stands_lasting(A)
 
+
+
+def test_a_vote_is_not_offered_for_the_candidate_the_house_already_voted_for(world):
+    """Daniel's play (2026-12): VOTE was offered again after the house had voted, and the order was then refused
+    ("ya votó por X"). The list of orders open and the order's check read one rule (`_may_vote_for`)."""
+    e, aa = world
+    e.cabildo.candidates, e.cabildo.ballots = [], {}
+    aa.PERSISTENT_HOUSES = {A, B, C}
+    assert aa.apply(e, A, "STAND", e.turn)[0]
+    line = lambda: next((l for l in aa.orders_open(e, B)["help"] if '"verb":"VOTE"' in l), None)
+    assert line().endswith("candidates: " + A) and "you voted" not in line()
+    assert aa.apply(e, B, "VOTE " + A, e.turn)[0]
+    assert "VOTE" not in aa.orders_open(e, B)["verbs"] and line() is None        # the only candidate has its vote
+    ok, msg = aa.apply(e, B, "VOTE " + A, e.turn)
+    assert not ok and "ya votó por " + A in msg
+    assert aa.apply(e, C, "STAND", e.turn)[0]                                    # a second candidate: the vote may move
+    assert "VOTE" in aa.orders_open(e, B)["verbs"]
+    assert line().endswith("candidates: " + C) and "you voted for {}, a new vote moves it".format(A) in line()
+    for cand in e.cabildo.candidates:                                            # what is offered is what is taken
+        assert (cand in line().split("candidates: ")[1].split(", ")) == (cand in aa._may_vote_for(e.cabildo, B))
+    assert aa.apply(e, B, "VOTE " + C, e.turn)[0] and e.cabildo.ballots[B] == C
+    assert line().endswith("candidates: " + A)
+    mine = next(l for l in aa.orders_open(e, C)["help"] if '"verb":"VOTE"' in l)  # a house that stands is shown its own name
+    assert '"house":"{}"'.format(C) in mine
