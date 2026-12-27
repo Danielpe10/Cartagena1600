@@ -454,17 +454,58 @@ class Building:
 
         # Wear and tear: consume tools proportional to production activity.
         if batches_produced > 0:
-            consumed = min(
-                batches_produced * config.TOOLS_CONSUMPTION_RATE,
-                tools_held,
-            )
+            consumed = self._tools_worn(batches_produced, tools_held)
             self.inventory["tools"] = max(0.0, tools_held - consumed)
             note_out(self.owner, "tools", consumed)     # used up by its house's works (Building.sell_cap)
-            tools_held = max(0.0, tools_held - consumed)
 
+        return self.tools_bonus(batches_produced, tools_held)
+
+    @staticmethod
+    def _tools_worn(batches: int, tools_held: float) -> float:
+        """The tools that many batches wear out, of those held."""
+        return min(batches * config.TOOLS_CONSUMPTION_RATE, tools_held) if batches > 0 else 0.0
+
+    def tools_bonus(self, batches: int = 0, tools_held: float = None) -> float:
+        """What the tools held multiply the output by once that many batches have worn them: the figure
+        `tools_efficiency` returns, with nothing taken from the store. `produce` and the books of the orders layer
+        (`can_make`) read this one sum. `tools_held`: the house's store now, unless a past turn's is given."""
+        if self.owner is None and tools_held is None:
+            return 1.0
+        tools_held = float(self.inventory.get("tools", 0.0) if tools_held is None else tools_held)
+        if tools_held <= 0.0:
+            return 1.0
+        tools_held = max(0.0, tools_held - self._tools_worn(batches, tools_held))
         # Linear bonus: 0 tools → no bonus; SATURATION → full bonus.
         ratio = min(tools_held / max(1, config.TOOLS_SATURATION_QTY), 1.0)
         return 1.0 + config.TOOLS_BONUS_MAX * ratio
+
+    # ── What the hands make (mills and workshops): one sum for `produce` and for the books ──────────────
+    def hand_batches(self, out_good: str, workers: int = None) -> int:
+        """Batches of `out_good` the hands can work in a turn: the staple works' extra a hand counted, whole crews."""
+        from c1600.sim.resources import RECIPES
+        crew = max(1, (RECIPES.get(out_good) or {}).get("workers", 1))
+        hands = self.workers if workers is None else workers
+        return int(hands * config.STAPLE_LABOUR_MULT.get(out_good, 1.0)) // crew
+
+    def output_eff(self, tools_eff: float) -> float:
+        """What multiplies a batch's pieces: capital, the tools, the owner's kind, the hands' skill, the condition."""
+        prod_mult = (
+            config.PLAYER_PRODUCTIVITY_MULT
+            if getattr(self, "is_player_owned", False)
+            else config.NPC_PRODUCTIVITY_MULT
+        )
+        return self.capital_efficiency() * tools_eff * prod_mult * self.skill_mult() * _obras.output_factor(self)
+
+    def pieces(self, out_good: str, batches: int, tools_eff: float) -> int:
+        """Whole pieces of `out_good` that many batches give."""
+        from c1600.sim.resources import RECIPES
+        return int(batches * RECIPES[out_good]["output_qty"] * self.output_eff(tools_eff))
+
+    def can_make(self, out_good: str, workers: int = None, tools_held: float = None) -> int:
+        """What the hands would make of `out_good` this turn with the tools held and input for every batch: what
+        `produce` makes when no input is short. `workers` and `tools_held` judge a past turn by its own figures."""
+        batches = self.hand_batches(out_good, workers)
+        return self.pieces(out_good, batches, self.tools_bonus(batches, tools_held))
 
     def _desired_tools(self) -> float:
         """

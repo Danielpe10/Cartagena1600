@@ -614,27 +614,32 @@ def hands_used(sim: Any, name: str, b: Any, turns: int = 0) -> Optional[Tuple[fl
     turns = turns or int(config.AGENT_HIRE_USE_TURNS)
     kind, good = str(getattr(b, "building_type", "")), _output_good(b)
     rec = RECIPES.get(good) or {}
-    log = (getattr(sim, "log", None) or [])[-turns:]
+    full = getattr(sim, "log", None) or []
+    log = full[-turns:]
     if not rec or len(log) < turns:
         return None
-    try:
-        each = float(rec.get("output_qty", 1) or 1) * float(b.capital_efficiency()) * float(config.NPC_PRODUCTIVITY_MULT) * float(b.skill_mult())
-        each *= float(config.BUILD_CONDITION_OUTPUT.get(getattr(b, "condition", "sound") or "sound", 1.0))
-    except Exception:
-        return None
+    before = full[-turns - 1:-1] if len(full) > turns else [None] + log[:-1]     # the turn before each: the tools it began with
     made = could = 0.0
     agent = _find_agent(sim, name)                           # the log lists a house's buildings in its own order:
     chain = str(getattr(getattr(b, "chain", None), "name", getattr(b, "chain", "")) or "")
     of = lambda x: str(getattr(getattr(x, "chain", None), "name", getattr(x, "chain", "")) or "")
     same = [x for x in (getattr(agent, "buildings", None) or []) if str(getattr(x, "building_type", "")) == kind and of(x) == chain]
     nth = next((i for i, x in enumerate(same) if x is b), None)    # this building is the nth of its stage and chain
-    for tl in log:
+    for tl, prev in zip(log, before):
         me = next((a for a in tl.get("agents") or [] if a.get("name") == name), None)
         rows = [x for x in (me or {}).get("buildings") or [] if x.get("building_type") == kind and str(x.get("chain") or "") == chain]
         if nth is None or nth >= len(rows):                # not in the books of that turn (a new works): not judged
             return None
         rowb = rows[nth]
-        c = (int(rowb.get("workers", 0) or 0) // max(1, int(rec.get("workers", 1) or 1))) * each
+        # What its hands of that turn could make, by the sum `produce` uses (Building.can_make): the staple works'
+        # extra a hand and the tools counted (Daniel's play, 2026-12: a works with tools made 16 and was judged
+        # against 8). The tools are those the house's store held when that turn began: the books of the turn
+        # before; with none (the log's first turn), that turn's own. Capital, skill and condition are today's.
+        was = next((a for a in (prev or tl).get("agents") or [] if a.get("name") == name), None) or me or {}
+        try:
+            c = float(b.can_make(good, int(rowb.get("workers", 0) or 0), float((was.get("inventory") or {}).get("tools", 0.0) or 0.0)))
+        except Exception:
+            return None
         could += c
         made += min(c, float((rowb.get("production_this_turn") or {}).get(good, 0.0) or 0.0))
     return (made, could, turns) if could > 0 else None
@@ -658,18 +663,20 @@ def buildings_table(agent: Any, blds: List[Any]) -> List[dict]:
         inp = _input_good(b)
         per = float((rec.get("inputs") or {}).get(inp, 0.0) or 0.0) if inp else 0.0
         hands = int(b.workers)
-        try:
-            eff = float(b.capital_efficiency()) * float(config.NPC_PRODUCTIVITY_MULT) * float(b.skill_mult())
-        except Exception:
-            eff = 1.0
-        eff *= float(config.BUILD_CONDITION_OUTPUT.get(getattr(b, "condition", "sound") or "sound", 1.0))
-        each = float(rec.get("output_qty", 1) or 1) * eff                    # pieces one batch gives
-        can = int((hands // max(1, int(rec.get("workers", 1) or 1))) * each) if rec else None
+        # What the hands can make is the sum `produce` uses (Building.can_make): the staple works' extra a hand and
+        # the tools the house holds are in it (Daniel's play, 2026-12: a works that made 16 a turn read "can make 8").
+        # `each`, the pieces one batch gives, counts the same tools, so 'each takes' and 'enough for' are in step.
+        can = each = None
+        if rec:
+            batches = b.hand_batches(good)
+            tools = b.tools_bonus(batches)
+            can = b.pieces(good, batches, tools)
+            each = float(rec.get("output_qty", 1) or 1) * float(b.output_eff(tools))
         on_hand = (float(agent.inventory.get(inp, 0.0) or 0.0) + (made_here.get(inp, 0.0) if kind != "farm" else 0.0)) if per else None
         out.append({"where": kind, "name": _name(b), "hands": hands, "room": int(getattr(b, "_capacity_top", 0) or 0), "makes": good,
                     "made": float((getattr(b, "production_this_turn", None) or {}).get(good, 0.0) or 0.0) if good else None,
-                    "can_make": can, "takes": "{:.3g} {}".format(per / each, inp) if per and each > 0 else "",
-                    "on_hand": on_hand, "enough_for": int(int(on_hand / per) * each) if per else None,
+                    "can_make": can, "takes": "{:.3g} {}".format(per / each, inp) if per and each else "",
+                    "on_hand": on_hand, "enough_for": b.pieces(good, int(on_hand / per), tools) if per else None,
                     "skill": round(float(getattr(b, "skill", config.SKILL_START)), 1), "quality": b.skill_level(),
                     "condition": str(getattr(b, "condition", "sound") or "sound")})
     return out
