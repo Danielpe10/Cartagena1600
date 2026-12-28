@@ -330,22 +330,16 @@ class Workshop(Building):
         inter = self.chain.intermediate
         fin   = self.chain.finished
         recipe     = RECIPES[fin]
-        batches_w  = int(self.workers * config.STAPLE_LABOUR_MULT.get(fin, 1.0)) // max(1, recipe["workers"])
+        batches_w  = self.hand_batches(fin)
         inter_have = self.inventory.get(inter, 0.0)
         inter_per  = recipe["inputs"][inter]
         batches    = min(batches_w, int(inter_have / inter_per))
 
         # ── Tools efficiency bonus (consumes tools as side-effect) ───────
         tools_eff = self.tools_efficiency(batches)
-        prod_mult = (
-            config.PLAYER_PRODUCTIVITY_MULT
-            if getattr(self, "is_player_owned", False)
-            else config.NPC_PRODUCTIVITY_MULT
-        )
         self.skill_tick(batches > 0)
-        total_eff = efficiency * tools_eff * prod_mult * self.skill_mult() * _obras.output_factor(self)
 
-        fin_made = int(batches * recipe["output_qty"] * total_eff)
+        fin_made = self.pieces(fin, batches, tools_eff)
         self.inventory[inter] = max(0.0, inter_have - batches * inter_per)
         note_out(self.owner, inter, min(inter_have, batches * inter_per))   # its inputs, used: what its house's works took (sell_cap)
         self.inventory[fin]   = self.inventory.get(fin, 0.0) + fin_made

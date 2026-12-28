@@ -315,7 +315,7 @@ class Mill(Building):
         raw   = self.chain.raw
         inter = self.chain.intermediate
         recipe    = RECIPES[inter]
-        batches_w = int(self.workers * config.STAPLE_LABOUR_MULT.get(inter, 1.0)) // max(1, recipe["workers"])
+        batches_w = self.hand_batches(inter)
         rc_have   = self.inventory.get(raw, 0.0)
         rc_per    = recipe["inputs"][raw]
         batches   = min(batches_w, int(rc_have / rc_per))
@@ -323,15 +323,9 @@ class Mill(Building):
         # ── Tools efficiency bonus (consumes tools as side-effect) ───────
         # Called with batches so wear is proportional to actual production.
         tools_eff  = self.tools_efficiency(batches)
-        prod_mult  = (
-            config.PLAYER_PRODUCTIVITY_MULT
-            if getattr(self, "is_player_owned", False)
-            else config.NPC_PRODUCTIVITY_MULT
-        )
         self.skill_tick(batches > 0)
-        total_eff  = efficiency * tools_eff * prod_mult * self.skill_mult() * _obras.output_factor(self)
 
-        inter_made = int(batches * recipe["output_qty"] * total_eff)
+        inter_made = self.pieces(inter, batches, tools_eff)
         self.inventory[raw]   = max(0.0, rc_have - batches * rc_per)
         note_out(self.owner, raw, min(rc_have, batches * rc_per))      # its inputs, used: what its house's works took (sell_cap)
         self.inventory[inter] = self.inventory.get(inter, 0.0) + inter_made

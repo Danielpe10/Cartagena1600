@@ -490,7 +490,8 @@ def chronicle_lines(events: Optional[List[dict]]) -> List[str]:
         elif k == "false_accusation":
             out.append("La pesquisa no halla nada contra {}; {} paga la multa por denuncia falsa.".format(e["against"], e["by"]))
         elif k == "seized" and e.get("to") == CROWN:
-            what = ", ".join("{:.0f} de {}".format(q, g) for g, q in (e.get("goods") or {}).items())
+            from c1600.sim.chronicle import _g                # the goods by their names, not their ids (here: chronicle imports this module)
+            what = ", ".join("{:.0f} de {}".format(q, _g(g)) for g, q in (e.get("goods") or {}).items())
             out.append("Por orden del Gobernador se embarga a {}{}{}.".format(
                 e["house"], " {:.0f} pesos".format(e["cash"]) if e.get("cash") else "", (" y " if e.get("cash") else " ") + what if what else ""))
         elif k == "seized":

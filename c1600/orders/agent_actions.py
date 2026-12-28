@@ -614,27 +614,37 @@ def hands_used(sim: Any, name: str, b: Any, turns: int = 0) -> Optional[Tuple[fl
     turns = turns or int(config.AGENT_HIRE_USE_TURNS)
     kind, good = str(getattr(b, "building_type", "")), _output_good(b)
     rec = RECIPES.get(good) or {}
-    log = (getattr(sim, "log", None) or [])[-turns:]
+    full = getattr(sim, "log", None) or []
+    log = full[-turns:]
     if not rec or len(log) < turns:
         return None
-    try:
-        each = float(rec.get("output_qty", 1) or 1) * float(b.capital_efficiency()) * float(config.NPC_PRODUCTIVITY_MULT) * float(b.skill_mult())
-        each *= float(config.BUILD_CONDITION_OUTPUT.get(getattr(b, "condition", "sound") or "sound", 1.0))
-    except Exception:
-        return None
+    before = full[-turns - 1:-1] if len(full) > turns else [None] + log[:-1]     # the turn before each: the tools it began with
     made = could = 0.0
     agent = _find_agent(sim, name)                           # the log lists a house's buildings in its own order:
     chain = str(getattr(getattr(b, "chain", None), "name", getattr(b, "chain", "")) or "")
     of = lambda x: str(getattr(getattr(x, "chain", None), "name", getattr(x, "chain", "")) or "")
     same = [x for x in (getattr(agent, "buildings", None) or []) if str(getattr(x, "building_type", "")) == kind and of(x) == chain]
     nth = next((i for i, x in enumerate(same) if x is b), None)    # this building is the nth of its stage and chain
-    for tl in log:
+    for tl, prev in zip(log, before):
         me = next((a for a in tl.get("agents") or [] if a.get("name") == name), None)
         rows = [x for x in (me or {}).get("buildings") or [] if x.get("building_type") == kind and str(x.get("chain") or "") == chain]
         if nth is None or nth >= len(rows):                # not in the books of that turn (a new works): not judged
             return None
         rowb = rows[nth]
-        c = (int(rowb.get("workers", 0) or 0) // max(1, int(rec.get("workers", 1) or 1))) * each
+        # What its hands of that turn could make, by the sum `produce` uses (Building.can_make): the staple works'
+        # extra a hand and the tools counted (Daniel's play, 2026-12: a works with tools made 16 and was judged
+        # against 8). The tools are those the house's store held when that turn began: the books of the turn
+        # before; with none (the log's first turn), that turn's own. The condition is that of the same books: a
+        # repair ends after the work of its turn, so a works just made sound made that turn what a damaged one
+        # makes (QA, 2026-12-27: judged as sound, it was refused hands for three turns after a repair). Capital
+        # and skill are today's.
+        was = next((a for a in (prev or tl).get("agents") or [] if a.get("name") == name), None) or me or {}
+        rows_was = [x for x in was.get("buildings") or [] if x.get("building_type") == kind and str(x.get("chain") or "") == chain]
+        state = (rows_was[nth] if nth < len(rows_was) else rowb).get("condition") or None     # None (books of before the condition was kept): today's
+        try:
+            c = float(b.can_make(good, int(rowb.get("workers", 0) or 0), float((was.get("inventory") or {}).get("tools", 0.0) or 0.0), state))
+        except Exception:
+            return None
         could += c
         made += min(c, float((rowb.get("production_this_turn") or {}).get(good, 0.0) or 0.0))
     return (made, could, turns) if could > 0 else None
@@ -658,18 +668,20 @@ def buildings_table(agent: Any, blds: List[Any]) -> List[dict]:
         inp = _input_good(b)
         per = float((rec.get("inputs") or {}).get(inp, 0.0) or 0.0) if inp else 0.0
         hands = int(b.workers)
-        try:
-            eff = float(b.capital_efficiency()) * float(config.NPC_PRODUCTIVITY_MULT) * float(b.skill_mult())
-        except Exception:
-            eff = 1.0
-        eff *= float(config.BUILD_CONDITION_OUTPUT.get(getattr(b, "condition", "sound") or "sound", 1.0))
-        each = float(rec.get("output_qty", 1) or 1) * eff                    # pieces one batch gives
-        can = int((hands // max(1, int(rec.get("workers", 1) or 1))) * each) if rec else None
+        # What the hands can make is the sum `produce` uses (Building.can_make): the staple works' extra a hand and
+        # the tools the house holds are in it (Daniel's play, 2026-12: a works that made 16 a turn read "can make 8").
+        # `each`, the pieces one batch gives, counts the same tools, so 'each takes' and 'enough for' are in step.
+        can = each = None
+        if rec:
+            batches = b.hand_batches(good)
+            tools = b.tools_bonus(batches)
+            can = b.pieces(good, batches, tools)
+            each = float(rec.get("output_qty", 1) or 1) * float(b.output_eff(tools))
         on_hand = (float(agent.inventory.get(inp, 0.0) or 0.0) + (made_here.get(inp, 0.0) if kind != "farm" else 0.0)) if per else None
         out.append({"where": kind, "name": _name(b), "hands": hands, "room": int(getattr(b, "_capacity_top", 0) or 0), "makes": good,
                     "made": float((getattr(b, "production_this_turn", None) or {}).get(good, 0.0) or 0.0) if good else None,
-                    "can_make": can, "takes": "{:.3g} {}".format(per / each, inp) if per and each > 0 else "",
-                    "on_hand": on_hand, "enough_for": int(int(on_hand / per) * each) if per else None,
+                    "can_make": can, "takes": "{:.3g} {}".format(per / each, inp) if per and each else "",
+                    "on_hand": on_hand, "enough_for": b.pieces(good, int(on_hand / per), tools) if per else None,
                     "skill": round(float(getattr(b, "skill", config.SKILL_START)), 1), "quality": b.skill_level(),
                     "condition": str(getattr(b, "condition", "sound") or "sound")})
     return out
@@ -3721,7 +3733,7 @@ def _cabildo(sim: Any, agent: Any, name: str, act: dict, turn: int, label) -> Tu
             act["_gate"] = "standing"
             return False, "{} no se presenta a la elección".format(act.get("house"))
         act["house"] = cand
-        if book.ballots.get(name) == cand:
+        if cand not in _may_vote_for(book, name):
             act["_gate"] = "rate"
             return False, "ya votó por {}".format(cand)
         if not _DRY:
@@ -3810,7 +3822,7 @@ def _cabildo(sim: Any, agent: Any, name: str, act: dict, turn: int, label) -> Tu
             return False, "{} ya tiene licencia de comercio".format(h)
         act["house"] = h
         args = {"house": h}
-    text = _CAB_TEXT[v].format(**{**args, "good": label(args["good"]) if args.get("good") else ""})
+    text = _CAB_TEXT[v].format(**{**args, "good": _motion_good(args["good"], label) if args.get("good") else ""})
     if _DRY:
         return True, "propondría al Cabildo: " + text
     m = book.move(turn, name, v, args, text)
@@ -3828,6 +3840,14 @@ def _veto(sim: Any, act: dict, turn: int) -> Tuple[bool, str]:
     return True, "veta el acuerdo del Cabildo: {}".format(m["text"])
 
 
+def _motion_good(good: str, label=None) -> str:
+    """A good as a motion's text and its enactment name it: the mover's own word for it where it has one, else the
+    chronicle's (Daniel's play, 2026-12: "tasa de fresh fish a 2.75 la pieza", and the raw id once enacted)."""
+    from c1600.sim import chronicle
+    named = label(good) if label is not None else None
+    return named if named and named != good.replace("_", " ") else chronicle._g(good)
+
+
 def _enact(sim: Any, m: dict, turn: int) -> str:
     book, a = sim.cabildo, m["args"]
     if m["kind"] == "TASA":
@@ -3835,16 +3855,16 @@ def _enact(sim: Any, m: dict, turn: int) -> str:
         if held is not None and a["amount"] > held + 0.005:
             # A cap in force is lowered or left to lapse, never raised (QA, 2026-12-14): two caps on one good can be
             # carried the same turn, and the dearer one, enacted last, would undo the council's.
-            return "sin efecto: rige una tasa más baja de {} ({:g}), que sigue hasta su término".format(a["good"], held)
+            return "sin efecto: rige una tasa más baja de {} ({:g}), que sigue hasta su término".format(_motion_good(a["good"]), held)
         book.set_tasa(a["good"], a["amount"], turn)
-        return "tasa de {} a {:g} la pieza".format(a["good"], a["amount"])
+        return m.get("text") or _CAB_TEXT["TASA"].format(good=_motion_good(a["good"]), amount=a["amount"])   # as it was moved
     if m["kind"] == "BREAK":
         gb = getattr(sim, "gremios", None)
         if gb is not None and a["good"] in gb.gremios:
             del gb.gremios[a["good"]]
             gb._event(turn, a["good"], "dissolved", m["by"], "el Cabildo rompe el gremio")
-            return "se rompe el gremio de {}".format(a["good"])
-        return "el gremio de {} ya no existía".format(a["good"])
+            return "se rompe el gremio de {}".format(_motion_good(a["good"]))
+        return "el gremio de {} ya no existía".format(_motion_good(a["good"]))
     if m["kind"] == "RESOLVE":
         pet = getattr(sim, "petitions", None)
         if pet is None or CABILDO in pet.open:
@@ -4204,6 +4224,12 @@ def _hurt_by(sim: Any, m: dict) -> List[str]:
     return sorted(x.name for x in _makers(sim, mine) if x.name != args["house"]) if mine else []
 
 
+def _may_vote_for(book: Any, name: str) -> List[str]:
+    """The candidates a house's VOTE is taken for: every one who stands but the one its ballot already names (a vote
+    for another moves the ballot). The order's check and the list of orders open both read this."""
+    return [c for c in book.candidates if c != book.ballots.get(name)]
+
+
 def _cabildo_open(sim: Any, name: str, agent: Any, out: dict, add) -> None:
     book = getattr(sim, "cabildo", None)
     if book is None:
@@ -4217,15 +4243,18 @@ def _cabildo_open(sim: Any, name: str, agent: Any, out: dict, add) -> None:
         add("STAND", '{"verb":"STAND"}', "for the Cabildo, election turn {}; it lasts until you WITHDRAW".format(book.next_election(turn + 1)) + (
             "; your head wants an office: no seat without standing" if _want(sim, name)[0] == "oficio" else "") + (
             "" if name in book.seats else "; a seat may move a price cap{}".format(" on what you buy: " + ", ".join(dear[:2]) if dear else "")))
-    others = [c for c in book.candidates if c != book.ballots.get(name)]
+    others = _may_vote_for(book, name)        # the candidates a VOTE would not be refused for: not the one it voted for
     if others:
         out["houses"] = sorted(set(out["houses"]) | set(book.candidates))
         # The example is not a choice made for the house (the audit of 2026-12-21: a model copies it; standing
         # houses voted for the first candidate named). A house that stands is shown its own name.
-        mine = name in book.candidates and book.ballots.get(name) != name
+        mine = name in others
         add("VOTE", '{{"verb":"VOTE","house":"{}"}}'.format(name if mine else "<a candidate>"),
             ("one vote; you stand, and a vote for yourself counts; " if mine else "one vote; ")
-            + "candidates: {}".format(", ".join(book.candidates)))   # every one: a house votes on its ties, not on Honra (QA 2026-12-21, F2)
+            + ("you voted for {}, a new vote moves it; ".format(book.ballots[name]) if name in book.ballots else "")
+            # every one it may still vote for: a house votes on its ties, not on Honra (QA 2026-12-21, F2); the one it
+            # voted for is left out, since the order would be refused ("ya votó por ...": Daniel's play, 2026-12)
+            + "candidates: {}".format(", ".join(others)))
     if name not in book.seats:
         return
     for m in book.open_motions():

@@ -630,3 +630,60 @@ def test_a_lasting_candidacy_ends_with_death_with_the_cast_and_with_standing(wor
     book.sweep(turn, alive=set())
     assert not book.stands_lasting(A)
 
+
+
+def test_a_vote_is_not_offered_for_the_candidate_the_house_already_voted_for(world):
+    """Daniel's play (2026-12): VOTE was offered again after the house had voted, and the order was then refused
+    ("ya votó por X"). The list of orders open and the order's check read one rule (`_may_vote_for`)."""
+    e, aa = world
+    e.cabildo.candidates, e.cabildo.ballots = [], {}
+    aa.PERSISTENT_HOUSES = {A, B, C}
+    assert aa.apply(e, A, "STAND", e.turn)[0]
+    line = lambda: next((l for l in aa.orders_open(e, B)["help"] if '"verb":"VOTE"' in l), None)
+    assert line().endswith("candidates: " + A) and "you voted" not in line()
+    assert aa.apply(e, B, "VOTE " + A, e.turn)[0]
+    assert "VOTE" not in aa.orders_open(e, B)["verbs"] and line() is None        # the only candidate has its vote
+    ok, msg = aa.apply(e, B, "VOTE " + A, e.turn)
+    assert not ok and "ya votó por " + A in msg
+    assert aa.apply(e, C, "STAND", e.turn)[0]                                    # a second candidate: the vote may move
+    assert "VOTE" in aa.orders_open(e, B)["verbs"]
+    assert line().endswith("candidates: " + C) and "you voted for {}, a new vote moves it".format(A) in line()
+    for cand in e.cabildo.candidates:                                            # what is offered is what is taken
+        assert (cand in line().split("candidates: ")[1].split(", ")) == (cand in aa._may_vote_for(e.cabildo, B))
+    assert aa.apply(e, B, "VOTE " + C, e.turn)[0] and e.cabildo.ballots[B] == C
+    assert line().endswith("candidates: " + A)
+    mine = next(l for l in aa.orders_open(e, C)["help"] if '"verb":"VOTE"' in l)  # a house that stands is shown its own name
+    assert '"house":"{}"'.format(C) in mine
+
+
+def test_the_cabildos_lines_name_a_good_by_its_name_and_one_house_in_the_singular(world):
+    """Daniel's play (2026-12): "tasa de fresh fish a 2.75 la pieza", "se embarga a X 20 de raw_cotton" and
+    "entran de regidores X" for one house. Only the good's name and the number changed: the words did not."""
+    from c1600.sim import chronicle
+    from c1600.systems import politics
+    e, aa = world
+    _seat(e, aa, [A, B, C])
+    assert aa.apply(e, A, "TASA fresh_fish 2.75", e.turn)[0]                 # a house with no words of its own for the goods
+    m = e.cabildo.open_motions()[0]
+    assert m["text"] == "tasa de pescado fresco a 2.75 la pieza"
+    assert aa._enact(e, m, e.turn) == m["text"] and e.cabildo.tasas["fresh_fish"] == 2.75
+    assert aa._enact(e, {"kind": "TASA", "args": {"good": "fresh_fish", "amount": 2.5}}, e.turn) == "tasa de pescado fresco a 2.5 la pieza"
+    assert aa._motion_good("fresh_fish", lambda g: "pescado") == "pescado"   # the mover's own word, where it has one
+    # a dearer cap than the one in force, a guild broken and one already gone, a cap lapsed: the name too (QA's re-check)
+    assert aa._enact(e, {"kind": "TASA", "args": {"good": "fresh_fish", "amount": 9.0}}, e.turn).startswith("sin efecto: rige una tasa más baja de pescado fresco (")
+    assert aa._enact(e, {"kind": "BREAK", "by": A, "args": {"good": "fresh_fish"}}, e.turn) == "el gremio de pescado fresco ya no existía"
+    assert cabildo.chronicle_lines([{"kind": "tasa_lapsed", "good": "fresh_fish"}]) == ["Vence la tasa del Cabildo sobre pescado fresco."]
+    assert aa._motion_good("cut_timber") == "cut timber" == chronicle._g("cut_timber")   # no name in the chronicle's table
+    # the seizure for the Crown
+    ev = [{"kind": "seized", "house": A, "to": politics.CROWN, "cash": 0, "goods": {"raw_cotton": 20.0}}]
+    assert politics.chronicle_lines(ev) == ["Por orden del Gobernador se embarga a {} 20 de algodón.".format(A)]
+    ev[0].update(cash=50.0, goods={"raw_cotton": 20.0, "bread": 3.0})
+    assert politics.chronicle_lines(ev) == ["Por orden del Gobernador se embarga a {} 50 pesos y 20 de algodón, 3 de pan.".format(A)]
+    # the election: singular for one house, plural for more, as before
+    line = lambda seats, new: cabildo.chronicle_lines([{"kind": "elected", "seats": seats, "new": new}])[0]
+    assert line({A: "alcalde", B: "alcalde", C: "regidor"}, [A, B, C]) == \
+        "Elecciones del Cabildo: resultan alcaldes {} y {}; entra de regidor {}.".format(A, B, C)
+    assert line({A: "alcalde", B: "regidor", C: "regidor"}, [A, B, C]) == \
+        "Elecciones del Cabildo: resulta alcalde {}; entran de regidores {}, {}.".format(A, B, C)
+    assert line({A: "alcalde", B: "alcalde"}, [A, B]) == "Elecciones del Cabildo: resultan alcaldes {} y {}.".format(A, B)
+    assert line({}, []) == "Elecciones del Cabildo: resultan alcaldes nadie."
