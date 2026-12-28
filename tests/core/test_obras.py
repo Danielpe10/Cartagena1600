@@ -924,7 +924,7 @@ def test_the_works_lines_agree_in_gender_and_number(monkeypatch):
     new = Farm(chain=a.farms[0].chain, land=2, rng=e.rng)
     e.obras.open(a, new, "new", "thatch", e.turn)
     text = e.obras.pending_events[-1]["description"]
-    assert "levanta un algodonal en paja" in text and "en 1 vuelta." in text, text
+    assert "levanta un algodonal en paja" in text and "y 1 vuelta de obra, con los materiales en mano." in text, text
     e.obras._abandon(new.work, e.obras.pending_events, "stalled", e.turn)
     text = e.obras.pending_events[-1]["description"]
     assert "abandona el nuevo algodonal de paja" in text, text

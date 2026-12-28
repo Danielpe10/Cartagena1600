@@ -105,6 +105,14 @@ WORKS = [
      'Empieza la reparación de tu sastrería, en madera: unos 220 pesos y, si hay materiales, 1 vuelta (220 pesos la primera). Falta piedra coralina en la ciudad (otras obras necesitan 489 y no hay ninguna): puede tardar más.'),
     ('repara su trapiche dañado en madera: unos 76 pesos a precios de hoy, 1 vuelta (76 la primera)',
      'Empieza la reparación de tu trapiche, en madera: unos 76 pesos y, si hay materiales, 1 vuelta (76 pesos la primera).'),
+    # the same three as the orders layer writes them since 2026-12-27 (the turns are the work's own, with its materials
+    # in hand); the lines above are what a run recorded before that carries
+    ('manda levantar su algodonal en ruinas en piedra: unos 300 pesos a precios de hoy, 4 vueltas de obra con los materiales en mano (75 la primera); pero de piedra otras obras abiertas piden 406 y en la ciudad hay 8: se reparte entre todas y la obra tardará más',
+     'Empieza la reconstrucción de tu algodonal, en piedra coralina: unos 300 pesos y, si hay materiales, 4 vueltas (75 pesos la primera). Falta piedra coralina en la ciudad (otras obras necesitan 406 y hay 8): puede tardar más.'),
+    ('repara su sastrería dañada en madera: unos 220 pesos a precios de hoy, 1 vuelta de obra con los materiales en mano (220 la primera); pero de piedra otras obras abiertas piden 489 y en la ciudad hay 0: se reparte entre todas y la obra tardará más',
+     'Empieza la reparación de tu sastrería, en madera: unos 220 pesos y, si hay materiales, 1 vuelta (220 pesos la primera). Falta piedra coralina en la ciudad (otras obras necesitan 489 y no hay ninguna): puede tardar más.'),
+    ('repara su trapiche dañado en madera: unos 76 pesos a precios de hoy, 1 vuelta de obra con los materiales en mano (76 la primera)',
+     'Empieza la reparación de tu trapiche, en madera: unos 76 pesos y, si hay materiales, 1 vuelta (76 pesos la primera).'),
     ('su cañaveral no está dañado (en ruinas se reconstruye: REBUILD)',
      'Tu cañaveral no está dañado (un edificio en ruinas se reconstruye: «Reconstruir»).'),
     ('ya hay obra en su pesquería',

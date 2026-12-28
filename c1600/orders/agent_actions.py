@@ -5008,7 +5008,9 @@ def _works(sim: Any, agent: Any, name: str, buildings: List[Any], act: dict, tur
         act["_gate"] = "means"
         return False, "la primera vuelta de obra cuesta {:.0f} pesos y la caja tiene {:.0f}".format(first, float(agent.gold))
     act["cost"] = round(total, 1)
-    msg = "{} su {} {} en {}: unos {:.0f} pesos a precios de hoy, {} vuelta{} ({:.0f} la primera)".format(
+    # The turns named are the work's own, once its materials are in hand: how long they take to come the order
+    # cannot know (Daniel, 2026-12-27: a repair quoted "1 vuelta" stood open 40 turns, short 1.5 of lime).
+    msg = "{} su {} {} en {}: unos {:.0f} pesos a precios de hoy, {} vuelta{} de obra con los materiales en mano ({:.0f} la primera)".format(
         "repara" if work == "repair" else "manda levantar", pn,
         {"razed": "en ruinas", "damaged": obras.agree_b(b, "dañado"), "sound": "en pie"}[obras.condition_of(b)],
         obras.MATERIAL_ES[mat], total, p["turns"], "" if p["turns"] == 1 else "s", first)
