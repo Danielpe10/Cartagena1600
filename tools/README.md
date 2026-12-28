@@ -5,6 +5,7 @@ Never imported by the game. Each script says how to run it in its header; run th
 | Script | For |
 |---|---|
 | `golden.py` | The golden run: check, or `--update "why"` |
+| `run_review.py`, `outlet_probe.py` | An economy reading of one run (`run_review.py <turns.jsonl>`, or `--control <seed> <turns>` for a rule-only run): the city, the money's flows, the goods, the needs, the houses. `outlet_probe.py`: ten variants of the rules for the houses' idle money, side by side, written to `scriptoutputs/eval_outlets_<label>.md` (`docs/archive/ECONOMY_REVIEW_2026-12-28.md`). Probes: neither changes the game |
 | `record_view.py` | Records a short run as the spectator view is told it, into the view's fixture (`tests/view/fixtures/view_1586_s1700.jsonl.gz`): what `python play_server.py --replay` and `tests/view/test_replay.py` read in place of a world. Run it again when `tests/whole/test_view_drift.py` fails. Needs flask |
 | `review_rounds.py` | Counts the review rounds on each topic from the notes in `docs/archive/reviews/`, how each ended, and marks a topic at its third round (`docs/project/DECISIONS.md` C15) |
 | `test_fast.py` | The test suite on Python 3.12 across several processors, in a throwaway container of the game's Docker image; tests the worktree as it is on disk and writes nothing to it. For a machine where the suite is slow |

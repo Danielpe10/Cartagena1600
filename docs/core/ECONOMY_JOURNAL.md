@@ -1867,3 +1867,49 @@ Before the fixes it was 0 against 3 (seed 1700) and 0 against 5 (default, seed 4
 - A cast run has not been made: models and the seat will be refused HIRE at works with tools that stand part idle, where before they passed. How often is not measured.
 - Two works of one house share its tools; each row reads the store as if it worked first.
 - `Building.staff_cap`, the rule-driven houses' own cap on hiring, counts the staple extra and not the tools. Left as it is: changing it moves the rule city.
+
+### 2026-12-28 — The economy as the recent runs show it: a review; no rule changed (branch `econ-review-1228`)
+
+**Question.** Daniel asked for a full review of the recent 100-turn runs, to understand how the economy behaves. Then, of what it found: does no money go out to Sevilla's goods; why have the houses nothing to spend on; why do the merchants earn nothing; and why give the houses more orders when they do not use those they have.
+
+**Found.** The whole is in `docs/archive/ECONOMY_REVIEW_2026-12-28.md`. In short:
+- **It is not failing.** Unexplained money is 0 on every turn of every run read; no house or one fails in 100 turns; contentment from turn 50 is 0.71 to 0.81; only grain, flour and paper stay at a bound.
+- **Money only comes in:** 1,200 to 1,900 pesos a turn net. The stock goes from 63,733 to 211,152 in 100 turns (seed 42, rules) and passes a million at turn 598 (an older soak build). The situado (600 a turn) and the Crown's purchase of gold (478, E65) are the largest fixed sums; imports take back about 475.
+- **The houses keep it:** 0.84 to 0.88 of the money at turn 100. The five merchants hold under 3% of it, so the houses' share is not "the merchants' capital" (E82): it is the producers'.
+- **The classes:** the middle class has every need met and 16,000 to 29,000 pesos unspent; the high class holds about 1,000 pesos and its drink, tobacco and fine goods are met at 0 to 0.2; promotion raises it from a tenth of the town to a quarter while its income stands still.
+- **The merchants** end where they began on every seed: a ship carries 15 units of anything, the second ship costs more than it earns, and a merchant's gold is capped near 1,600 by its own rule (crew, and a gift of 6% to the Governor). A bodega gives away 8% a turn of what it holds above 600.
+- **The town outgrows its economy:** 8,000 to 25,000 people in 200 turns, 197 to 642 hands in the houses. Growth reads the needs and the dwellings, not work or income.
+- **One supplier:** in the seed 42 model run the cast's sawmill cut its hands, the depot found no timber, and the town stood at 9,281 for 65 turns (17,477 in its rule-only twin). Not so on seed 7 (14,703 against 16,797).
+- **The orders:** over two model runs the seven cast houses gave 790 orders and not one FOUND, CENSO, BID or SMUGGLE, with FOUND on the menu about 220 and 270 times.
+
+**Change.** None to the game. Two tools:
+- `tools/run_review.py`: reads a run's `turns.jsonl`, or plays a rule-only run with `--control <seed> <turns>`, and prints the city, the money's flows, the goods, the needs and the houses.
+- `tools/outlet_probe.py`: ten variants of the rules side by side (the owners' draw, a share of idle gold to the owners or to the great house's household, wages, founding sooner). A variant sets numbers of `config.py` for its run or wraps the owners' draw in memory.
+
+**Evidence.**
+- The recorded runs, by folder: `20261227_210446_s42_1586` and `20261228_100325_s7_1586` (model cast, 100 turns each, branch `l5-sitting` at `1a1d2c5`); `20261223_084922_s1700_1586` (rules, 344 turns); `20261222_210442_s1700_1586` (rules, 598 turns, an older build). They are in `logs/runs/` on the machine that played them, not in the repository.
+- `python tools/run_review.py --control 42 100` (and `7 100`, `1700 200`): the rule-only twins, 1586 start, `cartagena_1600`. The seed 42 figures are the same on `1a1d2c5` and on `main` at `1d40c30`.
+- `python tools/outlet_probe.py --label 2026-12-28 --write`: `scriptoutputs/eval_outlets_2026-12-28.md`, seeds 42, 7 and 1700, 150 turns, turns 51 on, the mean of the three:
+
+| | Today | Owners draw 0.50 | Owners draw 0.75 | The household (2% of idle gold) and the 0.50 draw | Wages × 1.5 | The rule founds sooner |
+|---|---|---|---|---|---|---|
+| Houses' share of the money | 0.89 | 0.84 | 0.74 | 0.54 | 0.85 | 0.86 |
+| Imports, a turn | 440 | 628 | 997 | 815 | 399 | 442 |
+| Hands employed | 488 | 552 | 649 | 711 | 480 | 636 |
+| Contentment, poor / high | 0.69 / 0.60 | 0.71 / 0.67 | 0.71 / 0.80 | 0.89 / 0.71 | 0.72 / 0.59 | 0.71 / 0.61 |
+| Poor: simple clothing met | 0.41 | 0.44 | 0.49 | 0.81 | 0.52 | 0.48 |
+| High: fine clothing met | 0.27 | 0.60 | 0.77 | 0.63 | 0.23 | 0.25 |
+| Houses failed at turn 150 | 0.67 | 0 | 0.33 | 0 | 1.33 | 1.00 |
+
+- No scorecard was run: nothing the game runs was changed.
+
+**Review.** None: no code of the game was touched. The figures were not checked by a second reader.
+
+**Decision.** None asked. Daniel's reading, 2026-12-28: the game simulates a real, static system, a mercantilist one, and not much in it should change; the town's growth, piracy and smuggling may need fixing; the whole may be solid. In that reading the review's verdict is that the economy is sound, and a larger owners' draw is an improvement that could be made, not a repair.
+
+**Open.**
+- The town's growth: no design. It is the one thing that erodes the people's living over a run; the run where the town did not grow has the best figures.
+- Whether treasure leaves with the fleet, and whether the Crown's purchase of gold stays a fixed payment (E65). Money is the one figure that is not static.
+- The owners' draw at 0.50, and the great house's household: three seeds show a direction only; either reopens the "Not now" of E82 and would need the six-seed scorecard and `c16-qa`.
+- The merchants' limits; smuggling ordered by no house; a single supplier of each building material; the high class's share of the town.
+- The review's own list of what it did not check (its §11).
