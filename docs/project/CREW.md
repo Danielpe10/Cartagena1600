@@ -2,9 +2,9 @@
 
 **Status:** written 2026-12-03; corrected the same day after the first trial of all seven · **Owner:** Daniel · **Part of:** step 4 of `docs/project/FOUNDATION_PLAN.md` (the factory's roles for code).
 
-Eight on-call agents for the code side of the project, defined in `.claude/agents/`. They are Cartagena editions of roles Daniel's other agent teams already use; the originals stay where they are and are not changed. The art side keeps its own reviewer, `studio/crew/qc.md`.
+Nine on-call agents for the code side of the project and its screen, defined in `.claude/agents/`. They are Cartagena editions of roles Daniel's other agent teams already use; the originals stay where they are and are not changed. The art side keeps its own reviewer, `studio/crew/qc.md`.
 
-**These seven are the roles step 4 needs** (Daniel, 2026-12-03; `docs/project/DECISIONS.md` C1), **and Rafa runs the servers** (Daniel, 2026-12-04; C10). The plan's step 4 first named a simulation reviewer, an evaluator and a historian. Tomas is the simulation reviewer. No separate evaluator or historian will be made.
+**These seven are the roles step 4 needs** (Daniel, 2026-12-03; `docs/project/DECISIONS.md` C1), **and Rafa runs the servers** (Daniel, 2026-12-04; C10). **Elena edits the screen** (Daniel, 2026-12-24; C21). The plan's step 4 first named a simulation reviewer, an evaluator and a historian. Tomas is the simulation reviewer. No separate evaluator or historian will be made.
 
 **Every one of them reports and never fixes.** Rafa alone also operates: he builds the Docker image and starts and stops game servers and containers, never code, git or a model (C10). None commits, pushes or edits code, art or documents; each writes one note in `docs/archive/reviews/`. The notes are committed to a public repository, so they carry no secrets, home paths, e-mail addresses or personal names beyond the agents' and Daniel's. None runs on a schedule: they run when Daniel, or a session working for him, calls them. None makes a paid model call.
 
@@ -18,6 +18,7 @@ Eight on-call agents for the code side of the project, defined in `.claude/agent
 | `c16-definitions` | **Danilo**, definitions keeper | One word, one meaning; whether Daniel's rulings and the guardrails are carried out in code | sonnet |
 | `c16-security` | **Sofia**, security watch | Secrets in a public repository, open routes, save files, what a model's text can reach, spend | sonnet |
 | `c16-runner` | **Rafa**, runner | "What is running on which port, from which worktree and commit, with which brain?" Starts and stops game servers (Docker or native), builds the image, finishes a run whose ending was cut off, clears leftover test servers | sonnet |
+| `c16-ux` | **Elena**, screen editor | "Is this wording right? Is this screen clear to a first-time player? Is one thing called by one name?" Walks the seat's live screens as a player and reads every word against `docs/view/SEAT_WORDS.md`; reports exact text, place and rewrite | opus |
 
 ## What they work from
 
@@ -27,6 +28,7 @@ Eight on-call agents for the code side of the project, defined in `.claude/agent
 | `crew/ACKNOWLEDGED.md` | Known things that do not raise a note's status again, each with a limit and a date. Only Daniel changes it; its lines are proposed until he has read them |
 | `studio/ontology.json` | The vocabulary, and since 2026-12-03 the systems map: what the engine holds, the order of a turn, who writes each turn-log key, and the state outside the engine. Generated from the code |
 | `docs/project/DECISIONS.md` | Daniel's rulings and the open questions, one line each with its source |
+| `docs/view/SEAT_WORDS.md` | The seat's glossary and style rule: Elena's standard, and the rule for anyone who writes a line the player reads |
 | `docs/archive/reviews/` | Their own earlier notes: the baseline each new note is compared with |
 
 ## How they fit the work
@@ -40,6 +42,7 @@ Eight on-call agents for the code side of the project, defined in `.claude/agent
 | A new route, provider, save format or dependency; before sharing a build | Sofia |
 | A number looks wrong | Bruno; Walter when the question is "where does it come from" |
 | A game to start or stop, a stale server on a port, a run left without its ending | Rafa |
+| A change to what a person reads or does on the seat's screen; after a play that felt patchy | Elena |
 
 They hand off to each other by name at the end of a note (`Next: Bruno - ...`). The session that called them decides whether to follow the hand-off.
 
