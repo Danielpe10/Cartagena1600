@@ -109,6 +109,11 @@ class Agent:
                 if g == resource and o.get("max_price")]
         return min(caps) if caps else None
 
+    def input_first(self, resource: str) -> float:
+        """Units of its bid for `resource` that are served before the equal bids (config.INPUT_BID_FIRST):
+        none, for a house with no works that burn it (Casa.input_first)."""
+        return 0.0
+
     def post_buy_orders(self, market: object) -> None:
         """
         Advertise this agent's input needs as BuyOrders in the market
@@ -143,6 +148,9 @@ class Agent:
             _cap = self.input_bid_cap(resource)
             if _cap is not None:
                 max_price = min(max_price, _cap)
+            # A maker's input for this turn's run is served before the equal bids (config.INPUT_BID_FIRST).
+            _first = (self.input_first(resource)
+                      if config.INPUT_BID_FIRST and resource in config.MARKET_TIE_SHARE_GOODS else 0.0)
             market.post_buy_order(     # type: ignore[attr-defined]
                 buyer_id      = self.id,
                 buyer_name    = self.name,
@@ -150,6 +158,7 @@ class Agent:
                 quantity      = qty,
                 max_price     = max_price,
                 is_persistent = False,
+                **({"first": _first} if _first > 0 else {}),
             )
 
     # ------------------------------------------------------------------

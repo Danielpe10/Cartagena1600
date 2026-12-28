@@ -77,6 +77,7 @@ Switches are in `c1600/sim/config.py` unless named; each default below was read 
 | Maize, the poor's staple, from the encomiendas: a tasa to the holders and the Crown, the towns' own maize sold in the city, milpas that grow (E80, S1) | `ENCOMIENDA_ON` (True) | `docs/core/STAPLES_DESIGN.md` §8 |
 | Wheat only by sea: Sevilla's standing order with each fleet, the households first (E80, S2) | `SEA_WHEAT_ON` (True) | `docs/core/STAPLES_DESIGN.md` §8 |
 | Casabe, a third of the poor's starch: a yuca farm and a casabe-maker, part of the towns' tribute and surplus in casabe (E80, S3) | no own switch: the two houses in the roster; `ENCOMIENDA_TASA`, `ENCOMIENDA_SURPLUS` | `docs/core/STAPLES_DESIGN.md` §9 |
+| A maker's input is served first: of a bid for a building material, what its buyer's standing works burn in one turn's run, less what it holds, comes before the equal bids, so the lime works gets its stone beside the works that wait on its lime (the stone review, 2026-12-28) | `INPUT_BID_FIRST` (True) | `docs/core/ECONOMY_JOURNAL.md`, 2026-12-28 (the stone review) |
 | Storage decay (slower in a bodega) | `STORAGE_DECAY_ENABLED` (True) | design document not checked |
 | The cotton farm's first sale pays no alcabala | `ALCABALA_EXEMPT_FIRST_SALE` (True) | design document not checked |
 | The Crown's endowment shrinks with a small town | `CROWN_ENDOWMENT_SCALES_DOWN` (True) | design document not checked |
