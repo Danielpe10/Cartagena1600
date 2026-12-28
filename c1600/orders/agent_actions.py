@@ -634,10 +634,15 @@ def hands_used(sim: Any, name: str, b: Any, turns: int = 0) -> Optional[Tuple[fl
         # What its hands of that turn could make, by the sum `produce` uses (Building.can_make): the staple works'
         # extra a hand and the tools counted (Daniel's play, 2026-12: a works with tools made 16 and was judged
         # against 8). The tools are those the house's store held when that turn began: the books of the turn
-        # before; with none (the log's first turn), that turn's own. Capital, skill and condition are today's.
+        # before; with none (the log's first turn), that turn's own. The condition is that of the same books: a
+        # repair ends after the work of its turn, so a works just made sound made that turn what a damaged one
+        # makes (QA, 2026-12-27: judged as sound, it was refused hands for three turns after a repair). Capital
+        # and skill are today's.
         was = next((a for a in (prev or tl).get("agents") or [] if a.get("name") == name), None) or me or {}
+        rows_was = [x for x in was.get("buildings") or [] if x.get("building_type") == kind and str(x.get("chain") or "") == chain]
+        state = (rows_was[nth] if nth < len(rows_was) else rowb).get("condition") or None     # None (books of before the condition was kept): today's
         try:
-            c = float(b.can_make(good, int(rowb.get("workers", 0) or 0), float((was.get("inventory") or {}).get("tools", 0.0) or 0.0)))
+            c = float(b.can_make(good, int(rowb.get("workers", 0) or 0), float((was.get("inventory") or {}).get("tools", 0.0) or 0.0), state))
         except Exception:
             return None
         could += c
@@ -3850,7 +3855,7 @@ def _enact(sim: Any, m: dict, turn: int) -> str:
         if held is not None and a["amount"] > held + 0.005:
             # A cap in force is lowered or left to lapse, never raised (QA, 2026-12-14): two caps on one good can be
             # carried the same turn, and the dearer one, enacted last, would undo the council's.
-            return "sin efecto: rige una tasa más baja de {} ({:g}), que sigue hasta su término".format(a["good"], held)
+            return "sin efecto: rige una tasa más baja de {} ({:g}), que sigue hasta su término".format(_motion_good(a["good"]), held)
         book.set_tasa(a["good"], a["amount"], turn)
         return m.get("text") or _CAB_TEXT["TASA"].format(good=_motion_good(a["good"]), amount=a["amount"])   # as it was moved
     if m["kind"] == "BREAK":
@@ -3858,8 +3863,8 @@ def _enact(sim: Any, m: dict, turn: int) -> str:
         if gb is not None and a["good"] in gb.gremios:
             del gb.gremios[a["good"]]
             gb._event(turn, a["good"], "dissolved", m["by"], "el Cabildo rompe el gremio")
-            return "se rompe el gremio de {}".format(a["good"])
-        return "el gremio de {} ya no existía".format(a["good"])
+            return "se rompe el gremio de {}".format(_motion_good(a["good"]))
+        return "el gremio de {} ya no existía".format(_motion_good(a["good"]))
     if m["kind"] == "RESOLVE":
         pet = getattr(sim, "petitions", None)
         if pet is None or CABILDO in pet.open:

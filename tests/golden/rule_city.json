@@ -38,7 +38,7 @@
    "log.censos.chars": 5960,
    "log.chronicle.abs": 0.0,
    "log.chronicle.leaves": 200,
-   "log.chronicle.chars": 15626,
+   "log.chronicle.chars": 15625,
    "log.city.abs": 39.2185,
    "log.city.leaves": 40,
    "log.city.chars": 520,
@@ -284,7 +284,7 @@
    "log.censos.chars": 4470,
    "log.chronicle.abs": 0.0,
    "log.chronicle.leaves": 135,
-   "log.chronicle.chars": 10705,
+   "log.chronicle.chars": 10700,
    "log.city.abs": 29.3175,
    "log.city.leaves": 30,
    "log.city.chars": 390,
@@ -447,6 +447,7 @@
   "A ruin as a mark; the Cabildo's and the family's books in the turn log (A29 (3), (4), engine half only under A31): log sizes only, no headline figure",
   "The Cabildo's book counts no mover's own aye (QA #187 F5): the cabildo log's size only, no headline figure",
   "A29 (2): each house's public card in the turn log (cards.py); only the new log key, no figure of the city moved",
-  "Text only: the Cabildo's tasa and the Crown's seizure name a good by its name, the election line agrees in number (cabildo.chars and chronicle.chars; no headline figure moved)"
+  "Text only: the Cabildo's tasa and the Crown's seizure name a good by its name, the election line agrees in number (cabildo.chars and chronicle.chars; no headline figure moved)",
+  "The Cabildo's lapsed tasa names its good, not its id: the chronicle's text sizes only (QA, 2026-12-27)"
  ]
 }

@@ -487,25 +487,27 @@ class Building:
         hands = self.workers if workers is None else workers
         return int(hands * config.STAPLE_LABOUR_MULT.get(out_good, 1.0)) // crew
 
-    def output_eff(self, tools_eff: float) -> float:
-        """What multiplies a batch's pieces: capital, the tools, the owner's kind, the hands' skill, the condition."""
+    def output_eff(self, tools_eff: float, condition: str = None) -> float:
+        """What multiplies a batch's pieces: capital, the tools, the owner's kind, the hands' skill, the condition
+        (today's, unless a past turn's is given)."""
         prod_mult = (
             config.PLAYER_PRODUCTIVITY_MULT
             if getattr(self, "is_player_owned", False)
             else config.NPC_PRODUCTIVITY_MULT
         )
-        return self.capital_efficiency() * tools_eff * prod_mult * self.skill_mult() * _obras.output_factor(self)
+        state = float(config.BUILD_CONDITION_OUTPUT.get(condition, 1.0)) if condition else _obras.output_factor(self)
+        return self.capital_efficiency() * tools_eff * prod_mult * self.skill_mult() * state
 
-    def pieces(self, out_good: str, batches: int, tools_eff: float) -> int:
+    def pieces(self, out_good: str, batches: int, tools_eff: float, condition: str = None) -> int:
         """Whole pieces of `out_good` that many batches give."""
         from c1600.sim.resources import RECIPES
-        return int(batches * RECIPES[out_good]["output_qty"] * self.output_eff(tools_eff))
+        return int(batches * RECIPES[out_good]["output_qty"] * self.output_eff(tools_eff, condition))
 
-    def can_make(self, out_good: str, workers: int = None, tools_held: float = None) -> int:
+    def can_make(self, out_good: str, workers: int = None, tools_held: float = None, condition: str = None) -> int:
         """What the hands would make of `out_good` this turn with the tools held and input for every batch: what
-        `produce` makes when no input is short. `workers` and `tools_held` judge a past turn by its own figures."""
+        `produce` makes when no input is short. `workers`, `tools_held` and `condition` judge a past turn by its own figures."""
         batches = self.hand_batches(out_good, workers)
-        return self.pieces(out_good, batches, self.tools_bonus(batches, tools_held))
+        return self.pieces(out_good, batches, self.tools_bonus(batches, tools_held), condition)
 
     def _desired_tools(self) -> float:
         """

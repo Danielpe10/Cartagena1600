@@ -419,7 +419,8 @@ def chronicle_lines(events: Optional[List[dict]]) -> List[str]:
         elif k == "enacted":
             out.append("Entra en vigor por acuerdo del Cabildo: {}.".format(e["note"] or e["text"]))
         elif k == "tasa_lapsed":
-            out.append("Vence la tasa del Cabildo sobre {}.".format(e["good"]))
+            from c1600.sim.chronicle import _g                # the good by its name, not its id (here: chronicle imports this module)
+            out.append("Vence la tasa del Cabildo sobre {}.".format(_g(e["good"])))
         elif k == "grant_ended" and e.get("lifted", True):
             out.append("Cumplido el plazo de lo concedido a la ciudad, el Gobernador vuelve a su regla ({}).".format(
                 "la alcabala" if e["what"] == "TAX" else "el gasto en " + e["subject"]))

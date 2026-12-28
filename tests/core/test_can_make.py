@@ -52,11 +52,10 @@ def test_the_row_counts_the_tools_the_house_holds_and_is_what_the_works_then_mak
     per = RECIPES[good]["inputs"][inp]
     assert row["enough_for"] == b.pieces(good, int(500.0 / per), b.tools_bonus(b.hand_batches(good))) > row["can_make"]
     assert float(row["takes"].split()[0]) == pytest.approx(float(bare["takes"].split()[0]) / (1 + config.TOOLS_BONUS_MAX), rel=0.01)
-    held = a.inventory["tools"]
-    assert a.inventory["tools"] == held                          # asking wears no tool
+    assert a.inventory["tools"] == 4.5                           # asking wears no tool
     b.produce()
     assert b.production_this_turn[good] == row["can_make"]       # the books said what the works made
-    assert a.inventory["tools"] < held                           # ...and making it wore them
+    assert a.inventory["tools"] < 4.5                            # ...and making it wore them
     # few tools: the bonus in the row is the one left after the turn's wear, as in produce
     _sound(b, 12)
     a.inventory["tools"], a.inventory[inp] = 1.0, 500.0
@@ -137,3 +136,50 @@ def test_the_hands_gate_judges_a_works_by_what_its_tools_let_it_make(city):
     assert a.inventory["tools"] == 4.5
     assert aa.hands_used(sim, HOUSE, b) == (bare * turns, bare * turns, turns)
     assert hire()["applied"]
+
+
+def _mine(tl, house):
+    me = next(x for x in tl["agents"] if x["name"] == house)
+    return me, next(r for r in me["buildings"] if r["building_type"] == "workshop")
+
+
+def test_the_hands_gate_judges_each_turn_by_its_own_hands_tools_and_condition(city):
+    """QA, 2026-12-27: each past turn by the hands of its own books, the tools and the condition of the books before
+    it. A works just repaired made, in the turn its repair ended, what a damaged one makes."""
+    sim, aa = city
+    a, b = _works(sim, HOUSE, "workshop")
+    good = aa._output_good(b)
+    _sound(b, 12)
+    a.inventory["tools"] = 0.0
+    turns = int(config.AGENT_HIRE_USE_TURNS)
+    assert turns >= 2
+    past, first = sim.log[-turns:], sim.log[-turns - 1]
+
+    def books(hands, tools, states):
+        """hands: one a judged turn. tools, states: one for the turn before the first judged, then one a judged turn."""
+        for tl, t, s in zip([first] + past, tools, states):
+            me, row = _mine(tl, HOUSE)
+            me["inventory"]["tools"], row["condition"] = t, s
+        for tl, h in zip(past, hands):
+            _, row = _mine(tl, HOUSE)
+            row["workers"], row["production_this_turn"] = h, {good: 10 ** 6}
+    could = lambda: aa.hands_used(sim, HOUSE, b)[1]
+    sound = ["sound"] * (turns + 1)
+
+    # its own hands: the first judged turn had half of today's
+    books([6] + [12] * (turns - 1), [0.0] * (turns + 1), sound)
+    assert could() == b.can_make(good, 6, 0.0) + (turns - 1) * b.can_make(good, 12, 0.0) < turns * b.can_make(good, 12, 0.0)
+
+    # the tools of the books before: held before the first judged turn and gone after it; the last turn's own store counts for nothing
+    books([12] * turns, [4.5] + [0.0] * (turns - 1) + [4.5], sound)
+    assert could() == b.can_make(good, 12, 4.5) + (turns - 1) * b.can_make(good, 12, 0.0)
+
+    # the condition of the books before: damaged until the last turn's repair, so every judged turn worked damaged
+    books([12] * turns, [0.0] * (turns + 1), ["damaged"] * turns + ["sound"])
+    hurt = b.can_make(good, 12, 0.0, "damaged")
+    assert 0 < hurt < b.can_make(good, 12, 0.0) and could() == turns * hurt
+
+    # books kept before the condition was written: today's
+    for tl in [first] + past:
+        _mine(tl, HOUSE)[1].pop("condition", None)
+    assert could() == turns * b.can_make(good, 12, 0.0)

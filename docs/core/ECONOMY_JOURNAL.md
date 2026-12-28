@@ -1849,7 +1849,7 @@ Before the fixes it was 0 against 3 (seed 1700) and 0 against 5 (default, seed 4
 **Change.**
 - The sum is now in one place, `Building` (`c1600/buildings/base.py`): `hand_batches`, `tools_bonus` (the bonus after a turn's wear, nothing taken from the store), `output_eff`, `pieces`, and `can_make`. `Mill.produce` and `Workshop.produce` call them; the books call the same.
 - The row's `can_make`, `takes` and `enough_for` count the tools and the staple extra.
-- `hands_used` reckons each past turn with that turn's hands and the tools the house's store held when the turn began (the books of the turn before). Capital, skill and condition are today's, as before.
+- `hands_used` reckons each past turn with that turn's hands and the tools the house's store held when the turn began (the books of the turn before), and with the condition of those same books: a repair ends after the work of its turn, so the turn it ended in was worked damaged. Capital and skill are today's, as before.
 - No number added or changed; no switch (nothing a rule-driven house reads moved).
 
 **Who reads the row.** The briefing's table and the HIRE gates (models and the seat), the FIRE example, and the seat's page (`c1600/server/seat_sheets.py`). No rule-driven house reads it: their hiring is `Building.staff_cap`, not touched.
@@ -1859,7 +1859,7 @@ Before the fixes it was 0 against 3 (seed 1700) and 0 against 5 (default, seed 4
 - A probe on seed 1700, 25 turns, default scenario: `can_make` asked just before each `produce` of a mill or workshop. In the 719 calls of 1,100 where the input covered every batch, it equalled what was made, every time.
 - `tests/core/test_can_make.py`, 4 tests: the row with tools is what `produce` then makes, and asking wears no tool; a staple works; a player-owned works; the gate passes a works that made all its tools allow, refuses one that made what bare hands make, and judges the turns before the tools came without them.
 
-**Review.** Not yet reviewed by `c16-qa`.
+**Review.** `c16-qa`, 2026-12-27, AMBER (`docs/archive/reviews/2026-12/2026-12-27_c16-qa_core-from-play.md`): production unchanged on ten runs compared turn by turn; the gate judged past turns by today's condition, so a works just repaired was refused hands for up to three turns (79 wrong refusals beside 276 right ones over five 60-turn runs; `main` has the fault, less often). Mended the same day: the condition is read from the books of the turn before, which in the review's probe cured 69 of the 79. The other 10 are not traced. A test now holds each past turn to its own hands, tools and condition.
 
 **Decision.** None asked.
 
