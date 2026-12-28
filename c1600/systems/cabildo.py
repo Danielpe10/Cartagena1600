@@ -396,8 +396,10 @@ def chronicle_lines(events: Optional[List[dict]]) -> List[str]:
         k = e.get("kind")
         if k == "elected":
             alc = [h for h, o in e["seats"].items() if o == "alcalde"]
-            out.append("Elecciones del Cabildo: resultan alcaldes {}{}.".format(" y ".join(alc) or "nadie",
-                       "; entran de regidores " + ", ".join(h for h in e["new"] if h not in alc) if [h for h in e["new"] if h not in alc] else ""))
+            reg = [h for h in e["new"] if h not in alc]
+            out.append("Elecciones del Cabildo: {} {}{}.".format(
+                "resulta alcalde" if len(alc) == 1 else "resultan alcaldes", " y ".join(alc) or "nadie",
+                "; {} {}".format("entra de regidor" if len(reg) == 1 else "entran de regidores", ", ".join(reg)) if reg else ""))
             if e.get("out"):
                 out.append("Pierden su asiento en el Cabildo: {}.".format(", ".join(e["out"])))
         elif k == "withdrew":
@@ -417,7 +419,8 @@ def chronicle_lines(events: Optional[List[dict]]) -> List[str]:
         elif k == "enacted":
             out.append("Entra en vigor por acuerdo del Cabildo: {}.".format(e["note"] or e["text"]))
         elif k == "tasa_lapsed":
-            out.append("Vence la tasa del Cabildo sobre {}.".format(e["good"]))
+            from c1600.sim.chronicle import _g                # the good by its name, not its id (here: chronicle imports this module)
+            out.append("Vence la tasa del Cabildo sobre {}.".format(_g(e["good"])))
         elif k == "grant_ended" and e.get("lifted", True):
             out.append("Cumplido el plazo de lo concedido a la ciudad, el Gobernador vuelve a su regla ({}).".format(
                 "la alcabala" if e["what"] == "TAX" else "el gasto en " + e["subject"]))
