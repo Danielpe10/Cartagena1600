@@ -1867,3 +1867,82 @@ Before the fixes it was 0 against 3 (seed 1700) and 0 against 5 (default, seed 4
 - A cast run has not been made: models and the seat will be refused HIRE at works with tools that stand part idle, where before they passed. How often is not measured.
 - Two works of one house share its tools; each row reads the store as if it worked first.
 - `Building.staff_cap`, the rule-driven houses' own cap on hiring, counts the staple extra and not the tools. Left as it is: changing it moves the rule city.
+
+### 2026-12-28 — The stone review: what is short after the fire, and the lime works' stone served first (branch `stone-supply`)
+
+**Question.** Daniel, 2026-12-28: "fix the lime works being starved of stone... I think everything is starved for stone, can we review this, it is more like an economy thing".
+
+**Found** (six seeds, `cartagena_1600`, 200 turns; a scratch probe that wrapped `Market._fill_raw_agent_trades`, `Market.clear`, `Town.depot_receive`, `Town.draw_for_crown`, `Muralla._crown_buys`, `tiendas._buy` and the book of works to count what each asker asked and got; it changed no code and was not kept).
+- **Only after the fire, and for about forty turns.** On the 1586 start 13 of 47 buildings are razed and 13 damaged. On turn 1 the open works want 518 stone and 176 lime on average (273 to 688 and 94 to 233 by seed), and 187 sawn timber, 186 tile, 108 brick. The last razed building is rebuilt on turn 38 to 66 (mean 46). On the 1600 start nothing is short: the quarry holds 26 to 33 stone unsold and works 2 to 3 hands of 7.
+- **One quarry, at its full size from turn 1.** Cantera de Tierrabomba (spared by E24, sound) has 4 to 7 faces by the seed and a hand a face: 15.5 stone a turn at full, 12.8 made in turns 1-10 and 14.2 in turns 11-40. The countryside lands 4 stone and 2 lime a turn. The stone owed on turn 1, with the lime's stone (1.4 lime a stone, measured), is 644: **42 turns of the quarry's full output**, before any wear, new building or stretch of wall (a stretch is 30 stone and 15 lime; 48 of them).
+- **The price does not ration and calls forth nothing.** Stone never traded above 2.12 in 200 turns on any seed, against a ceiling of 4.4. A wholesale trade is made at the seller's ask, the buyers all bid the ceiling, and the quarry's ask rule (`Farm.decide_pricing`) settles at 2.12. It opens a new face at 2.30 (`LAND_INVEST_THRESHOLD`), so it never does: the same faces on turn 200 as on turn 1, on six seeds. About 1,200 to 3,700 hands stood idle in the town meanwhile.
+- **Stone asked and got, a turn** (off; the lime works' row is "input"):
+
+  | | turns 1-10 | 11-40 | 41-100 |
+  |---|---|---|---|
+  | Quarry made / countryside sold | 12.8 / 4.8 | 14.2 / 3.9 | 11.5 / 2.9 |
+  | Rebuilds asked / got | 396 / 14.7 | 161 / 10.3 | 5.1 / 0.5 |
+  | Repairs | 38 / 2.0 | 14 / 1.3 | 1.1 / 0.9 |
+  | New buildings | 8.8 / 0.3 | 9.3 / 1.3 | 1.2 / 0.7 |
+  | The wall (remate and the Crown's own) | 0 / 0 | 21.7 / 1.4 | 13.1 / 8.3 |
+  | The lime works | 7.9 / 0.5 | 17.4 / 3.2 | 4.7 / 2.9 |
+  | The royal depot | 71 / 0 | 70 / 0.2 | 18 / 1.0 |
+
+  Lime: 0.7 made a turn in turns 1-10 and 4.4 in turns 11-40, against 157 and 110 owed; the works got 3.9 and 4.1 a turn, the depot 0.4 and 0.8.
+- **The lime works (the defect).** Its bid for stone stood at the same ceiling as every work's and took its share in proportion (`market.tie_share`): 8 asked beside 440. With no stone it hired nobody (`Building.staffing_cap`), so its next bid was as small. 18 of the first 40 turns with the kiln cold.
+- **The makers' own repairs wait in the same queue.** The quarry is thatch and wears (2% a turn): damaged 32% of turns 1-10, at 60% output, waiting for one piece of sawn timber (17 turns on seed 1700, 9 on seed 42). The lime works waited 15 and 26 turns, the sawmill 14 and 22, the tile works 19. A repair opened by turn 20 took 23 turns (median). This is the queue the branch `repair-queue-c` changes (E84); not touched here.
+- **The depot is not the cause for stone**, and holds what it never uses: it got no stone in turns 1-10. It bought 28 lime by turn 40 (from the shelf the lime works keeps back), and by turn 200 held 71 stone and 35 lime; the Governor drew none of either in 200 turns (he built Casas Comunes only).
+- **Sawn timber, tile and brick are as short** in turns 1-40 (27 works waited on timber, 22 on tile, 13 on stone, 13 on lime, 12 on brick, turns 1-10); their makers start with no hands and take on three at a time.
+
+**Change.** `INPUT_BID_FIRST` (on; off gives the run of the build before). Of a house's bid for a building material (`MARKET_TIE_SHARE_GOODS`), the units its standing works burn in one turn's run, less what it holds (`Casa.input_first`, from `obras.input_reserve`), are served before the equal bids (`BuyOrder.first`, `market.first_parts`); a higher bid still comes before. The rest of its bid, the stock it keeps ahead, shares in proportion as before, and so do its own building works' materials. One trade is recorded a bid and offer. Stone into lime is the only such case today; the rule is written for any. Commit 66ebc62.
+
+**Evidence.**
+- Scorecard, off (`scriptoutputs/eval_econ_stone-input-off.md`, `--set INPUT_BID_FIRST=False`) against on (`scriptoutputs/eval_econ_stone-input-first.md`):
+
+  | Measure | Off | On |
+  |---|---|---|
+  | Unexplained money, worst turn | 0.0 | 0.0 |
+  | Houses failed at turn 100 / at the end | 0.17 / 0.83 | 0.00 / 0.67 |
+  | Goods held at a bound | 0.17 (grain) | 0.33 (grain) |
+  | Contentment, turn 50 on | 0.700 | 0.700 |
+  | Spending ÷ asked | 0.305 | 0.305 |
+  | Hands ÷ room | 0.216 | 0.230 |
+  | Houses' share of the money | 0.891 | 0.888 |
+  | Population at the end | 24,865 | 24,931 |
+
+- The probe, off against on: lime made in turns 1-40, 140 against 232 (0.7 against 3.4 a turn in turns 1-10); stone to the lime works, 102 against 157; stone to the houses' works, 558 against 510; works waiting on lime in turns 11-40, 11.4 against 5.4, and waiting on lime alone, 0.6 against none. The wall at turn 200, 39.2 stretches against 40.8; housing 24,737 against 24,902.
+- **It does not shorten the rebuilding.** Buildings not sound at turn 40: 7.7 against 7.5. Last razed building rebuilt: turn 46.0 against 48.3 (by seed 47, 38, 39, 47, 66, 39 against 44, 39, 38, 49, 71, 49). The stone the kiln burns is stone the walls wait for; lime stops being the last thing a work waits on, and stone alone is left.
+- Tried beside it, each on the six seeds: the whole of its bid first (193 stone to the kiln, 234 lime: no more lime for a fifth more stone); one batch a works first (169 lime); a fifth of the offer first (182 lime). None moved the rebuilding beyond the seeds' spread.
+- `python tools/golden.py`: unchanged (on the 1600 start every bid is filled). `tests/core/test_input_first.py`, 10 tests: the market's order and shares, the switch off, two makers on a short offer, a higher bid, one trade a bid, what the lime works asks first and when it asks nothing, and on seeds 1700 and 42 after the fire lime made in 20 turns (40 against 200; 48 against 172) with the works keeping most of the stone (0.74 and 0.78 of what they got) and money explained.
+
+**Trials, not built** (probe, six seeds, off unless said; "razed gone" is the turn the last razed building is rebuilt, mean and worst seed):
+
+| Lever | Not sound, turn 40 | Razed gone | Lime made, turns 1-40 | People, turn 200 | Wall, turn 100 |
+|---|---|---|---|---|---|
+| As it was | 7.7 | 46 / 66 | 140 | 24,865 | 15.3 |
+| The fix | 7.5 | 48 / 71 | 232 | 24,931 | 15.7 |
+| The fix, and the quarry cuts twice as much a face | 0.7 | 34 / 39 | 253 | 23,585 | 18.3 |
+| The fix, and a second quarry | 0.8 | 26 / 29 | 242 | 22,864 | 18.3 |
+| The fix, and the quarry opens a face while it sells at base | 2.8 | 35 / 43 | 241 | 22,991 | 17.2 |
+| The fix, and the makers begin with their hands | 6.2 | 46 / 69 | 233 | 24,208 | 14.3 |
+| The countryside lands 8 stone, not 4 | 3.3 | 38 / 52 | 192 | 23,829 | 17.8 |
+| A stone building takes half the stone and lime | 0.5 | 32 / 39 | 139 | 23,195 | 16.7 |
+| A lime from one stone | 6.8 | 48 / 63 | 157 | 24,294 | 17.5 |
+| The makers do not wear | 5.3 | 45 / 67 | 164 | 24,668 | 17.2 |
+| The makers' own works served first | 5.7 | 46 / 73 | 176 | 24,212 | 16.8 |
+| The depot buys after the market | 6.7 | 45 / 64 | 148 | 23,940 | 17.5 |
+| The depot buys no stone or lime a work is short of | 7.8 | 47 / 67 | 125 | 24,425 | 16.3 |
+| No depot | 8.3 | 46 / 62 | 126 | 14,508 | 18.3 |
+
+Every lever that ends the shortage sooner ends with a smaller town: the wall gets its stone sooner and takes the Crown's money sooner (with the wall off, the quarry at twice a face ends at 25,000 on all six seeds). As it was, four seeds of six end on the cap of 25,000, so the figure can only fall. The makers beginning with their hands cut the damage at turn 20 by two fifths (15.8 not sound against 26.8) and leave the stone as it is. Unexplained money 0.0 in every trial.
+
+**Review.** None yet: `c16-qa` before the pull request is marked ready.
+
+**Decision.** Waits for Daniel: more stone or not, and by which lever (the table).
+
+**Open.**
+- Stone's price never moves, so the quarry never grows and nothing tells a house that stone is short. The same holds for any good sold wholesale at the seller's ask.
+- The quarry's faces are drawn 4 to 7 by the seed: the rebuilding's length follows the draw.
+- The Crown's reserve of stone and lime is bought and never drawn.
+- With the fix lime is no longer short by turn 40: the lime works ends it with 14 lime in store (3 before) and the depot with 32 (28).
+- How this sits with small repairs first (`repair-queue-c`) is not measured: the figures here are for `main`.
