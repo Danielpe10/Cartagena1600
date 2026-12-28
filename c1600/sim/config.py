@@ -343,6 +343,16 @@ TOWN_DEPOT_CAP_MULT:        int   = 3
 # (market.tie_share): with the 1586 start some 25 houses bid the same ceiling for
 # cut_timber, and a player's work, posted last, got nothing and was abandoned.
 MARKET_TIE_SHARE_GOODS: tuple = tuple(TOWN_DEPOT_GOODS)
+# The works' queue (Daniel, 2026-12-27). Where one of those goods is short, what a house asks for its open
+# works is not shared in proportion to the ask: a repair is served before a rebuild, a new building or a
+# stretch of the wall (WORKS_QUEUE_RANK, the lower first), and among works of one rank the one that still
+# lacks least of the good. A house's bid carries, for each of its works, the rank, what the work lacks and
+# what the house asks for it this turn (obras.lots; market.queue_share); what a bid asks for anything else
+# (a works' input, a player's standing order) keeps the share in proportion it had. The same holds for the
+# countryside's units in the town's reserve (market stage 1), which went by the roster's order.
+# Off: every bid shares in proportion to what it asks, and the reserve goes by the roster, as before.
+WORKS_QUEUE_ON: bool = True
+WORKS_QUEUE_RANK: dict = {"repair": 0, "rebuild": 1, "new": 1, "public": 1}
 TOWN_DEPOT_TREASURY_SHARE:  float = 0.05
 DEMAND_SCALE_POP:           int   = 8_000
 # Each good's usual demand at DEMAND_SCALE_POP. Since N6 (2026-12-21) the needs set what the town asks;

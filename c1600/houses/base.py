@@ -101,6 +101,11 @@ class Agent:
         """
         return 0.0
 
+    def purchase_lots(self, resource: str) -> list:
+        """The parts of desired_purchase(resource) that stand in the works' queue (market.queue_share):
+        [rank, size, units] each. Base: none; a house with open works overrides (Casa)."""
+        return []
+
     def input_bid_cap(self, resource: str):
         """Most this house will pay per unit of an input, or None for no cap
         beyond the market ceiling. Set through a building's input order."""
@@ -143,7 +148,7 @@ class Agent:
             _cap = self.input_bid_cap(resource)
             if _cap is not None:
                 max_price = min(max_price, _cap)
-            market.post_buy_order(     # type: ignore[attr-defined]
+            order = market.post_buy_order(     # type: ignore[attr-defined]
                 buyer_id      = self.id,
                 buyer_name    = self.name,
                 good          = resource,
@@ -151,6 +156,9 @@ class Agent:
                 max_price     = max_price,
                 is_persistent = False,
             )
+            lots = self.purchase_lots(resource)
+            if lots and hasattr(order, "lots"):       # the bid carries the mark; the market keeps the order
+                order.lots = [list(lot) for lot in lots]
 
     # ------------------------------------------------------------------
     # Storage decay & overhead  (called by engine each turn)

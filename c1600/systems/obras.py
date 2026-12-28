@@ -232,6 +232,39 @@ def want(owner: Any, good: str) -> float:
     return short[good] * min(1.0, cap / value) if value > _EPS else 0.0
 
 
+def serve_key(w: dict) -> Tuple[int, float, int]:
+    """The order a house's own works are served in, with config.WORKS_QUEUE_ON: a repair before the rest
+    (WORKS_QUEUE_RANK), then the work that still lacks least (its materials to come, at base prices), then
+    the older."""
+    return (int(config.WORKS_QUEUE_RANK.get(w["kind"], max(config.WORKS_QUEUE_RANK.values()))),
+            sum(float(q) * base_price(g) for g, q in w["needs"].items()), int(w["id"]))
+
+
+def lots(owner: Any, good: str) -> List[List[float]]:
+    """What the owner's bid for `good` carries for the works' queue (config.WORKS_QUEUE_ON): one lot for
+    each of its open works that lacks the good, [rank, units the work lacks beyond the house's store,
+    units asked for it this turn]. The store is counted to the works in the order they are served
+    (serve_key, the order WorksBook.advance draws in); the units asked add up to want(owner, good).
+    Empty with the switch off: the bid then shares in proportion, as before."""
+    if not config.WORKS_QUEUE_ON:
+        return []
+    short = short_of(owner).get(good, 0.0)
+    if short <= _EPS:
+        return []
+    scale = want(owner, good) / short
+    held = held_for_works(owner, good)
+    out: List[List[float]] = []
+    for w in sorted(getattr(owner, "open_works", None) or [], key=serve_key):
+        q = float(w["needs"].get(good, 0.0) or 0.0)
+        if q <= _EPS:
+            continue
+        from_store = min(q, held)
+        held -= from_store
+        if q - from_store > _EPS:
+            out.append([serve_key(w)[0], q - from_store, (q - from_store) * scale])
+    return out
+
+
 # --------------------------------------------------------------------------- the book
 class WorksBook:
     abandoned: int = 0          # class default: a book saved before works could be abandoned
@@ -294,7 +327,7 @@ class WorksBook:
         self.pending_events = []
         stratum = config.PAY_STRATUM["construction"]
         price = lambda g: float(sim.market.get_price(g)) if getattr(sim, "market", None) is not None else base_price(g)
-        for w in list(self.works):
+        for w in self._in_turn():
             owner = w["_owner"]
             w.setdefault("last_progress", int(turn))     # a work from a world saved before the stall limit
             if getattr(owner, "bankrupt", False):
@@ -334,6 +367,19 @@ class WorksBook:
             elif int(turn) - int(w["last_progress"]) >= int(config.WORKS_STALL_TURNS):
                 self._abandon(w, events, "stalled", turn)
                 _wind_up_players(sim, w, owner, events)
+
+    def _in_turn(self) -> List[dict]:
+        """The works in the order of the book; with config.WORKS_QUEUE_ON each house's own works change
+        places among themselves so that its store goes first to the work its bid was served for
+        (serve_key): materials bought ahead of others for a repair do not go into the house's rebuild."""
+        works = list(self.works)
+        if not config.WORKS_QUEUE_ON:
+            return works
+        own: Dict[int, List[dict]] = {}
+        for w in works:
+            own.setdefault(id(w["_owner"]), []).append(w)
+        nxt = {k: iter(sorted(v, key=serve_key)) for k, v in own.items()}
+        return [next(nxt[id(w["_owner"])]) for w in works]
 
     def _abandon(self, w: dict, events: List[dict], why: str, turn: Optional[int] = None) -> None:
         """Strike a work from the book: nothing more is bought or paid for it. Materials

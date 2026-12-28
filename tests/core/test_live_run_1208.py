@@ -36,10 +36,16 @@ def test_a_rebuilding_quote_names_the_line_for_materials(monkeypatch, turns):
     p = obras.plan("workshop", "stone")
     good, need, ahead, held = agent_actions.materials_queue(city, house, p["materials"])
     assert need == p["materials"][good] and ahead > held                       # the line is longer than the makers' store
+    from c1600.sim import config
+    monkeypatch.setattr(config, "WORKS_QUEUE_ON", False)                        # the switch off: the words of the share
+    assert "shared among them" in _rebuild_line(city)
+    assert "se reparte entre todas" in agent_actions.preview(city, HOUSE, [{"verb": "REBUILD", "where": "workshop", "material": "stone"}], city.turn)[0]["message"]
+    monkeypatch.setattr(config, "WORKS_QUEUE_ON", True)
     line = _rebuild_line(city)
-    assert "stone ~" in line and "but {}: other open works want".format(good) in line and "shared among them" in line
+    # how a short material is handed out: by the works' queue (config.WORKS_QUEUE_ON, 2026-12-28); in proportion before
+    assert "stone ~" in line and "but {}: other open works want".format(good) in line and "repairs go first, then the smallest ask" in line
     ok, msg = agent_actions.apply(city, HOUSE, "REBUILD workshop stone", city.turn)
-    assert ok and "4 vueltas" in msg and "otras obras abiertas piden" in msg and "se reparte entre todas" in msg, msg
+    assert ok and "4 vueltas" in msg and "otras obras abiertas piden" in msg and "van primero las reparaciones" in msg, msg
     assert "_" not in msg                                                       # goods by their names, not their codes
     assert agent_actions.last_decision["order"]["queue"]["good"] == good
     assert "vueltas" not in msg.split("pero de")[1]                             # no count of turns is promised

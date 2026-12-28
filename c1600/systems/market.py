@@ -19,7 +19,7 @@ from __future__ import annotations
 import copy
 import math
 from dataclasses import dataclass
-from typing import Dict, List, Optional, TYPE_CHECKING
+from typing import Dict, List, Optional, Tuple, TYPE_CHECKING
 
 from c1600.sim import config
 from c1600.sim import ledger
@@ -66,6 +66,8 @@ class BuyOrder:
     Matching:  Stage 1.5 sorts bids by max_price DESC (highest buyer wins); equal bids
                take turns at being first (rotate_ties), and for building materials
                share an offer too small for all of them pro rata (tie_share);
+               what a bid asks for a works in the queue (lots) is served in the
+               queue's order instead (queue_share);
                trade executes at the seller's ask_price (not the bid ceiling).
     Visibility: buy_orders is public — players can inspect the full order book
                 to see what agents and other players are bidding.
@@ -77,12 +79,25 @@ class BuyOrder:
     max_price:     float   # won't pay above this per unit
     is_persistent: bool  = False   # True = player standing order
     _filled:       float = 0.0     # units bought so far this turn (mutable)
+    # Parts of the quantity that stand in a queue where the good is short (queue_share): each
+    # [rank, size, units still asked], the lower rank first, then the smaller size. The buyer says
+    # what they are (a house's open works: obras.lots); the market only keeps the order. Empty: the
+    # whole bid shares in proportion (tie_share). None on an order from a world saved before the queue.
+    lots:          Optional[list] = None
 
     @property
     def remaining(self) -> float:
         return max(0.0, self.quantity - self._filled)
 
-    def record_fill(self, qty: float) -> None:
+    def record_fill(self, qty: float, takes: Optional[list] = None) -> None:
+        """`takes`: what the fill took from each lot (queue_share); without it every part of the
+        bid was filled alike."""
+        if self.lots:
+            if takes is None:
+                left = self.remaining
+                takes = [lot[2] * min(1.0, qty / left) if left > 0 else 0.0 for lot in self.lots]
+            for lot, t in zip(self.lots, takes):
+                lot[2] = max(0.0, lot[2] - t)
         self._filled = min(self.quantity, self._filled + qty)
 
 
@@ -140,6 +155,37 @@ def tie_share(wanted: float, offer: float, tied_total: float) -> float:
     if tied_total <= offer or tied_total <= 0:
         return wanted
     return offer * wanted / tied_total
+
+
+def queue_share(asks: list, offer: float) -> Tuple[List[float], List[List[float]]]:
+    """What each of several equal bids gets of an offer when some of them carry lots (BuyOrder.lots).
+    `asks`: (units wanted, lots) for each bid, in the order the bids stand. Returns the units for
+    each bid, and for each bid what each of its lots took.
+
+    Enough for all: each gets all it wants. Else the offer is cut in two in proportion to what is
+    asked with a mark and without. What a bid asks without a mark gets the share in proportion it
+    always had (tie_share). The marked part is handed out lot by lot: the lower rank first, then
+    the smaller size, then the bid that stands first; each lot takes all it asks while there is any.
+    Every unit of the offer is handed out, as before: only who gets it differs."""
+    wanted = [max(0.0, float(w)) for w, _ in asks]
+    total = sum(wanted)
+    marked = [min(w, sum(max(0.0, float(lot[2])) for lot in lots)) for w, (_, lots) in zip(wanted, asks)]
+    if total <= offer or total <= 0:
+        return wanted, [[max(0.0, float(lot[2])) for lot in lots] for _, lots in asks]
+    fills = [offer * (w - m) / total for w, m in zip(wanted, marked)]
+    takes = [[0.0] * len(lots) for _, lots in asks]
+    pool = offer * sum(marked) / total
+    queue = sorted((lot[0], lot[1], i, j) for i, (_, lots) in enumerate(asks) for j, lot in enumerate(lots))
+    for _rank, _size, i, j in queue:
+        if pool <= 0:
+            break
+        take = min(max(0.0, float(asks[i][1][j][2])), marked[i] - sum(takes[i]), pool)
+        if take <= 0:
+            continue
+        takes[i][j] = take
+        fills[i] += take
+        pool -= take
+    return fills, takes
 
 
 def set_alcabala_rate(rate: float) -> None:
@@ -529,10 +575,12 @@ class Market:
         # ── Stage 1: agents buy REMAINING raw materials from Town ──────
         # Only buys what wasn't already filled by farmer sell orders above.
         # desired_purchase() returns 0 for already-filled resources.
+        self._reserve_allot = self._queue_the_reserve(agents, town, turn)
         for agent in agents:
             if getattr(agent, "bankrupt", False):
                 continue
             records.extend(self._fill_raw_buys(agent, town, turn))
+        self._reserve_allot = {}
 
         # ── Stage 2: Town buys finished goods ─────────────────────────
         # The water-carriers offer the town water (agua.py), after the tasas: posted here, where only
@@ -705,6 +753,41 @@ class Market:
     # Stage 1 — raw material purchases (tiered alcabala)
     # ------------------------------------------------------------------
 
+    def _queue_the_reserve(self, agents: list, town: "Town", turn: int) -> Dict[str, Dict[int, float]]:
+        """The works' queue at the town's reserve (config.WORKS_QUEUE_ON). Stage 1 sells the
+        countryside's units of a good to the houses in the roster's order, each all it wants. For a
+        building material (config.MARKET_TIE_SHARE_GOODS) that some house wants for a works in the
+        queue (purchase_lots) and the reserve cannot cover, each house's part is settled here
+        beforehand (queue_share, as in stage 1.5; equal lots take turns at being first) and
+        _fill_raw_buys sells it no more than that. {good: {id(house): units}}; a good not in it is
+        sold as before."""
+        from c1600.houses.merchant import Merchant as _MerchQueue
+        out: Dict[str, Dict[int, float]] = {}
+        for resource in config.MARKET_TIE_SHARE_GOODS:
+            if resource not in TOWN_SUPPLIES:
+                continue
+            price = self._clamp_price(resource, self.last_price[resource])
+            asks = []
+            for agent in agents:
+                if getattr(agent, "bankrupt", False) or isinstance(agent, _MerchQueue):
+                    continue
+                want = agent.desired_purchase(resource)
+                if want <= 0:
+                    continue
+                cap = agent.input_bid_cap(resource) if hasattr(agent, "input_bid_cap") else None
+                if cap is not None and price > cap:
+                    continue
+                lots = agent.purchase_lots(resource) if hasattr(agent, "purchase_lots") else []
+                asks.append((agent, want, lots))
+            if not any(lots for _a, _w, lots in asks):
+                continue
+            available = town.for_sale(resource) if hasattr(town, "for_sale") else town.endowment.get(resource, 0.0)
+            k = int(turn or 0) % len(asks)
+            asks = asks[k:] + asks[:k]
+            fills, _takes = queue_share([(w, lots) for _a, w, lots in asks], max(0.0, available))
+            out[resource] = {id(a): f for (a, _w, _l), f in zip(asks, fills)}
+        return out
+
     def _fill_raw_buys(
         self,
         agent: object,
@@ -736,6 +819,9 @@ class Market:
 
         for resource in TOWN_SUPPLIES:
             want = agent.desired_purchase(resource)  # type: ignore
+            _allot = (getattr(self, "_reserve_allot", None) or {}).get(resource)
+            if _allot is not None:                   # short, and wanted for works in the queue (_queue_the_reserve)
+                want = min(want, _allot.get(id(agent), 0.0))
             if want <= 0:
                 continue
 
@@ -873,6 +959,7 @@ class Market:
                 price    = self._clamp_price(resource, offer.ask_price)
                 tax_rate = _no_house_rate(resource) if foreign else _alcabala_rate(seller, resource)
                 tie_price, tie_offer, tie_total = None, 0.0, 0.0
+                tie_queue: Optional[dict] = None       # id(bid) -> (units, takes by lot): the works' queue
 
                 for bid in list(active_bids):
                     if remaining_offer <= 0:
@@ -896,8 +983,19 @@ class Market:
                     if bid.max_price != tie_price and resource in config.MARKET_TIE_SHARE_GOODS:
                         tie_price, tie_offer = bid.max_price, remaining_offer
                         tie_total = sum(b.remaining for b in active_bids if b.max_price == tie_price)
+                        # Where an equal bid carries lots (a house's open works, config.WORKS_QUEUE_ON),
+                        # those are served in the queue's order, not in proportion (queue_share).
+                        tied = [b for b in active_bids if b.max_price == tie_price and b.remaining > 0]
+                        tie_queue = None
+                        if any(b.lots for b in tied):
+                            q_fills, q_takes = queue_share([(b.remaining, b.lots or []) for b in tied], tie_offer)
+                            tie_queue = {id(b): (f, t) for b, f, t in zip(tied, q_fills, q_takes)}
                     fill_qty = min(bid.remaining, remaining_offer)
-                    if resource in config.MARKET_TIE_SHARE_GOODS:
+                    planned, takes = None, None
+                    if tie_queue is not None and resource in config.MARKET_TIE_SHARE_GOODS:
+                        planned, takes = tie_queue.get(id(bid), (0.0, None))
+                        fill_qty = min(fill_qty, planned)
+                    elif resource in config.MARKET_TIE_SHARE_GOODS:
                         fill_qty = min(fill_qty, tie_share(bid.remaining, tie_offer, tie_total))
                     if fill_qty <= 0:
                         continue
@@ -943,7 +1041,9 @@ class Market:
                             )
                     town.tax_collected             += tax
 
-                    bid.record_fill(fill_qty)
+                    if takes is not None and planned and fill_qty < planned:      # the buyer's cash cut it short
+                        takes = [t * fill_qty / planned for t in takes]
+                    bid.record_fill(fill_qty, takes)
                     remaining_offer -= fill_qty
 
                     records.append(TradeRecord(

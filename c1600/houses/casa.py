@@ -229,6 +229,11 @@ class Casa(Agent):
         return (sum(b.desired_purchase(resource) for b in self.buildings if obras.condition_of(b) != "razed")
                 + obras.want(self, resource))
 
+    def purchase_lots(self, resource: str) -> list:
+        """What of desired_purchase(resource) is for the house's open works, work by work, for the
+        works' queue (obras.lots; config.WORKS_QUEUE_ON). What its buildings burn carries no mark."""
+        return [] if self.bankrupt else obras.lots(self, resource)
+
     # ------------------------------------------------------------------
     # Turn orchestration
     # ------------------------------------------------------------------

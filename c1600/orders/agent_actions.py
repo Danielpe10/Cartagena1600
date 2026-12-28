@@ -729,9 +729,11 @@ def materials_queue(sim: Any, agent: Any, materials: Dict[str, float]) -> Option
 
     No count of turns is given.  How fast an idle maker answers is not known beforehand (QA 2026-12-08: a first
     version reckoned turns from what makers had made of late and said "over 40" where the work took 4), and the
-    market does not serve works in the order they opened: equal bids share a building material in proportion to
-    what each asks (config.MARKET_TIE_SHARE_GOODS).  Live run 2026-12-08: a workshop was quoted 4 turns in stone
-    and stood in ruins for 30, sharing the city's lime with every other stone work."""
+    market does not serve works in the order they opened: with config.WORKS_QUEUE_ON a repair is served before
+    the rest and, among works of one kind, the one that lacks least (market.queue_share); with it off equal
+    bids share a building material in proportion to what each asks (config.MARKET_TIE_SHARE_GOODS).  Live run
+    2026-12-08: a workshop was quoted 4 turns in stone and stood in ruins for 30, sharing the city's lime with
+    every other stone work."""
     own: Dict[str, float] = {}
     others: Dict[str, float] = {}
     for w in (getattr(getattr(sim, "obras", None), "works", None) or []):
@@ -759,7 +761,8 @@ def _queue_note(sim: Any, agent: Any, p: dict) -> str:
     w = materials_queue(sim, agent, p["materials"])
     if w is None:
         return ""
-    return "but {}: other open works want {:.0f}, the city has {:.0f} on hand; it is shared among them".format(w[0], w[2], w[3])
+    return "but {}: other open works want {:.0f}, the city has {:.0f} on hand; {}".format(
+        w[0], w[2], w[3], "repairs go first, then the smallest ask" if config.WORKS_QUEUE_ON else "it is shared among them")
 
 
 def _price_bounds(good: str) -> Tuple[float, float]:
@@ -5016,8 +5019,10 @@ def _works(sim: Any, agent: Any, name: str, buildings: List[Any], act: dict, tur
         obras.MATERIAL_ES[mat], total, p["turns"], "" if p["turns"] == 1 else "s", first)
     line = materials_queue(sim, agent, p["materials"])
     if line is not None:              # the quote above is the work's own time with its materials in hand
-        msg += "; pero de {} otras obras abiertas piden {:.0f} y en la ciudad hay {:.0f}: se reparte entre todas y la obra tardará más".format(
-            label(line[0]), line[2], line[3])
+        msg += "; pero de {} otras obras abiertas piden {:.0f} y en la ciudad hay {:.0f}: {}".format(
+            label(line[0]), line[2], line[3],
+            "van primero las reparaciones y, entre obras iguales, la que menos pide, y la obra puede tardar más"
+            if config.WORKS_QUEUE_ON else "se reparte entre todas y la obra tardará más")
         act["queue"] = {"good": line[0], "ahead": round(line[2], 1), "held": round(line[3], 1)}
     if not _DRY:
         book.open(agent, b, work, mat, turn)
