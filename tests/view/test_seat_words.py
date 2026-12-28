@@ -102,17 +102,17 @@ WORKS = [
     ('manda levantar su algodonal en ruinas en piedra: unos 300 pesos a precios de hoy, 4 vueltas (75 la primera); pero de piedra otras obras abiertas piden 406 y en la ciudad hay 8: se reparte entre todas y la obra tardará más',
      'Empieza la reconstrucción de tu algodonal, en piedra coralina: unos 300 pesos y, si hay materiales, 4 vueltas (75 pesos la primera). Falta piedra coralina en la ciudad (otras obras necesitan 406 y hay 8): puede tardar más.'),
     ('repara su sastrería dañada en madera: unos 220 pesos a precios de hoy, 1 vuelta (220 la primera); pero de piedra otras obras abiertas piden 489 y en la ciudad hay 0: se reparte entre todas y la obra tardará más',
-     'Empieza la reparación de tu sastrería, en madera: unos 220 pesos y, si hay materiales, 1 vuelta (220 pesos la primera). Falta piedra coralina en la ciudad (otras obras necesitan 489 y no hay ninguna): puede tardar más.'),
+     'Empieza la reparación de tu sastrería, en madera: unos 220 pesos y, si hay materiales, 1 vuelta: 220 pesos. Falta piedra coralina en la ciudad (otras obras necesitan 489 y no hay ninguna): puede tardar más.'),
     ('repara su trapiche dañado en madera: unos 76 pesos a precios de hoy, 1 vuelta (76 la primera)',
-     'Empieza la reparación de tu trapiche, en madera: unos 76 pesos y, si hay materiales, 1 vuelta (76 pesos la primera).'),
+     'Empieza la reparación de tu trapiche, en madera: unos 76 pesos y, si hay materiales, 1 vuelta: 76 pesos.'),
     # the same three as the orders layer writes them since 2026-12-27 (the turns are the work's own, with its materials
     # in hand); the lines above are what a run recorded before that carries
     ('manda levantar su algodonal en ruinas en piedra: unos 300 pesos a precios de hoy, 4 vueltas de obra con los materiales en mano (75 la primera); pero de piedra otras obras abiertas piden 406 y en la ciudad hay 8: se reparte entre todas y la obra tardará más',
      'Empieza la reconstrucción de tu algodonal, en piedra coralina: unos 300 pesos y, si hay materiales, 4 vueltas (75 pesos la primera). Falta piedra coralina en la ciudad (otras obras necesitan 406 y hay 8): puede tardar más.'),
     ('repara su sastrería dañada en madera: unos 220 pesos a precios de hoy, 1 vuelta de obra con los materiales en mano (220 la primera); pero de piedra otras obras abiertas piden 489 y en la ciudad hay 0: se reparte entre todas y la obra tardará más',
-     'Empieza la reparación de tu sastrería, en madera: unos 220 pesos y, si hay materiales, 1 vuelta (220 pesos la primera). Falta piedra coralina en la ciudad (otras obras necesitan 489 y no hay ninguna): puede tardar más.'),
+     'Empieza la reparación de tu sastrería, en madera: unos 220 pesos y, si hay materiales, 1 vuelta: 220 pesos. Falta piedra coralina en la ciudad (otras obras necesitan 489 y no hay ninguna): puede tardar más.'),
     ('repara su trapiche dañado en madera: unos 76 pesos a precios de hoy, 1 vuelta de obra con los materiales en mano (76 la primera)',
-     'Empieza la reparación de tu trapiche, en madera: unos 76 pesos y, si hay materiales, 1 vuelta (76 pesos la primera).'),
+     'Empieza la reparación de tu trapiche, en madera: unos 76 pesos y, si hay materiales, 1 vuelta: 76 pesos.'),
     ('su cañaveral no está dañado (en ruinas se reconstruye: REBUILD)',
      'Tu cañaveral no está dañado (un edificio en ruinas se reconstruye: «Reconstruir»).'),
     ('ya hay obra en su pesquería',
@@ -122,7 +122,7 @@ WORKS = [
     ('su confitería ya está en pie en piedra',
      'Tu confitería ya está en pie en piedra coralina.'),
     ('su sastrería: con la obra abierta no se da en prenda',
-     'El convento no presta sobre un edificio en obra. Pide el censo cuando acabe la reparación (le queda 1 vuelta).'),
+     'El convento no presta sobre un edificio en obra. Pide el censo cuando acabe la reparación.'),
     ('toma 200 pesos a censo sobre su sastrería: 3.6 de réditos por vuelta (7.14% al año), sin plazo',
      'Tomas 200 pesos a censo sobre tu sastrería: pagas 3,6 pesos de réditos por vuelta (7,14 % al año) hasta que lo redimas.'),
     ('redime el censo de su sastrería: paga 200 pesos y la libra',
@@ -395,3 +395,76 @@ def test_a_house_that_writes_agrees_with_the_good_it_names():
     assert any("vender{lo}" in w for w in said)
     g = seat_cards.good("cloth")
     assert "vender{lo}".format(lo=seat_cards.lo(g)) == "venderla" and "de su oficio" in seat_town.WANTS["caudal"]
+
+
+# ---- The third pass (review docs/archive/reviews/2026-12/2026-12-27_c16-ux_seat-words-r3.md) ----------------------------
+THIRD = [
+    ('propone al Cabildo (#3): que la ciudad pida al Gobernador: TAX 3%', 'Propones al Cabildo que la ciudad pida al Gobernador una alcabala del 3 %.'),
+    ('propone al Cabildo (#4): proponer a Bodega Castillo para licencia de comercio', 'Propones al Cabildo dar licencia de comercio a Bodega Castillo.'),
+    ('eleva petición al Gobernador: TAX 2.5%', 'Pides al Gobernador una alcabala del 2,5 %.'),
+    ('ya tiene una moción abierta', 'Ya tienes una moción abierta: propón esta cuando se vote la otra.'),
+    ('de 1 a 40 piezas por desembarco', 'Un desembarco lleva de 1 a 40 piezas: pide 40 o menos.'),
+    ('la tasa debe estar entre 4.2 y 49.0', 'La tasa debe estar entre 4,20 y 49,00 pesos.'),
+    ('ya rige una tasa de tela a 6: una tasa en vigor se baja o se deja vencer, no se sube',
+     'Ya rige una tasa de la tela, de 6,00 pesos: una tasa en vigor se baja o se deja vencer, no se sube.'),
+    ('no hay gremio de tela', 'No hay gremio de la tela: proponlo antes a otra casa que la haga.'),
+    ('eso ya está en vigor (TAX 3%)', 'La alcabala ya es del 3 %.'),
+    ('casa desconocida o propia: Casa Aguirre', 'Esa casa es la tuya: elige otra.'),
+    ('no es miembro de un gremio de ropa', 'No estás en el gremio de la ropa.'),
+    ('lo de los testigos debe ser 0 o más pesos', 'Lo que das a los testigos no puede ser menos de 0 pesos.'),
+    ('la puja (1.20) pasa de la postura máxima del Cabildo, 1.05', 'La puja (1,20 pesos) pasa del tope de la puja, 1,05 pesos: puja menos.'),
+    ('falta n en HIRE', 'A esta orden le falta la cantidad: pon 1 o más.'),
+    ('regala 30 pesos a El Gobernador', 'Regalas 30 pesos al Gobernador.'),
+    ('ofrece a Minas del Chocó (#9): BORROW 1 pesos al 5% por vuelta, a 8 vueltas',
+     'Minas del Chocó recibe tu carta: le pides 1 peso prestado, con 0,05 pesos de réditos por vuelta, a devolver en 8 vueltas (1 peso en total).'),
+]
+
+
+@pytest.mark.parametrize("raw,want", THIRD, ids=[r[0][:40] for r in THIRD])
+def test_the_third_pass_reads_what_the_review_found(raw, want):
+    assert seat_cards.person(raw, ME, CTX) == want
+
+
+def test_the_chronicle_says_a_motion_and_a_tax_in_words():
+    c = lambda s, ctx=None: seat_cards.chronicle([s], ME, ctx)[0]                              # noqa: E731
+    assert c("El Cabildo aprueba la moción de Casa Aguirre (6 a 2): que la ciudad pida al Gobernador: TAX 3%.") == \
+        "El Cabildo aprueba la moción de tu casa, 6 votos a 2: pedir al Gobernador una alcabala del 3 %."
+    assert c("El Cabildo aprueba la moción de Minas del Chocó (8 a 0): tasa de cloth a 6 la pieza.") == \
+        "El Cabildo aprueba la moción de Minas del Chocó, 8 votos a 0: una tasa de la tela, 6,00 pesos la pieza."
+    assert c("En el Cabildo, Casa Aguirre propone: que la ciudad pida al Gobernador: TAX 3%.") == "En el Cabildo, tu casa propone que la ciudad pida al Gobernador una alcabala del 3 %."
+    assert c("Casa Aguirre vende ropa por debajo de la postura del gremio y es multada.") == "Tu casa vende ropa por debajo del precio mínimo del gremio y es multada."
+    assert c("Vence la tasa del Cabildo sobre cloth.") == "Vence la tasa del Cabildo sobre la tela."
+    assert c("El Gobernador concede la petición de El Cabildo.") == "El Gobernador concede la petición del Cabildo."
+    assert c("La alcabala pasa del 4 al 4 por ciento.", {"tax": (4.4, 3.6)}) == "La alcabala pasa del 4,4 al 3,6 %."
+    assert seat_cards.note_es("breaks the guild floor: fined") == "rompe el precio mínimo del gremio: multa"
+    assert seat_cards.deed_es("veces que vendió bajo la postura") == "ventas por debajo del precio mínimo del gremio"
+    assert seat_cards.motion_es("que la ciudad pida al Gobernador: TAX 3%") == "que la ciudad pida al Gobernador una alcabala del 3 %"
+
+
+def test_the_record_says_who_did_what_to_whom_third_pass():
+    h, o = seat_cards.history_es, "Minas del Chocó"
+    assert h("votó por él en el Cabildo", True, o, ME) == "le diste tu voto en el Cabildo"
+    assert h("votó por él en el Cabildo", False, o, ME) == "Minas del Chocó te dio su voto en el Cabildo"
+    assert h("fue expulsado del gremio de clothing", True, o, ME) == "te expulsaron del gremio de la ropa"
+    assert h("vendió bajo la postura del gremio de clothing", True, o, ME) == "vendiste por debajo del precio mínimo del gremio de la ropa"
+    assert h("aceptó la oferta (BORROW 300 pesos al 5% por vuelta, a 8 vueltas)", False, o, ME).startswith("Minas del Chocó aceptó prestarte 300 pesos, con 15 pesos de réditos")
+    assert h("rechazó la oferta (BORROW 300 pesos al 5% por vuelta, a 8 vueltas)", False, o, ME) == "Minas del Chocó no quiso prestarte los 300 pesos que le pedías"
+    assert h("aceptó la oferta (BORROW 300 pesos al 5% por vuelta, a 8 vueltas)", True, o, ME).startswith("aceptaste prestarle 300 pesos")
+
+
+def test_the_scribe_does_not_pass_a_second_motion_of_one_batch():
+    """A seat holds one open motion: the gates read each order alone and pass both, and the second is refused after
+    the seal (review r3, finding 3).  The scribe says so before."""
+    tax = {"verb": "RESOLVE", "petition": {"verb": "TAX", "rate": 3}}
+    no = seat_sheets.batch_no([tax, {"verb": "PRICE", "good": "clothing", "pct": 5}, {"verb": "TASA", "good": "cloth", "amount": 6}])
+    assert list(no) == [2] and no[2] == "Solo puedes tener una moción abierta, y esta vuelta ya propones otra. Quita una de las dos."
+    assert seat_sheets.batch_no([tax]) == {} and list(seat_sheets.batch_no([tax, dict(tax), {"verb": "NOMINATE", "house": "X"}])) == [1, 2]
+
+
+def test_a_chip_says_its_order_as_the_review_asked():
+    lines = ['{"verb":"GIFT","house":"El Gobernador","amount":30}  private gift; at most 120',
+             '{"verb":"VOTE","house":"Secadero Bermúdez"}  one vote; you stand, and a vote for yourself counts; candidates: Secadero Bermúdez, Casa Aguirre']
+    assert seat_cards.said({"verb": "GIFT", "house": "El Gobernador", "amount": 30}, lines, ME) == "Hacer un regalo · 30 pesos · al Gobernador"
+    assert seat_cards.said({"verb": "VOTE", "house": "Secadero Bermúdez"}, lines, ME) == "Votar a Secadero Bermúdez"
+    assert seat_cards.said({"verb": "VOTE", "house": ME}, lines, ME) == "Votar a tu casa"
+    assert seat_cards.letter_result("Minas del Chocó recibe tu carta: le pides 300 pesos prestados.") == "Minas del Chocó recibe tu carta."
