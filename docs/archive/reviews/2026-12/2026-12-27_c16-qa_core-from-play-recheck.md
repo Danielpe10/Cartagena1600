@@ -72,3 +72,37 @@ None.
 
 ## About my brief
 The guide asks for `-r2`; the caller asked for `-recheck`, which `tools/review_rounds.py` also reads as round 2.
+
+## Round 3 — 2026-12-28
+**Status:** GREEN — the tools test now fails with the old defect put back, no file under `c1600/` differs from 8dcdb69, and the gate passes.
+**Level:** 1 (tests and documents only). **Round:** 3 on this topic. **Took:** about 5 min.
+**Looked at:** commit 165da8d on `core-from-play`; working tree clean. `origin/main` is d35b4e7.
+
+Nothing blocks the merge. The approach needs no second look: round 3 is one list in one test, not a fault in the code.
+
+**Round 2's new findings**
+1. **The tools test: fixed** (run). With the same turn's tools in `hands_used` it fails, 24 against 32. On the right code it passes.
+2. **The journal: fixed** (read). It says 5 tests, and there are 5. Its account of the 14 refusals left agrees with the table above.
+3. **The Cabildo's lines: three of four are held** (run). The raw id was put back in one line at a time:
+
+   | Line | `test_cabildo.py` |
+   |---|---|
+   | "sin efecto: rige una tasa más baja de ..." | fails, as it should |
+   | "el gremio de ... ya no existía" | fails, as it should |
+   | "Vence la tasa del Cabildo sobre ..." | fails, as it should |
+   | "se rompe el gremio de ..." (a live guild) | passes |
+
+   The fourth does not matter for the merge: it is a text only, right today, and makes the same call as the line under it. One small thing: the comment at `tests/core/test_cabildo.py:671` lists "a guild broken", which no assertion there covers. Add the assertion or drop the words when the file is next opened.
+
+**What I ran** (the interpreter the caller named)
+- `tests/core -m "not slow"`: 926 passed, 14 deselected, 128 s. Lint passed, ontology up to date, golden run unchanged.
+- GitHub's check on 165da8d: success on every job, `pytest` (the required one) included.
+- `main` has moved since round 2 (#208 and #214: the seat's words, no change in the simulation). A trial merge has no conflict. On the merged tree: ontology up to date, golden run unchanged, the seat's tests with `test_can_make.py` and `test_cabildo.py` 192 passed. The seat's new chronicle wording reads this branch's new lines correctly (old and new forms of seven lines compared).
+
+**Still open, accepted as not blocking:** skill and capital in the shared sum are held by no test (do it before skills are switched on); 28 goods have no Spanish name; `can_make` is one piece high on a works with capital.
+
+**Not checked:** the slow tests locally (GitHub ran them); a browser.
+
+**State I left:** `_crew_scratch/tomas/` deleted. `git fetch` run; `merge-tree` added loose objects; no branch moved. Test runs may have added lines to `logs/`. This section is not committed.
+
+**About my brief:** the guide asks for a separate `-r3` note; the caller asked for a section here, so `tools/review_rounds.py` will count two rounds, not three.

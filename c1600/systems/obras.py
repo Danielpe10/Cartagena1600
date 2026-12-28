@@ -281,7 +281,7 @@ class WorksBook:
             building.condition = "sound"
             building.material = material
         self.pending_events.append(_event("work_started", w, (
-            "{} {} {} en {}: {:.0f} pesos en {}.".format(
+            "{} {} {} en {}: {:.0f} pesos y {} de obra, con los materiales en mano.".format(
                 w["owner"], {"new": "levanta", "rebuild": "reconstruye su", "repair": "repara su", "public": "levanta para la Corona"}[work],
                 kind_es(kind, "un") if work == "public" else place_art(building, "un") if work == "new" else place_of(building), MATERIAL_ES[material], cost(p), turns_es(p["turns"])))))
         return w

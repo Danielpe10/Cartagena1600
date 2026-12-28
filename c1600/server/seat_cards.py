@@ -503,7 +503,7 @@ _PERSON = [
     (r"^(.+?) ya está en el precio más (bajo|alto) que admite la plaza \({n}\): no puede (?:bajar|subir) más$",
      lambda m, me, ctx: "{} ya {} en el precio más {} que admite la plaza ({} pesos): no {} {} más".format(
          el(m[1]), _is(m[1], "está", "están"), m[2], _p(m[3]), _is(m[1], "puede", "pueden"), "bajar" if m[2] == "bajo" else "subir")),
-    (r"^(repara|manda levantar|reconstruye) su (.+?) (?:dañad\w+|en ruinas|arrasad\w+|en pie) en (.+?): unos {n} pesos a precios de hoy, (\d+) vueltas? \({n} la primera\)"
+    (r"^(repara|manda levantar|reconstruye) su (.+?) (?:dañad\w+|en ruinas|arrasad\w+|en pie) en (.+?): unos {n} pesos a precios de hoy, (\d+) vueltas?(?: de obra con los materiales en mano)? \({n} la primera\)"
      r"(?:; pero de (.+?) otras obras abiertas piden {n} y en la ciudad hay {n}: .*)?$", lambda m, me, ctx: _work_line(m)),
     (r"^su (.+?): con la obra abierta no se da en prenda$", lambda m, me, ctx: _censo_no(m, ctx)),
     (r"^toma {n} pesos a censo sobre su (.+?): {n} de réditos por vuelta \(([\d.,]+ ?%) al año\), sin plazo$",

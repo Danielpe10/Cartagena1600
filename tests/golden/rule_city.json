@@ -47,7 +47,7 @@
    "log.depot.chars": 440,
    "log.events.abs": 14251.36,
    "log.events.leaves": 3038,
-   "log.events.chars": 133939,
+   "log.events.chars": 135269,
    "log.exports_by_good.abs": 1438.8633,
    "log.exports_by_good.leaves": 111,
    "log.exports_by_good.chars": 975,
@@ -169,7 +169,7 @@
    "log.depot.chars": 440,
    "log.events.abs": 7581.75,
    "log.events.leaves": 2869,
-   "log.events.chars": 134648,
+   "log.events.chars": 135873,
    "log.exports_by_good.abs": 1319.9995,
    "log.exports_by_good.leaves": 106,
    "log.exports_by_good.chars": 918,
@@ -293,7 +293,7 @@
    "log.depot.chars": 330,
    "log.events.abs": 8021.17,
    "log.events.leaves": 2063,
-   "log.events.chars": 97441,
+   "log.events.chars": 98141,
    "log.exports_by_good.abs": 1082.9378,
    "log.exports_by_good.leaves": 81,
    "log.exports_by_good.chars": 726,
@@ -448,6 +448,7 @@
   "The Cabildo's book counts no mover's own aye (QA #187 F5): the cabildo log's size only, no headline figure",
   "A29 (2): each house's public card in the turn log (cards.py); only the new log key, no figure of the city moved",
   "Text only: the Cabildo's tasa and the Crown's seizure name a good by its name, the election line agrees in number (cabildo.chars and chronicle.chars; no headline figure moved)",
-  "The Cabildo's lapsed tasa names its good, not its id: the chronicle's text sizes only (QA, 2026-12-27)"
+  "The Cabildo's lapsed tasa names its good, not its id: the chronicle's text sizes only (QA, 2026-12-27)",
+  "The chronicle's line for a work opened names the work's own turns, with the materials in hand (text sizes only; no headline figure moved)"
  ]
 }

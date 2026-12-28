@@ -105,6 +105,14 @@ WORKS = [
      'Empieza la reparación de tu sastrería, en madera: unos 220 pesos y, si hay materiales, 1 vuelta: 220 pesos. Falta piedra coralina en la ciudad (otras obras necesitan 489 y no hay ninguna): puede tardar más.'),
     ('repara su trapiche dañado en madera: unos 76 pesos a precios de hoy, 1 vuelta (76 la primera)',
      'Empieza la reparación de tu trapiche, en madera: unos 76 pesos y, si hay materiales, 1 vuelta: 76 pesos.'),
+    # the same three as the orders layer writes them since 2026-12-27 (the turns are the work's own, with its materials
+    # in hand); the lines above are what a run recorded before that carries
+    ('manda levantar su algodonal en ruinas en piedra: unos 300 pesos a precios de hoy, 4 vueltas de obra con los materiales en mano (75 la primera); pero de piedra otras obras abiertas piden 406 y en la ciudad hay 8: se reparte entre todas y la obra tardará más',
+     'Empieza la reconstrucción de tu algodonal, en piedra coralina: unos 300 pesos y, si hay materiales, 4 vueltas (75 pesos la primera). Falta piedra coralina en la ciudad (otras obras necesitan 406 y hay 8): puede tardar más.'),
+    ('repara su sastrería dañada en madera: unos 220 pesos a precios de hoy, 1 vuelta de obra con los materiales en mano (220 la primera); pero de piedra otras obras abiertas piden 489 y en la ciudad hay 0: se reparte entre todas y la obra tardará más',
+     'Empieza la reparación de tu sastrería, en madera: unos 220 pesos y, si hay materiales, 1 vuelta: 220 pesos. Falta piedra coralina en la ciudad (otras obras necesitan 489 y no hay ninguna): puede tardar más.'),
+    ('repara su trapiche dañado en madera: unos 76 pesos a precios de hoy, 1 vuelta de obra con los materiales en mano (76 la primera)',
+     'Empieza la reparación de tu trapiche, en madera: unos 76 pesos y, si hay materiales, 1 vuelta: 76 pesos.'),
     ('su cañaveral no está dañado (en ruinas se reconstruye: REBUILD)',
      'Tu cañaveral no está dañado (un edificio en ruinas se reconstruye: «Reconstruir»).'),
     ('ya hay obra en su pesquería',
@@ -460,3 +468,25 @@ def test_a_chip_says_its_order_as_the_review_asked():
     assert seat_cards.said({"verb": "VOTE", "house": "Secadero Bermúdez"}, lines, ME) == "Votar a Secadero Bermúdez"
     assert seat_cards.said({"verb": "VOTE", "house": ME}, lines, ME) == "Votar a tu casa"
     assert seat_cards.letter_result("Minas del Chocó recibe tu carta: le pides 300 pesos prestados.") == "Minas del Chocó recibe tu carta."
+
+
+def test_the_seat_reads_the_repair_line_the_orders_layer_writes_today():
+    """QA, 2026-12-28: the cases in WORKS are typed by hand, so a change of the engine's words passed every test and
+    the seat would have shown the raw line. Here the line comes from the orders layer itself."""
+    from c1600.houses.casa import Casa
+    from c1600.orders import agent_actions as aa
+    from c1600.sim.engine import SimEngine
+    e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+    e.run_turn()
+    a = next(x for x in e.agents if isinstance(x, Casa) and not x.bankrupt and len(x.workshops) == 1)
+    held, aa.PERSISTENT_HOUSES = aa.PERSISTENT_HOUSES, {a.name}
+    try:
+        a.workshops[0].condition, a.gold = "damaged", max(a.gold, 5000.0)
+        r = aa.apply_order(e, a.name, {"verb": "REPAIR", "where": "workshop"}, e.turn)
+    finally:
+        aa.PERSISTENT_HOUSES = held
+    assert r["applied"], r
+    assert "1 vuelta de obra con los materiales en mano (" in r["message"], r["message"]
+    said = seat_cards.person(r["message"])
+    assert said.startswith("Empieza la reparación de tu"), said
+    assert "materiales en mano" not in said and "si hay materiales, 1 vuelta" in said, said
