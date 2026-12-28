@@ -196,20 +196,20 @@ def floor_es(s: str) -> str:
     return s
 
 
-def _names() -> str:
-    """Every name a good goes by in an engine's line: the seat's own, the brain's and the chronicle's (three tables),
-    the longest first, as a pattern."""
-    names = set(GOOD_ES.values())
+def _other_names() -> Dict[str, Dict[str, str]]:
+    """The two other tables a good is named from in an engine's line: the brain's (the orders layer's results) and
+    the chronicle's.  The seat's own is GOOD_ES; a result may say "cecina" where the card says "carne curada"."""
     try:
         from c1600.brain.cerebro_cartagena import GOOD_ES as brain
         from c1600.sim.chronicle import GOOD_ES as told
-        names |= set(brain.values()) | set(told.values())
+        return {"brain": dict(brain), "chronicle": dict(told)}
     except Exception:                      # the cards still read without the other tables
-        pass
-    return "|".join(re.escape(n) for n in sorted(names, key=len, reverse=True))
+        return {"brain": {}, "chronicle": {}}
 
 
-_NAMES = _names()
+OTHER_NAMES = _other_names()
+# Every name a good goes by, the longest first, as a pattern.
+_NAMES = "|".join(re.escape(n) for n in sorted(set(GOOD_ES.values()) | {v for t in OTHER_NAMES.values() for v in t.values()}, key=len, reverse=True))
 # The last pass over every line the seat rewrites (person, chronicle, history_es, deed_es, note_es): what no pattern
 # of its own should have to remember.  tests/view/test_seat_guard.py holds every engine line to it.
 _POLISH = [(r"\b([Dd])e El (Gobernador|Cabildo)\b", r"\1el \2"), (r"\b([Aa]) El (Gobernador|Cabildo)\b", r"\1l \2"),
@@ -417,8 +417,8 @@ def _work_line(m):
 def _censo_no(m, ctx):
     w = ((ctx or {}).get("works") or {}).get(m[1]) or {}
     kind = {"repair": "la reparación", "rebuild": "la reconstrucción"}.get(w.get("kind"), "la obra")
-    left = " (le {} {})".format("queda" if w.get("left") == 1 else "quedan", turns(w["left"])) if w.get("left") else ""
-    return "el convento no presta sobre un edificio en obra. Pide el censo cuando acabe {}{}".format(kind, left)
+    # No date is promised: a work that waits for materials does not end on the turn its count says (review 2026-12-27, finding 8).
+    return "el convento no presta sobre un edificio en obra. Pide el censo cuando acabe {}".format(kind)
 
 
 def _motion_es(t: str, voted: bool = False) -> str:
@@ -603,7 +603,7 @@ _PERSON = [
      lambda m, me, ctx: "para pujar {} hacen falta {} en caja y tienes {}".format(pesos(_f(m[1])), pesos(_f(m[2])), pesos(_f(m[3])))),
     (r"^(.+) en ruinas: nadie puede trabajar ahí hasta (?:levantarlo \(REBUILD\)|que acabe la obra abierta \((\d+) vueltas\))$",
      lambda m, me, ctx: "{} {} está en ruinas: nadie puede trabajar ahí hasta {}".format(
-         art(m[1]), m[1], "que acabe la obra abierta (le queda{} {})".format("" if int(m[2]) == 1 else "n", units(int(m[2]), "vueltas")) if m[2]
+         art(m[1]), m[1], "que acabe la obra abierta" if m[2]
          else "reconstruir{}".format(lo(m[1])))),
     (r"^funda (.+?) de (paja|madera|piedra(?: coralina)?): licencia de {n} pesos a la Real Caja, y la obra unos {n} a precios de hoy en (\d+) vueltas?$",
      lambda m, me, ctx: "fundas {} de {}: la licencia cuesta {}, que van a la Real Caja, y la obra unos {} en {}".format(

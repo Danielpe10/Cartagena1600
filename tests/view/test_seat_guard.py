@@ -272,12 +272,10 @@ def _slot(arg, spec, fname):
 
 
 def _good_word(kind, g):
-    from c1600.brain import cerebro_cartagena as brain
-    from c1600.sim import chronicle as chron
-    if kind == "good_brain":
-        return brain.GOOD_ES.get(g, g.replace("_", " "))
+    if kind == "good_brain":                             # the table the orders layer names a good from in a result
+        return seat_cards.OTHER_NAMES["brain"].get(g, g.replace("_", " "))
     if kind == "good_chronicle":
-        return chron.GOOD_ES.get(g, g.replace("_", " "))
+        return seat_cards.OTHER_NAMES["chronicle"].get(g, g.replace("_", " "))
     return g
 
 
@@ -423,7 +421,7 @@ from c1600.server import seat_play, seat_cards
 app = seat_play.main(["--no-browser", "--new", "--dir", DIR, "--turns", str(TURNS + 2), "--start", "1586"], serve=False)
 c, S = app.test_client(), seat_play.S
 sim, aa, name = S["sim"], S["aa"], S["name"]
-from c1600.brain import cerebro_cartagena as brain
+class brain: GOOD_ES = seat_cards.OTHER_NAMES["brain"]     # the goods' names the orders layer writes its results with
 out = {"person": [], "chronicle": [], "record": [], "screen": [], "house": name}
 
 NOT_SHOWN = {"text", "effect", "verb", "tab", "sub", "gate", "from", "to", "other", "by", "name", "house", "head", "good", "kind", "cause", "key", "id", "order", "value"}

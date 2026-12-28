@@ -114,7 +114,7 @@ WORKS = [
     ('su confitería ya está en pie en piedra',
      'Tu confitería ya está en pie en piedra coralina.'),
     ('su sastrería: con la obra abierta no se da en prenda',
-     'El convento no presta sobre un edificio en obra. Pide el censo cuando acabe la reparación (le queda 1 vuelta).'),
+     'El convento no presta sobre un edificio en obra. Pide el censo cuando acabe la reparación.'),
     ('toma 200 pesos a censo sobre su sastrería: 3.6 de réditos por vuelta (7.14% al año), sin plazo',
      'Tomas 200 pesos a censo sobre tu sastrería: pagas 3,6 pesos de réditos por vuelta (7,14 % al año) hasta que lo redimas.'),
     ('redime el censo de su sastrería: paga 200 pesos y la libra',
