@@ -468,3 +468,25 @@ def test_a_chip_says_its_order_as_the_review_asked():
     assert seat_cards.said({"verb": "VOTE", "house": "Secadero Bermúdez"}, lines, ME) == "Votar a Secadero Bermúdez"
     assert seat_cards.said({"verb": "VOTE", "house": ME}, lines, ME) == "Votar a tu casa"
     assert seat_cards.letter_result("Minas del Chocó recibe tu carta: le pides 300 pesos prestados.") == "Minas del Chocó recibe tu carta."
+
+
+def test_the_seat_reads_the_repair_line_the_orders_layer_writes_today():
+    """QA, 2026-12-28: the cases in WORKS are typed by hand, so a change of the engine's words passed every test and
+    the seat would have shown the raw line. Here the line comes from the orders layer itself."""
+    from c1600.houses.casa import Casa
+    from c1600.orders import agent_actions as aa
+    from c1600.sim.engine import SimEngine
+    e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")
+    e.run_turn()
+    a = next(x for x in e.agents if isinstance(x, Casa) and not x.bankrupt and len(x.workshops) == 1)
+    held, aa.PERSISTENT_HOUSES = aa.PERSISTENT_HOUSES, {a.name}
+    try:
+        a.workshops[0].condition, a.gold = "damaged", max(a.gold, 5000.0)
+        r = aa.apply_order(e, a.name, {"verb": "REPAIR", "where": "workshop"}, e.turn)
+    finally:
+        aa.PERSISTENT_HOUSES = held
+    assert r["applied"], r
+    assert "1 vuelta de obra con los materiales en mano (" in r["message"], r["message"]
+    said = seat_cards.person(r["message"])
+    assert said.startswith("Empieza la reparación de tu"), said
+    assert "materiales en mano" not in said and "si hay materiales, 1 vuelta" in said, said

@@ -318,6 +318,8 @@ def test_rebuild_and_repair_gates(monkeypatch):
         assert prev[0]["applied"] and not e.obras.works                # a preview opens nothing
         r = aa.apply_order(e, a.name, {"verb": "REPAIR", "where": "workshop"}, e.turn)
         assert r["applied"] and r["text"] == "REPAIR " + obras.place_of(ws) and len(e.obras.works) == 1
+        # the turns are the work's own, with its materials in hand: the line promises no date (Daniel, 2026-12-27)
+        assert "1 vuelta de obra con los materiales en mano (" in r["message"], r["message"]
         r = aa.apply_order(e, a.name, {"verb": "REBUILD", "where": "workshop", "material": "stone"}, e.turn)
         assert not r["applied"] and r["gate"] == "rate"             # one work per building
         assert any("REBUILD" in l or "Buildings:" in l for l in aa.orders_open(e, a.name)["help"])
