@@ -9,7 +9,7 @@ import pytest
 from c1600.sim import config
 from c1600.sim.resources import BASE_PRICES
 from c1600.systems import obras
-from c1600.systems.market import OrderEntry, queue_share, tie_share
+from c1600.systems.market import OrderEntry, queue_share, queue_waits, tie_share
 from c1600.sim.engine import SimEngine
 from c1600.houses.casa import Casa
 
@@ -62,11 +62,11 @@ def test_two_repairs_of_different_size_the_smaller_first():
     assert queue_share([poor_large, small], 6.0)[0] == pytest.approx([1.0, 5.0])
 
 
-def test_a_tie_goes_to_the_bid_that_stands_first_and_the_market_rotates_who_that_is():
+def test_a_tie_goes_to_the_bid_that_stands_first_and_the_market_rotates_who_that_is(monkeypatch):
     a, b = (6.0, [[0, 6.0, 6.0]]), (6.0, [[0, 6.0, 6.0]])
     assert queue_share([a, b], 4.0)[0] == pytest.approx([4.0, 0.0])
     assert queue_share([a, b], 9.0)[0] == pytest.approx([6.0, 3.0])
-    e, seller, (h1, h2) = _city(2)
+    e, seller, (h1, h2) = _city(2, monkeypatch)                             # the switch on, whatever config says
     for h in (h1, h2):
         _work(e, h, "repair")
     first = []
@@ -163,7 +163,7 @@ def test_the_switch_off_posts_no_lots(monkeypatch):
         bid = next(o for o in e.market.buy_orders if o.good == GOOD and o.buyer_id == rep.id)
         assert bid.quantity == pytest.approx(obras.want(rep, GOOD)) == pytest.approx(w["needs"][GOOD])
         if on:
-            assert bid.lots == [[0, pytest.approx(w["needs"][GOOD]), pytest.approx(bid.quantity)]]
+            assert bid.lots == [[0, pytest.approx(w["needs"][GOOD]), pytest.approx(bid.quantity), w["id"]]]   # the work's number: the lot's tag
         else:
             assert not bid.lots and obras.lots(rep, GOOD) == []
 
@@ -245,3 +245,244 @@ def test_after_the_fire_the_repairs_of_the_first_turn_are_done_in_ten_and_no_mon
             n += sum(1 for ev in log["events"] if ev.get("kind") == "work_done" and ev.get("work") == "repair")
         done[on] = n
     assert done[True] >= 12 and done[False] <= 3, done
+
+
+# =========================================================================== waiting is not stalling
+# Daniel, 2026-12-28: "go ahead with small repairs first, waiting not counted as stalled". The definition is
+# market.queue_waits; WorksBook.advance reads it through Market.queue_waited; the bound is
+# config.WORKS_QUEUE_WAIT_TURNS. docs/core/ECONOMY_JOURNAL.md, 2026-12-28.
+def _waits(asks, offer):
+    return queue_waits(asks, queue_share(asks, offer)[1])
+
+
+def test_a_lot_waits_when_it_asked_got_less_and_lots_ahead_took_the_offer():
+    repair, rebuild = (6.0, [[0, 6.0, 6.0, "r"]]), (22.0, [[1, 22.0, 22.0, "b"]])
+    for asks, want in (([repair, rebuild], [[False], [True]]), ([rebuild, repair], [[True], [False]])):
+        assert _waits(asks, 5.0) == want            # the repair took all there was: the rebuild waited; the repair,
+                                                    # short too, did not (nobody stood ahead of it)
+    assert _waits([repair, rebuild], 10.0) == [[False], [True]]     # the rebuild got 4 of 22 behind the repair
+    assert _waits([repair, rebuild], 40.0) == [[False], [False]]    # enough for all: nobody waits
+    assert _waits([repair, rebuild], 0.0) == [[False], [False]]     # nothing offered: short, and not by the queue
+    # a lot that asks nothing (its house has no cash: obras.want is 0) does not wait, whoever is served
+    broke = (0.0, [[1, 22.0, 0.0, "b"]])
+    assert _waits([repair, broke], 5.0) == [[False], [False]]
+    # only a bid with no mark shares the offer (a works' input): the one lot gets all of the works' part
+    assert _waits([(10.0, []), rebuild], 8.0) == [[], [False]]
+    # three in a line: the offer ends inside the second, which waited behind the first, as did the third
+    third = (30.0, [[1, 30.0, 30.0, "c"]])
+    assert _waits([third, rebuild, repair], 9.0) == [[True], [True], [False]]
+
+
+def _turn(e, seller, buyers, offer, turn):
+    """One turn of the market for the good and of the works: the seller offers `offer`, the buyers bid,
+    what is bought stays bought, and the book advances."""
+    m = e.market
+    m.buy_orders, m.queue_waited = [], set()                 # Market.clear begins the set anew each turn
+    seller.inventory[GOOD] = offer
+    m.sell_orders = [OrderEntry(seller.id, GOOD, offer, BASE_PRICES[GOOD])] if offer > 0 else []
+    for h in buyers:
+        h.post_buy_orders(m)
+    m.buy_orders = [o for o in m.buy_orders if o.good == GOOD]
+    m._fill_raw_agent_trades(e.agents, {a.id: a for a in e.agents}, e.town, turn)
+    log = {"events": []}
+    e.obras.advance(e, turn, log)
+    return [ev for ev in log["events"] if ev.get("kind") == "work_abandoned"]
+
+
+def _two_works(monkeypatch, on=True):
+    """A repair and a rebuild of two houses, each short of lime and of nothing else, labour paid: only lime
+    can move them. The repair lacks 6 and the rebuild 22."""
+    e, seller, (rep, reb) = _city(2, monkeypatch, on)
+    wr, wb = _work(e, rep, "repair"), _work(e, reb, "rebuild")
+    for w in (wr, wb):
+        w["needs"] = {GOOD: w["needs"][GOOD]}
+        w["total"] = dict(w["needs"])
+        w["last_progress"] = 0
+    return e, seller, rep, reb, wr, wb
+
+
+def test_a_work_that_waits_its_turn_is_not_struck_and_one_that_nobody_serves_is(monkeypatch):
+    stall = int(config.WORKS_STALL_TURNS)
+    # behind a repair that takes every unit offered: twice the stall limit, and the rebuild is still in the book
+    e, seller, rep, reb, wr, wb = _two_works(monkeypatch)
+    for t in range(1, 2 * stall + 1):
+        assert _turn(e, seller, [rep, reb], 0.25, t) == []
+        assert wb["id"] in e.market.queue_waited and wr["id"] not in e.market.queue_waited
+    assert wb in e.obras.works and wb["waiting"] == 2 * stall and wb["needs"][GOOD] == wb["total"][GOOD]
+    assert wr["waiting"] == 0 and wr["last_progress"] == 2 * stall          # the repair drew lime every turn
+    # nothing offered at all: nobody waits, and both are struck on the turn they would be today
+    e, seller, rep, reb, wr, wb = _two_works(monkeypatch)
+    struck = {}
+    for t in range(1, stall + 1):
+        for ev in _turn(e, seller, [rep, reb], 0.0, t):
+            struck[ev["work"]] = t
+        assert e.market.queue_waited == set()
+    assert struck == {"repair": stall, "rebuild": stall} and e.obras.works == []
+
+
+def test_a_work_whose_house_does_not_ask_still_counts_as_stalled(monkeypatch):
+    """No cash: obras.want is nothing, the lot asks nothing, and the turns count though the repair ahead is served."""
+    stall = int(config.WORKS_STALL_TURNS)
+    e, seller, rep, reb, wr, wb = _two_works(monkeypatch)
+    reb.gold = 0.0
+    out = []
+    for t in range(1, stall + 1):
+        out += [(t, ev["work"], ev["why"]) for ev in _turn(e, seller, [rep, reb], 0.25, t)]
+        assert wb["id"] not in e.market.queue_waited
+    assert out == [(stall, "rebuild", "stalled")] and wb["waiting"] == 0
+    # a bankrupt house posts no lot and its work is struck at once, as before
+    e, seller, rep, reb, wr, wb = _two_works(monkeypatch)
+    reb.bankrupt = True
+    assert reb.purchase_lots(GOOD) == []
+    assert [(ev["work"], ev["why"]) for ev in _turn(e, seller, [rep, reb], 0.25, 1)] == [("rebuild", "bankrupt")]
+
+
+def test_turns_of_waiting_and_turns_of_nothing_are_counted_apart(monkeypatch):
+    """Three turns behind the repair, then nobody sells: the rebuild is struck when the turns that were not
+    waiting reach the limit, and the line says how long it stood."""
+    stall = int(config.WORKS_STALL_TURNS)
+    e, seller, rep, reb, wr, wb = _two_works(monkeypatch)
+    wr["needs"][GOOD] = wr["total"][GOOD] = 1000.0            # the repair never ends in this test
+    for t in (1, 2, 3):
+        assert _turn(e, seller, [rep, reb], 0.25, t) == []
+    assert wb["waiting"] == 3
+    out = []
+    for t in range(4, 4 + stall):
+        out += [(t, ev["work"], ev["description"]) for ev in _turn(e, seller, [rep, reb], 0.0, t)]
+    rebuilds = [x for x in out if x[1] == "rebuild"]
+    assert [x[0] for x in rebuilds] == [3 + stall], out
+    assert "{} vueltas sin avanzar".format(3 + stall) in rebuilds[0][2]
+    # and a unit drawn begins the count again
+    e, seller, rep, reb, wr, wb = _two_works(monkeypatch)
+    for t in (1, 2, 3):
+        _turn(e, seller, [rep, reb], 0.25, t)
+    assert wb["waiting"] == 3
+    _turn(e, seller, [rep, reb], wr["needs"][GOOD] + 2.0, 4)                 # the repair whole, 2 to the rebuild
+    assert wb["waiting"] == 0 and wb["last_progress"] == 4 and wb["needs"][GOOD] == pytest.approx(wb["total"][GOOD] - 2.0)
+
+
+def test_no_work_waits_for_ever_and_no_money_moves_when_it_is_struck(monkeypatch):
+    """config.WORKS_QUEUE_WAIT_TURNS: after that many turns of waiting in a row the work is struck as a
+    stalled work is: what it drew is sunk, nobody is paid or paid back, the building keeps what it had."""
+    monkeypatch.setattr(config, "WORKS_QUEUE_WAIT_TURNS", 9)
+    assert config.WORKS_QUEUE_WAIT_TURNS > config.WORKS_STALL_TURNS
+    e, seller, rep, reb, wr, wb = _two_works(monkeypatch)
+    wr["needs"][GOOD] = wr["total"][GOOD] = 1000.0
+    wb["paid"] = 37.0                                         # what the rebuild had drawn before it came to wait
+    out = []
+    for t in range(1, 10):
+        others = sum(a.gold for a in e.agents if a not in (rep, seller))
+        out += [(t, x["work"], x["why"], x["description"]) for x in _turn(e, seller, [rep, reb], 0.25, t)]
+        # the turn moves the repair's purchase and nothing else: no peso to or from anyone for the strike
+        assert sum(a.gold for a in e.agents if a not in (rep, seller)) == others
+    assert [(x[0], x[1], x[2]) for x in out] == [(9, "rebuild", "stalled")]
+    assert "9 vueltas sin avanzar" in out[0][3] and "(37 pesos perdidos)" in out[0][3]
+    assert wb not in e.obras.works and wb not in reb.open_works
+    b = reb.workshops[0]
+    assert b.condition == "razed" and b.work is None and obras.cooling_down(b, 9) == config.WORKS_ABANDON_COOLDOWN_TURNS
+    assert reb.gold == 50_000.0                               # it bought nothing and was paid nothing back
+
+
+def test_with_the_switch_off_nothing_waits_and_the_stall_rule_is_todays(monkeypatch):
+    stall = int(config.WORKS_STALL_TURNS)
+    e, seller, rep, reb, wr, wb = _two_works(monkeypatch, on=False)
+    for t in (1, 2, 3):                                       # in proportion: each gets its sliver, which is progress
+        assert _turn(e, seller, [rep, reb], 0.25, t) == []
+        assert e.market.queue_waited == set() and not any(o.lots for o in e.market.buy_orders)
+    assert wr["waiting"] == 0 and wb["waiting"] == 0 and wb["last_progress"] == 3
+    out = []
+    for t in range(4, 4 + stall):
+        out += [(t, ev["work"], ev["description"]) for ev in _turn(e, seller, [rep, reb], 0.0, t)]
+    assert sorted(x[:2] for x in out) == [(3 + stall, "rebuild"), (3 + stall, "repair")]
+    assert all("{} vueltas sin avanzar".format(stall) in x[2] for x in out)   # the line as it was
+
+
+def _after_the_fire(monkeypatch, on, seed=1700):
+    monkeypatch.setattr(config, "START_1586_THIRDS", True)
+    monkeypatch.setattr(config, "WORKS_QUEUE_ON", on)
+    return SimEngine(seed=seed, verbose=False, scenario="cartagena_1600")
+
+
+def test_after_the_fire_no_rebuild_is_abandoned_for_waiting(monkeypatch):
+    """Seed 1700, the 1586 start, 40 turns: with the queue as first built 12 rebuilds were struck by the stall
+    rule while they waited. Now none is, all 13 are done, and no peso goes unexplained."""
+    e = _after_the_fire(monkeypatch, True)
+    done = gone = waited = 0
+    for _ in range(40):
+        log = e.run_turn()
+        assert abs(log["flows"]["unexplained"]) < 1.0
+        done += sum(1 for ev in log["events"] if ev.get("kind") == "work_done" and ev.get("work") == "rebuild")
+        gone += sum(1 for ev in log["events"] if ev.get("kind") == "work_abandoned" and ev.get("work") in ("rebuild", "repair", "new"))
+        waited = max([waited] + [int(w.get("waiting", 0)) for w in e.obras.works])
+    assert (done, gone) == (13, 0) and waited > config.WORKS_STALL_TURNS
+
+
+def test_a_run_saved_with_works_waiting_runs_on_the_same(tmp_path, monkeypatch):
+    import json
+    straight = _after_the_fire(monkeypatch, True)
+    for _ in range(22):
+        straight.run_turn()
+    e = _after_the_fire(monkeypatch, True)
+    for _ in range(8):
+        e.run_turn()
+    waiting = {w["id"]: w["waiting"] for w in e.obras.works if w.get("waiting")}
+    assert len(waiting) >= 3 and max(waiting.values()) >= 3            # saved in mid-queue
+    path = str(tmp_path / "queue.world")
+    e.save(path)
+    loaded = SimEngine.load(path)
+    assert {w["id"]: w["waiting"] for w in loaded.obras.works if w.get("waiting")} == waiting
+    for _ in range(14):
+        loaded.run_turn()
+    assert json.dumps(loaded.log[8:], sort_keys=True, default=str) == json.dumps(straight.log[8:], sort_keys=True, default=str)
+    key = lambda s: sorted((w["id"], w["waiting"], w["last_progress"], round(sum(w["needs"].values()), 6)) for w in s.obras.works)
+    assert key(loaded) == key(straight)
+    assert [(a.name, round(a.gold, 6)) for a in loaded.agents] == [(a.name, round(a.gold, 6)) for a in straight.agents]
+
+
+@pytest.mark.parametrize("stage,kind", [("finisher", "workshop"), ("processor", "mill"), ("farm", "farm")])
+def test_a_players_new_building_after_the_fire_comes_into_service_with_the_queue_on(stage, kind, monkeypatch):
+    """tests/core/test_obras.py::test_a_player_building_with_the_default_budget_comes_into_service, its 1586
+    cases, with the switch on whatever config says: with the queue as first built the work was struck on turn 6."""
+    monkeypatch.setattr(config, "PLAYER_LICENCE_ON", False)      # the building, not its licence (as in test_obras)
+    e = _after_the_fire(monkeypatch, True)
+    e.add_player("Don Diego", "comerciante")
+    e.player.gold = obras.cost(obras.plan(kind, config.BUILD_NEW_MATERIAL, "new")) + 250.0
+    pb = e.add_player_building("maize" if stage == "farm" else "grain", stage, operating_budget=200.0)
+    for _ in range(40):
+        e.run_turn()
+        if pb.agent.buildings:
+            break
+    assert len(pb.agent.buildings) == 1 and obras.condition_of(pb.agent.buildings[0]) == "sound"
+    assert not any(ev.get("house") == pb.agent.name for L in e.log for ev in L["events"] if ev.get("kind") == "work_abandoned")
+
+
+def test_with_the_switch_off_a_city_after_the_fire_knows_nothing_of_the_queue(monkeypatch):
+    """Off is the build before (the golden run holds its figures; the journal, the hash of five worlds against
+    main): no bid carries a lot, no work waits, and a work is struck after WORKS_STALL_TURNS as it was."""
+    e = _after_the_fire(monkeypatch, False)
+    for _ in range(12):
+        e.run_turn()
+        assert not any(o.lots for o in e.market.buy_orders)
+        assert not getattr(e.market, "queue_waited", None)
+        assert all(not w.get("waiting") for w in e.obras.works)
+
+
+def test_the_orders_note_counts_the_works_that_stand_ahead(monkeypatch):
+    """With the queue a repair waits for the repairs that lack no more than it, not for every rebuild; a
+    rebuild for every repair and for the rebuilds that lack no more. Off: every other work, as before."""
+    from c1600.orders import agent_actions as aa
+    e, seller, (rep, reb, small, me) = _city(4, monkeypatch, True)
+    w_rep, w_reb, w_small = _work(e, rep, "repair"), _work(e, reb, "rebuild"), _work(e, small, "repair")
+    w_small["needs"][GOOD] = 2.0
+    for a in e.agents:
+        a.inventory[GOOD] = 0.0
+    e.town.endowment[GOOD] = 0.0
+    need_rep, need_reb = w_rep["needs"][GOOD], w_reb["needs"][GOOD]
+    ask = {GOOD: need_rep}                                               # a work that asks as much lime as the repair
+    assert aa.materials_queue(e, me, ask, "repair")[2] == pytest.approx(need_rep + 2.0)          # the two repairs
+    assert aa.materials_queue(e, me, {GOOD: 1.0}, "repair") is None      # it lacks least: nobody stands ahead
+    assert aa.materials_queue(e, me, {GOOD: need_reb}, "rebuild")[2] == pytest.approx(need_rep + 2.0 + need_reb)
+    assert aa.materials_queue(e, me, ask, "rebuild")[2] == pytest.approx(need_rep + 2.0)          # the rebuild lacks more
+    assert aa.materials_queue(e, me, ask)[2] == pytest.approx(need_rep + 2.0 + need_reb)          # no kind named: all
+    monkeypatch.setattr(config, "WORKS_QUEUE_ON", False)
+    assert aa.materials_queue(e, me, ask, "repair")[2] == pytest.approx(need_rep + 2.0 + need_reb)

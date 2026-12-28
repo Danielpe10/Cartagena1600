@@ -80,8 +80,10 @@ class BuyOrder:
     is_persistent: bool  = False   # True = player standing order
     _filled:       float = 0.0     # units bought so far this turn (mutable)
     # Parts of the quantity that stand in a queue where the good is short (queue_share): each
-    # [rank, size, units still asked], the lower rank first, then the smaller size. The buyer says
-    # what they are (a house's open works: obras.lots); the market only keeps the order. Empty: the
+    # [rank, size, units still asked, tag], the lower rank first, then the smaller size. The buyer says
+    # what they are (a house's open works: obras.lots) and gives each a tag of its own (the work's
+    # number), which the market hands back for a lot that waited its turn (queue_waits) and does not
+    # read. The market only keeps the order. Empty: the
     # whole bid shares in proportion (tie_share). None on an order from a world saved before the queue.
     lots:          Optional[list] = None
 
@@ -186,6 +188,32 @@ def queue_share(asks: list, offer: float) -> Tuple[List[float], List[List[float]
         fills[i] += take
         pool -= take
     return fills, takes
+
+
+def queue_waits(asks: list, takes: List[List[float]]) -> List[List[bool]]:
+    """Which lots waited their turn in one handing out (queue_share's `asks` and the `takes` it gave).
+    The one definition of waiting in the works' queue (Daniel, 2026-12-28: "waiting not counted as
+    stalled"; obras.WorksBook.advance reads it through Market.queue_waited):
+
+        a lot waited when it asked for units, got fewer than it asked, and lots that stand ahead of
+        it in the queue (the lower rank, then the smaller size, then the bid that stands first) took
+        units of that same offer.
+
+    So a lot that asks nothing (its house has no cash, is bankrupt, or posts no bid) never waits; nor
+    does any lot where there was nothing to hand out, or where nobody ahead took anything: those are
+    short for a reason that is not the queue. A lot that got part of what it asked and had lots
+    ahead of it waited too, but its work has drawn a material and is not stalled anyway."""
+    out = [[False] * len(lots) for _, lots in asks]
+    queue = sorted((lot[0], lot[1], i, j) for i, (_, lots) in enumerate(asks) for j, lot in enumerate(lots))
+    ahead = 0.0
+    for _rank, _size, i, j in queue:
+        asked, took = max(0.0, float(asks[i][1][j][2])), takes[i][j]
+        out[i][j] = asked > _QUEUE_EPS and took < asked - _QUEUE_EPS and ahead > _QUEUE_EPS
+        ahead += took
+    return out
+
+
+_QUEUE_EPS = 1e-9      # a rounding guard, not a rule: units below it are neither asked nor taken
 
 
 def set_alcabala_rate(rate: float) -> None:
@@ -575,6 +603,7 @@ class Market:
         # ── Stage 1: agents buy REMAINING raw materials from Town ──────
         # Only buys what wasn't already filled by farmer sell orders above.
         # desired_purchase() returns 0 for already-filled resources.
+        self.queue_waited = set()       # the works that waited their turn this clearing (queue_waits)
         self._reserve_allot = self._queue_the_reserve(agents, town, turn)
         for agent in agents:
             if getattr(agent, "bankrupt", False):
@@ -784,9 +813,20 @@ class Market:
             available = town.for_sale(resource) if hasattr(town, "for_sale") else town.endowment.get(resource, 0.0)
             k = int(turn or 0) % len(asks)
             asks = asks[k:] + asks[:k]
-            fills, _takes = queue_share([(w, lots) for _a, w, lots in asks], max(0.0, available))
+            fills, takes = queue_share([(w, lots) for _a, w, lots in asks], max(0.0, available))
+            self._note_waits([(w, lots) for _a, w, lots in asks], takes)
             out[resource] = {id(a): f for (a, _w, _l), f in zip(asks, fills)}
         return out
+
+    def _note_waits(self, asks: list, takes: List[List[float]]) -> None:
+        """Keep the tags of the lots that waited their turn in this handing out (queue_waits), for
+        whoever posted them to read after the clearing (queue_waited: a set, begun anew each clearing)."""
+        if getattr(self, "queue_waited", None) is None:
+            self.queue_waited = set()
+        for (_w, lots), waited in zip(asks, queue_waits(asks, takes)):
+            for lot, yes in zip(lots, waited):
+                if yes and len(lot) > 3:
+                    self.queue_waited.add(lot[3])
 
     def _fill_raw_buys(
         self,
@@ -988,7 +1028,9 @@ class Market:
                         tied = [b for b in active_bids if b.max_price == tie_price and b.remaining > 0]
                         tie_queue = None
                         if any(b.lots for b in tied):
-                            q_fills, q_takes = queue_share([(b.remaining, b.lots or []) for b in tied], tie_offer)
+                            q_asks = [(b.remaining, [list(lot) for lot in (b.lots or [])]) for b in tied]
+                            q_fills, q_takes = queue_share(q_asks, tie_offer)
+                            self._note_waits(q_asks, q_takes)
                             tie_queue = {id(b): (f, t) for b, f, t in zip(tied, q_fills, q_takes)}
                     fill_qty = min(bid.remaining, remaining_offer)
                     planned, takes = None, None

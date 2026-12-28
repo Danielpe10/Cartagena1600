@@ -27,7 +27,9 @@ Each turn (WorksBook.advance, after the market clears):
   3. when the turns are done and the materials are in, the building comes into
      service: sound, in its new material (a new building joins its owner);
   4. a work that makes no progress for WORKS_STALL_TURNS turns, or whose owner
-     is bankrupt, is abandoned (WorksBook._abandon): no money moves, except that a
+     is bankrupt, is abandoned (WorksBook._abandon); with config.WORKS_QUEUE_ON a
+     turn in which it waited its turn in the works' queue (market.queue_waits) is
+     not counted, up to WORKS_QUEUE_WAIT_TURNS in a row: no money moves, except that a
      player's new building is wound up, for either reason, and the money and goods
      left in its house go back to the player (SimEngine.player_work_abandoned).
 
@@ -243,7 +245,8 @@ def serve_key(w: dict) -> Tuple[int, float, int]:
 def lots(owner: Any, good: str) -> List[List[float]]:
     """What the owner's bid for `good` carries for the works' queue (config.WORKS_QUEUE_ON): one lot for
     each of its open works that lacks the good, [rank, units the work lacks beyond the house's store,
-    units asked for it this turn]. The store is counted to the works in the order they are served
+    units asked for it this turn, the work's number]. The number is the lot's tag: the market hands it
+    back for a lot that waited its turn (market.queue_waits) and reads nothing in it. The store is counted to the works in the order they are served
     (serve_key, the order WorksBook.advance draws in); the units asked add up to want(owner, good).
     Empty with the switch off: the bid then shares in proportion, as before."""
     if not config.WORKS_QUEUE_ON:
@@ -261,7 +264,7 @@ def lots(owner: Any, good: str) -> List[List[float]]:
         from_store = min(q, held)
         held -= from_store
         if q - from_store > _EPS:
-            out.append([serve_key(w)[0], q - from_store, (q - from_store) * scale])
+            out.append([serve_key(w)[0], q - from_store, (q - from_store) * scale, w["id"]])
     return out
 
 
@@ -301,7 +304,7 @@ class WorksBook:
             "from": None if work == "new" else {"condition": condition_of(building), "material": material_of(building)},
             "needs": dict(p["materials"]), "total": dict(p["materials"]),
             "labour": p["labour"], "turns": p["turns"], "turns_left": p["turns"],
-            "paid": 0.0, "mode": mode, "started": int(turn), "last_progress": int(turn),
+            "paid": 0.0, "mode": mode, "started": int(turn), "last_progress": int(turn), "waiting": 0,
             "_owner": owner, "_building": building,
         }
         self.next_id += 1
@@ -327,6 +330,7 @@ class WorksBook:
         self.pending_events = []
         stratum = config.PAY_STRATUM["construction"]
         price = lambda g: float(sim.market.get_price(g)) if getattr(sim, "market", None) is not None else base_price(g)
+        waited = (getattr(getattr(sim, "market", None), "queue_waited", None) or ()) if config.WORKS_QUEUE_ON else ()
         for w in self._in_turn():
             owner = w["_owner"]
             w.setdefault("last_progress", int(turn))     # a work from a world saved before the stall limit
@@ -364,9 +368,18 @@ class WorksBook:
                 self._finish(w, events)
             elif progress:
                 w["last_progress"] = int(turn)
-            elif int(turn) - int(w["last_progress"]) >= int(config.WORKS_STALL_TURNS):
-                self._abandon(w, events, "stalled", turn)
-                _wind_up_players(sim, w, owner, events)
+                w["waiting"] = 0
+            else:
+                # A turn in which the work waited its turn in the works' queue is not a stalled turn
+                # (Daniel, 2026-12-28): it asked, with cash, and works ahead of it took the offer
+                # (market.queue_waits). Any other turn with nothing drawn and nothing paid counts as
+                # before. WORKS_QUEUE_WAIT_TURNS is the most a work waits in a row.
+                if w["id"] in waited:
+                    w["waiting"] = int(w.get("waiting", 0) or 0) + 1
+                idle, waiting = int(turn) - int(w["last_progress"]), int(w.get("waiting", 0) or 0)
+                if idle - waiting >= int(config.WORKS_STALL_TURNS) or waiting >= int(config.WORKS_QUEUE_WAIT_TURNS):
+                    self._abandon(w, events, "stalled", turn)
+                    _wind_up_players(sim, w, owner, events)
 
     def _in_turn(self) -> List[dict]:
         """The works in the order of the book; with config.WORKS_QUEUE_ON each house's own works change
@@ -397,6 +410,9 @@ class WorksBook:
             owner.open_works.remove(w)
         self.abandoned += 1
         t = w["target"]
+        # the turns it stood with nothing drawn and nothing paid: WORKS_STALL_TURNS, and the turns it waited
+        # its turn in the works' queue besides (none with config.WORKS_QUEUE_ON off)
+        idle = int(config.WORKS_STALL_TURNS) if turn is None else int(turn) - int(w.get("last_progress", turn))
         place, fem = _work_place(w)
         what = {"new": "{} {} {}".format("la" if fem else "el", "nueva" if fem else "nuevo", place),
                 "rebuild": "la reconstrucción de su " + place, "repair": "la reparación de su " + place,
@@ -406,7 +422,7 @@ class WorksBook:
         fee = float((getattr(b, "licence", None) or {}).get("fee", 0.0)) if w["kind"] == "new" else 0.0
         events.append(_event("work_abandoned", w, "{} abandona {} de {}: {} ({:.0f} pesos perdidos).".format(
             w["owner"], what, MATERIAL_ES[w["material"]],
-            {"bankrupt": "la casa quebró", "late": "pasó el plazo del remate", "comiso": "la Real Hacienda tomó el edificio"}.get(why, "{} sin avanzar".format(turns_es(config.WORKS_STALL_TURNS))),
+            {"bankrupt": "la casa quebró", "late": "pasó el plazo del remate", "comiso": "la Real Hacienda tomó el edificio"}.get(why, "{} sin avanzar".format(turns_es(idle))),
             w["paid"] + fee)) | {"why": why} | ({"licence_fee": fee} if fee else {}))
 
     def _finish(self, w: dict, events: List[dict]) -> None:

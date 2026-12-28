@@ -351,8 +351,19 @@ MARKET_TIE_SHARE_GOODS: tuple = tuple(TOWN_DEPOT_GOODS)
 # (a works' input, a player's standing order) keeps the share in proportion it had. The same holds for the
 # countryside's units in the town's reserve (market stage 1), which went by the roster's order.
 # Off: every bid shares in proportion to what it asks, and the reserve goes by the roster, as before.
-WORKS_QUEUE_ON: bool = True
+# Off on main (2026-12-28): the scorecard with it on shows a town about 5% smaller at turn 200, beyond
+# the six seeds' own spread, so the stop rule left it for Daniel (docs/core/ECONOMY_JOURNAL.md, 2026-12-28).
+WORKS_QUEUE_ON: bool = False
 WORKS_QUEUE_RANK: dict = {"repair": 0, "rebuild": 1, "new": 1, "public": 1}
+# Waiting is not stalling (Daniel, 2026-12-28). A turn in which a work waited its turn in the queue (it
+# asked for a material, with cash, and works ahead of it took the offer: market.queue_waits) does not
+# count toward WORKS_STALL_TURNS. The bound: a work that has waited this many turns in a row, with
+# nothing drawn and no turn of work paid, is struck all the same (as a stalled work is: what it drew is
+# sunk, no money moves, a player's new building is wound up and its house's money goes back to him), so
+# a material that is always taken by works ahead does not hold a house's one work open for ever. 52 is
+# a year of the market's weeks (E13); the longest wait in a row measured after the fire was 47 turns
+# (twelve seeds, 200 turns), so it struck nothing there.
+WORKS_QUEUE_WAIT_TURNS: int = 52
 TOWN_DEPOT_TREASURY_SHARE:  float = 0.05
 DEMAND_SCALE_POP:           int   = 8_000
 # Each good's usual demand at DEMAND_SCALE_POP. Since N6 (2026-12-21) the needs set what the town asks;
@@ -1303,6 +1314,8 @@ WORKS_MATERIAL_CASH_SHARE: float = 0.5
 # this many turns, or whose owner goes bankrupt, is abandoned: struck from the book,
 # the building keeps what it had (a new one never comes into service), materials
 # drawn in are sunk. Rule-driven houses then rebuild it in a cheaper material.
+# With WORKS_QUEUE_ON a turn in which the work waited its turn in the queue is not one of
+# these (WORKS_QUEUE_WAIT_TURNS).
 WORKS_STALL_TURNS: int = 6
 # After a work is abandoned, its building takes no new work (REPAIR or REBUILD) for
 # this many turns: rule-driven houses wait, an agent's order is refused with the

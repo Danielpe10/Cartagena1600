@@ -721,11 +721,16 @@ def unsold_glut(sim: Any, agent: Any, name: str, b: Any) -> Optional[Tuple[float
     return None
 
 
-def materials_queue(sim: Any, agent: Any, materials: Dict[str, float]) -> Optional[Tuple[str, float, float, float]]:
+def materials_queue(sim: Any, agent: Any, materials: Dict[str, float], work: str = "") -> Optional[Tuple[str, float, float, float]]:
     """The material a new work would have to share: (good, units the house still needs for this work and the works
     it already has open, beyond its own store; units other houses' open works still want; units on hand in the
     city: its makers' stores and the town's reserve).  Only where the other works want more than is on hand; the
     good that is shortest.  None where there is no such want.
+
+    With config.WORKS_QUEUE_ON and the kind of work named (`work`: repair, rebuild, new), the other works counted
+    are those that would stand ahead of it in the queue for that good: a lower rank (config.WORKS_QUEUE_RANK), or
+    the same rank and no more of the good to come than this work asks.  A repair is then told of the repairs
+    that lack no more than it, not of every rebuild in the city.
 
     No count of turns is given.  How fast an idle maker answers is not known beforehand (QA 2026-12-08: a first
     version reckoned turns from what makers had made of late and said "over 40" where the work took 4), and the
@@ -736,9 +741,16 @@ def materials_queue(sim: Any, agent: Any, materials: Dict[str, float]) -> Option
     every other stone work."""
     own: Dict[str, float] = {}
     others: Dict[str, float] = {}
+    ranks = config.WORKS_QUEUE_RANK
+    rank = ranks.get(work) if config.WORKS_QUEUE_ON else None       # None: every other work is counted, as before
     for w in (getattr(getattr(sim, "obras", None), "works", None) or []):
-        into = own if w.get("_owner") is agent else others
+        mine = w.get("_owner") is agent
+        into = own if mine else others
         for g, q in (w.get("needs") or {}).items():
+            if rank is not None and not mine and g in materials:
+                theirs = ranks.get(w.get("kind"), max(ranks.values()))
+                if theirs > rank or (theirs == rank and float(q or 0.0) > float(materials[g])):
+                    continue                                            # it stands behind this work in the queue
             into[g] = into.get(g, 0.0) + float(q or 0.0)
     reserve = getattr(getattr(sim, "town", None), "endowment", None) or {}
     worst: Optional[Tuple[str, float, float, float]] = None
@@ -756,9 +768,9 @@ def materials_queue(sim: Any, agent: Any, materials: Dict[str, float]) -> Option
     return worst
 
 
-def _queue_note(sim: Any, agent: Any, p: dict) -> str:
+def _queue_note(sim: Any, agent: Any, p: dict, work: str = "") -> str:
     """The shortage in words for the briefing; "" where there is none."""
-    w = materials_queue(sim, agent, p["materials"])
+    w = materials_queue(sim, agent, p["materials"], work)
     if w is None:
         return ""
     return "but {}: other open works want {:.0f}, the city has {:.0f} on hand; {}".format(
@@ -5017,7 +5029,7 @@ def _works(sim: Any, agent: Any, name: str, buildings: List[Any], act: dict, tur
         "repara" if work == "repair" else "manda levantar", pn,
         {"razed": "en ruinas", "damaged": obras.agree_b(b, "dañado"), "sound": "en pie"}[obras.condition_of(b)],
         obras.MATERIAL_ES[mat], total, p["turns"], "" if p["turns"] == 1 else "s", first)
-    line = materials_queue(sim, agent, p["materials"])
+    line = materials_queue(sim, agent, p["materials"], work)
     if line is not None:              # the quote above is the work's own time with its materials in hand
         msg += "; pero de {} otras obras abiertas piden {:.0f} y en la ciudad hay {:.0f}: {}".format(
             label(line[0]), line[2], line[3],
@@ -5061,7 +5073,7 @@ def _works_open(sim: Any, agent: Any, blds: List[Any], out: dict, add) -> None:
                 offered = True
                 add("REPAIR", '{{"verb":"REPAIR","where":"{}"}}'.format(obras.place_of(b)),
                     "to sound ~{:.0f}/{}t".format(obras.cost(p, price), p["turns"])
-                + ("" if not _queue_note(sim, agent, p) else " (" + _queue_note(sim, agent, p) + ")"))
+                + ("" if not _queue_note(sim, agent, p, "repair") else " (" + _queue_note(sim, agent, p, "repair") + ")"))
         if cond == "damaged":
             continue                   # repaired, not rebuilt, by the rule; REBUILD stays in the grammar
         mats = [m for m in _agua.materials_for(b) if not (cond == "sound" and m == obras.material_of(b))]   # a cistern: stone (E51)
@@ -5074,7 +5086,7 @@ def _works_open(sim: Any, agent: Any, blds: List[Any], out: dict, add) -> None:
             offered = True
             add("REBUILD", '{{"verb":"REBUILD","where":"{}","material":"{}"}}'.format(obras.place_of(b), costs[0][0]),
                 "; ".join("{} ~{:.0f}/{}t".format(m, obras.cost(p, price), p["turns"])
-                          + ("" if not _queue_note(sim, agent, p) else " (" + _queue_note(sim, agent, p) + ")") for m, p in costs))
+                          + ("" if not _queue_note(sim, agent, p, "rebuild") else " (" + _queue_note(sim, agent, p, "rebuild") + ")") for m, p in costs))
             out.setdefault("materials", [])
             out["materials"] = sorted(set(out["materials"]) | {m for m, _ in costs}, key=obras.MATERIALS.index)
         if offered:
