@@ -669,6 +669,10 @@ def test_the_cabildos_lines_name_a_good_by_its_name_and_one_house_in_the_singula
     assert aa._enact(e, m, e.turn) == m["text"] and e.cabildo.tasas["fresh_fish"] == 2.75
     assert aa._enact(e, {"kind": "TASA", "args": {"good": "fresh_fish", "amount": 2.5}}, e.turn) == "tasa de pescado fresco a 2.5 la pieza"
     assert aa._motion_good("fresh_fish", lambda g: "pescado") == "pescado"   # the mover's own word, where it has one
+    # a dearer cap than the one in force, a guild broken and one already gone, a cap lapsed: the name too (QA's re-check)
+    assert aa._enact(e, {"kind": "TASA", "args": {"good": "fresh_fish", "amount": 9.0}}, e.turn).startswith("sin efecto: rige una tasa más baja de pescado fresco (")
+    assert aa._enact(e, {"kind": "BREAK", "by": A, "args": {"good": "fresh_fish"}}, e.turn) == "el gremio de pescado fresco ya no existía"
+    assert cabildo.chronicle_lines([{"kind": "tasa_lapsed", "good": "fresh_fish"}]) == ["Vence la tasa del Cabildo sobre pescado fresco."]
     assert aa._motion_good("cut_timber") == "cut timber" == chronicle._g("cut_timber")   # no name in the chronicle's table
     # the seizure for the Crown
     ev = [{"kind": "seized", "house": A, "to": politics.CROWN, "cash": 0, "goods": {"raw_cotton": 20.0}}]
