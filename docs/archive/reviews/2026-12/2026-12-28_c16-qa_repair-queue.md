@@ -63,3 +63,56 @@ None.
 
 ## About my brief
 Not from this change: with another `PYTHONHASHSEED`, `main` writes the keys of `town.substituted` and `fiel.short` in another order. The values are the same. A comparison of full logs has to fix the hash seed or sort the keys.
+
+# Round 2 — 2026-12-28
+**Status:** GREEN — both findings of round 1 are fixed, the merge of `main` is resolved rightly, and the gate passes here and on GitHub.
+**Level:** 3 (the branch carries core and golden files; the fix itself is tests and documents). **Round:** 2 on this topic. **Took:** about 15 min.
+**Looked at:** commit 836411c on `repair-queue`; `origin/main` is a06c5a9, already in the branch.
+
+## Bottom line
+Nothing is left against the merge of #216 at 836411c. Three small items stay open by choice (below).
+
+## What I ran
+- GitHub's check on 836411c: success on every job (`areas`, lint and ontology, core, agents, view, whole, `pytest`).
+- Here: `ruff check .` passed; ontology up to date; `tools/golden.py` unchanged; `tools/ci_areas.py` names all four suites; those suites, not slow: 1,689 passed, 2 skipped.
+- Four defects, each put into its own exported copy of 836411c in scratch, against `test_obras.py`, `test_seat_words.py`, `test_seat_guard.py` and the golden run. The copy with no defect passes (242).
+
+  | Defect put back | What catches it |
+  |---|---|
+  | the order's old words | `test_rebuild_and_repair_gates` (core) and `test_the_seat_reads_the_repair_line_the_orders_layer_writes_today` (view) |
+  | the order in words the seat does not know | the same two |
+  | the seat's old pattern | the new view test and the three typed cases |
+  | the chronicle's old words | `test_the_works_lines_agree_in_gender_and_number` and the golden run |
+
+## Earlier findings
+1. **The order's line held by no test: fixed** (run). See the table.
+2. **`docs/view/SEAT_STORY_PLAN.md`: fixed** (read). Both sentences agree with the code: the wording changed in #216, who is served first is still open.
+3. Small ones:
+   - The ruling has its row, E84: **fixed.**
+   - Founding still promises a date (`agent_actions.py:4506`, "en 3 vueltas"): **open, accepted.**
+   - `c1600/brain/undertakings.py:185` keeps 160 characters of an answer, so the warning about other open works is cut there: **open, accepted**; nothing reads that field back today.
+
+## Checked and sound
+- **The merge** (run and read). The one conflict was in `tests/view/test_seat_words.py`. `main`'s form ("1 vuelta: 76 pesos") is in the old-wording cases and the new-wording ones; the four-turn case rightly keeps "(75 pesos la primera)". All pass.
+- **`c1600/`** (run). Against `origin/main` the branch changes one string in `agent_actions.py` with its comment, one in `obras.py`, and one pattern in `seat_cards.py`: line for line what 8d62646 changed against its own `main`. What else moved under `c1600/` since then is `main`'s (`seat_cards.py`, `seat_play.py`, `seat_sheets.py`).
+- **The guard gathers both reworded lines** (run). From the source: `agent_actions.py:5013` and `obras.py:284`, no bad form. From its played game: eight of the order's lines, repair and rebuild, one turn and several, each rewritten rightly; the chronicle's line does not come up in those six turns.
+- **What the guard does not do** (run). It passes with the order in words the seat does not know: the line then reads "Reparas tu sastrería dañada en piedra coralina: unos 222 pesos a precios de hoy...", raw in tone but with no form on its list. It looks for bad forms, as its header says, not for unmatched lines. The new view test is what holds this line. Not a finding on this branch.
+- **E84** (read). The row has the table's five columns and its number is used once. `repair-queue-b` is on origin (d4637c1) and is not merged. Its figures match the branch's own journal: 12 / 9 / 11 / 12 / 12 / 10 rebuilds abandoned by seed, and a player's new building abandoned on turn 6.
+
+## Not checked
+- Daniel's words quoted in E84: a session quote, which I cannot verify.
+- The journal's figures on `repair-queue-b`: read there, not re-run.
+- The full-log comparison, the reverse order, and the save and load of round 1 were not repeated: the simulation's code is the same as at 8d62646.
+- The 28 slow tests on this machine; GitHub ran the suites.
+
+## Asks
+None.
+
+## Next
+None.
+
+## State I left
+`_crew_scratch/tomas/` deleted. Test runs may have added lines to `logs/`. This section is not committed.
+
+## About my brief
+The guide asks for one note a round (`-r2`); the caller asked for this section in the first note, so `tools/review_rounds.py` may count one round here.
