@@ -170,8 +170,9 @@ def test_the_hands_gate_judges_each_turn_by_its_own_hands_tools_and_condition(ci
     books([6] + [12] * (turns - 1), [0.0] * (turns + 1), sound)
     assert could() == b.can_make(good, 6, 0.0) + (turns - 1) * b.can_make(good, 12, 0.0) < turns * b.can_make(good, 12, 0.0)
 
-    # the tools of the books before: held before the first judged turn and gone after it; the last turn's own store counts for nothing
-    books([12] * turns, [4.5] + [0.0] * (turns - 1) + [4.5], sound)
+    # the tools of the books before: held before the first judged turn and gone in every judged turn's own books
+    # (QA's re-check, 2026-12-27: with tools at both ends the same turn's books gave the same sum)
+    books([12] * turns, [4.5] + [0.0] * turns, sound)
     assert could() == b.can_make(good, 12, 4.5) + (turns - 1) * b.can_make(good, 12, 0.0)
 
     # the condition of the books before: damaged until the last turn's repair, so every judged turn worked damaged

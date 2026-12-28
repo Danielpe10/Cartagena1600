@@ -96,7 +96,9 @@ def record(relations: Optional[dict], name: str, events: int = 4) -> List[Dict[s
         for key in sorted(set(me) | set(them)):
             if key not in known and not key.startswith("offered_") and (me.get(key) or them.get(key)):
                 rows.append({"what": key.replace("_", " "), "mine": int(me.get(key, 0)), "theirs": int(them.get(key, 0))})
-        last = [{"turn": e.get("turn"), "mine": e.get("by") == name, "text": seat_cards.terms_es(e.get("text", "")),
+        # The record is written when the turn runs, with the turn that opens then: an act of the vuelta 40 is in the
+        # log of the 41.  The page dates it as the book of orders and the report do: the vuelta it was done in.
+        last = [{"turn": max(1, int(e.get("turn") or 1) - 1), "mine": e.get("by") == name, "text": seat_cards.terms_es(e.get("text", "")),
                  "said": seat_cards.history_es(e.get("text", ""), e.get("by") == name, other, name)}       # the line whole, as the page tells it
                 for e in (p.get("events") or [])[-max(1, events):]]
         if not rows and not last and not p.get("kin") and not p.get("deals") and not p.get("guild_turns"):
@@ -149,7 +151,7 @@ def projection(lines: Optional[List[str]]) -> Optional[Dict[str, Any]]:
             row["no"] = seat_cards.person(no.group(2))
         elif ok:
             row.update(made=int(ok.group(2)), sold=int(ok.group(3)), takings=int(ok.group(4)), cash=int(ok.group(5)),
-                       unsold=int(ok.group(6)), hands=ok.group(7), note=seat_cards.es_text(ok.group(8) or ""))
+                       unsold=int(ok.group(6)), hands=ok.group(7), note=seat_cards.note_es(ok.group(8) or ""))
             if ok.group(9):                                # how often the rivals have in fact answered so
                 row["followed"] = [int(ok.group(9)), int(ok.group(10))]
         else:
@@ -391,11 +393,12 @@ def holds(w: dict) -> List[Dict[str, str]]:
             and (w.get("made") or 0) >= (can or 0) and (w.get("stock") or 0) <= 1.0:
         more = "" if not w.get("uses") or fed is None or fed > can else ", y hará falta más {} para ellos".format(g(w["uses"]))
         u = w.get("used")
+        lack = "vende todo lo que hace, y con {} no hace más de {}".format(seat_cards.units(w["hands"], "brazos"), seat_cards.units(can, "piezas"))
         if u and not u.get("enough"):                                # the gate on taking hands would refuse them: say so before an order is spent
-            more += ". Pero aún no puedes tomarlos: en las últimas {} vueltas hicieron {} de las {} piezas que podían, y antes han de trabajar de lleno".format(
-                u["turns"], n(u["made"]), n(u["could"]))
-        out.insert(0, {"cause": "hands", "text": "Faltan brazos: vende todo lo que hace, y con {} no hace más de {}. Toma más brazos: caben {}{}.".format(
-            seat_cards.units(w["hands"], "brazos"), seat_cards.units(can, "piezas"), w["room"] - w["hands"], more)})
+            out.insert(0, {"cause": "hands", "text": "Faltan brazos, y aún no puedes tomar más: {}. Caben {}{}, pero en las últimas {} vueltas tus brazos hicieron {} de las {} piezas que podían, y antes han de trabajar de lleno.".format(
+                lack, w["room"] - w["hands"], more, u["turns"], n(u["made"]), n(u["could"]))})
+        else:
+            out.insert(0, {"cause": "hands", "text": "Faltan brazos: {}. Toma más brazos: caben {}{}.".format(lack, w["room"] - w["hands"], more)})
     return out
 
 
@@ -472,7 +475,7 @@ def given(orders: List[dict], results: List[dict], letters: List[dict], help_lin
     es = lambda t: seat_cards.person(t, me, ctx)                                             # noqa: E731  the gates' words, as a sentence for a person
     for i, o in enumerate(orders or []):
         r = results[i] if i < len(results or []) else {}
-        t = seat_cards.told(o, help_lines, rooms)
+        t = seat_cards.told(o, help_lines, rooms, me)
         rows.append({"words": t["words"] or seat_cards.es_text(str(r.get("text") or t["verb"])), "verb": t["verb"], "tab": t["tab"], "sub": t["sub"],
                      "ok": bool(r.get("applied")), "message": es(r.get("message")), "effect": str(r.get("effect") or ""),
                      "gate": str(r.get("gate") or "")})
@@ -480,8 +483,12 @@ def given(orders: List[dict], results: List[dict], letters: List[dict], help_lin
     for i, r in enumerate(letters or []):
         m = (said or [])[i] if i < len(said or []) else None
         sent.append({"words": seat_cards.letter_words(m) if isinstance(m, dict) else str(r.get("text") or ""), "to": (m or {}).get("to") or "",
-                     "ok": bool(r.get("applied")), "message": es(r.get("message"))})
+                     "kind": str((m or {}).get("kind") or "").upper(),
+                     "ok": bool(r.get("applied")), "message": seat_cards.letter_result(es(r.get("message")))})
     return {"turn": int(turn), "gold": _f(gold), "orders": rows, "letters": sent, "after": None}
+
+
+MOTIONS = ("TASA", "BREAK", "NOMINATE", "RESOLVE")       # the orders that move a motion in the Cabildo
 
 
 def batch_no(orders: Optional[List[dict]]) -> Dict[int, str]:
@@ -491,14 +498,106 @@ def batch_no(orders: Optional[List[dict]]) -> Dict[int, str]:
     not lend on a building in works (censos.unfit).  Nothing is decided here: the line says what the gate will."""
     out: Dict[int, str] = {}
     opened: Dict[str, str] = {}
+    moved = False
     for i, o in enumerate(orders or []):
         v, where = str(o.get("verb") or ""), str(o.get("where") or "")
-        if v in ("REPAIR", "REBUILD"):
+        if v in MOTIONS:                                              # a seat holds one open motion (agent_actions._cabildo): the second of a batch is refused
+            if moved:
+                out[i] = "Solo puedes tener una moción abierta, y esta vuelta ya propones otra. Quita una de las dos."
+            moved = True
+        elif v in ("REPAIR", "REBUILD"):
             opened.setdefault(where, v)
         elif v == "CENSO" and where in opened:
             rep = opened[where] == "REPAIR"
             out[i] = ("El convento no presta sobre un edificio en obra, y esta vuelta mandas {} antes. Quita las dos órdenes y "
                       "elige primero el censo, o tómalo cuando acabe la {}.").format("repararlo" if rep else "reconstruirlo", "reparación" if rep else "reconstrucción")
+    return out
+
+
+def inquiries(intel: Optional[dict], name: str, limit: int = 3) -> Dict[str, List[dict]]:
+    """What the seat's letters of inquiry found, and who was found asking after the seat's own books: what the
+    briefing tells a model-played house (c1600/systems/intel.lines_for), no more.  From the turn log's `intel`:
+    the `limit` houses asked about last, each with its cash, up to three goods of its store and up to three of its
+    prices, true as of the turn shown (`learned`); and the houses caught asking about the seat (`watched`).  `found`
+    marks an inquiry the city learned of, on the turn its news came (the chronicle tells every house then)."""
+    snap, out = intel or {}, {"learned": [], "watched": []}
+    found = {(e.get("target"), e.get("turn")) for e in snap.get("events") or [] if e.get("kind") == "SPY" and e.get("by") == name and e.get("detected")}
+    for about, r in sorted(((snap.get("learned") or {}).get(name) or {}).items(), key=lambda kv: -int(kv[1].get("turn") or 0))[:limit]:
+        f, bits = r.get("facts") or {}, []
+        if "GOLD" in f:
+            bits.append("caja {}".format(seat_cards.pesos(round(float(f["GOLD"])))))
+        stock = ["{} de {}".format(seat_cards.num(round(float(q), 1)), seat_cards.good(g)) for g, q in sorted((f.get("STOCK") or {}).items())[:3]]
+        if stock:
+            bits.append("guarda " + (", ".join(stock[:-1]) + " y " + stock[-1] if len(stock) > 1 else stock[0]))
+        price = ["{} a {} pesos".format(seat_cards.el(seat_cards.good(g)), seat_cards._p(p)) for g, p in sorted((f.get("PRICE") or {}).items())[:3]]
+        if price:
+            bits.append("vende " + (", ".join(price[:-1]) + " y " + price[-1] if len(price) > 1 else price[0]))
+        out["learned"].append({"about": about, "turn": r.get("turn"), "said": "; ".join(bits) + "." if bits else "nada que contar.",
+                               "found": (about, r.get("turn")) in found})     # the city learned who asked: the chronicle of that turn says so to every house
+    for w in reversed((snap.get("watched") or {}).get(name) or []):
+        out["watched"].append({"by": w.get("by"), "turn": w.get("turn")})
+    return out
+
+
+_PAID_HOW = {"seized": "por embargo del Gobernador", "comiso": "con un edificio que la Real Hacienda te quitó", "settled": "al liquidarse tu casa", "fine": ""}
+
+
+def happened(people: Optional[List[dict]], politics: Optional[List[dict]], name: str) -> List[str]:
+    """What happened to the seat's own house this turn that no order of its own explains, each a sentence for the
+    report (review 2026-12-27, finding 7): a death and who takes the house, a birth, a wedding, a proof of blood
+    read or found bought (the turn log's `people` events), and a debt paid off, collected or lost (its `politics`
+    events).  Only what the turn log carries; nothing is worked out here."""
+    out: List[str] = []
+    n = re.escape(name)
+    for e in people or []:
+        k, t = e.get("kind"), str(e.get("text") or "")
+        if name not in (e.get("house"), e.get("other")) or k == "probanza_start":
+            continue
+        if k == "probanza":
+            good = "no prueba" not in t
+            t = "La probanza de limpieza de tu casa salió {}: {}".format("bien" if good else "mal", t.split(": ", 1)[-1].replace("sus testigos", "tus testigos"))
+        else:
+            t = re.sub(r"^muere (don|doña) (.+?),? de " + n + r"\b", r"Murió \1 \2", t)
+            t = re.sub(r"^muere (.+?), (\w+) de " + n + r"$", r"Murió \1, \2 de tu casa", t)
+            t = re.sub(r"; su hijo (.+?) tiene (\d+) años y el mayordomo guarda la casa hasta su mayoría$", r". Hasta que su hijo \1, de \2 años, cumpla la mayoría, lleva la casa el mayordomo", t)
+            t = re.sub(r"; hereda su hijo ", ". Hereda la casa su hijo ", t)
+            t = re.sub(r"^(.+?) de " + n + r" cumple la mayoría", r"\1 cumple la mayoría", t)
+            t = re.sub(r"^nace (.+?) en la casa " + n + r"$", r"Nació \1 en tu casa", t)
+            t = re.sub(r"^se descubre que los testigos de la probanza de " + n + r" fueron comprados", "Se descubrió que los testigos de tu probanza fueron comprados", t)
+            t = seat_cards.chronicle([t], name)[0]
+        out.append(seat_cards.sentence(t))
+    for e in politics or []:
+        k, amount = e.get("kind"), seat_cards.pesos(round(float(e.get("amount") or 0.0)))
+        fine = e.get("loan_kind") == "fine"
+        if e.get("borrower") == name and k in ("paid_off", "paid"):
+            how = _PAID_HOW.get(str(e.get("how") or ""), "")
+            what = "la multa" if fine else "tu deuda con {}".format(e.get("lender"))
+            if k == "paid_off" and str(e.get("how") or "paid") == "paid":        # the credit step, at the loan's term (credit_steps)
+                out.append("Venció {}: pagaste {} y queda saldada.".format(what, amount))
+            elif k == "paid_off":
+                out.append("Quedó saldada {}: esta vuelta salieron {} de tu caja{}.".format(what, amount, " " + how if how else ""))
+            else:
+                out.append("Pagaste {} de {}{}; aún debes {}.".format(amount, what, " " + how if how else "", seat_cards.pesos(round(float(e.get("balance") or 0.0)))))
+        elif e.get("lender") == name and k == "paid_off":
+            out.append("{} saldó su deuda contigo: esta vuelta te pagó {}.".format(e.get("borrower"), amount))
+        elif e.get("lender") == name and k == "written_off":
+            out.append("{} quebró: pierdes los {} que te debía.".format(e.get("borrower"), amount))
+    return [seat_cards.polish(x) for x in out]
+
+
+def over_tasa(works: Optional[List[dict]], tasas: Optional[dict], free: Optional[set] = None, name: str = "") -> List[str]:
+    """For each works whose price stands above the Cabildo's tasa on its good, the line that says so: the plaza sells
+    it at the tasa (market: "no one asks more than the cap"), unless the house has an order to sell over it (`free`:
+    fiel.overcharging).  The line is put on the works' row too (`over_tasa`)."""
+    out = []
+    for w in works or []:
+        cap = ((tasas or {}).get(w.get("makes")) or {}).get("cap")
+        if cap is None or w.get("ask") is None or float(w["ask"]) <= float(cap) + 0.005 or (name, w.get("makes")) in (free or set()):
+            continue
+        w["over_tasa"] = "Tu precio {} ({} pesos) pasa de la tasa del Cabildo ({} pesos): en la plaza se vende a {}.".format(
+            seat_cards.de(seat_cards.good(w["makes"])), seat_cards._p(w["ask"]), seat_cards._p(cap), seat_cards._p(cap))
+        if w["over_tasa"] not in out:
+            out.append(w["over_tasa"])
     return out
 
 
@@ -624,14 +723,15 @@ def debts(me: Optional[dict], agents: Optional[List[dict]], censos: Optional[dic
     def each(l: dict) -> Optional[float]:
         p = (lent or {}).get(l.get("id"))
         return _f(float(p) * float(l.get("rate") or 0)) if p is not None else None
-    owe = [{"kind": "loan", "to": l.get("lender"), "balance": _f(l.get("balance")), "rate": _f(float(l.get("rate") or 0) * 100), "each": each(l),
+    whole = lambda x: None if x is None else float(round(float(x)))                            # noqa: E731  in whole pesos, rounded as the orders' cards round it ("you owe 304")
+    owe = [{"kind": "loan", "to": l.get("lender"), "balance": whole(l.get("balance")), "rate": _f(float(l.get("rate") or 0) * 100), "each": each(l),
             "due": l.get("due"), "left": (int(l["due"]) - int(turn)) if l.get("due") is not None else None}
            for l in me.get("active_loans") or [] if isinstance(l, dict)]
     for c in ((censos or {}).get("censos") or {}).values():
         if c.get("house") == name:
             owe.append({"kind": "censo", "to": (censos or {}).get("lender"), "on": c.get("place"), "balance": _f(c.get("principal")), "rate": None,
                         "due": None, "left": None, "arrears": _f(c.get("arrears")), "behind": int(c.get("arrears_turns") or 0)})
-    owed = [{"kind": "loan", "from": a.get("name"), "balance": _f(l.get("balance")), "rate": _f(float(l.get("rate") or 0) * 100), "each": each(l),
+    owed = [{"kind": "loan", "from": a.get("name"), "balance": whole(l.get("balance")), "rate": _f(float(l.get("rate") or 0) * 100), "each": each(l),
              "due": l.get("due"), "left": (int(l["due"]) - int(turn)) if l.get("due") is not None else None}
             for a in agents or [] if a.get("name") != name for l in a.get("active_loans") or [] if isinstance(l, dict) and l.get("lender") == name]
     return {"owe": owe, "owed": owed}
