@@ -149,7 +149,7 @@ A provider call takes a list of messages and a list of tool definitions, and ret
 | xAI, Gemini | OpenAI-format tools; Gemini function calling | xAI cannot be reached from this laptop; both are checked when next used |
 | Offline / scripted | a fixed policy that calls the tools in a set order, then decides | free, and it exercises every tool and every branch of the loop in the tests |
 
-A provider that cannot call tools gets today's single-pass page. That page is kept, frozen, and no longer grown.
+A provider that cannot call tools gets today's single-pass page. That page is kept, frozen, and no longer grown. (The freeze was lifted for the MVP on 2026-12-28: ruling A33, §12.)
 
 ## 9. Time, cost and the live stream
 
@@ -236,11 +236,11 @@ Not yet: the reading test with tools (`tools/agent_quiz.py` reads stored briefin
 - **The local model calls tools badly.** Then the local contestant stays on the single pass, and the loop is judged on Haiku. The free steps lose some of their value, so L2 checks this first.
 - **The store and the city disagree.** One writer, in the step, tested against the turn log (L0), and loaded only when turn, seed and scenario match.
 - **Layers.** The store reads turn logs and lives in `c1600/brain`; it must be listed in `studio/ontology.json`'s `code_layout`. The writer called in the step is the run layer's (`c1600/server`, `tools`), as the run record is today.
-- **Two brains to keep.** While the switch is off, the single-pass page is frozen: no new tabs. A new system goes to the agenda and a tool.
+- **Two brains to keep.** While the switch is off, the single-pass page is frozen: no new tabs. A new system goes to the agenda and a tool. (Lifted for the MVP on 2026-12-28, ruling A33: two brains are kept for now.)
 
 ## 12. Rulings asked of Daniel
 
-1. **Direction.** The loop of this page becomes the brain's main path, built in the order of §10. The single-pass page is frozen (no new lines) and kept as a fallback and a yardstick until the loop wins the paid sitting (L5).
+1. **Direction.** The loop of this page becomes the brain's main path, built in the order of §10. The single-pass page is frozen (no new lines) and kept as a fallback and a yardstick until the loop wins the paid sitting (L5). **Amended 2026-12-28 (ruling A33, `docs/project/DECISIONS.md`): the freeze is lifted for the MVP. The single pass plays the release and its page may grow again inside the token ceiling (A30). Daniel ruled after two sittings showed no gain for the loop: on Haiku with thinking it ended within noise of the single pass over 100 turns (2026-12-23, before L4), and with L4 on, 32 of 37 decisions made no look (2026-12-27, 30 turns).**
 2. **The store.** One SQLite file per play (stdlib), written by the engine every turn for every house including the rule houses, saved beside the world and the memory.
 3. **Fixed queries.** The model calls named tools. It never writes SQL.
 4. **Looks per decision.** Proposed: at most 4, each able to carry several tool calls, then a decision. Measured in L3 and changed by Daniel's word only.
