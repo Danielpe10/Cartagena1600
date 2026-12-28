@@ -338,13 +338,14 @@
   }
   function parteSheet() {             // the turn's report: shown first after the seal
     const e = st.report;
-    if (!e) return '<h3>EL PARTE</h3><p class="dk-line dk-dim">Aún no has sellado ninguna vuelta. Aquí verás, tras cada sello, qué fue de cada orden y qué hizo tu casa.</p>';
+    const news = (st.happened || []).map(l => '<p class="dk-line"><b>' + esc(l) + '</b></p>').join('');     // a death, a debt collected, a proof read, a price over the tasa
+    if (!e) return '<h3>EL PARTE</h3>' + news + '<p class="dk-line dk-dim">Aún no has sellado ninguna vuelta. Aquí verás, tras cada sello, qué fue de cada orden y qué hizo tu casa.</p>';
     const a = e.after || {}, bs = ((st.casa && st.casa.buildings) || []).filter(b => b.standing && b.standing.makes), fresh = e.turn === st.turn - 1;
     const works = fresh ? bs.map(b => { const w = b.standing; return '<p class="dk-line"><button class="dk-link" data-tab="casa" data-to="' + esc(OBRA + b.name) + '">' + esc(cap(b.name)) + '</button>: hizo ' + dec(w.made) + (w.can_make != null && w.made <= w.can_make ? ' de ' + w.can_make : '') +
       ', vendió ' + dec(w.sold) + (w.takings ? ' por ' + fmt(w.takings) + ' pesos' : '') + (w.bought ? ' y compró ' + dec(w.bought) + ' de ' + esc(gname(w.uses).toLowerCase()) + ' a ' + p2(w.paid) : '') + '.' +
       (w.idle ? ' <span class="dk-no">Parada. ' + esc(w.idle.text) + '</span>' : '') + '</p>'; }).join('') : '';
     return '<div class="dk-two"><div><h3>LO QUE PASÓ EN TU CASA EN LA VUELTA ' + e.turn + '</h3>' + kv([a.gold != null && e.gold != null ? ['Caja', fmt(e.gold) + ' → ' + fmt(a.gold) + ' pesos <small class="' + (a.gold < e.gold ? 'dk-bad' : 'dk-good') + '">' + sg(Math.round(a.gold) - Math.round(e.gold)) + '</small>'] : null,
-        a.hands != null ? ['Brazos', fmt(a.hands)] : null]) + works +
+        a.hands != null ? ['Brazos', fmt(a.hands)] : null]) + news + works +
       (fresh ? ((st.inquiries || {}).learned || []).filter(q => q.turn === e.turn).map(q => '<p class="dk-line">Llegó lo que mandaste averiguar de <button class="dk-link" data-write="' + esc(q.about) + '">' + esc(q.about) + '</button>: ' + esc(q.said) + (q.found ? ' <span class="dk-no">Esa casa supo que preguntaste.</span>' : '') + '</p>').join('') : '') +
       (st.letters.length ? '<p class="dk-line"><button class="dk-btn alt" data-write="' + esc(st.letters[0].from) + '">✉ Te han escrito: ' + st.letters.length + (st.letters.length === 1 ? ' carta espera' : ' cartas esperan') + ' respuesta</button></p>' : '') +
       '<p class="dk-line"><button class="dk-btn" id="dkGo">Dar las órdenes de la vuelta ' + st.turn + '</button><button class="dk-btn alt" data-tab="casa" data-to="ordenes">Ver todas las órdenes</button></p></div>' +
@@ -672,7 +673,7 @@
           const store = w.store ? '<div class="dk-store"><span class="dk-fl-h">el almacén esta vuelta</span>' + steps(w.uses, w.store.uses) + steps(w.makes, w.store.makes) +
             '<small>Orden de cada vuelta: primero actúa el Gobernador, luego tu casa trabaja con lo que hay en almacén y por último se compra y se vende en la plaza. Lo que compras en una vuelta se trabaja en la siguiente.</small></div>' : '';
           const hold = (w.holds || []).length ? '<div class="dk-holds"><b>QUÉ FRENA EL NEGOCIO</b>' + w.holds.map(x => esc(x.text)).join('<br>') + '</div>' : '';
-          const warn = (w.idle ? '<p class="dk-idle">⚠ PARADA. ' + esc(w.idle.text) + '</p>' : '') + hold + (hold ? '' : (w.notes || []).map(t => '<p class="dk-note">' + esc(t) + '</p>').join('')) + (r ? '<div class="dk-holds" style="background:#fbf3df;border-color:#c9b48a"><b>LA OBRA</b>' + obraLine(r) + '</div>' : '');
+          const warn = (w.idle ? '<p class="dk-idle">⚠ PARADA. ' + esc(w.idle.text) + '</p>' : '') + hold + (w.over_tasa ? '<p class="dk-note">' + esc(w.over_tasa) + '</p>' : '') + (hold ? '' : (w.notes || []).map(t => '<p class="dk-note">' + esc(t) + '</p>').join('')) + (r ? '<div class="dk-holds" style="background:#fbf3df;border-color:#c9b48a"><b>LA OBRA</b>' + obraLine(r) + '</div>' : '');
           const line = (a, how, v, cls) => '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + a + '</td><td class="h">' + how + '</td><td class="n">' + v + '</td></tr>';
           const acc = w.cost == null ? '' : '<div class="dk-accb"><b>LA CUENTA DE UNA PIEZA, ESTIMADA</b><table class="dk-acc">' +
             (w.cost_in != null && w.uses ? line(cap(esc(U)), dec(w.takes) + ' a ' + p2(w.in_price), p2(w.cost_in)) : '') +

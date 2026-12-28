@@ -300,7 +300,15 @@ def add_routes(app):
         plaza = seat_sheets.plaza({k: mod._price_of(tl.get("market") or {}, k) for k in tl.get("market") or {}}, tl.get("trades"), tl.get("town"),
                                   getattr(sim.market, "price_history", None), mod._BASE, g, (tl.get("cabildo") or {}).get("tasas"), st,
                                   [h["name"] for h in houses], (tl.get("governor") or {}).get("tax_rate"), tl.get("fleets"), name)
+        try:                                                 # a house with leave to sell over the tasa is not held to it
+            free = sim.fiel.overcharging(sim.turn) if getattr(sim, "fiel", None) is not None else set()
+        except Exception:
+            free = set()
+        fresh = len(getattr(sim, "log", None) or []) > 0 and sim.log[-1] is tl     # the turn's own events, not a loaded game's
+        happened = (seat_sheets.happened((tl.get("people") or {}).get("events"), (tl.get("politics") or {}).get("events"), name) if fresh else []) + \
+            seat_sheets.over_tasa(st, (tl.get("cabildo") or {}).get("tasas"), free, name)
         return jsonify({
+            "happened": happened,                            # what the turn did to the house that no order explains (SEAT_STORY_PLAN, the third pass)
             "series": S["series"], "debts": seat_sheets.debts(me, tl.get("agents"), tl.get("censos"), now, {l["id"]: l.get("principal_left", l.get("principal")) for l in (pol.open_loans() if pol is not None else [])}),
             "plaza": plaza, "report": next((e for e in reversed(S["orders"]) if e["turn"] < now), None), "orders_log": S["orders"],
             "casa": casa, "gremios": gremios, "good_names": seat_cards.GOOD_ES, "tabs": [{"key": t, "name": n, "subs": [{"key": k, "name": sn} for k, sn in ss]} for t, n, ss in seat_cards.TABS],

@@ -793,6 +793,7 @@ _ACTS = [(r"^regaló {n} pesos$", "le regalaste {n}", "{who} te regaló {n}"),
          (r"^lo denunció en falso$", "lo denunciaste en falso", "{who} te denunció en falso"),
          (r"^votó por él en el Cabildo$", "le diste tu voto en el Cabildo", "{who} te dio su voto en el Cabildo"),
          (r"^quebró$", "tu casa quebró", "{who} quebró"),
+         (r"^mandó averiguar sus libros$", "mandaste averiguar sus cuentas", "se supo que {who} mandó averiguar tus cuentas"),
          (r"^emparentó por matrimonio \(dote {n}\)$", "emparentaste con su casa por matrimonio (dote de {n})", "{who} emparentó con tu casa por matrimonio (dote de {n})")]
 # The same for what a house did in a guild both are in: the engine's note names the good by its id.
 _GUILD_ACTS = [(r"^vendió bajo la postura del gremio de (.+)$", "vendiste por debajo del precio mínimo del gremio {g}", "{who} vendió por debajo del precio mínimo del gremio {g}"),
@@ -1255,7 +1256,9 @@ def letter_words(m: Dict[str, Any], good_name: str = "") -> str:
 def letter_result(message: str) -> str:
     """What the gates said of a letter, without the letter's own sentence a second time: the page prints the letter
     beside it ("Minas del Chocó recibe tu carta: le pides..." -> "Minas del Chocó recibe tu carta.")."""
-    return re.sub(r"^(.+? recibe tu carta): .*$", r"\1.", str(message or ""))
+    s = re.sub(r"^(.+? recibe tu carta): .*$", r"\1.", str(message or ""))
+    s = re.sub(r"^Mandas averiguar las cuentas de .+ por (.+?)\.$", r"Cuesta \1.", s)
+    return re.sub(r"^Tu carta va al? .+\.$", "Enviada.", s)
 
 
 def _letter(m: Dict[str, Any], good_name: str = "") -> str:

@@ -51,7 +51,8 @@ def test_the_record_counts_each_side_once_and_loses_no_kind_of_dealing():
     assert rows["regalos"] == (1, 0) and rows["votos en el Cabildo por la otra casa"] == (0, 5)
     assert rows["a new kind"] == (4, 0)                                # a count the sheet has no word for is still shown
     assert r["kin"] and r["deals"] == 3 and len(r["last"]) == 4
-    assert r["last"][0] == {"turn": 8, "mine": True, "text": "hizo algo", "said": "tu casa hizo algo"} and r["last"][1]["mine"] is False
+    # an act is dated by the vuelta it was done in, one before the log that wrote it (review 2026-12-27, finding 6)
+    assert r["last"][0] == {"turn": 7, "mine": True, "text": "hizo algo", "said": "tu casa hizo algo"} and r["last"][1]["mine"] is False
     assert seat_sheets.record(None, "Casa Aguirre") == []
 
 
@@ -469,3 +470,35 @@ def test_an_inquiry_says_what_the_briefing_says_and_no_more():
     assert got["watched"] == [{"by": "Minas del Chocó", "turn": 4}]
     assert seat_sheets.inquiries(None, "Casa Aguirre") == {"learned": [], "watched": []}
 
+
+def test_the_report_says_what_happened_to_the_house():
+    """Review 2026-12-27, finding 7: a death, a debt collected, a proof of blood read and a price over the tasa are in
+    the turn log; the report now has a line for each (seat_sheets.happened, over_tasa)."""
+    me = "Casa Aguirre"
+    people = [{"kind": "succession", "house": me, "text": "muere don Diego de Casa Aguirre; su hijo Luis tiene 12 años y el mayordomo guarda la casa hasta su mayoría"},
+              {"kind": "succession", "house": me, "text": "muere don Diego de Casa Aguirre; hereda su hijo Luis, de 22 años"},
+              {"kind": "probanza", "house": me, "text": "Casa Aguirre presenta probanza de limpieza de sangre: sus testigos juran un linaje limpio"},
+              {"kind": "probanza", "house": me, "text": "la probanza de Casa Aguirre no prueba limpieza: los testigos hablan de abuelos conversos"},
+              {"kind": "probanza_start", "house": me, "text": "Casa Aguirre manda hacer probanza de limpieza de sangre"},
+              {"kind": "death", "house": "Minas del Chocó", "text": "muere doña Ana Ruiz, de Minas del Chocó"},
+              {"kind": "birth", "house": me, "text": "nace Inés Aguirre en la casa Casa Aguirre"}]
+    politics = [{"kind": "paid_off", "lender": "Minas del Chocó", "borrower": me, "amount": 340.2, "how": "paid", "loan_kind": "loan"},
+                {"kind": "paid", "lender": "Minas del Chocó", "borrower": me, "amount": 100, "how": "seized", "balance": 240.0, "loan_kind": "loan"},
+                {"kind": "paid_off", "lender": me, "borrower": "Bodega Castillo", "amount": 55, "how": "repaid", "loan_kind": "loan"},
+                {"kind": "gift", "frm": me, "to": "X", "amount": 5}]
+    assert seat_sheets.happened(people, politics, me) == [
+        "Murió don Diego. Hasta que su hijo Luis, de 12 años, cumpla la mayoría, lleva la casa el mayordomo.",
+        "Murió don Diego. Hereda la casa su hijo Luis, de 22 años.",
+        "La probanza de limpieza de tu casa salió bien: tus testigos juran un linaje limpio.",
+        "La probanza de limpieza de tu casa salió mal: los testigos hablan de abuelos conversos.",
+        "Nació Inés Aguirre en tu casa.",
+        "Venció tu deuda con Minas del Chocó: pagaste 340 pesos y queda saldada.",
+        "Pagaste 100 pesos de tu deuda con Minas del Chocó por embargo del Gobernador; aún debes 240 pesos.",
+        "Bodega Castillo saldó su deuda contigo: esta vuelta te pagó 55 pesos."]
+    assert seat_sheets.happened(None, None, me) == []
+    works = [{"makes": "cloth", "ask": 6.8}, {"makes": "clothing", "ask": 30.0}, {"makes": None, "ask": None}]
+    tasas = {"cloth": {"cap": 6.0, "until": 15}}
+    line = "Tu precio de la tela (6,80 pesos) pasa de la tasa del Cabildo (6,00 pesos): en la plaza se vende a 6,00."
+    assert seat_sheets.over_tasa(works, tasas, set(), me) == [line] and works[0]["over_tasa"] == line and "over_tasa" not in works[1]
+    assert seat_sheets.over_tasa([{"makes": "cloth", "ask": 6.8}], tasas, {(me, "cloth")}, me) == []       # with leave to sell over it
+    assert seat_sheets.over_tasa([{"makes": "cloth", "ask": 6.0}], tasas, set(), me) == []

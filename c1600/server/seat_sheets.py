@@ -96,7 +96,9 @@ def record(relations: Optional[dict], name: str, events: int = 4) -> List[Dict[s
         for key in sorted(set(me) | set(them)):
             if key not in known and not key.startswith("offered_") and (me.get(key) or them.get(key)):
                 rows.append({"what": key.replace("_", " "), "mine": int(me.get(key, 0)), "theirs": int(them.get(key, 0))})
-        last = [{"turn": e.get("turn"), "mine": e.get("by") == name, "text": seat_cards.terms_es(e.get("text", "")),
+        # The record is written when the turn runs, with the turn that opens then: an act of the vuelta 40 is in the
+        # log of the 41.  The page dates it as the book of orders and the report do: the vuelta it was done in.
+        last = [{"turn": max(1, int(e.get("turn") or 1) - 1), "mine": e.get("by") == name, "text": seat_cards.terms_es(e.get("text", "")),
                  "said": seat_cards.history_es(e.get("text", ""), e.get("by") == name, other, name)}       # the line whole, as the page tells it
                 for e in (p.get("events") or [])[-max(1, events):]]
         if not rows and not last and not p.get("kin") and not p.get("deals") and not p.get("guild_turns"):
@@ -534,6 +536,68 @@ def inquiries(intel: Optional[dict], name: str, limit: int = 3) -> Dict[str, Lis
                                "found": (about, r.get("turn")) in found})     # the city learned who asked: the chronicle of that turn says so to every house
     for w in reversed((snap.get("watched") or {}).get(name) or []):
         out["watched"].append({"by": w.get("by"), "turn": w.get("turn")})
+    return out
+
+
+_PAID_HOW = {"seized": "por embargo del Gobernador", "comiso": "con un edificio que la Real Hacienda te quitó", "settled": "al liquidarse tu casa", "fine": ""}
+
+
+def happened(people: Optional[List[dict]], politics: Optional[List[dict]], name: str) -> List[str]:
+    """What happened to the seat's own house this turn that no order of its own explains, each a sentence for the
+    report (review 2026-12-27, finding 7): a death and who takes the house, a birth, a wedding, a proof of blood
+    read or found bought (the turn log's `people` events), and a debt paid off, collected or lost (its `politics`
+    events).  Only what the turn log carries; nothing is worked out here."""
+    out: List[str] = []
+    n = re.escape(name)
+    for e in people or []:
+        k, t = e.get("kind"), str(e.get("text") or "")
+        if name not in (e.get("house"), e.get("other")) or k == "probanza_start":
+            continue
+        if k == "probanza":
+            good = "no prueba" not in t
+            t = "La probanza de limpieza de tu casa salió {}: {}".format("bien" if good else "mal", t.split(": ", 1)[-1].replace("sus testigos", "tus testigos"))
+        else:
+            t = re.sub(r"^muere (don|doña) (.+?),? de " + n + r"\b", r"Murió \1 \2", t)
+            t = re.sub(r"^muere (.+?), (\w+) de " + n + r"$", r"Murió \1, \2 de tu casa", t)
+            t = re.sub(r"; su hijo (.+?) tiene (\d+) años y el mayordomo guarda la casa hasta su mayoría$", r". Hasta que su hijo \1, de \2 años, cumpla la mayoría, lleva la casa el mayordomo", t)
+            t = re.sub(r"; hereda su hijo ", ". Hereda la casa su hijo ", t)
+            t = re.sub(r"^(.+?) de " + n + r" cumple la mayoría", r"\1 cumple la mayoría", t)
+            t = re.sub(r"^nace (.+?) en la casa " + n + r"$", r"Nació \1 en tu casa", t)
+            t = re.sub(r"^se descubre que los testigos de la probanza de " + n + r" fueron comprados", "Se descubrió que los testigos de tu probanza fueron comprados", t)
+            t = seat_cards.chronicle([t], name)[0]
+        out.append(seat_cards.sentence(t))
+    for e in politics or []:
+        k, amount = e.get("kind"), seat_cards.pesos(round(float(e.get("amount") or 0.0)))
+        fine = e.get("loan_kind") == "fine"
+        if e.get("borrower") == name and k in ("paid_off", "paid"):
+            how = _PAID_HOW.get(str(e.get("how") or ""), "")
+            what = "la multa" if fine else "tu deuda con {}".format(e.get("lender"))
+            if k == "paid_off" and str(e.get("how") or "paid") == "paid":        # the credit step, at the loan's term (credit_steps)
+                out.append("Venció {}: pagaste {} y queda saldada.".format(what, amount))
+            elif k == "paid_off":
+                out.append("Quedó saldada {}: esta vuelta salieron {} de tu caja{}.".format(what, amount, " " + how if how else ""))
+            else:
+                out.append("Pagaste {} de {}{}; aún debes {}.".format(amount, what, " " + how if how else "", seat_cards.pesos(round(float(e.get("balance") or 0.0)))))
+        elif e.get("lender") == name and k == "paid_off":
+            out.append("{} saldó su deuda contigo: esta vuelta te pagó {}.".format(e.get("borrower"), amount))
+        elif e.get("lender") == name and k == "written_off":
+            out.append("{} quebró: pierdes los {} que te debía.".format(e.get("borrower"), amount))
+    return [seat_cards.polish(x) for x in out]
+
+
+def over_tasa(works: Optional[List[dict]], tasas: Optional[dict], free: Optional[set] = None, name: str = "") -> List[str]:
+    """For each works whose price stands above the Cabildo's tasa on its good, the line that says so: the plaza sells
+    it at the tasa (market: "no one asks more than the cap"), unless the house has an order to sell over it (`free`:
+    fiel.overcharging).  The line is put on the works' row too (`over_tasa`)."""
+    out = []
+    for w in works or []:
+        cap = ((tasas or {}).get(w.get("makes")) or {}).get("cap")
+        if cap is None or w.get("ask") is None or float(w["ask"]) <= float(cap) + 0.005 or (name, w.get("makes")) in (free or set()):
+            continue
+        w["over_tasa"] = "Tu precio {} ({} pesos) pasa de la tasa del Cabildo ({} pesos): en la plaza se vende a {}.".format(
+            seat_cards.de(seat_cards.good(w["makes"])), seat_cards._p(w["ask"]), seat_cards._p(cap), seat_cards._p(cap))
+        if w["over_tasa"] not in out:
+            out.append(w["over_tasa"])
     return out
 
 

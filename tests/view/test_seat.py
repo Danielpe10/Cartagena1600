@@ -228,7 +228,7 @@ def test_a_letter_of_inquiry_is_answered_on_the_seats_screen():
         shutil.rmtree(folder, ignore_errors=True)
     who = o["who"]
     assert o["before"][0] == {"learned": [], "watched": []}
-    assert o["preview"][0]["ok"] and o["preview"][0]["message"] == "Mandas averiguar las cuentas de {} por 40 pesos.".format(who)
+    assert o["preview"][0]["ok"] and o["preview"][0]["message"] == "Cuesta 40 pesos." and o["preview"][0]["words"] == "Mandas averiguar las cuentas de {}".format(who)
     t2 = o["turn2"]
     assert t2["turn"] == 2 and t2["report_turn"] == 1 and t2["letters"][0]["kind"] == "SPY" and t2["letters"][0]["ok"]
     got = t2["inquiries"]["learned"]
