@@ -149,7 +149,7 @@ def projection(lines: Optional[List[str]]) -> Optional[Dict[str, Any]]:
             row["no"] = seat_cards.person(no.group(2))
         elif ok:
             row.update(made=int(ok.group(2)), sold=int(ok.group(3)), takings=int(ok.group(4)), cash=int(ok.group(5)),
-                       unsold=int(ok.group(6)), hands=ok.group(7), note=seat_cards.es_text(ok.group(8) or ""))
+                       unsold=int(ok.group(6)), hands=ok.group(7), note=seat_cards.note_es(ok.group(8) or ""))
             if ok.group(9):                                # how often the rivals have in fact answered so
                 row["followed"] = [int(ok.group(9)), int(ok.group(10))]
         else:
@@ -472,7 +472,7 @@ def given(orders: List[dict], results: List[dict], letters: List[dict], help_lin
     es = lambda t: seat_cards.person(t, me, ctx)                                             # noqa: E731  the gates' words, as a sentence for a person
     for i, o in enumerate(orders or []):
         r = results[i] if i < len(results or []) else {}
-        t = seat_cards.told(o, help_lines, rooms)
+        t = seat_cards.told(o, help_lines, rooms, me)
         rows.append({"words": t["words"] or seat_cards.es_text(str(r.get("text") or t["verb"])), "verb": t["verb"], "tab": t["tab"], "sub": t["sub"],
                      "ok": bool(r.get("applied")), "message": es(r.get("message")), "effect": str(r.get("effect") or ""),
                      "gate": str(r.get("gate") or "")})

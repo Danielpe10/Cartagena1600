@@ -2194,11 +2194,11 @@
       "run -> foundations": 20,
       "run -> orders": 4,
       "run -> world": 77,
-      "view -> brain": 5,
+      "view -> brain": 6,
       "view -> foundations": 18,
       "view -> orders": 4,
       "view -> run": 4,
-      "view -> world": 14,
+      "view -> world": 15,
       "world -> foundations": 82,
       "world -> orders": 2
     },

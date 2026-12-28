@@ -207,6 +207,12 @@ def add_routes(app):
         sim, mod, name, p = S["sim"], S["mod"], S["name"], S["pending"]
         tl, sp = p["tl"], p["sp"]
         led = S["ledgers"]
+
+        def rounded():                                       # what the chronicle's line rounds away: the alcabala before and now, in per cent
+            log_ = getattr(sim, "log", None) or []
+            was = (log_[-2].get("governor") or {}).get("tax_rate") if len(log_) > 1 and log_[-1] is tl else None
+            now_ = (tl.get("governor") or {}).get("tax_rate")
+            return {"tax": (float(was) * 100, float(now_) * 100)} if was is not None and now_ is not None else None
         standing = led.standing(tl, mod, name, favours(tl))
         if not over():                                   # Sombra is secret until the closing page: the house sees its own figure only
             for r in standing:
@@ -215,8 +221,8 @@ def add_routes(app):
         if over():
             laurels = [r["name"] for r in standing if r["rank"] == 1 and r["value"] > 0 and not S["fallen"]]
             return jsonify({"over": True, "fallen": S["fallen"], "house": name, "turn": sim.turn, "end_turn": S["end_turn"],
-                            "ledgers": standing, "laurels": laurels, "deeds": led.deeds_of(name),
-                            "chronicle": seat_cards.chronicle(tl.get("chronicle"), name), "save": S.get("save") or ""})
+                            "ledgers": standing, "laurels": laurels, "deeds": [dict(d, words=seat_cards.deed_es(d["words"])) for d in led.deeds_of(name)],
+                            "chronicle": seat_cards.chronicle(tl.get("chronicle"), name, rounded()), "save": S.get("save") or ""})
         hh = (tl.get("people") or {}).get("households") or {}
         rank = seat_desk._worth_rank(tl, mod)
         me = next((a for a in tl.get("agents") or [] if a.get("name") == name), {})
@@ -307,8 +313,8 @@ def add_routes(app):
             "projection": seat_sheets.projection(sp.get("_options")),
             "letters": letters, "news": news,
             "dealings": relations.lines_for(tl.get("relations") or {}, name, limit=6)[1:],
-            "cards": seat_cards.cards(sp.get("_orders_help"), [h["name"] for h in houses if not h["me"]], casa.get("buildings")), "options": sp.get("_options") or [],
-            "houses": houses, "chronicle": seat_cards.chronicle(tl.get("chronicle"), name), "said": S["said"],
+            "cards": seat_cards.cards(sp.get("_orders_help"), [h["name"] for h in houses if not h["me"]], casa.get("buildings"), name), "options": sp.get("_options") or [],
+            "houses": houses, "chronicle": seat_cards.chronicle(tl.get("chronicle"), name, rounded()), "said": S["said"],
             "articles": seat_cards.ARTICLES,                 # each good's and each building's article, for the page's own lines
             "motions": [{"by": m.get("by") or "", "text": seat_cards.es_text(str(m.get("text") or ""))} for m in (tl.get("cabildo") or {}).get("motions") or [] if isinstance(m, dict)],
             "max_orders": S["aa"].MAX_ORDERS, "max_letters": S["aa"].MAX_MESSAGES, "hood_secs": round(S["hood_secs"], 0)})
@@ -389,7 +395,7 @@ def add_routes(app):
                                                  p["sp"].get("_orders_help"), rooms, t["turn"], me.get("gold"), msgs, S["name"], works_open()))
         S["sent"] = {"orders": orders, "letters": msgs}
         S["last"] = {"turn": t["turn"], "action": t["action"], "ok": bool(t["action_applied"]), "result": t["action_result"],
-                     "words": [seat_cards.said(o, p["sp"].get("_orders_help")) for o in orders]}     # the orders in the cards' words, for the desk
+                     "words": [seat_cards.said(o, p["sp"].get("_orders_help"), S["name"]) for o in orders]}     # the orders in the cards' words, for the desk
         log("decide", orders=orders, letters=msgs, result=S["last"])
         return jsonify(S["last"])
 
