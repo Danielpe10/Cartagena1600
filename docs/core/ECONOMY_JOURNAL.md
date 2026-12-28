@@ -1867,3 +1867,97 @@ Before the fixes it was 0 against 3 (seed 1700) and 0 against 5 (default, seed 4
 - A cast run has not been made: models and the seat will be refused HIRE at works with tools that stand part idle, where before they passed. How often is not measured.
 - Two works of one house share its tools; each row reads the store as if it worked first.
 - `Building.staff_cap`, the rule-driven houses' own cap on hiring, counts the staple extra and not the tools. Left as it is: changing it moves the rule city.
+
+## 2026-12-28 — The works' queue: repairs first, then the work that lacks least (branch `repair-queue-b`, held; the words on `repair-queue`)
+
+**Question.** Daniel, playing the 1586 start (2026-12-27): his order to repair said "1 vuelta" and the repair stood open for the whole sitting. Traced on seed 1700, `cartagena_1600`, rule houses, 40 turns: 13 repairs open on turn 1; one (1 timber) is done that turn, the other 12 are all still open after turn 20 and 3 after turn 40. Casa Aguirre's workshop repair in stone (19 stone, 6 lime, 4 brick, 5 tile, 4 timber) is short 1.46 of lime at turn 40 with the money to pay; a thatch farm's repair that wants 1 timber ends on turn 21. The 25 works of turn 1 want 220 lime and 652 stone; the city sells 180 lime in the 40 turns. Equal bids share a short building material in proportion to the ask (`market.tie_share`), so a repair beside rebuilds gets a sliver, and a sliver counts as progress, so no work ever stalls out.
+
+**Daniel's ruling (2026-12-27), two parts.** A: the order's line and the chronicle's stop promising a date. B: when a building material is short, a repair is served before a rebuild or a new building, and among works of the same kind the smallest ask first.
+
+**Change A (on `repair-queue`; no rule, no number).** `agent_actions._works`: "…, 1 vuelta (220 la primera)" is now "…, 1 vuelta de obra con los materiales en mano (220 la primera)". `WorksBook.open`: "… 220 pesos en 1 vuelta." is now "… 220 pesos y 1 vuelta de obra, con los materiales en mano." The seat's pattern for the order's line takes both wordings (recorded runs carry the old one); what the seat says is unchanged. The golden run's text sizes moved; no headline figure.
+
+**Change B (on the side branch `repair-queue-b` only).** `config.WORKS_QUEUE_ON` (True there; False gives the share in proportion exactly) and `WORKS_QUEUE_RANK` (repair 0; rebuild, new and public 1).
+- A house's bid for a building material carries a lot for each of its open works: the rank, what the work lacks of the good beyond the house's store, and what the house asks for it this turn (`obras.lots`, `Casa.purchase_lots`, `BuyOrder.lots`). The lots add up to `obras.want`.
+- `market.queue_share`: when an offer is too small for the equal bids, it is cut in two in proportion to what is asked with a mark and without. What a bid asks without a mark (a works' input, a player's standing order) gets the share in proportion it had. The marked part goes lot by lot: the lower rank first, then the work that lacks least, then the bid that stands first (the turn rotates who that is). The market knows ranks and sizes, nothing of buildings. Every unit of the offer is sold as before.
+- The town's reserve (stage 1) sold the countryside's units in the roster's order, each house all it wanted: 84 of the 180 lime sold in the 40 turns above. For the five building materials it now follows the same queue (`Market._queue_the_reserve`).
+- Inside a house the store goes to its works in the queue's order (`WorksBook._in_turn`), so what a house bought ahead of others for a repair does not go into its rebuild.
+- The order's note says how a short material is handed out, by the switch. The stall rule (`WORKS_STALL_TURNS`, 6) is not touched.
+- Tests: `tests/core/test_works_queue.py` (12). One test of the build before fails with the queue on and is left as it is, because it is the harm: `tests/core/test_obras.py::test_a_player_building_with_the_default_budget_comes_into_service`, its three cases on the 1586 start (below).
+
+**Evidence.**
+
+*The switch off is the build before.* A hash of every turn log and of every house's money and store at the end, five worlds (1586 start seeds 1700 and 7, 40 turns, and seed 11, 60 turns; 1600 start seed 1700; the default roster seed 42): the same before the change and with the switch off.
+
+*The case above, seed 1700, 40 turns* (a probe that follows each work from the turn it opens; not kept):
+
+| | In proportion (off) | The queue (on) |
+|---|---|---|
+| Casa Aguirre's repair | open at turn 40, short 1.46 lime | done on turn 5 |
+| The thatch farm's repair (1 timber) | done on turn 21 | done on turn 1 |
+| The 13 repairs of turn 1 still open after turn 10 / 20 / 40 | 12 / 12 / 3 | 1 / 0 / 0 |
+| Rebuilds opened / done / abandoned / open, by turn 40 | 12 / 1 / 0 / 11 | 25 / 13 / 12 / 0 |
+| Rebuilds done by turn 20 | 0 | 6 |
+| New buildings opened / done / abandoned | 9 / 9 / 0 | 9 / 6 / 3 |
+| Buildings not sound at turn 40 | 16 | 2 |
+| Sound in stone / timber / thatch | 7 / 23 / 10 | 15 / 21 / 15 |
+| Wall stretches built | 1 | 3 |
+| Pesos sunk in abandoned works | 109 | 1,694 |
+| The town | 9,561 | 9,420 |
+
+*The scorecard* (`python tools/econ_scorecard.py --set WORKS_QUEUE_ON=False --label repair-queue-off --write` and `--label repair-queue-on --write`; six seeds, 200 turns, 1586 start, `cartagena_1600`):
+
+| | Off (`eval_econ_repair-queue-off.md`) | On (`eval_econ_repair-queue-on.md`) |
+|---|---|---|
+| Unexplained money, worst turn | 0.0 | 0.0 |
+| Houses failed at turn 100 | 0.17 | 0.17 |
+| Houses failed at the end | 0.83 (2 / 0 / 0 / 2 / 1 / 0) | 0.17 (1 / 0 / 0 / 0 / 0 / 0) |
+| Goods at a bound 10 turns running | 0.17 | 0.17 |
+| Contentment from turn 50 | 0.700 | 0.704 |
+| Poor / middle / high | 0.672 / 0.916 / 0.581 | 0.682 / 0.921 / 0.578 |
+| Basic needs met; basic food, poor / middle / high | 0.879; 0.925 / 0.969 / 0.932 | 0.885; 0.924 / 0.965 / 0.913 |
+| Households' spending ÷ what they asked | 0.305 | 0.304 |
+| Hands at work ÷ room | 0.216 | 0.212 |
+| Houses' share of the money | 0.891 | 0.893 |
+| The town at the end | 24,865 (25,000 / 24,791 / 25,000 / 25,000 / 24,400 / 25,000) | 24,773 (25,000 / 25,000 / 23,636 / 25,000 / 25,000 / 25,000) |
+
+*The works over those 200 turns* (the same probe, the same six seeds; a mean, each seed in brackets where it matters). The last two columns are the queue with the stall limit raised, a reading only (`WORKS_STALL_TURNS` set for the run; nothing built):
+
+| | Off | On | On, stall 12 | On, stall 24 |
+|---|---|---|---|---|
+| A repair is open, turns (mean) | 4.2 | 1.3 | 1.3 | 1.3 |
+| Repairs abandoned | 0 | 0 | 0 | 0 |
+| Rebuilds opened | 13.0 | 24.0 | 16.0 | 13.8 |
+| Rebuilds abandoned | 0 | 11.0 (12 / 9 / 11 / 12 / 12 / 10) | 3.0 | 0.8 |
+| Rebuilds done by turn 40 | 7.3 (1 / 13 / 13 / 3 / 1 / 13) | 13.0 | 12.3 | 10.8 |
+| Rebuilds done by turn 100 / at the end | 13 / 13 | 13 / 13 | 13 / 13 | 13 / 13 |
+| A rebuild that is done was open, turns (mean) | 37.7 | 8.1 | 17.0 | 23.0 |
+| New buildings opened / done / abandoned | 21.5 / 21.0 / 0 | 20.2 / 17.0 / 2.2 | 20.5 / 19.8 / 0.7 | 17.3 / 17.3 / 0 |
+| Wall stretches built | 39.2 | 44.5 | 44.5 | 43.3 |
+| Wall contracts failed | 2.7 | 0 | 0.2 | 0.3 |
+| Contractors' wall works abandoned | 5.2 | 2.7 | 0.2 | 0.3 |
+| The Governor's housing, places at the end | 24,737 | 24,719 | 24,587 | 24,254 |
+| Buildings sound in stone / timber / thatch at the end | 21.3 / 33.5 / 11.0 | 16.7 / 29.7 / 15.7 | 19.5 / 33.8 / 11.7 | 20.2 / 31.7 / 11.2 |
+| Pesos sunk in abandoned works | 755 | 1,504 | 928 | 387 |
+| Lime / stone sold | 656 / 2,728 | 593 / 2,571 | 632 / 2,770 | 616 / 2,750 |
+| Houses failed at the end | 0.83 | 0.17 | 0.50 | 0.33 |
+| The town at the end | 24,865 | 24,773 | 24,737 | 24,266 |
+
+*A player's new building after the fire* (seed 1700, the three cases of `tests/core/test_obras.py::test_a_player_building_with_the_default_budget_comes_into_service`): in proportion it comes into service on turn 26, 26 and 24 (workshop, mill, farm). With the queue it is abandoned on turn 6 in all three, and wound up. With the stall limit at 12 the workshop and the mill are abandoned on turn 12 and the farm is in service on turn 16; at 24 they are in service on turns 28, 21 and 16.
+
+*The golden run* (1600 start, 40 turns) moves on the three runs with the queue on; the file on the side branch gives the figures.
+
+**What it shows.**
+- The queue does what was asked for repairs: one is open 1.3 turns, not 4.2, and after the fire all but one of the first turn's are done by turn 10.
+- The scorecard shows no harm: the town, the failures, contentment, the wall and the Governor's housing are level or better.
+- **The rebuilds are abandoned wholesale.** A work behind in the queue gets nothing, and a work that gets nothing for 6 turns is struck from the book. On every seed 9 to 12 rebuilds are abandoned for 13 razed buildings; each waits the 4 turns and is begun again a material cheaper. On seed 1700 seven rebuilds in stone are struck on turn 7, and five of them, begun again in timber, are struck again on turns 17 to 24 and end in thatch. The buildings still stand sooner (all 13 by turn 40 on every seed; in proportion three seeds of six had 1 to 3 by then). The price is a poorer fabric (4.7 fewer buildings in stone, 4.7 more in thatch), twice the pesos sunk, 2.2 of 20 new buildings lost with their licence fee, and a player's new building lost on turn 6.
+- Part of the faster rebuilding is that abandonment itself: once the stone rebuilds are struck (turn 7 on seed 1700), the lime-burner at last gets stone (11 to 14 a turn on turns 8 to 10, where it had 0.3) and makes lime.
+
+**Review.** None yet: B is not proposed for `main`.
+
+**Decision.** Waits for Daniel. A is on `repair-queue`. B was built to his ruling and stopped by its own stop rule (rebuilds abandoned wholesale; the stall rule not to be changed without him). His choices, as the evidence reads: (1) the queue with the stall limit raised or a work that waits its turn not counted as stalled (stall 24: 0.8 rebuilds abandoned, none of the new, a player's building in service; the rebuilds take 23 turns, not 8 or 38); (2) the queue as built, accepting that the fire's ruins are rebuilt cheaper; (3) the words alone.
+
+**Open.**
+- The lime-burner is starved by the works it serves. Lime takes 2 stone, and the Calera's bid for stone shares the quarry's offer in proportion with every stone work: on seed 1700 it buys 0.4 to 0.7 of stone a turn on turns 6 to 12 and makes 4 lime on some turns and none on others (132 in 40 turns; 175 with the queue). With the queue its bid keeps that share in the market and loses the reserve's roster luck (it made no lime in turns 1 to 7). A works' input ahead of the works that want its output was not in the ruling and is not built.
+- `agent_actions`' line for FOUND still says "en N vueltas" for the new building's work; not in the ruling, left.
+- The note to an order still counts every other open work's want of the short material; with the queue a repair waits only for the repairs that lack less.
+- The size in the queue is what the work lacks, so a work nearly done passes a small one just begun. No other measure was tried.
