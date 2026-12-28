@@ -345,6 +345,7 @@
       (w.idle ? ' <span class="dk-no">Parada. ' + esc(w.idle.text) + '</span>' : '') + '</p>'; }).join('') : '';
     return '<div class="dk-two"><div><h3>LO QUE PASÓ EN TU CASA EN LA VUELTA ' + e.turn + '</h3>' + kv([a.gold != null && e.gold != null ? ['Caja', fmt(e.gold) + ' → ' + fmt(a.gold) + ' pesos <small class="' + (a.gold < e.gold ? 'dk-bad' : 'dk-good') + '">' + sg(Math.round(a.gold) - Math.round(e.gold)) + '</small>'] : null,
         a.hands != null ? ['Brazos', fmt(a.hands)] : null]) + works +
+      (fresh ? ((st.inquiries || {}).learned || []).filter(q => q.turn === e.turn).map(q => '<p class="dk-line">Llegó lo que mandaste averiguar de <button class="dk-link" data-write="' + esc(q.about) + '">' + esc(q.about) + '</button>: ' + esc(q.said) + (q.found ? ' <span class="dk-no">Esa casa supo que preguntaste.</span>' : '') + '</p>').join('') : '') +
       (st.letters.length ? '<p class="dk-line"><button class="dk-btn alt" data-write="' + esc(st.letters[0].from) + '">✉ Te han escrito: ' + st.letters.length + (st.letters.length === 1 ? ' carta espera' : ' cartas esperan') + ' respuesta</button></p>' : '') +
       '<p class="dk-line"><button class="dk-btn" id="dkGo">Dar las órdenes de la vuelta ' + st.turn + '</button><button class="dk-btn alt" data-tab="casa" data-to="ordenes">Ver todas las órdenes</button></p></div>' +
       '<div><h3>QUÉ FUE DE TUS ÓRDENES DE LA VUELTA ' + e.turn + '</h3>' + orderCards(e) + '</div></div>';
@@ -511,6 +512,9 @@
     const gift = w => w.gift ? ' y envía ' + one(w.gift, 'pesos') + ' de regalo' : '';       // the gift is news of the letter, not the house's own words
     mid += x.wrote.map(w => '<p class="dk-line">✉ ' + (w.outcome ? esc(w.outcome) : w.words ? 'Te escribe' + gift(w) + ': <i>«' + esc(w.words) + '»</i>' : 'Te envía ' + one(w.gift, 'pesos') + ' de regalo.') + '</p>').join('');
     mid += x.sent.map(l => '<p class="dk-line dk-dim">' + mark(l) + (l.kind === 'SPY' ? 'La vuelta pasada mandaste averiguar sus cuentas.' : 'Enviada la vuelta pasada. ' + esc(l.words) + '.') + (l.ok ? '' : ' Rechazada. ' + esc(l.message)) + '</p>').join('');
+    const inq = st.inquiries || { learned: [], watched: [] };   // what a letter of inquiry found, with the turn it was true (the engine keeps it: intel.learned)
+    mid += inq.learned.filter(q => q.about === n).map(q => '<p class="dk-line"><b>Lo que averiguaste en la vuelta ' + esc(q.turn) + ':</b> ' + esc(q.said) + '</p>').join('');
+    mid += inq.watched.filter(q => q.by === n).map(q => '<p class="dk-line dk-no">En la vuelta ' + esc(q.turn) + ' se supo que esta casa mandó averiguar tus cuentas.</p>').join('');
     const grows = d => d.each != null ? '; crece ' + one(dec(d.each), 'pesos') + ' cada vuelta' : d.rate != null ? '; crece cada vuelta un ' + dec(d.rate) + ' % de lo prestado' : '';
     mid += x.owe.map(d => '<p class="dk-line"><span class="dk-no">Le debes ' + fmt(d.balance) + ' pesos</span>' + grows(d) + (d.due != null ? '; vence en la vuelta ' + d.due : '') + '.</p>').join('') +
       x.owed.map(d => '<p class="dk-line"><span class="dk-ok">Te debe ' + fmt(d.balance) + ' pesos</span>' + grows(d) + (d.due != null ? '; vence en la vuelta ' + d.due : '') + '.</p>').join('');
@@ -551,7 +555,7 @@
     letter('gremio', 'Ofrecerle un gremio ' + esc(deG(gname(st.good))), 'precio mínimo', pz != null ? Math.round(pz) : '', 'Ninguna de las dos casas vende por debajo de ese precio.', same ? '' : n + ' no hace ' + gname(st.good) + ': un gremio se ofrece a quien hace lo mismo.');
     letter('marry', 'Pedir la mano de su hija para tu hijo', 'dote que pides', 300, 'Una boda emparenta a las dos casas: cuenta en la honra y en los votos.', matchNo('marry', n));
     letter('marrytheirs', 'Ofrecer la mano de tu hija a su hijo', 'dote que ofreces', 300, 'La dote sale de tu caja el día de la boda.', matchNo('marrytheirs', n));
-    letter('spy', 'Averiguar sus cuentas', '', '', 'Cuesta 40 pesos. La vuelta que viene sabrás su caja y lo que guarda.');
+    letter('spy', 'Averiguar sus cuentas', '', '', 'Cuesta ' + fmt(st.spy_cost || 40) + ' pesos. La vuelta que viene verás en esta página su caja, lo que guarda y a cuánto vende, tal como están hoy. Puede enterarse de quién preguntó. Una averiguación por vuelta.');
     const vote = has('VOTE', opt); if (vote) order(Object.assign({}, vote, { facts: [] }), 'Darle tu voto para regidor', 'Tu voto en la elección del Cabildo.');   // "Te presentas..." is for your own candidacy's sheet
     const nom = has('NOMINATE', opt); if (nom) order(nom, 'Proponer licencia para su casa', esc(nom.what));
     const ins = has('INSPECT', opt); if (ins) order(ins, 'Inspeccionarla', esc(ins.what));

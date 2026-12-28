@@ -451,3 +451,21 @@ def test_a_works_store_is_told_step_by_step_in_the_turns_order():
 def seat_cards_card(order, note):
     from c1600.server import seat_cards
     return seat_cards.card(order, note, [])
+
+
+def test_an_inquiry_says_what_the_briefing_says_and_no_more():
+    """seat_sheets.inquiries reads the turn log's `intel` as intel.lines_for does for a model: the three houses asked
+    about last, the cash, three goods of the store and three prices, and who was caught asking after the seat."""
+    facts = {"GOLD": 1240.4, "STOCK": {"cloth": 30.0, "clothing": 12.0, "tools": 2.0, "water": 9.0}, "PRICE": {"clothing": 27.0}}
+    snap = {"learned": {"Casa Aguirre": {"A": {"about": "A", "turn": 2, "facts": facts}, "B": {"about": "B", "turn": 5, "facts": {"GOLD": 1.0}},
+                                         "C": {"about": "C", "turn": 3, "facts": {}}, "D": {"about": "D", "turn": 1, "facts": facts}},
+                        "Otra": {"Z": {"about": "Z", "turn": 9, "facts": facts}}},
+            "watched": {"Casa Aguirre": [{"turn": 4, "by": "Minas del Chocó"}]}}
+    got = seat_sheets.inquiries(snap, "Casa Aguirre")
+    assert [(q["about"], q["turn"], q["found"]) for q in got["learned"]] == [("B", 5, False), ("C", 3, False), ("A", 2, False)]
+    assert seat_sheets.inquiries(dict(snap, events=[{"kind": "SPY", "turn": 5, "by": "Casa Aguirre", "target": "B", "detected": True}]), "Casa Aguirre")["learned"][0]["found"]
+    assert got["learned"][0]["said"] == "caja 1 peso." and got["learned"][1]["said"] == "nada que contar."
+    assert got["learned"][2]["said"] == "caja 1240 pesos; guarda 30 de tela, 12 de ropa y 2 de herramientas; vende la ropa a 27,00 pesos."
+    assert got["watched"] == [{"by": "Minas del Chocó", "turn": 4}]
+    assert seat_sheets.inquiries(None, "Casa Aguirre") == {"learned": [], "watched": []}
+

@@ -181,3 +181,61 @@ def test_the_3d_page_leaves_the_turn_to_the_desk():
     assert "parent.postMessage({ seat: 'room-close' }, location.origin)" in page and "return BARE || EMBED ? ''" in page
     assert "closest('input, select, textarea, [contenteditable]')" in dock and "k >= '1' && k <= '4'" in dock
     assert "go(house, name, n)" in places and "data-n=" in dock                      # S2: one of two works of one name, by its number
+
+
+INQUIRY = r'''
+import json, os, sys
+ROOT, DIR = sys.argv[1], sys.argv[2]
+sys.path.insert(0, ROOT)
+os.environ["CEREBRO_PROVIDER"] = "offline"
+from c1600.server import seat_play
+from c1600.systems import intel
+app = seat_play.main(["--no-browser", "--new", "--dir", DIR, "--turns", "8"], serve=False)
+c, S, out = app.test_client(), seat_play.S, {}
+state = lambda: c.get("/api/seat/state").get_json()
+s = state()
+who = next(h["name"] for h in s["houses"] if not h["me"])
+out["who"], out["before"] = who, [s["inquiries"], s["gold"]]
+out["preview"] = c.post("/api/seat/preview", json={"orders": [], "letters": ["spy " + who]}).get_json()["results"]
+c.post("/api/seat/decide", json={"orders": [], "letters": ["spy " + who]})
+c.post("/api/spectate/step")
+s = state()
+tl = S["pending"]["tl"]
+out["turn2"] = {"turn": s["turn"], "inquiries": s["inquiries"], "letters": s["report"]["letters"], "report_turn": s["report"]["turn"]}
+out["model"] = [l for l in intel.lines_for(tl.get("intel") or {}, S["name"]) if who in l]       # what a model-played house is told of it
+out["facts"] = S["sim"].intel.learned[S["name"]][who]["facts"]
+out["again"] = c.post("/api/seat/preview", json={"orders": [], "letters": ["spy " + who]}).get_json()["results"]
+c.post("/api/seat/decide", json={"orders": [], "letters": []})
+c.post("/api/spectate/step")
+s = state()
+out["turn3"] = {"turn": s["turn"], "inquiries": s["inquiries"]}
+print(json.dumps(out))
+'''
+
+
+def test_a_letter_of_inquiry_is_answered_on_the_seats_screen():
+    """The letter of inquiry costs 40 pesos and the engine keeps what it found (c1600/systems/intel.py): the seat's
+    state carries it the turn after, for that house's page and the report, with the turn it was true, and it says what
+    a model-played house's briefing says, no more (review 2026-12-27, finding 1)."""
+    folder = os.path.join(ROOT, "runs", "_test_seat_inquiry")
+    shutil.rmtree(folder, ignore_errors=True)
+    try:
+        r = subprocess.run([sys.executable, "-c", INQUIRY, ROOT, folder], cwd=ROOT, env=dict(os.environ, PYTHONUTF8="1"),
+                           capture_output=True, text=True, encoding="utf-8", timeout=600)
+        assert r.returncode == 0, r.stderr[-2000:]
+        o = json.loads(r.stdout.strip().splitlines()[-1])
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+    who = o["who"]
+    assert o["before"][0] == {"learned": [], "watched": []}
+    assert o["preview"][0]["ok"] and o["preview"][0]["message"] == "Mandas averiguar las cuentas de {} por 40 pesos.".format(who)
+    t2 = o["turn2"]
+    assert t2["turn"] == 2 and t2["report_turn"] == 1 and t2["letters"][0]["kind"] == "SPY" and t2["letters"][0]["ok"]
+    got = t2["inquiries"]["learned"]
+    assert [(q["about"], q["turn"]) for q in got] == [(who, 1)]                 # the turn it was true: the turn the letter went
+    said, facts = got[0]["said"], o["facts"]
+    assert said.startswith("caja {} peso".format(round(facts["GOLD"]))) and said.endswith(".")
+    assert ("guarda " in said) == bool(facts.get("STOCK")) and ("vende " in said) == bool(facts.get("PRICE"))
+    assert len(o["model"]) == 1 and "(turn 1): cash {:.0f}".format(facts["GOLD"]) in o["model"][0]      # the same figure the model reads
+    assert not o["again"][0]["ok"] and o["again"][0]["message"].startswith("Mandaste averiguar las cuentas de {} hace 1 vuelta".format(who))
+    assert o["turn3"]["turn"] == 3 and o["turn3"]["inquiries"]["learned"] == got                         # it stays on the house's page

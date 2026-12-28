@@ -311,6 +311,7 @@ def add_routes(app):
             "household": people.household_lines(tl.get("people") or {}, name)[1:],      # the three briefing texts: the desk of /play prints them; the dock reads the three below
             "family": seat_sheets.family(tl.get("people"), name), "record": seat_sheets.record(tl.get("relations"), name),
             "projection": seat_sheets.projection(sp.get("_options")),
+            "inquiries": seat_sheets.inquiries(tl.get("intel"), name), "spy_cost": float(config.SPY_COST),
             "letters": letters, "news": news,
             "dealings": relations.lines_for(tl.get("relations") or {}, name, limit=6)[1:],
             "cards": seat_cards.cards(sp.get("_orders_help"), [h["name"] for h in houses if not h["me"]], casa.get("buildings"), name), "options": sp.get("_options") or [],

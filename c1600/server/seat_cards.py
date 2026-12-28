@@ -550,6 +550,11 @@ _PERSON = [
     (r"^ya hizo un regalo esta vuelta$", lambda m, me, ctx: "ya hiciste un regalo esta vuelta; el próximo, la vuelta que viene"),
     (r"^escribe a (.+?)(?:;.*)?$", lambda m, me, ctx: "tu carta va {}".format(a_(m[1]))),
     (r"^manda averiguar los libros de (.+?) \({n} pesos\)$", lambda m, me, ctx: "mandas averiguar las cuentas de {} por {}".format(m[1], pesos(_f(m[2])))),
+    (r"^ya mandó averiguar a alguien esta vuelta$", lambda m, me, ctx: "ya mandaste averiguar a una casa esta vuelta: solo una por vuelta"),
+    (r"^averiguó sobre (.+) hace (\d+) vuelta\(s\); espere$",
+     lambda m, me, ctx: "mandaste averiguar las cuentas de {} hace {}: aún es pronto para volver a preguntar por ella".format(m[1], turns(m[2]))),
+    (r"^no se pudo averiguar nada de (.+)$", lambda m, me, ctx: "no se pudo averiguar nada de {}".format(m[1])),
+    (r"^los libros del Gobernador no se averiguan$", lambda m, me, ctx: "las cuentas del Gobernador no se averiguan"),
     (r"^acepta la oferta de (.+?): (.+)$", lambda m, me, ctx: _accepted(m, me)),
     (r"^(.+?) — (.+)$", lambda m, me, ctx: _guild(m[2], m[1])),
     (r"^propone al gremio nueva postura de {n} para (.+?)(?: \[ajustada a {n}: límites de precio\])?$",
@@ -754,6 +759,7 @@ def chronicle(lines: Optional[List[str]], me: str = "", ctx: Optional[Dict[str, 
         s = re.sub(r"; entran de regidores ([^,;.]+)\.$", lambda k: "; entra de regidor {}.".format(k[1]) if " y " not in k[1] else k[0], s)
         s = re.sub(r" negocio: (.+?)\.$", lambda k: " licencia para {}.".format(un(k[1])), s)
         s = re.sub(r"\bla casa (Casa |La Casa )", r"la \1", s)
+        s = s.replace("mandó averiguar los libros de", "mandó averiguar las cuentas de")       # the page's word for an inquiry
         m = re.match(r"^La alcabala pasa del (\d+) al (\d+) por ciento\.$", s)
         if m:                                                    # the engine rounds to whole per cents: a change of less is lost
             was, now = ((ctx or {}).get("tax") or (m[1], m[2]))

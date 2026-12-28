@@ -512,6 +512,31 @@ def batch_no(orders: Optional[List[dict]]) -> Dict[int, str]:
     return out
 
 
+def inquiries(intel: Optional[dict], name: str, limit: int = 3) -> Dict[str, List[dict]]:
+    """What the seat's letters of inquiry found, and who was found asking after the seat's own books: what the
+    briefing tells a model-played house (c1600/systems/intel.lines_for), no more.  From the turn log's `intel`:
+    the `limit` houses asked about last, each with its cash, up to three goods of its store and up to three of its
+    prices, true as of the turn shown (`learned`); and the houses caught asking about the seat (`watched`).  `found`
+    marks an inquiry the city learned of, on the turn its news came (the chronicle tells every house then)."""
+    snap, out = intel or {}, {"learned": [], "watched": []}
+    found = {(e.get("target"), e.get("turn")) for e in snap.get("events") or [] if e.get("kind") == "SPY" and e.get("by") == name and e.get("detected")}
+    for about, r in sorted(((snap.get("learned") or {}).get(name) or {}).items(), key=lambda kv: -int(kv[1].get("turn") or 0))[:limit]:
+        f, bits = r.get("facts") or {}, []
+        if "GOLD" in f:
+            bits.append("caja {}".format(seat_cards.pesos(round(float(f["GOLD"])))))
+        stock = ["{} de {}".format(seat_cards.num(round(float(q), 1)), seat_cards.good(g)) for g, q in sorted((f.get("STOCK") or {}).items())[:3]]
+        if stock:
+            bits.append("guarda " + (", ".join(stock[:-1]) + " y " + stock[-1] if len(stock) > 1 else stock[0]))
+        price = ["{} a {} pesos".format(seat_cards.el(seat_cards.good(g)), seat_cards._p(p)) for g, p in sorted((f.get("PRICE") or {}).items())[:3]]
+        if price:
+            bits.append("vende " + (", ".join(price[:-1]) + " y " + price[-1] if len(price) > 1 else price[0]))
+        out["learned"].append({"about": about, "turn": r.get("turn"), "said": "; ".join(bits) + "." if bits else "nada que contar.",
+                               "found": (about, r.get("turn")) in found})     # the city learned who asked: the chronicle of that turn says so to every house
+    for w in reversed((snap.get("watched") or {}).get(name) or []):
+        out["watched"].append({"by": w.get("by"), "turn": w.get("turn")})
+    return out
+
+
 def abc(name: Any) -> str:
     """A name as Spanish puts it in order: the accents folded ("Índigo" among the i, not after the z)."""
     import unicodedata
