@@ -730,7 +730,8 @@ def materials_queue(sim: Any, agent: Any, materials: Dict[str, float]) -> Option
     No count of turns is given.  How fast an idle maker answers is not known beforehand (QA 2026-12-08: a first
     version reckoned turns from what makers had made of late and said "over 40" where the work took 4), and the
     market does not serve works in the order they opened: equal bids share a building material in proportion to
-    what each asks (config.MARKET_TIE_SHARE_GOODS).  Live run 2026-12-08: a workshop was quoted 4 turns in stone
+    what each asks (config.MARKET_TIE_SHARE_GOODS), after a maker's input for one turn's run where
+    config.INPUT_BID_FIRST is on.  Live run 2026-12-08: a workshop was quoted 4 turns in stone
     and stood in ruins for 30, sharing the city's lime with every other stone work."""
     own: Dict[str, float] = {}
     others: Dict[str, float] = {}

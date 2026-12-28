@@ -343,6 +343,17 @@ TOWN_DEPOT_CAP_MULT:        int   = 3
 # (market.tie_share): with the 1586 start some 25 houses bid the same ceiling for
 # cut_timber, and a player's work, posted last, got nothing and was abandoned.
 MARKET_TIE_SHARE_GOODS: tuple = tuple(TOWN_DEPOT_GOODS)
+# A maker's input is served first (2026-12-28, the stone review). The lime works burns stone, and
+# every stone work wants lime: its bid for stone stood beside theirs at the same ceiling and took
+# its share in proportion, 2 to 8 asked beside several hundred, about half a stone a turn after
+# the fire of 1586, so the works that waited on lime kept the kiln cold. Now, of a bid for one of
+# MARKET_TIE_SHARE_GOODS, the units its buyer's standing works burn in one turn's run, less what
+# it holds (Casa.input_first, from obras.input_reserve), are served before the equal bids
+# (market.first_parts); the rest of its bid, the stock it keeps ahead, shares with the works as
+# before. One turn's run and no more: a kiln served its whole stock first took a fifth more stone
+# (193 against 157 in forty turns, six seeds) and made no more lime. False gives the run of the
+# build before.
+INPUT_BID_FIRST: bool = True
 TOWN_DEPOT_TREASURY_SHARE:  float = 0.05
 DEMAND_SCALE_POP:           int   = 8_000
 # Each good's usual demand at DEMAND_SCALE_POP. Since N6 (2026-12-21) the needs set what the town asks;

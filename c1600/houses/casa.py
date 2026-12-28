@@ -229,6 +229,21 @@ class Casa(Agent):
         return (sum(b.desired_purchase(resource) for b in self.buildings if obras.condition_of(b) != "razed")
                 + obras.want(self, resource))
 
+    def input_first(self, resource: str) -> float:
+        """Units of its bid for `resource` that are served before the equal bids (config.INPUT_BID_FIRST,
+        market.first_parts): what its standing works burn of it in one turn's run (obras.input_reserve)
+        less what it holds, and never more than its works ask for (under the house rule none while their
+        own output is unsold, Mill.desired_purchase; a STOCK order for the input asks all the same, since
+        the mill answers the order before that guard). The stock it keeps ahead and its building works' materials
+        take their share with the rest."""
+        if self.bankrupt:
+            return 0.0
+        asked = sum(b.desired_purchase(resource) for b in self.buildings if obras.condition_of(b) != "razed")
+        if asked <= 0:
+            return 0.0
+        run = obras.input_reserve(self, resource) - float(self.inventory.get(resource, 0.0) or 0.0)
+        return max(0.0, min(asked, run))
+
     # ------------------------------------------------------------------
     # Turn orchestration
     # ------------------------------------------------------------------

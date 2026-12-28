@@ -77,6 +77,7 @@ class BuyOrder:
     max_price:     float   # won't pay above this per unit
     is_persistent: bool  = False   # True = player standing order
     _filled:       float = 0.0     # units bought so far this turn (mutable)
+    first:         float = 0.0     # of quantity: a maker's input for this turn's run, served before the equal bids (first_parts)
 
     @property
     def remaining(self) -> float:
@@ -131,6 +132,48 @@ def rotate_ties(bids: list, turn: int) -> list:
         g = groups[price]
         k = int(turn or 0) % len(g)
         out.extend(g[k:] + g[:k])
+    return out
+
+
+class _FirstPart:
+    """The units of a bid that are served before the equal bids (BuyOrder.first): a bid of their own in
+    the matching, never in the book. What it buys is recorded on the bid it is part of."""
+    first_part = True
+
+    def __init__(self, bid: "BuyOrder") -> None:
+        self.bid = bid
+        self.quantity = min(float(bid.first), bid.remaining)
+        self._filled = 0.0
+
+    buyer_id = property(lambda self: self.bid.buyer_id)
+    buyer_name = property(lambda self: self.bid.buyer_name)
+    good = property(lambda self: self.bid.good)
+    max_price = property(lambda self: self.bid.max_price)
+
+    @property
+    def remaining(self) -> float:
+        return max(0.0, min(self.quantity - self._filled, self.bid.remaining))
+
+    def record_fill(self, qty: float) -> None:
+        self._filled += qty
+        self.bid.record_fill(qty)
+
+
+def first_parts(bids: list) -> list:
+    """`bids` as rotate_ties left them, with each bid's first units (BuyOrder.first: a maker's input for
+    this turn's run, config.INPUT_BID_FIRST) put before the bids of its own price, in the same order.
+    A higher bid is still served before a lower bid's first units. Several first parts at one price
+    share an offer too small for them as equal bids do (tie_share), and the works then get none of it."""
+    out: list = []
+    i = 0
+    while i < len(bids):
+        j = i
+        while j < len(bids) and bids[j].max_price == bids[i].max_price:
+            j += 1
+        group = bids[i:j]
+        out.extend(_FirstPart(b) for b in group if float(getattr(b, "first", 0.0) or 0.0) > 0 and b.remaining > 0)
+        out.extend(group)
+        i = j
     return out
 
 
@@ -301,6 +344,7 @@ class Market:
         quantity:      float,
         max_price:     float,
         is_persistent: bool = False,
+        first:         float = 0.0,
     ) -> BuyOrder:
         """
         Register a buy order in the market's visible order book.
@@ -310,6 +354,9 @@ class Market:
 
         Player orders (is_persistent=True): survive across turns; PlayerCasa
         calls this once and then resets _filled each turn via tick().
+
+        first: the units of `quantity` its buyer's works burn in this turn's run, served before
+        the equal bids for a building material (first_parts; config.INPUT_BID_FIRST).
 
         Returns the BuyOrder so callers can track their own order reference.
         """
@@ -322,6 +369,7 @@ class Market:
             quantity      = quantity,
             max_price     = max_price,
             is_persistent = is_persistent,
+            first         = max(0.0, min(float(first or 0.0), float(quantity))),
         )
         self.buy_orders.append(order)
         return order
@@ -856,6 +904,8 @@ class Market:
                 ], getattr(self, "turn", 0))   # highest bid first; equal bids take turns
             if not active_bids:
                 continue
+            if config.INPUT_BID_FIRST and resource in config.MARKET_TIE_SHARE_GOODS:
+                active_bids = first_parts(active_bids)     # a maker's run before the works that wait on its output
 
             for offer in offers:
                 if not active_bids:
@@ -872,7 +922,8 @@ class Market:
                 remaining_offer = offer.quantity
                 price    = self._clamp_price(resource, offer.ask_price)
                 tax_rate = _no_house_rate(resource) if foreign else _alcabala_rate(seller, resource)
-                tie_price, tie_offer, tie_total = None, 0.0, 0.0
+                tie_key, tie_offer, tie_total = None, 0.0, 0.0
+                _traded: Dict[int, int] = {}       # a bid -> its trade from this offer (its first units and the rest: one trade)
 
                 for bid in list(active_bids):
                     if remaining_offer <= 0:
@@ -893,9 +944,12 @@ class Market:
                     # offer too small for all of them in proportion to what each asks
                     # (tie_share). A work takes them unit by unit; a production input is
                     # worked in whole batches, so there the rotating first bidder fills whole.
-                    if bid.max_price != tie_price and resource in config.MARKET_TIE_SHARE_GOODS:
-                        tie_price, tie_offer = bid.max_price, remaining_offer
-                        tie_total = sum(b.remaining for b in active_bids if b.max_price == tie_price)
+                    # The first units of the bids (first_parts) are a group of their own, ahead.
+                    _key = (bid.max_price, getattr(bid, "first_part", False))
+                    if _key != tie_key and resource in config.MARKET_TIE_SHARE_GOODS:
+                        tie_key, tie_offer = _key, remaining_offer
+                        tie_total = sum(b.remaining for b in active_bids
+                                        if (b.max_price, getattr(b, "first_part", False)) == tie_key)
                     fill_qty = min(bid.remaining, remaining_offer)
                     if resource in config.MARKET_TIE_SHARE_GOODS:
                         fill_qty = min(fill_qty, tie_share(bid.remaining, tie_offer, tie_total))
@@ -946,7 +1000,8 @@ class Market:
                     bid.record_fill(fill_qty)
                     remaining_offer -= fill_qty
 
-                    records.append(TradeRecord(
+                    _bid = id(getattr(bid, "bid", bid))
+                    _rec = TradeRecord(
                         turn     = turn,
                         resource = resource,
                         buyer    = bid.buyer_name,
@@ -954,7 +1009,15 @@ class Market:
                         quantity = fill_qty,
                         price    = price,
                         tax_paid = tax,
-                    ))
+                    )
+                    if _bid in _traded:
+                        _old = records[_traded[_bid]]
+                        _rec.quantity += _old.quantity
+                        _rec.tax_paid += _old.tax_paid
+                        records[_traded[_bid]] = _rec
+                    else:
+                        _traded[_bid] = len(records)
+                        records.append(_rec)
                     self.last_price[resource] = price
 
                 offer.quantity = remaining_offer
