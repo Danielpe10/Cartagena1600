@@ -391,11 +391,12 @@ def holds(w: dict) -> List[Dict[str, str]]:
             and (w.get("made") or 0) >= (can or 0) and (w.get("stock") or 0) <= 1.0:
         more = "" if not w.get("uses") or fed is None or fed > can else ", y hará falta más {} para ellos".format(g(w["uses"]))
         u = w.get("used")
+        lack = "vende todo lo que hace, y con {} no hace más de {}".format(seat_cards.units(w["hands"], "brazos"), seat_cards.units(can, "piezas"))
         if u and not u.get("enough"):                                # the gate on taking hands would refuse them: say so before an order is spent
-            more += ". Pero aún no puedes tomarlos: en las últimas {} vueltas hicieron {} de las {} piezas que podían, y antes han de trabajar de lleno".format(
-                u["turns"], n(u["made"]), n(u["could"]))
-        out.insert(0, {"cause": "hands", "text": "Faltan brazos: vende todo lo que hace, y con {} no hace más de {}. Toma más brazos: caben {}{}.".format(
-            seat_cards.units(w["hands"], "brazos"), seat_cards.units(can, "piezas"), w["room"] - w["hands"], more)})
+            out.insert(0, {"cause": "hands", "text": "Faltan brazos, y aún no puedes tomar más: {}. Caben {}{}, pero en las últimas {} vueltas tus brazos hicieron {} de las {} piezas que podían, y antes han de trabajar de lleno.".format(
+                lack, w["room"] - w["hands"], more, u["turns"], n(u["made"]), n(u["could"]))})
+        else:
+            out.insert(0, {"cause": "hands", "text": "Faltan brazos: {}. Toma más brazos: caben {}{}.".format(lack, w["room"] - w["hands"], more)})
     return out
 
 
@@ -480,8 +481,12 @@ def given(orders: List[dict], results: List[dict], letters: List[dict], help_lin
     for i, r in enumerate(letters or []):
         m = (said or [])[i] if i < len(said or []) else None
         sent.append({"words": seat_cards.letter_words(m) if isinstance(m, dict) else str(r.get("text") or ""), "to": (m or {}).get("to") or "",
-                     "ok": bool(r.get("applied")), "message": es(r.get("message"))})
+                     "kind": str((m or {}).get("kind") or "").upper(),
+                     "ok": bool(r.get("applied")), "message": seat_cards.letter_result(es(r.get("message")))})
     return {"turn": int(turn), "gold": _f(gold), "orders": rows, "letters": sent, "after": None}
+
+
+MOTIONS = ("TASA", "BREAK", "NOMINATE", "RESOLVE")       # the orders that move a motion in the Cabildo
 
 
 def batch_no(orders: Optional[List[dict]]) -> Dict[int, str]:
@@ -491,9 +496,14 @@ def batch_no(orders: Optional[List[dict]]) -> Dict[int, str]:
     not lend on a building in works (censos.unfit).  Nothing is decided here: the line says what the gate will."""
     out: Dict[int, str] = {}
     opened: Dict[str, str] = {}
+    moved = False
     for i, o in enumerate(orders or []):
         v, where = str(o.get("verb") or ""), str(o.get("where") or "")
-        if v in ("REPAIR", "REBUILD"):
+        if v in MOTIONS:                                              # a seat holds one open motion (agent_actions._cabildo): the second of a batch is refused
+            if moved:
+                out[i] = "Solo puedes tener una moción abierta, y esta vuelta ya propones otra. Quita una de las dos."
+            moved = True
+        elif v in ("REPAIR", "REBUILD"):
             opened.setdefault(where, v)
         elif v == "CENSO" and where in opened:
             rep = opened[where] == "REPAIR"
@@ -624,14 +634,15 @@ def debts(me: Optional[dict], agents: Optional[List[dict]], censos: Optional[dic
     def each(l: dict) -> Optional[float]:
         p = (lent or {}).get(l.get("id"))
         return _f(float(p) * float(l.get("rate") or 0)) if p is not None else None
-    owe = [{"kind": "loan", "to": l.get("lender"), "balance": _f(l.get("balance")), "rate": _f(float(l.get("rate") or 0) * 100), "each": each(l),
+    whole = lambda x: None if x is None else float(round(float(x)))                            # noqa: E731  in whole pesos, rounded as the orders' cards round it ("you owe 304")
+    owe = [{"kind": "loan", "to": l.get("lender"), "balance": whole(l.get("balance")), "rate": _f(float(l.get("rate") or 0) * 100), "each": each(l),
             "due": l.get("due"), "left": (int(l["due"]) - int(turn)) if l.get("due") is not None else None}
            for l in me.get("active_loans") or [] if isinstance(l, dict)]
     for c in ((censos or {}).get("censos") or {}).values():
         if c.get("house") == name:
             owe.append({"kind": "censo", "to": (censos or {}).get("lender"), "on": c.get("place"), "balance": _f(c.get("principal")), "rate": None,
                         "due": None, "left": None, "arrears": _f(c.get("arrears")), "behind": int(c.get("arrears_turns") or 0)})
-    owed = [{"kind": "loan", "from": a.get("name"), "balance": _f(l.get("balance")), "rate": _f(float(l.get("rate") or 0) * 100), "each": each(l),
+    owed = [{"kind": "loan", "from": a.get("name"), "balance": whole(l.get("balance")), "rate": _f(float(l.get("rate") or 0) * 100), "each": each(l),
              "due": l.get("due"), "left": (int(l["due"]) - int(turn)) if l.get("due") is not None else None}
             for a in agents or [] if a.get("name") != name for l in a.get("active_loans") or [] if isinstance(l, dict) and l.get("lender") == name]
     return {"owe": owe, "owed": owed}

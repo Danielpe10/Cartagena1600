@@ -316,7 +316,8 @@ def add_routes(app):
             "cards": seat_cards.cards(sp.get("_orders_help"), [h["name"] for h in houses if not h["me"]], casa.get("buildings"), name), "options": sp.get("_options") or [],
             "houses": houses, "chronicle": seat_cards.chronicle(tl.get("chronicle"), name, rounded()), "said": S["said"],
             "articles": seat_cards.ARTICLES,                 # each good's and each building's article, for the page's own lines
-            "motions": [{"by": m.get("by") or "", "text": seat_cards.es_text(str(m.get("text") or ""))} for m in (tl.get("cabildo") or {}).get("motions") or [] if isinstance(m, dict)],
+            "motions": [{"by": m.get("by") or "", "mine": m.get("by") == name, "text": seat_cards.motion_es(m.get("text"))}        # only those not yet voted
+                        for m in (tl.get("cabildo") or {}).get("motions") or [] if isinstance(m, dict) and m.get("status", "open") == "open"],
             "max_orders": S["aa"].MAX_ORDERS, "max_letters": S["aa"].MAX_MESSAGES, "hood_secs": round(S["hood_secs"], 0)})
 
     @app.route("/api/seat/preview", methods=["POST"])
@@ -336,8 +337,9 @@ def add_routes(app):
         for i, why in seat_sheets.batch_no(orders).items():                                    # what one order of the batch does to another: the gates read each alone
             if i < len(res) and res[i]["ok"]:
                 res[i].update(ok=False, message=why, gate="batch")
-        for r, m in zip(res[-len(msgs):] if msgs else [], msgs):                                              # a letter, in a person's words
+        for r, m in zip(res[-len(msgs):] if msgs else [], msgs):                                              # a letter, in a person's words, said once
             r["words"] = seat_cards.letter_words(m)
+            r["message"] = seat_cards.letter_result(r["message"])
         log("preview", orders=orders, letters=msgs, results=res)
         return jsonify({"results": res})
 

@@ -217,6 +217,7 @@ _POLISH = [(r"\b([Dd])e El (Gobernador|Cabildo)\b", r"\1el \2"), (r"\b([Aa]) El 
            (r" ?\(#\d+\)", ""), (r"#(\d)", r"\1"), (r"\bPoE\b", "pesos"), (r"(\d) ?%", r"\1 %"), (r"(\d)\.(\d)(?!\d\d(?!\d))", r"\1,\2"),
            (r"(?<![\w.,])-(\d)", r"−\1"),
            (r"(?<![\d.,])1 (vuelta|pieza|peso|brazo|carta|punto|casa)s\b", r"1 \1"), (r"(?<![\d.,])1 veces\b", "1 vez"), (r"(?<![\d.,])1 órdenes\b", "1 orden"),
+           (r"\b1 peso prestados\b", "1 peso prestado"), (r"\(unos 1 peso en total\)", "(1 peso en total)"),
            (r"\b(gremio|abasto) de (" + _NAMES + r")\b", lambda m: "{} {}".format(m[1], de(m[2])))]
 
 
@@ -405,7 +406,8 @@ def _accepted(m, me):
 
 def _work_line(m):
     kind = "reparación" if m[1] == "repara" else "reconstrucción"
-    out = "empieza la {} de tu {}, en {}: unos {} pesos y, si hay materiales, {} ({} la primera)".format(kind, m[2], m[3], _q(m[4]), turns(m[5]), pesos(_f(m[6])))
+    time = "1 vuelta: {}".format(pesos(_f(m[6]))) if str(m[5]) == "1" else "{} ({} la primera)".format(turns(m[5]), pesos(_f(m[6])))
+    out = "empieza la {} de tu {}, en {}: unos {} pesos y, si hay materiales, {}".format(kind, m[2], m[3], _q(m[4]), time)
     if m[7]:
         have = "hay {}".format(_q(m[9])) if _f(m[9]) > 0 else none_of(m[7])
         out += ". Falta {} en la ciudad (otras obras necesitan {} y {}): puede tardar más".format(m[7], _q(m[8]), have)
@@ -428,6 +430,12 @@ def _motion_es(t: str, voted: bool = False) -> str:
         t = re.sub(r"^(una tasa .+?): (\S+ pesos la pieza)$", r"\1, \2", t)
         t = re.sub(r"^que la ciudad pida al Gobernador:? ", "pedir al Gobernador ", t)
     return t
+
+
+def motion_es(text: Any) -> str:
+    """A motion's text for the list of open motions: "una tasa de la tela: 6,00 pesos la pieza", "que la ciudad pida
+    al Gobernador una alcabala del 3 %", "dar licencia de comercio a Bodega Castillo"."""
+    return polish(floor_es(_motion_es(es_text(str(text or "")))))
 
 
 def _in_force(m, me, ctx):
@@ -809,6 +817,15 @@ def _history(text: Any, mine: bool, other: str, me: str = "") -> str:
             if said.startswith(now):
                 return then + said[len(now):] if mine else "{} {}{}".format(other, then, said[len(now):])
     m = re.match(r"^(aceptó|rechazó|no pudo cumplir|dejó sin respuesta) la oferta \((.+)\)$", t)
+    k = _TERMS[0][0].match(m[2]) if m and m[1] in ("aceptó", "rechazó") else None
+    if k:                                                    # a loan answered: who lends to whom, said outright
+        n, cost, yes = pesos(_f(k[2])), _loan(k[2], k[3], k[4]), m[1] == "aceptó"
+        lends = k[1] == "BORROW"                             # the one who answers a request lends; the one who answers an offer borrows
+        if mine:
+            return (("aceptaste prestarle {}{}" if yes else "no quisiste prestarle los {} que te pedía") if lends else
+                    ("aceptaste los {} que te ofrecía prestados{}" if yes else "no quisiste los {} que te ofrecía prestados")).format(n, cost if yes else "")
+        return (("{} aceptó prestarte {}{}" if yes else "{} no quiso prestarte los {} que le pedías") if lends else
+                ("{} aceptó los {} que le ofrecías prestados{}" if yes else "{} no quiso los {} que le ofrecías prestados")).format(other, n, cost if yes else "")
     if m:                                                    # an answer to the other party's offer
         what = terms_es(m[2], "", me, other)
         you = {"aceptó": "aceptaste", "rechazó": "rechazaste", "no pudo cumplir": "no pudiste cumplir", "dejó sin respuesta": "dejaste sin respuesta"}[m[1]]
@@ -1138,7 +1155,7 @@ def card(example: Dict[str, Any], note: str, others: List[str], me: str = "") ->
         c.update(group="cabildo")
         m = _m(r"motion #(\d+) by (.+?): (.+)$", note)
         if m:
-            c["title"] = "Votar la moción de {}".format(m[2])
+            c["title"] = "Votar tu moción" if me and m[2] == me else "Votar la moción de {}".format(m[2])
             c["what"] = sentence(es_text(m[3]))
         else:
             c["title"] = "Votar la moción {}".format(o.get("n"))
@@ -1224,6 +1241,18 @@ def loan_cost(amount: Any, rate: Any, n: Any) -> str:
 
 
 def letter_words(m: Dict[str, Any], good_name: str = "") -> str:
+    """A letter sent, in a person's words (_letter); the person's own words in a plain letter are left as written."""
+    w = _letter(m, good_name)
+    return w if str(m.get("kind") or "").upper() == "SAY" else polish(w)
+
+
+def letter_result(message: str) -> str:
+    """What the gates said of a letter, without the letter's own sentence a second time: the page prints the letter
+    beside it ("Minas del Chocó recibe tu carta: le pides..." -> "Minas del Chocó recibe tu carta.")."""
+    return re.sub(r"^(.+? recibe tu carta): .*$", r"\1.", str(message or ""))
+
+
+def _letter(m: Dict[str, Any], good_name: str = "") -> str:
     """A letter sent, in a person's words: "A Bodega Castillo: «Hola»", "A Minas del Chocó: le pides 200 pesos prestados,
     con 10 pesos de réditos por vuelta, ...".  `m` is the message as the orders layer takes it (kind, to, words, terms,
     ref).  The one place a letter of the seat's is put into words: the chip, the scribe, the report and the book of

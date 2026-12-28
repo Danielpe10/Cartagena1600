@@ -406,7 +406,7 @@ def test_the_sheet_says_before_the_order_that_hands_would_be_refused():
     idle = {"made": 2.0, "could": 5.0, "turns": 3, "enough": False}
     w = _w(made=8.0, enough_for=12, stock=0.0, sold=8.0, used=idle)
     assert "Aún no: en las últimas 3 vueltas tus brazos hicieron 2 de las 5 piezas" in seat_sheets.hire_no(w)
-    assert "aún no puedes tomarlos" in seat_sheets.holds(w)[0]["text"]
+    assert "aún no puedes tomar más" in seat_sheets.holds(w)[0]["text"]
     assert "la tela alcanza para 3 piezas y tus brazos pueden hacer 8" in seat_sheets.hire_no(_w())
     assert seat_sheets.hire_no(_w(enough_for=12, used={"made": 5.0, "could": 5.0, "turns": 3, "enough": True})) == ""
 
