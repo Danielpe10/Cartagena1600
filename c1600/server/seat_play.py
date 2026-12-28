@@ -207,6 +207,12 @@ def add_routes(app):
         sim, mod, name, p = S["sim"], S["mod"], S["name"], S["pending"]
         tl, sp = p["tl"], p["sp"]
         led = S["ledgers"]
+
+        def rounded():                                       # what the chronicle's line rounds away: the alcabala before and now, in per cent
+            log_ = getattr(sim, "log", None) or []
+            was = (log_[-2].get("governor") or {}).get("tax_rate") if len(log_) > 1 and log_[-1] is tl else None
+            now_ = (tl.get("governor") or {}).get("tax_rate")
+            return {"tax": (float(was) * 100, float(now_) * 100)} if was is not None and now_ is not None else None
         standing = led.standing(tl, mod, name, favours(tl))
         if not over():                                   # Sombra is secret until the closing page: the house sees its own figure only
             for r in standing:
@@ -215,8 +221,8 @@ def add_routes(app):
         if over():
             laurels = [r["name"] for r in standing if r["rank"] == 1 and r["value"] > 0 and not S["fallen"]]
             return jsonify({"over": True, "fallen": S["fallen"], "house": name, "turn": sim.turn, "end_turn": S["end_turn"],
-                            "ledgers": standing, "laurels": laurels, "deeds": led.deeds_of(name),
-                            "chronicle": seat_cards.chronicle(tl.get("chronicle"), name), "save": S.get("save") or ""})
+                            "ledgers": standing, "laurels": laurels, "deeds": [dict(d, words=seat_cards.deed_es(d["words"])) for d in led.deeds_of(name)],
+                            "chronicle": seat_cards.chronicle(tl.get("chronicle"), name, rounded()), "save": S.get("save") or ""})
         hh = (tl.get("people") or {}).get("households") or {}
         rank = seat_desk._worth_rank(tl, mod)
         me = next((a for a in tl.get("agents") or [] if a.get("name") == name), {})
@@ -294,7 +300,15 @@ def add_routes(app):
         plaza = seat_sheets.plaza({k: mod._price_of(tl.get("market") or {}, k) for k in tl.get("market") or {}}, tl.get("trades"), tl.get("town"),
                                   getattr(sim.market, "price_history", None), mod._BASE, g, (tl.get("cabildo") or {}).get("tasas"), st,
                                   [h["name"] for h in houses], (tl.get("governor") or {}).get("tax_rate"), tl.get("fleets"), name)
+        try:                                                 # a house with leave to sell over the tasa is not held to it
+            free = sim.fiel.overcharging(sim.turn) if getattr(sim, "fiel", None) is not None else set()
+        except Exception:
+            free = set()
+        fresh = len(getattr(sim, "log", None) or []) > 0 and sim.log[-1] is tl     # the turn's own events, not a loaded game's
+        happened = (seat_sheets.happened((tl.get("people") or {}).get("events"), (tl.get("politics") or {}).get("events"), name) if fresh else []) + \
+            seat_sheets.over_tasa(st, (tl.get("cabildo") or {}).get("tasas"), free, name)
         return jsonify({
+            "happened": happened,                            # what the turn did to the house that no order explains (SEAT_STORY_PLAN, the third pass)
             "series": S["series"], "debts": seat_sheets.debts(me, tl.get("agents"), tl.get("censos"), now, {l["id"]: l.get("principal_left", l.get("principal")) for l in (pol.open_loans() if pol is not None else [])}),
             "plaza": plaza, "report": next((e for e in reversed(S["orders"]) if e["turn"] < now), None), "orders_log": S["orders"],
             "casa": casa, "gremios": gremios, "good_names": seat_cards.GOOD_ES, "tabs": [{"key": t, "name": n, "subs": [{"key": k, "name": sn} for k, sn in ss]} for t, n, ss in seat_cards.TABS],
@@ -305,12 +319,14 @@ def add_routes(app):
             "household": people.household_lines(tl.get("people") or {}, name)[1:],      # the three briefing texts: the desk of /play prints them; the dock reads the three below
             "family": seat_sheets.family(tl.get("people"), name), "record": seat_sheets.record(tl.get("relations"), name),
             "projection": seat_sheets.projection(sp.get("_options")),
+            "inquiries": seat_sheets.inquiries(tl.get("intel"), name), "spy_cost": float(config.SPY_COST),
             "letters": letters, "news": news,
             "dealings": relations.lines_for(tl.get("relations") or {}, name, limit=6)[1:],
-            "cards": seat_cards.cards(sp.get("_orders_help"), [h["name"] for h in houses if not h["me"]], casa.get("buildings")), "options": sp.get("_options") or [],
-            "houses": houses, "chronicle": seat_cards.chronicle(tl.get("chronicle"), name), "said": S["said"],
+            "cards": seat_cards.cards(sp.get("_orders_help"), [h["name"] for h in houses if not h["me"]], casa.get("buildings"), name), "options": sp.get("_options") or [],
+            "houses": houses, "chronicle": seat_cards.chronicle(tl.get("chronicle"), name, rounded()), "said": S["said"],
             "articles": seat_cards.ARTICLES,                 # each good's and each building's article, for the page's own lines
-            "motions": [{"by": m.get("by") or "", "text": seat_cards.es_text(str(m.get("text") or ""))} for m in (tl.get("cabildo") or {}).get("motions") or [] if isinstance(m, dict)],
+            "motions": [{"by": m.get("by") or "", "mine": m.get("by") == name, "text": seat_cards.motion_es(m.get("text"))}        # only those not yet voted
+                        for m in (tl.get("cabildo") or {}).get("motions") or [] if isinstance(m, dict) and m.get("status", "open") == "open"],
             "max_orders": S["aa"].MAX_ORDERS, "max_letters": S["aa"].MAX_MESSAGES, "hood_secs": round(S["hood_secs"], 0)})
 
     @app.route("/api/seat/preview", methods=["POST"])
@@ -330,8 +346,9 @@ def add_routes(app):
         for i, why in seat_sheets.batch_no(orders).items():                                    # what one order of the batch does to another: the gates read each alone
             if i < len(res) and res[i]["ok"]:
                 res[i].update(ok=False, message=why, gate="batch")
-        for r, m in zip(res[-len(msgs):] if msgs else [], msgs):                                              # a letter, in a person's words
+        for r, m in zip(res[-len(msgs):] if msgs else [], msgs):                                              # a letter, in a person's words, said once
             r["words"] = seat_cards.letter_words(m)
+            r["message"] = seat_cards.letter_result(r["message"])
         log("preview", orders=orders, letters=msgs, results=res)
         return jsonify({"results": res})
 
@@ -389,7 +406,7 @@ def add_routes(app):
                                                  p["sp"].get("_orders_help"), rooms, t["turn"], me.get("gold"), msgs, S["name"], works_open()))
         S["sent"] = {"orders": orders, "letters": msgs}
         S["last"] = {"turn": t["turn"], "action": t["action"], "ok": bool(t["action_applied"]), "result": t["action_result"],
-                     "words": [seat_cards.said(o, p["sp"].get("_orders_help")) for o in orders]}     # the orders in the cards' words, for the desk
+                     "words": [seat_cards.said(o, p["sp"].get("_orders_help"), S["name"]) for o in orders]}     # the orders in the cards' words, for the desk
         log("decide", orders=orders, letters=msgs, result=S["last"])
         return jsonify(S["last"])
 

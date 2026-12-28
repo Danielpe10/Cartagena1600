@@ -162,14 +162,90 @@ def goods_es(s: str) -> str:
     return s
 
 
+_N = r"(\d+(?:[.,]\d+)?)"
+# The Crown's lines of spending, as a petition names them (agent_actions._SPEND_ATTR), with their article.
+SPEND_ES = {"garrison": "la guarnición", "guards": "los guardias", "patrols": "las patrullas", "sanitation": "la sanidad",
+            "housing": "la vivienda", "escolta": "la escolta real"}
+
+
+def _ask_es(s: str) -> str:
+    """What a petition or a motion asks of the Governor, as the orders layer writes it for the model ("TAX 3%",
+    "TARIFF cloth 10%", "SPEND guards 40": agent_actions._matter), in words: "una alcabala del 3 %"."""
+    s = re.sub(r"\bTAX auto\b", "que la alcabala vuelva a su regla", s)
+    s = re.sub(r"\bTAX {n} ?%".replace("{n}", _N), lambda m: "una alcabala del {} %".format(_q(m[1])), s)
+    s = re.sub(r"\bTARIFF (\w+) {n} ?%".replace("{n}", _N), lambda m: "un arancel del {} % sobre {}".format(_q(m[2]), el(good(m[1]))), s)
+    s = re.sub(r"\bSPEND (\w+) auto\b", lambda m: "que el gasto en {} vuelva a su regla".format(SPEND_ES.get(m[1], m[1])), s)
+    s = re.sub(r"\bSPEND (\w+) {n}".replace("{n}", _N), lambda m: "un gasto de {} por vuelta en {}".format(pesos(_f(m[2])), SPEND_ES.get(m[1], m[1])), s)
+    s = re.sub(r"\beleva(ría)? petición al Gobernador: ", "pide al Gobernador: ", s)
+    return re.sub(r"\b(al Gobernador): (una alcabala|que la alcabala|un arancel|un gasto|que el gasto)\b", r"\1 \2", s)
+
+
+# The engine's "postura" is three things on the seat's screen (docs/view/SEAT_WORDS.md): a guild's floor is "el precio
+# mínimo del gremio", the most an abasto may be bid at is "el tope de la puja", the least a remate takes is "la puja
+# mínima".  One list, with the article and the contraction that go with the new word, for every line that is rewritten.
+_FLOOR = [(r"\(remate-\d+, postura (\d+)\)", r"(puja mínima: \1 pesos)"), (r"\b([Dd])e la postura máxima\b", r"\1el tope de la puja"), (r"\b(?:la )?postura máxima\b", "tope de la puja"),
+          (r"\bla postura mínima\b", "la puja mínima"), (r"\bnueva postura\b", "nuevo precio mínimo"),
+          (r"\bbajo la postura\b", "por debajo del precio mínimo"), (r"\b([Dd])e la postura\b", r"\1el precio mínimo"),
+          (r"\b([Aa]) la postura\b", r"\1l precio mínimo"), (r"\bla postura\b", "el precio mínimo"), (r"\bLa postura\b", "El precio mínimo"),
+          (r"\buna postura\b", "un precio mínimo"), (r"\bposturas\b", "precios mínimos"), (r"\b([Pp])ostura\b", lambda m: ("P" if m[1] == "P" else "p") + "recio mínimo")]
+
+
+def floor_es(s: str) -> str:
+    for pat, rep in _FLOOR:
+        s = re.sub(pat, rep, s)
+    return s
+
+
+def _other_names() -> Dict[str, Dict[str, str]]:
+    """The two other tables a good is named from in an engine's line: the brain's (the orders layer's results) and
+    the chronicle's.  The seat's own is GOOD_ES; a result may say "cecina" where the card says "carne curada"."""
+    try:
+        from c1600.brain.cerebro_cartagena import GOOD_ES as brain
+        from c1600.sim.chronicle import GOOD_ES as told
+        return {"brain": dict(brain), "chronicle": dict(told)}
+    except Exception:                      # the cards still read without the other tables
+        return {"brain": {}, "chronicle": {}}
+
+
+OTHER_NAMES = _other_names()
+# Every name a good goes by, the longest first, as a pattern.
+_NAMES = "|".join(re.escape(n) for n in sorted(set(GOOD_ES.values()) | {v for t in OTHER_NAMES.values() for v in t.values()}, key=len, reverse=True))
+# The last pass over every line the seat rewrites (person, chronicle, history_es, deed_es, note_es): what no pattern
+# of its own should have to remember.  tests/view/test_seat_guard.py holds every engine line to it.
+_POLISH = [(r"\b([Dd])e El (Gobernador|Cabildo)\b", r"\1el \2"), (r"\b([Aa]) El (Gobernador|Cabildo)\b", r"\1l \2"),
+           (r"\b([Dd])e el (?=[a-záéíóúñ])", r"\1el "), (r"\b([Aa]) el (?=[a-záéíóúñ])", r"\1l "),
+           (r" ?\(#\d+\)", ""), (r"#(\d)", r"\1"), (r"\bPoE\b", "pesos"), (r"(\d) ?%", r"\1 %"), (r"(\d)\.(\d)(?!\d\d(?!\d))", r"\1,\2"),
+           (r"(?<![\w.,])-(\d)", r"−\1"),
+           (r"(?<![\d.,])1 (vuelta|pieza|peso|brazo|carta|punto|casa)s\b", r"1 \1"), (r"(?<![\d.,])1 veces\b", "1 vez"), (r"(?<![\d.,])1 órdenes\b", "1 orden"),
+           (r"\b1 peso prestados\b", "1 peso prestado"), (r"\(unos 1 peso en total\)", "(1 peso en total)"),
+           (r"\b(gremio|abasto) de (" + _NAMES + r")\b", lambda m: "{} {}".format(m[1], de(m[2])))]
+
+
+def polish(s: str) -> str:
+    for pat, rep in _POLISH:
+        s = re.sub(pat, rep, s)
+    return s
+
+
 def es_text(s: str) -> str:
     """An engine phrase with the goods' ids in it ("tasa de fresh fish a 2.75"): the goods in Spanish."""
-    s = re.sub(r"(\d)\.(\d)", r"\1,\2", goods_es(s))
+    s = re.sub(r"(\d)\.(\d)", r"\1,\2", goods_es(_ask_es(s)))
     s = re.sub(r"\btasa de (.+?) a (\d+(?:,\d+)?) la pieza", lambda m: "una tasa {}: {} pesos la pieza".format(de(m[1]), _p(m[2])), s)
     return re.sub(r"(?<!pesos)(?<!peso) la pieza", " pesos la pieza", s)
 
 
-_N = r"(\d+(?:[.,]\d+)?)"
+def deed_es(words: Any) -> str:
+    """A deed of the closing page (c1600/systems/laurels.POINTS), said to the house: "elecciones en que diste tu voto"."""
+    w = str(words or "")
+    return polish(floor_es({"elecciones en que dio su voto": "elecciones en que diste tu voto", "mociones del Cabildo en que votó": "mociones del Cabildo en que votaste",
+                            "vueltas en gremio guardando la postura": "vueltas en gremio respetando el precio mínimo",
+                            "veces que vendió bajo la postura": "ventas por debajo del precio mínimo del gremio"}.get(w, w)))
+
+
+def note_es(note: Any) -> str:
+    """A note the books' projection puts beside a move (agent_actions._project), which the engine writes in English."""
+    n = str(note or "")
+    return polish(floor_es({"breaks the guild floor: fined": "rompe el precio mínimo del gremio: multa"}.get(n, es_text(n))))
 
 
 def a_(name: Any) -> str:
@@ -330,7 +406,8 @@ def _accepted(m, me):
 
 def _work_line(m):
     kind = "reparación" if m[1] == "repara" else "reconstrucción"
-    out = "empieza la {} de tu {}, en {}: unos {} pesos y, si hay materiales, {} ({} la primera)".format(kind, m[2], m[3], _q(m[4]), turns(m[5]), pesos(_f(m[6])))
+    time = "1 vuelta: {}".format(pesos(_f(m[6]))) if str(m[5]) == "1" else "{} ({} la primera)".format(turns(m[5]), pesos(_f(m[6])))
+    out = "empieza la {} de tu {}, en {}: unos {} pesos y, si hay materiales, {}".format(kind, m[2], m[3], _q(m[4]), time)
     if m[7]:
         have = "hay {}".format(_q(m[9])) if _f(m[9]) > 0 else none_of(m[7])
         out += ". Falta {} en la ciudad (otras obras necesitan {} y {}): puede tardar más".format(m[7], _q(m[8]), have)
@@ -340,8 +417,43 @@ def _work_line(m):
 def _censo_no(m, ctx):
     w = ((ctx or {}).get("works") or {}).get(m[1]) or {}
     kind = {"repair": "la reparación", "rebuild": "la reconstrucción"}.get(w.get("kind"), "la obra")
-    left = " (le {} {})".format("queda" if w.get("left") == 1 else "quedan", turns(w["left"])) if w.get("left") else ""
-    return "el convento no presta sobre un edificio en obra. Pide el censo cuando acabe {}{}".format(kind, left)
+    # No date is promised: a work that waits for materials does not end on the turn its count says (review 2026-12-27, finding 8).
+    return "el convento no presta sobre un edificio en obra. Pide el censo cuando acabe {}".format(kind)
+
+
+def _motion_es(t: str, voted: bool = False) -> str:
+    """A motion's text (agent_actions._CAB_TEXT, already through es_text) as it reads after "propones al Cabildo" or,
+    `voted`, after the colon of the chronicle's line: "dar licencia de comercio a Bodega Castillo", "pedir al
+    Gobernador una alcabala del 3 %", "una tasa de la tela, 6,00 pesos la pieza"."""
+    t = re.sub(r"^proponer a (.+) para licencia de comercio$", r"dar licencia de comercio a \1", t)
+    if voted:
+        t = re.sub(r"^(una tasa .+?): (\S+ pesos la pieza)$", r"\1, \2", t)
+        t = re.sub(r"^que la ciudad pida al Gobernador:? ", "pedir al Gobernador ", t)
+    return t
+
+
+def motion_es(text: Any) -> str:
+    """A motion's text for the list of open motions: "una tasa de la tela: 6,00 pesos la pieza", "que la ciudad pida
+    al Gobernador una alcabala del 3 %", "dar licencia de comercio a Bodega Castillo"."""
+    return polish(floor_es(_motion_es(es_text(str(text or "")))))
+
+
+def _in_force(m, me, ctx):
+    t = m[1]
+    k = re.match(r"^una alcabala del (.+) %$", t)
+    if k:
+        return "la alcabala ya es del {} %".format(k[1])
+    k = re.match(r"^un arancel del (.+) % sobre (.+)$", t)
+    if k:
+        return "el arancel sobre {} ya es del {} %".format(k[2], k[1])
+    k = re.match(r"^un gasto de (.+) por vuelta en (.+)$", t)
+    if k:
+        return "el gasto en {} ya es de {} por vuelta".format(k[2], k[1])
+    return "eso ya está en vigor"
+
+
+_LACKS = {"n": "la cantidad: pon 1 o más", "amount": "la cifra en pesos", "words": "el texto de la carta", "to": "la casa a la que escribes",
+          "house": "la casa", "good": "el género", "where": "el edificio", "pct": "el tanto por ciento", "price": "el precio", "level": "la cantidad"}
 
 
 def _is(g: str, one: str, many: str) -> str:
@@ -370,6 +482,22 @@ _RAW = [
      lambda m, me, ctx: "ofreces {} a {} para que rompa el acta {}{}".format(pesos(_f(m[1])), m[2], m[3], " (la multa es de {})".format(pesos(_f(m[4]))) if m[4] else "")),
 ]
 _PERSON = [
+    (r"^de 1 a (\d+) piezas por desembarco$", lambda m, me, ctx: "un desembarco lleva de 1 a {0} piezas: pide {0} o menos".format(m[1])),
+    (r"^ya tiene una moción abierta$", lambda m, me, ctx: "ya tienes una moción abierta: propón esta cuando se vote la otra"),
+    (r"^la tasa debe estar entre {n} y {n}$", lambda m, me, ctx: "la tasa debe estar entre {} y {} pesos".format(_p(m[1]), _p(m[2]))),
+    (r"^ya rige una tasa de (.+) a {n}: .*$",
+     lambda m, me, ctx: "ya rige una tasa {}, de {} pesos: una tasa en vigor se baja o se deja vencer, no se sube".format(de(m[1]), _p(m[2]))),
+    (r"^no hay gremio de (.+)$", lambda m, me, ctx: "no hay gremio {}: proponlo antes a otra casa que {} haga".format(de(m[1]), lo(m[1]))),
+    (r"^eso ya está en vigor \((.+)\)$", _in_force),
+    (r"^(?:casa|parte) desconocida(?: o propia| o quebrada| o no inspeccionable)?(?:: (.*))?$",
+     lambda m, me, ctx: "esa casa es la tuya: elige otra" if m[1] and m[1] == me else "no hay en la ciudad ninguna casa en pie con ese nombre{}".format(": " + m[1] if m[1] else "")),
+    (r"^no es miembro de un gremio de (.+)$", lambda m, me, ctx: "no estás en el gremio {}".format(de(m[1]))),
+    (r"^lo de los testigos debe ser 0 o más pesos$", lambda m, me, ctx: "lo que das a los testigos no puede ser menos de 0 pesos"),
+    (r"^PROBANZA amount debe ser .*$", lambda m, me, ctx: "lo que das a los testigos tiene que ser una cifra en pesos"),
+    (r"^la puja \({n}\) pasa de la postura máxima del Cabildo, {n}$",
+     lambda m, me, ctx: "la puja ({} pesos) pasa del tope de la puja, {} pesos: puja menos".format(_p(m[1]), _p(m[2]))),
+    (r"^falta (\w+) en [A-Z]+(?:: .*)?$", lambda m, me, ctx: "a esta orden le falta {}".format(_LACKS.get(m[1], "un dato"))),
+    (r"^(?:[A-Z]{3,}\b.*|verbo sin forma JSON.*|una petición pide TAX.*)$", lambda m, me, ctx: "el escribano no entiende esa orden tal como está escrita"),
     (r"^(sube|baja) (.+?): {n} → {n}(?: pesos| PoE)?$", lambda m, me, ctx: "{} pasa de {} a {} pesos".format(el(m[2]), _p(m[3]), _p(m[4]))),
     (r"^liquida (.+?): {n} → {n}(?: pesos| PoE)?$", lambda m, me, ctx: "{} sale a {} pesos hasta vaciar el almacén".format(el(m[1]), _p(m[3]))),
     (r"^(.+?) ya está en el precio más (bajo|alto) que admite la plaza \({n}\): no puede (?:bajar|subir) más$",
@@ -422,6 +550,11 @@ _PERSON = [
     (r"^ya hizo un regalo esta vuelta$", lambda m, me, ctx: "ya hiciste un regalo esta vuelta; el próximo, la vuelta que viene"),
     (r"^escribe a (.+?)(?:;.*)?$", lambda m, me, ctx: "tu carta va {}".format(a_(m[1]))),
     (r"^manda averiguar los libros de (.+?) \({n} pesos\)$", lambda m, me, ctx: "mandas averiguar las cuentas de {} por {}".format(m[1], pesos(_f(m[2])))),
+    (r"^ya mandó averiguar a alguien esta vuelta$", lambda m, me, ctx: "ya mandaste averiguar a una casa esta vuelta: solo una por vuelta"),
+    (r"^averiguó sobre (.+) hace (\d+) vuelta\(s\); espere$",
+     lambda m, me, ctx: "mandaste averiguar las cuentas de {} hace {}: aún es pronto para volver a preguntar por ella".format(m[1], turns(m[2]))),
+    (r"^no se pudo averiguar nada de (.+)$", lambda m, me, ctx: "no se pudo averiguar nada de {}".format(m[1])),
+    (r"^los libros del Gobernador no se averiguan$", lambda m, me, ctx: "las cuentas del Gobernador no se averiguan"),
     (r"^acepta la oferta de (.+?): (.+)$", lambda m, me, ctx: _accepted(m, me)),
     (r"^(.+?) — (.+)$", lambda m, me, ctx: _guild(m[2], m[1])),
     (r"^propone al gremio nueva postura de {n} para (.+?)(?: \[ajustada a {n}: límites de precio\])?$",
@@ -439,7 +572,7 @@ _PERSON = [
     (r"^vota por (.+?) para el Cabildo$", lambda m, me, ctx: "votas a {} para regidor".format(m[1])),
     (r"^ya votó por (.+)$", lambda m, me, ctx: "ya votaste por {} en esta elección".format(m[1])),
     (r"^vota (sí|no) a la moción #\d+ \((.+)\)$", lambda m, me, ctx: "votas {} la moción ({})".format("a favor de" if m[1] == "sí" else "en contra de", m[2])),
-    (r"^propon(?:e|dría) al Cabildo(?: \(#\d+\))?: (.+)$", lambda m, me, ctx: "propones al Cabildo {}".format(m[1])),
+    (r"^propon(?:e|dría) al Cabildo(?: \(#\d+\))?: (.+)$", lambda m, me, ctx: "propones al Cabildo {}".format(_motion_es(m[1]))),
     (r"^no tiene asiento en el Cabildo$", lambda m, me, ctx: "no tienes asiento en el Cabildo: preséntate a regidor para proponer"),
     (r"^el Cabildo no tasa (.+) por debajo de {n} mientras la plaza no lo venda a más de {n}$",
      lambda m, me, ctx: "el Cabildo no tasa {} por debajo de {} pesos mientras la plaza no {} venda a más de {}".format(el(m[1]), _p(m[2]), lo(m[1]), _p(m[3]))),
@@ -470,7 +603,7 @@ _PERSON = [
      lambda m, me, ctx: "para pujar {} hacen falta {} en caja y tienes {}".format(pesos(_f(m[1])), pesos(_f(m[2])), pesos(_f(m[3])))),
     (r"^(.+) en ruinas: nadie puede trabajar ahí hasta (?:levantarlo \(REBUILD\)|que acabe la obra abierta \((\d+) vueltas\))$",
      lambda m, me, ctx: "{} {} está en ruinas: nadie puede trabajar ahí hasta {}".format(
-         art(m[1]), m[1], "que acabe la obra abierta (le queda{} {})".format("" if int(m[2]) == 1 else "n", units(int(m[2]), "vueltas")) if m[2]
+         art(m[1]), m[1], "que acabe la obra abierta" if m[2]
          else "reconstruir{}".format(lo(m[1])))),
     (r"^funda (.+?) de (paja|madera|piedra(?: coralina)?): licencia de {n} pesos a la Real Caja, y la obra unos {n} a precios de hoy en (\d+) vueltas?$",
      lambda m, me, ctx: "fundas {} de {}: la licencia cuesta {}, que van a la Real Caja, y la obra unos {} en {}".format(
@@ -483,10 +616,9 @@ _RAW = [(re.compile(p.replace("{n}", _N)), f) for p, f in _RAW]
 _PERSON = [(re.compile(p.replace("{n}", _N)), f) for p, f in _PERSON]
 # The glossary's words for the engine's, and the engine's marks taken out: for a line no pattern knows.
 _GLOSS = [(r" ?\(#\d+\)", ""), (r" \(en ruinas se reconstruye: REBUILD\)", " (un edificio en ruinas se reconstruye: «Reconstruir»)"), (r"levantarlo \(REBUILD\)", "reconstruirlo"),
-          (r" \(regalos: GIFT\)", " (se gana con regalos)"), (r"\bnueva postura\b", "nuevo precio mínimo"), (r"\bla postura mínima\b", "la puja mínima"),
-          (r"\bla postura\b", "el precio mínimo"), (r"\bel techo\b", "el tope"), (r"\bun taller\b", "un negocio"), (r"\btalleres\b", "negocios"), (r"\bel taller\b", "el negocio"),
+          (r" \(regalos: GIFT\)", " (se gana con regalos)"), (r"\bel techo\b", "el tope"), (r"\bun taller\b", "un negocio"), (r"\btalleres\b", "negocios"), (r"\bel taller\b", "el negocio"),
           (r"\btaller suyo\b", "negocio tuyo"), (r" #(\d+)", r" \1"),
-          (r"\binsumo\b", "materia prima"), (r"\bcontrata(r?)\b", r"toma\1"), (r"\bpostura\b", "precio mínimo"), (r"\bfabrica\b", "hace"), (r"\botro fabricante\b", "otra casa que hace lo mismo"),
+          (r"\binsumo\b", "materia prima"), (r"\bcontrata(r?)\b", r"toma\1"), (r"\bfabrica\b", "hace"), (r"\botro fabricante\b", "otra casa que hace lo mismo"),
           (r"\bel mercado\b", "la plaza"), (r"\bun lote\b", "una tanda"), (r"\busted\b", "ti"), (r"\bsólo\b", "solo"), (r"\bpagando hasta\b", "con tope de"),
           (r"\bobra pública\b", "obras públicas"), (r"\bmensajes\b", "cartas"), (r"\bembargaría\b", "embargarías")]
 # From the third person the engine writes to the second the screen speaks in: what is the house's own, and the verb.
@@ -522,6 +654,7 @@ def _second(s: str) -> str:
 
 
 def _gloss(s: str) -> str:
+    s = floor_es(s)
     for pat, rep in _GLOSS:
         s = re.sub(pat, rep, s)
     return s
@@ -571,6 +704,8 @@ def person(message: Any, me: str = "", ctx: Optional[Dict[str, Any]] = None) -> 
     raw = str(message or "").replace(" PoE", " pesos").strip()
     if not raw:
         return ""
+    if re.match(r"^\[?AVISO: ", raw):                         # a warning alone
+        return _yours(polish(es_text(_warning(raw.strip("[]"), ""))), me)
     warn = ""
     w = re.search(r" \[(?!ajustada)(.*)\]$", raw)
     if w:                                                    # the gate's warnings, after the sentence
@@ -592,25 +727,23 @@ def person(message: Any, me: str = "", ctx: Optional[Dict[str, Any]] = None) -> 
                     break
         if said is None:
             said = _turn(s)
-    return _yours(re.sub(r"(\d) ?%", r"\1 %", sentence(es_text(said))), me) + (_yours(es_text(warn), me) if warn else "")
+    return _yours(polish(sentence(es_text(said))), me) + (_yours(polish(es_text(warn)), me) if warn else "")
 
 
 # ---- The chronicle and the record between two houses: the engine's lines, shown through the same rewriting ----------------
 
 def _told(s: str, me: str) -> str:
     """A line the engine wrote about the city, with the goods' names, the screen's figures and its words."""
-    s = re.sub(r"\bgremio de (\w+)\b", lambda m: "gremio " + de(good(m[1])), s)
     s = terms_es(s, "", me)
     s = re.sub(r"\bcon postura de {n} pesos".replace("{n}", _N), lambda m: "con precio mínimo de {} pesos".format(_p(m[1])), s)
-    s = re.sub(r"\bbajo la postura\b", "por debajo del precio mínimo", s)
-    s = re.sub(r"\bpostura\b", "precio mínimo", s)
-    return re.sub(r"(\d) ?%", r"\1 %", s)
+    return polish(floor_es(s))
 
 
-def chronicle(lines: Optional[List[str]], me: str = "") -> List[str]:
+def chronicle(lines: Optional[List[str]], me: str = "", ctx: Optional[Dict[str, Any]] = None) -> List[str]:
     """The turn's chronicle for the seat's screen.  The engine writes it for every reader; here the seat's house is "tu
     casa", a good has its name, a loan says its réditos in pesos, and what the Governor takes for contraband is
-    "decomisar" (embargar is for a debt).  The lines are not changed where they are written."""
+    "decomisar" (embargar is for a debt).  The lines are not changed where they are written.  `ctx`: what the caller
+    knows that a line rounds away ({"tax": (the alcabala before, now), in per cent})."""
     lines = [str(x) for x in lines or []]
     smugglers = set(re.findall(r"halla contrabando en los almacenes de (.+?)(?: \(denunciado por .*\))?\.", " ".join(lines)))
     out = []
@@ -626,7 +759,19 @@ def chronicle(lines: Optional[List[str]], me: str = "") -> List[str]:
         s = re.sub(r"; entran de regidores ([^,;.]+)\.$", lambda k: "; entra de regidor {}.".format(k[1]) if " y " not in k[1] else k[0], s)
         s = re.sub(r" negocio: (.+?)\.$", lambda k: " licencia para {}.".format(un(k[1])), s)
         s = re.sub(r"\bla casa (Casa |La Casa )", r"la \1", s)
-        s = _told(s, me).replace("propone: una tasa", "propone una tasa")
+        s = s.replace("mandó averiguar los libros de", "mandó averiguar las cuentas de")       # the page's word for an inquiry
+        m = re.match(r"^La alcabala pasa del (\d+) al (\d+) por ciento\.$", s)
+        if m:                                                    # the engine rounds to whole per cents: a change of less is lost
+            was, now = ((ctx or {}).get("tax") or (m[1], m[2]))
+            s = "La alcabala pasa del {} al {} %.".format(num(round(_f(was), 1)), num(round(_f(now), 1)))
+        s = _told(s, me)
+        m = re.match(r"^(En el Cabildo, .+? propone|El Cabildo aprueba la moción de .+? \((\d+) a (\d+)\)|El Cabildo rechaza la moción de .+?"
+                     r"|Con el Cabildo nuevo decae la moción de .+?, que ya no tiene asiento|El Gobernador veta lo que aprobó el Cabildo): (.+)\.$", s)
+        if m:                                                    # a motion: its text after the colon, and the count in words
+            head = re.sub(r" \(\d+ a \d+\)$", ", {} a {}".format(units(m[2], "votos"), m[3]), m[1]) if m[2] else m[1]
+            s = "{} {}.".format(head, _motion_es(m[4])) if head.endswith("propone") else "{}: {}.".format(head, _motion_es(m[4], True))
+        s = re.sub(r"\b(tasa del Cabildo sobre) (" + _NAMES + r")\b", lambda k: "{} {}".format(k[1], el(k[2])), s)
+        s = re.sub(r"\(el gasto en (\w+)\)", lambda k: "(el gasto en {})".format(SPEND_ES.get(k[1], k[1])), s)
         if me:
             s = re.sub(r"\bla oferta de " + re.escape(me) + r"\b", "tu oferta", s)
         out.append(_yours(s, me))
@@ -645,10 +790,24 @@ _ACTS = [(r"^regaló {n} pesos$", "le regalaste {n}", "{who} te regaló {n}"),
          (r"^perdonó {n}$", "le perdonaste {n}", "{who} te perdonó {n}"),
          (r"^reclamó {n} ante el Gobernador$", "le reclamaste {n} ante el Gobernador", "{who} te reclamó {n} ante el Gobernador"),
          (r"^lo denunció por contrabando$", "lo denunciaste por contrabando", "{who} te denunció por contrabando"),
-         (r"^lo denunció en falso$", "lo denunciaste en falso", "{who} te denunció en falso")]
+         (r"^lo denunció en falso$", "lo denunciaste en falso", "{who} te denunció en falso"),
+         (r"^votó por él en el Cabildo$", "le diste tu voto en el Cabildo", "{who} te dio su voto en el Cabildo"),
+         (r"^quebró$", "tu casa quebró", "{who} quebró"),
+         (r"^mandó averiguar sus libros$", "mandaste averiguar sus cuentas", "se supo que {who} mandó averiguar tus cuentas"),
+         (r"^emparentó por matrimonio \(dote {n}\)$", "emparentaste con su casa por matrimonio (dote de {n})", "{who} emparentó con tu casa por matrimonio (dote de {n})")]
+# The same for what a house did in a guild both are in: the engine's note names the good by its id.
+_GUILD_ACTS = [(r"^vendió bajo la postura del gremio de (.+)$", "vendiste por debajo del precio mínimo del gremio {g}", "{who} vendió por debajo del precio mínimo del gremio {g}"),
+               (r"^salió del gremio de (.+)$", "saliste del gremio {g}", "{who} salió del gremio {g}"),
+               (r"^fue expulsado del gremio de (.+)$", "te expulsaron del gremio {g}", "a {who} la expulsaron del gremio {g}")]
+_ANSWERED = {"concedió": "concediste", "concedió en parte": "concediste en parte", "denegó": "denegaste"}
 
 
 def history_es(text: Any, mine: bool, other: str, me: str = "") -> str:
+    """One line of the record between the seat's house and another, as the page of that house tells it (_history)."""
+    return polish(floor_es(_history(text, mine, other, me)))
+
+
+def _history(text: Any, mine: bool, other: str, me: str = "") -> str:
     """One line of the record between the seat's house and another ("prestó 300 al 5%", "ofreció BORROW 300 pesos al
     5% por vuelta, a 8 vueltas", "entró en gremio de clothing con Casa Aguirre"), as the page of that house tells it:
     "Minas del Chocó te prestó 300 pesos (15 pesos de réditos por vuelta)", "le pediste 300 pesos prestados, ...".
@@ -665,6 +824,15 @@ def history_es(text: Any, mine: bool, other: str, me: str = "") -> str:
             if said.startswith(now):
                 return then + said[len(now):] if mine else "{} {}{}".format(other, then, said[len(now):])
     m = re.match(r"^(aceptó|rechazó|no pudo cumplir|dejó sin respuesta) la oferta \((.+)\)$", t)
+    k = _TERMS[0][0].match(m[2]) if m and m[1] in ("aceptó", "rechazó") else None
+    if k:                                                    # a loan answered: who lends to whom, said outright
+        n, cost, yes = pesos(_f(k[2])), _loan(k[2], k[3], k[4]), m[1] == "aceptó"
+        lends = k[1] == "BORROW"                             # the one who answers a request lends; the one who answers an offer borrows
+        if mine:
+            return (("aceptaste prestarle {}{}" if yes else "no quisiste prestarle los {} que te pedía") if lends else
+                    ("aceptaste los {} que te ofrecía prestados{}" if yes else "no quisiste los {} que te ofrecía prestados")).format(n, cost if yes else "")
+        return (("{} aceptó prestarte {}{}" if yes else "{} no quiso prestarte los {} que le pedías") if lends else
+                ("{} aceptó los {} que le ofrecías prestados{}" if yes else "{} no quiso los {} que le ofrecías prestados")).format(other, n, cost if yes else "")
     if m:                                                    # an answer to the other party's offer
         what = terms_es(m[2], "", me, other)
         you = {"aceptó": "aceptaste", "rechazó": "rechazaste", "no pudo cumplir": "no pudiste cumplir", "dejó sin respuesta": "dejaste sin respuesta"}[m[1]]
@@ -672,6 +840,16 @@ def history_es(text: Any, mine: bool, other: str, me: str = "") -> str:
     m = re.match(r"^entró en gremio de (\S+) con (.+)$", t)
     if m:
         return ("entraste con {} en el gremio {}" if mine else "{} entró contigo en el gremio {}").format(other, de(good(m[1])))
+    for pat, i, they in _GUILD_ACTS:
+        m = re.match(pat, t)
+        if m:
+            return (i if mine else they).format(who=other, g=de(good(m[1])))
+    m = re.match(r"^pidió (.+)$", t)
+    if m:                                                    # a petition: the other party is the Governor
+        return "le pediste {}".format(terms_es(m[1])) if mine else "{} te pidió {}".format(other, terms_es(m[1]))
+    m = re.match(r"^(concedió|concedió en parte|denegó) la petición \((.+)\)$", t)
+    if m:
+        return "{} su petición: {}".format(_ANSWERED[m[1]], terms_es(m[2])) if mine else "{} {} tu petición: {}".format(other, m[1], terms_es(m[2]))
     for pat, i, they in _ACTS:                               # what one did to the other: the engine's "lo" is the other house
         m = re.match(pat.replace("{n}", _N), t)
         if m:
@@ -718,8 +896,9 @@ def _m(pattern: str, note: str):
     return re.search(pattern, note)
 
 
-def card(example: Dict[str, Any], note: str, others: List[str]) -> Dict[str, Any]:
-    """One card from one help line. others: the other houses, for the choices that name a house."""
+def card(example: Dict[str, Any], note: str, others: List[str], me: str = "") -> Dict[str, Any]:
+    """One card from one help line. others: the other houses, for the choices that name a house; me: the seat's own
+    house, which a list of candidates says as "tu casa"."""
     v = example.get("verb")
     o = example
     g, where = good(o.get("good")), str(o.get("where") or "")
@@ -923,6 +1102,8 @@ def card(example: Dict[str, Any], note: str, others: List[str]) -> Dict[str, Any
         c["risk"] = ["De cada 100 veces, {} te descubren: pierdes la carga y pagas multa.".format(m[1])] if m else []
         try:                                             # what a denunciation costs afterwards: the rule's own figures
             from c1600.systems import politics as _pol
+            c["field"]["max"] = int(_pol._cfg("SMUGGLE_MAX_QTY"))
+            c["facts"] = ["No más de {} por desembarco.".format(units(c["field"]["max"], "piezas"))]
             c["risk"].append("Durante {} cualquier casa puede denunciarte: el Gobernador decomisa de tu almacén hasta lo que entraste y te multa con {} lo que pagaste.".format(
                 turns(int(_pol._cfg("SMUGGLE_MEMORY"))), "{} veces".format(num(_pol._cfg("SMUGGLE_FINE_MULT"))) if float(_pol._cfg("SMUGGLE_FINE_MULT")) != 1 else "otro tanto de"))
         except Exception:
@@ -972,7 +1153,7 @@ def card(example: Dict[str, Any], note: str, others: List[str]) -> Dict[str, Any
         if m:
             cands = m[1].split(", ")
             pick = o.get("house") if o.get("house") in cands else None
-            choose(["house"], "a", cands, pick)
+            choose(["house"], "a", [{"value": h, "label": "tu casa" if me and h == me else h} for h in cands], pick)
             if "you stand" in note:
                 c["facts"] = ["Te presentas: el voto por tu propia casa cuenta."]
         else:
@@ -981,7 +1162,7 @@ def card(example: Dict[str, Any], note: str, others: List[str]) -> Dict[str, Any
         c.update(group="cabildo")
         m = _m(r"motion #(\d+) by (.+?): (.+)$", note)
         if m:
-            c["title"] = "Votar la moción de {}".format(m[2])
+            c["title"] = "Votar tu moción" if me and m[2] == me else "Votar la moción de {}".format(m[2])
             c["what"] = sentence(es_text(m[3]))
         else:
             c["title"] = "Votar la moción {}".format(o.get("n"))
@@ -1067,6 +1248,20 @@ def loan_cost(amount: Any, rate: Any, n: Any) -> str:
 
 
 def letter_words(m: Dict[str, Any], good_name: str = "") -> str:
+    """A letter sent, in a person's words (_letter); the person's own words in a plain letter are left as written."""
+    w = _letter(m, good_name)
+    return w if str(m.get("kind") or "").upper() == "SAY" else polish(w)
+
+
+def letter_result(message: str) -> str:
+    """What the gates said of a letter, without the letter's own sentence a second time: the page prints the letter
+    beside it ("Minas del Chocó recibe tu carta: le pides..." -> "Minas del Chocó recibe tu carta.")."""
+    s = re.sub(r"^(.+? recibe tu carta): .*$", r"\1.", str(message or ""))
+    s = re.sub(r"^Mandas averiguar las cuentas de .+ por (.+?)\.$", r"Cuesta \1.", s)
+    return re.sub(r"^Tu carta va al? .+\.$", "Enviada.", s)
+
+
+def _letter(m: Dict[str, Any], good_name: str = "") -> str:
     """A letter sent, in a person's words: "A Bodega Castillo: «Hola»", "A Minas del Chocó: le pides 200 pesos prestados,
     con 10 pesos de réditos por vuelta, ...".  `m` is the message as the orders layer takes it (kind, to, words, terms,
     ref).  The one place a letter of the seat's is put into words: the chip, the scribe, the report and the book of
@@ -1096,12 +1291,12 @@ def _key(order: Dict[str, Any]) -> str:
     return "{}:{}".format(order.get("verb"), json.dumps({k: v for k, v in order.items() if k in ("good", "where", "house", "obra", "n")}, sort_keys=True))
 
 
-def said(order: Dict[str, Any], help_lines: Optional[List[str]]) -> str:
+def said(order: Dict[str, Any], help_lines: Optional[List[str]], me: str = "") -> str:
     """An order sent, in the cards' words: "Precio de la ropa · -10 %", "Hacer un regalo · 40 pesos · a Minas del Chocó"."""
-    return told(order, help_lines)["words"] or str(order.get("verb"))
+    return told(order, help_lines, None, me)["words"] or str(order.get("verb"))
 
 
-def told(order: Dict[str, Any], help_lines: Optional[List[str]], rooms: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+def told(order: Dict[str, Any], help_lines: Optional[List[str]], rooms: Optional[List[Dict[str, Any]]] = None, me: str = "") -> Dict[str, Any]:
     """An order sent, for the seat's follow-up (docs/view/SEAT_STORY_PLAN.md, T3): its words as `said` gives them, its
     verb, and the sheet it was given on (`tab`, `sub`), so that sheet can say next turn what came of it. An order no
     card stands for (a letter's answer) has no words here and no sheet."""
@@ -1109,7 +1304,7 @@ def told(order: Dict[str, Any], help_lines: Optional[List[str]], rooms: Optional
     out = {"words": "", "verb": str(v or ""), "tab": "", "sub": ""}
     if not v:
         return out
-    deck = cards(help_lines, [], rooms)
+    deck = cards(help_lines, [], rooms, me)
     look = dict(order, verb="AYE") if v == "NAY" else order              # a motion's no is on its AYE card
     c = next((c for c in deck if c["id"] == _key(look)), None) or next((c for c in deck if c["verb"] == look["verb"]), None)
     if c is None:
@@ -1129,6 +1324,10 @@ def _words(order: Dict[str, Any], c: Dict[str, Any]) -> str:
             out.append("{}{} %".format("+" if float(val) > 0 else "−" if float(val) < 0 else "", num(abs(float(val)))))
         elif val is not None and f.get("say"):
             out.append(f["say"].format(num(val)))
+        elif val is not None and c["verb"] == "PROBANZA" and not float(val):
+            out.append("sin pagar a los testigos")
+        elif val is not None and str(f["after"]).startswith("pesos") and (f.get("step") or 1) < 1:
+            out.append("{} {}".format(_p(val), f["after"]))          # a price: always with its two decimals
         elif val is not None:
             out.append(units(val, f["after"]))
     if ch:
@@ -1136,16 +1335,18 @@ def _words(order: Dict[str, Any], c: Dict[str, Any]) -> str:
         for k in ch["path"]:
             val = (val or {}).get(k) if isinstance(val, dict) else None
         lab = next((o["label"] for o in ch["options"] if o["value"] == val), val)
-        if lab and ch["path"] != ["verb"]:
-            out.append((ch["label"] + " " if ch["label"] else "") + str(lab))
+        if lab and c["verb"] == "VOTE":
+            out = ["Votar a {}".format(lab)]
+        elif lab and ch["path"] != ["verb"]:
+            out.append(a_(lab) if ch["label"] == "a" else (ch["label"] + " " if ch["label"] else "") + str(lab))
         elif ch["path"] == ["verb"]:
             out.append(lab)
     if order.get("max_price") is not None and order.get("max_price") != c["order"].get("max_price"):
-        out.append("tope {} pesos".format(num(order["max_price"])))     # the input's ceiling, when the person moved it
+        out.append("tope {} pesos".format(_p(order["max_price"])))     # the input's ceiling, when the person moved it
     return " · ".join(out)
 
 
-def cards(help_lines: Optional[List[str]], others: List[str], rooms: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
+def cards(help_lines: Optional[List[str]], others: List[str], rooms: Optional[List[Dict[str, Any]]] = None, me: str = "") -> List[Dict[str, Any]]:
     """The orders open to the house, each as a card; AYE and NAY on one motion make one card. rooms: the works the
     house holds, for the card's place on the seat's screen (place)."""
     out: List[Dict[str, Any]] = []
@@ -1161,7 +1362,7 @@ def cards(help_lines: Optional[List[str]], others: List[str], rooms: Optional[Li
             continue
         if order["verb"] == "NAY" and any(c["verb"] == "AYE" and c["order"].get("n") == order.get("n") for c in out):
             continue
-        out.append(card(order, t[end:].strip(), others))
+        out.append(card(order, t[end:].strip(), others, me))
     rank = {k: i for i, (k, _) in enumerate(GROUPS)}
     names = dict(GROUPS)
     for i, c in enumerate(out):
