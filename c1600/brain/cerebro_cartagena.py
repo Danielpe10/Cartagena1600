@@ -36,7 +36,7 @@ Environment (or a .env file in the project root):
   CEREBRO_THINKING   anthropic: off | adaptive (unset: the model's default); CEREBRO_EFFORT low..max
   CEREBRO_PERSONA    plain: every house is told one neutral "Who:" line in place of its archetype's (a test setting)
   CEREBRO_MAX_TOKENS anthropic answer room (default 1200 with thinking off, 16000 otherwise)
-  CEREBRO_PRICE_IN / _CACHED / _OUT   USD per 1M tokens for the spend ledger (default: grok-4.20's)
+  CEREBRO_PRICE_IN / _CACHED / _OUT   USD per 1M tokens for the spend ledger (default: the model's, see MODEL_PRICES)
   CEREBRO_SPEAKERS   speakers per turn (default 4)
   CEREBRO_LANG       language of the VOICE line (default "Spanish")
 
@@ -125,6 +125,30 @@ DEFAULT_MODELS = {
     "xai":       "",                      # discovered from the account at first call
     "local":     "",                      # whatever the local server has loaded
 }
+
+# USD per million tokens (input, cached input, output) for the spend ledger, used when the CEREBRO_PRICE_* variables
+# are not set. Keyed by the start of a model id; Anthropic's list prices, as tools/bake_off_contestants.json has them.
+# Any other model is counted at grok-4.20's (docs.x.ai, Dec 2026): set the three variables for it.
+DEFAULT_PRICES = (1.25, 0.20, 2.50)
+MODEL_PRICES = (
+    ("claude-haiku-5-5",  (0.10, 0.01, 0.50)),
+    ("claude-sonnet-5-5", (2.00, 0.10, 10.00)),
+    ("claude-sonnet-5-6", (2.00, 0.10, 10.00)),
+    ("claude-opus-5-5",   (4.00, 0.20, 20.00)),
+    ("claude-opus-5-6",   (4.00, 0.20, 20.00)),
+    ("claude-fable-5-2",  (8.00, 0.20, 40.00)),
+)
+
+
+def list_prices(provider: str, model: str) -> tuple:
+    """(input, cached input, output) in USD per million tokens for a provider's model: nothing for a model on this
+    machine, the model's own list prices when MODEL_PRICES knows it, grok-4.20's otherwise."""
+    if provider == "local":
+        return (0.0, 0.0, 0.0)
+    for start, prices in MODEL_PRICES:
+        if (model or "").startswith(start):
+            return prices
+    return DEFAULT_PRICES
 KEY_ENV = {
     "gemini":    "GOOGLE_API_KEY",
     "xai":       "XAI_API_KEY",
@@ -1930,16 +1954,16 @@ class Cerebro:
         # Spend guard (design doc, gate 7). Prices are USD per 1M tokens; the
         # defaults are a deliberately high estimate, so the stop comes early.
         self.budget_usd = float(budget_usd if budget_usd is not None else os.environ.get("CEREBRO_BUDGET_USD", "2.0"))
-        # USD per million tokens. Defaults are xAI's listed prices for grok-4.20 (docs.x.ai, Dec 2026):
-        # input 1.25, cached input 0.20, output 2.50. Set the three variables for any other model.
-        _free = self.provider == "local"                  # a model on this machine costs nothing per token
-        self.price_in     = float(os.environ.get("CEREBRO_PRICE_IN",  "0" if _free else "1.25"))
-        self.price_cached = float(os.environ.get("CEREBRO_PRICE_CACHED", "0" if _free else "0.20"))
-        self.price_out    = float(os.environ.get("CEREBRO_PRICE_OUT", "0" if _free else "2.50"))
+        # USD per million tokens: the model's own list prices where MODEL_PRICES knows it, grok-4.20's otherwise,
+        # nothing for a model on this machine. The three variables override them for any model.
+        self.model = os.environ.get("CEREBRO_MODEL") or DEFAULT_MODELS.get(self.provider, "")
+        _in, _cached, _out = list_prices(self.provider, self.model)
+        self.price_in     = float(os.environ.get("CEREBRO_PRICE_IN", _in))
+        self.price_cached = float(os.environ.get("CEREBRO_PRICE_CACHED", _cached))
+        self.price_out    = float(os.environ.get("CEREBRO_PRICE_OUT", _out))
         # Tokens a call writes to the provider's cache (Anthropic: cache_creation_input_tokens) cost more than plain
         # input, 1.25 times there. Only the loop writes any: its requests carry cache marks, the single pass's none.
         self.price_write  = float(os.environ.get("CEREBRO_PRICE_WRITE") or CACHE_WRITE_FACTOR * self.price_in)
-        self.model = os.environ.get("CEREBRO_MODEL") or DEFAULT_MODELS.get(self.provider, "")
         self.lang = os.environ.get("CEREBRO_LANG", "Spanish")
         self.speakers_per_turn = speakers_per_turn or int(os.environ.get("CEREBRO_SPEAKERS", "4"))
         self.governor_every = governor_every

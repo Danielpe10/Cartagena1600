@@ -38,4 +38,6 @@ if (-not $up) {
 }
 Write-Host "Server up. Driving the run to turn $Turns; one line per turn. The computer will not sleep while this runs (do not close the lid)." -ForegroundColor Cyan
 $env:PYTHONUTF8 = "1"
-python "$PSScriptRoot\full_run_drive.py" $Port
+# The interpreter: C16_PYTHON when set, else the project's .venv, else python on the PATH (requirements.txt).
+$py = if ($env:C16_PYTHON) { $env:C16_PYTHON } elseif (Test-Path .venv\Scripts\python.exe) { ".venv\Scripts\python.exe" } else { "python" }
+& $py "$PSScriptRoot\full_run_drive.py" $Port

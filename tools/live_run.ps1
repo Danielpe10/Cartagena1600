@@ -47,4 +47,6 @@ $env:PYTHONUTF8 = "1"
 $n = ($Cast -split ",").Count
 Write-Host "Live run: provider $Provider, cast of $n, $Turns turns, start $Start, seed $Seed, at most $Budget USD." -ForegroundColor Cyan
 Write-Host "Watch at http://127.0.0.1:$Port/spectate?speed=$Speed  -  stop with Ctrl+C once and wait for 'Partida guardada'." -ForegroundColor Cyan
-python play_server.py --spectate --start $Start --turns $Turns --seed $Seed --port $Port --speed $Speed
+# The interpreter: C16_PYTHON when set, else the project's .venv, else python on the PATH (requirements.txt).
+$py = if ($env:C16_PYTHON) { $env:C16_PYTHON } elseif (Test-Path .venv\Scripts\python.exe) { ".venv\Scripts\python.exe" } else { "python" }
+& $py play_server.py --spectate --start $Start --turns $Turns --seed $Seed --port $Port --speed $Speed

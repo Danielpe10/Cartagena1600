@@ -56,7 +56,7 @@ Read in `c1600/brain/cerebro_cartagena.py` and `c1600/orders/agent_actions.py`. 
 | `CEREBRO_OPTIONS` | 1 | 0 hides the options table. `CEREBRO_OPTIONS_WORKERS` (0) sets worker processes for it |
 | `CEREBRO_MAX_ORDERS` | 3 | Orders one decision may carry, 1 to 3 (for measuring) |
 | `CEREBRO_BUDGET_USD` | 2.0 | Spend ceiling of one brain; then the offline writer |
-| `CEREBRO_PRICE_IN`, `_CACHED`, `_OUT` | 1.25, 0.20, 2.50 (0 for `local`) | USD per million tokens for the spend counter (grok-4.20's list prices) |
+| `CEREBRO_PRICE_IN`, `_CACHED`, `_OUT` | the model's list prices where the brain knows them (`MODEL_PRICES`: Haiku 5.5 is 0.10, 0.01, 0.50); else 1.25, 0.20, 2.50, grok-4.20's; 0 for `local` | USD per million tokens for the spend counter. Until 2026-12-28 every model was counted at grok-4.20's, so a Haiku run read about twelve times its cost |
 | `CEREBRO_PRICE_WRITE` | 1.25 times `CEREBRO_PRICE_IN` | USD per million tokens written to a provider's cache (the loop on Anthropic) |
 | `CEREBRO_THINKING`, `CEREBRO_EFFORT`, `CEREBRO_THINKING_DISPLAY` | unset | Anthropic only: `off` or `adaptive`; effort low to max |
 | `CEREBRO_MAX_TOKENS` | 1200 with thinking off, else 16000 | Anthropic answer room |
