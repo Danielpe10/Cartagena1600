@@ -1,6 +1,6 @@
 # Economy scorecard: rule-openers
 
-2026-12-29 · commit `e711829` · scenario `cartagena_1600`, 1586 start, 200 turns, seeds 1700,42,7,11,99,123 · `python tools/econ_scorecard.py`
+2026-12-29 · commit `e898d4e` · scenario `cartagena_1600`, 1586 start, 200 turns, seeds 1700,42,7,11,99,123 · `python tools/econ_scorecard.py`
 
 | Target (WORKSTREAM_ECONOMY_REVIEW.md §5) | Threshold | Mean | Each seed |
 |---|---|---|---|
@@ -23,3 +23,5 @@
 **Goods held at a bound:** 1700: none; 42: none; 7: none; 11: none; 99: none; 123: grain
 
 **Houses failed:** 1700: Dulcería de Ibarra, La Casa Flamenca, Molino Cacao Pérez; 42: none; 7: Confitería Porras, La Casa Flamenca; 11: La Casa Flamenca, La Compañía Sevillana; 99: Dulcería de Ibarra, La Casa Flamenca; 123: none
+
+**Set for these runs:** `RULE_GREMIO_ON=True`
