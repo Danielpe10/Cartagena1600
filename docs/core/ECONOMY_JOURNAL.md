@@ -1867,3 +1867,48 @@ Before the fixes it was 0 against 3 (seed 1700) and 0 against 5 (default, seed 4
 - A cast run has not been made: models and the seat will be refused HIRE at works with tools that stand part idle, where before they passed. How often is not measured.
 - Two works of one house share its tools; each row reads the store as if it worked first.
 - `Building.staff_cap`, the rule-driven houses' own cap on hiring, counts the staple extra and not the tools. Left as it is: changing it moves the rule city.
+
+### 2026-12-29 — The rule houses open: guilds, loans, contraband, denunciations, tariff petitions (A3; branch `rule-openers`)
+
+**Question.** Daniel asked why neither the model houses nor the rule houses use every verb. For the rule houses, Danilo's check of that day against `main`: 30 of the 53 verbs had a rule path, and ten of those (JOIN, DEMAND, TARIFF, SPEND, GRANT, REVOKE, SEIZE, DISMISS, INQUIRE, VETO) never passed in two rule-only 100-turn runs, because they answer a move no rule house made: nobody proposed a guild, asked to borrow, landed contraband, denounced or petitioned. Daniel: "okey we can do this".
+
+**Change.** `agent_actions.rule_house_openers`, called each turn before the rule houses answer (`engine.py`). Each opening is the agent's own verb through the same gates, at most one of each kind a turn, never by a house of the cast or the player's, and each has a switch:
+- **A guild** (`RULE_GREMIO_ON`): a good whose price has averaged 0.80 × base or less over 6 turns (`RULE_GREMIO_PRICE_MULT`, `RULE_GREMIO_TURNS`), with two makers and no guild: its richest rule maker proposes one at the makers' dearest ask. The rule that was there (`rule_house_orders`) makes the others join.
+- **A loan** (`RULE_BORROW_ON`): a house with cash under the rule's own `RULE_BORROW_CASH` (60) that owes nobody asks the richest house for 150 pesos for 8 turns at 4% a turn (`RULE_BORROW_AMOUNT`, `RULE_BORROW_TURNS`; the middle of the rule's lending and borrowing rates). The lender answers by the rule that was there.
+- **Contraband** (`RULE_SMUGGLE_ON`): a head who may cheat (`fiel.would_cheat`: codicioso or astuto, and neither piadoso nor leal) lands 20 of an input that comes by sea when contraband is 20% or more under the plaza's price, its store holds under two landings' worth, it keeps 6 turns of its costs, and no landing of its own is within the inquiry's reach (8 turns).
+- **A denunciation** (`RULE_DENOUNCE_ON`): each turn a rule house that makes or uses the good of a hidden landing denounces the house with chance 0.03 (`RULE_DENOUNCE_CHANCE`; `agent_actions._roll`, not the engine's dice). The rule Governor's INQUIRE was there.
+- **A petition** (`RULE_PETITION_ON`): the richest rule maker of a good that also comes by sea, cheap as for a guild, asks the tariff on it raised one step (0.15), up to 0.30 (`RULE_PETITION_TARIFF_MAX`), and first gives what the Governor's favour still asks (25), as a rule house does before it founds.
+- A guild and a petition are tried on one turn in 12 for each good (`RULE_OPENER_EVERY`), the turn drawn from the seed and the good: no state is saved.
+- The rule Governor's docket is now heard when a case is open, not only when a loan, a gift or a petition is (`engine.py`): a denunciation in a city with none of those waited.
+
+**Evidence.**
+- Two rule-only runs of the 1586 start, 100 turns, orders passed (seed 7 / seed 1700): GREMIO 9 / 9, JOIN 14 / 14, loans asked 4 / 2, DEMAND 2 / 1, SEIZE 2 / 1, DISMISS 1 / 1, SMUGGLE 74 / 42 (36 / 21 landings found), DENOUNCE 27 / 15, INQUIRE 26 / 14, PETITION 16 / 20, GIFT 25 / 33, FOUND 11 / 13. Nine guilds stand at turn 100 on each; 10 / 12 goods carry a tariff of 0.15 or 0.30.
+- `python tools/econ_scorecard.py --label rule-openers --write` (`scriptoutputs/eval_econ_rule-openers.md`) against the same commit with the five switches off (`eval_econ_rule-openers-off.md`), six seeds, 200 turns, mean:
+
+| Measure | Off | On |
+|---|---|---|
+| Unexplained money, worst turn | 0.00 | 0.00 |
+| Houses failed at turn 100 | 0.17 | 0.33 |
+| Houses failed at the end | 0.83 | 1.67 |
+| Goods held at a bound 10 turns running | 0.17 | 0.33 |
+| Contentment, turn 50 on | 0.700 | 0.685 |
+| Households' spending ÷ what they asked | 0.305 | 0.310 |
+| Hands at work ÷ room for them | 0.216 | 0.201 |
+| Houses' share of the city's money | 0.891 | 0.910 |
+| Population at the end | 24,865 | 24,769 |
+
+- Each kind on alone (same seeds; measured with the denunciation chance at 0.25, before it was lowered to 0.03, and the tariff cap in place): guilds: contentment 0.680, hands 0.203, houses' share 0.923, 0.67 failed at the end. Petitions: 1.33 failed at the end (merchants), hands 0.190, contentment 0.699. Loans: 1.00 failed, the rest as off. Contraband with denunciations: 1.50 failed, hands 0.219, contentment 0.697.
+- `python tools/golden.py --update`: the rule city moves on purpose (guild floors, tariffs, loans and cases appear).
+- `tests/core/test_rule_openers.py`, 9 tests: each opening fires on its condition and not without it, never from a cast house, not twice while its matter is open; with every switch off nothing opens; sixty turns keep the books and use the woken verbs. Three older tests that count their own landings, guilds or cases switch the openings off.
+
+**What it costs.** The city is a little worse on the scorecard with the openings on: about one more house fails by turn 200 (0.83 to 1.67 of 56), contentment falls 0.015, hands at work 0.015, and the houses hold 2 points more of the money. Guild floors on cheap goods and tariffs are the kinds that move it; neither breaks a target that was met before.
+
+**Review.** `c16-qa`: asked on the draft pull request.
+
+**Decision.** Daniel, 2026-12-29: build the openings. Whether all five stay on at these numbers is his to say after reading the table; each has its switch.
+
+**Open.**
+- First tuning, not calibrated: nine guilds in 100 turns and a tariff on ten to twelve goods may be more than the period's Cartagena had.
+- Rule houses still have no rule for LEAVE, SAY, SPY, FORGIVE, BREAK, NOMINATE, DUMP, WITHDRAW or SEEK, offer no sale, purchase or report, and the rule Governor never gives DENY, FINE or PARDON (`docs/project/DECISIONS.md`, A3).
+- A rule house borrows from the richest house whoever it is: a cast house or the player may receive the offer.
+- No cast run has been played with the openings on.

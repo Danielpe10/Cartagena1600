@@ -330,7 +330,9 @@ def test_rule_houses_answer_offers_and_offers_lapse():
         aa.PERSISTENT_HOUSES = set()
 
 
-def test_relations_record_what_passed_between_two_houses_and_the_chronicle_tells_it():
+def test_relations_record_what_passed_between_two_houses_and_the_chronicle_tells_it(monkeypatch):
+    for _s in ("RULE_GREMIO_ON", "RULE_BORROW_ON", "RULE_SMUGGLE_ON", "RULE_DENOUNCE_ON", "RULE_PETITION_ON"):
+        monkeypatch.setattr(config, _s, False)        # only the moves this test makes (the rule houses' openings: tests/core/test_rule_openers.py)
     e, aa, a, b = _clothing_sim()
     aa.PERSISTENT_HOUSES = {a, b, "Obraje de Getsemaní"}          # nobody answers by rule in this test
     try:
