@@ -3580,6 +3580,21 @@ def _rule_governor_active(sim: Any) -> bool:
     return not getattr(sim, "governor_is_agent", False) and GOVERNOR not in PERSISTENT_HOUSES
 
 
+def settle_cases(sim: Any, turn: int) -> int:
+    """A debt case with nothing overdue left between its two houses is closed as paid: the loan was repaid, collected
+    when due, written off, or one of the houses failed. Until 2026-12-29 such a case stayed open, the Governor's
+    SEIZE on it found nothing owed and was refused every turn, and two of them filled what he hears in a turn
+    (GOV_HEAR_PER_TURN) for the rest of the run (QA, 2026-12-29, F1). Whoever holds the office."""
+    book, n = _sim_politics(sim), 0
+    if book is None:
+        return 0
+    for c in book.open_cases():
+        if c.get("kind", "debt") == "debt" and not any(book.overdue(l, turn) for l in book.owed_to(c["by"], c["against"])):
+            book.close_case(c, turn, "paid", "nothing overdue is left")
+            n += 1
+    return n
+
+
 def rule_house_debts(sim: Any, turn: int) -> int:
     """Rule-driven creditors demand what is overdue, through the same verb and gates."""
     from c1600.systems import politics as _p

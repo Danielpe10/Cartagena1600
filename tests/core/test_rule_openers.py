@@ -185,3 +185,79 @@ def test_a_rule_only_city_with_the_openings_keeps_its_books_and_uses_the_sleepin
         finally:
             aa.apply, config.START_1586_THIRDS = real, old
     assert {"GREMIO", "JOIN", "BORROW", "SMUGGLE", "DENOUNCE", "INQUIRE", "PETITION"} <= seen
+
+
+# ---- after the review of 2026-12-29 (docs/archive/reviews/2026-12/2026-12-29_c16-qa_rule-openers.md)
+
+def test_a_debt_case_is_closed_once_nothing_overdue_is_left_and_stays_open_while_something_is(world):
+    """F1: a case whose loan was paid stayed open, SEIZE found nothing owed, and two such cases filled the docket."""
+    houses = sorted((a for a in world.agents if aa._rule_house(world, a.name)), key=lambda a: a.name)
+    lender, debtor, other = houses[0], houses[1], houses[2]
+    t = world.turn
+    loan = world.politics.lend(t - 5, lender.name, debtor.name, 100.0, 0.04, t - 1, "offer", lender.id)
+    owed = world.politics.file_case(t, lender.name, debtor.name, 100.0)
+    paid = world.politics.file_case(t, other.name, debtor.name, 80.0)          # nothing is owed to this one
+    assert world.politics.overdue(loan, t)
+    assert aa.settle_cases(world, t) == 1
+    assert owed["status"] == "open" and paid["status"] == "paid"
+    world.politics.pay(loan, loan["balance"], t, how="repaid")
+    assert aa.settle_cases(world, t) == 1 and owed["status"] == "paid"
+    assert not [c for c in world.politics.open_cases() if c.get("kind", "debt") == "debt"]
+
+
+def test_a_denunciation_is_heard_in_a_city_with_no_loan_gift_or_petition(world):
+    """The docket's condition: before, the rule Governor sat only when a loan, a gift or a petition was open."""
+    good = _made_by_two(world)
+    smuggler, accuser = _makers(world, good)[:2]
+    world.politics.loans.clear()
+    world.politics.gifts.clear()
+    world.petitions.open.clear()
+    world.politics.land(world.turn, smuggler.name, good, 20, 50.0)
+    case = world.politics.file_case(world.turn, accuser.name, smuggler.name, 0.0, kind="denounce")
+    world.run_turn()
+    assert case["status"] != "open"
+
+
+def test_the_player_s_house_is_never_asked_for_a_loan(world, monkeypatch):
+    monkeypatch.setattr(config, "RULE_BORROW_ON", True)
+    houses = sorted((a for a in world.agents if aa._rule_house(world, a.name) and aa._npc_buildings(a)), key=lambda a: a.name)
+    poor = houses[0]
+    poor.gold = 5.0
+    richest = max((a for a in world.agents if a is not poor and not a.bankrupt), key=lambda a: (a.gold, a.name))
+    monkeypatch.setattr(richest, "is_player", True, raising=False)
+    assert aa.rule_house_openers(world, world.turn) == 1
+    (offer,) = [o for o in world.messages.open.values() if o["terms"]["verb"] == "BORROW"]
+    assert offer["to"] != richest.name
+
+
+def test_a_good_has_one_turn_in_twelve_of_its_own_and_no_guild_is_proposed_on_another(world, monkeypatch):
+    monkeypatch.setattr(config, "RULE_GREMIO_ON", True)
+    monkeypatch.setattr(config, "RULE_OPENER_EVERY", 12)
+    good = _made_by_two(world)
+    for g in BASE_PRICES:
+        _price(world, g, 1.0)
+    _price(world, good, 0.5)
+    own = [t for t in range(120, 132) if aa._its_turn(world, good, t)]
+    assert len(own) == 1
+    for t in range(120, 132):
+        if t != own[0]:
+            assert aa.rule_house_openers(world, t) == 0 and not world.gremios.proposals
+    assert aa.rule_house_openers(world, own[0]) == 1 and good in world.gremios.proposals
+
+
+def test_a_cheat_does_not_land_with_a_full_store_or_cash_short_of_its_running_costs(world, monkeypatch):
+    from c1600.systems import obras
+    monkeypatch.setattr(config, "RULE_SMUGGLE_ON", True)
+    user = next(a for a in sorted(world.agents, key=lambda a: a.name) if aa._rule_house(world, a.name)
+                and any(aa._input_good(b) in config.FOB_PRICES for b in a.buildings))
+    monkeypatch.setattr(fiel, "would_cheat", lambda sim, house: house == user.name)
+    goods = sorted({aa._input_good(b) for b in user.buildings if aa._input_good(b) in config.FOB_PRICES})
+    for g in goods:
+        world.log[-1]["market"][g] = config.FOB_PRICES[g] * 3.0
+        user.inventory[g] = config.RULE_SMUGGLE_QTY * config.RULE_SMUGGLE_STOCK_TURNS      # the store is full
+    user.gold = 5000.0
+    assert aa.rule_house_openers(world, world.turn) == 0
+    for g in goods:
+        user.inventory[g] = 0.0
+    monkeypatch.setattr(obras, "running_cost", lambda agent: 5000.0)           # the landing would eat its keep
+    assert aa.rule_house_openers(world, world.turn) == 0 and not world.politics.contraband
