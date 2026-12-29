@@ -986,7 +986,7 @@ class SimEngine(SeaTradeSteps, Reporter, PlayerSteps, BodegaSteps, CreditSteps, 
         from c1600.orders import agent_actions                # the Cabildo sits: elections, motions, the Governor's veto
         agent_actions.cabildo_step(self, t)
         self.market.tasas = self.cabildo.tasas
-        from c1600.orders import agent_actions as _aa_cases   # a debt case with nothing overdue left is closed (QA 2026-12-29)
+        from c1600.orders import agent_actions as _aa_cases   # a debt case with nothing overdue left, or nothing to take, is closed (QA 2026-12-29)
         _aa_cases.settle_cases(self, t)
         if self.politics.loans or self.politics.gifts or self.petitions.open or self.politics.open_cases():
             from c1600.orders import agent_actions            # rule creditors demand what is overdue; a rule Governor hears his docket

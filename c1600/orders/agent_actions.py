@@ -3270,6 +3270,9 @@ def _house_politics(sim: Any, agent: Any, name: str, act: dict, turn: int) -> Tu
         if last:
             act["_gate"] = "rate"
             return False, "el Gobernador dejó estar su demanda la vuelta {}: espere".format(last[-1]["closed"])
+        if _nothing_to_take(sim, other):          # nothing a seizure could take: the case would be void (settle_cases)
+            act["_gate"] = "means"
+            return False, "{} no tiene caja ni géneros que embargar: la deuda sigue en pie, reclame cuando los tenga".format(other)
         amount = sum(l["balance"] for l in due)
         if not _DRY:
             book.file_case(turn, name, other, amount)

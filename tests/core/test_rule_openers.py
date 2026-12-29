@@ -241,6 +241,22 @@ def test_a_case_against_a_house_with_nothing_to_take_is_void_and_is_not_demanded
     assert aa.rule_house_debts(world, t) == 1                                   # he has means again: demanded again
 
 
+def test_nobody_may_demand_from_a_house_with_nothing_and_a_poor_house_or_an_accused_one_is_not_let_off(world):
+    """Round 3, S1 and S3: the gate itself refuses, so a cast or seat creditor cannot file a void case every turn."""
+    lender, debtor, other = _three(world)
+    t = world.turn
+    world.politics.lend(t - 9, lender.name, debtor.name, 100.0, 0.04, t - 8, "offer", lender.id)
+    debtor.gold, debtor.inventory = 0.0, {}
+    ok, why = aa.apply(world, lender.name, "DEMAND {}".format(debtor.name), t)
+    assert not ok and "embargar" in why and not world.politics.open_cases()
+    debtor.gold = 10.0                                                          # poor is not empty
+    ok, _w = aa.apply(world, lender.name, "DEMAND {}".format(debtor.name), t)
+    assert ok and aa.settle_cases(world, t) == 0
+    debtor.gold = 0.0
+    accused = world.politics.file_case(t, other.name, debtor.name, 0.0, kind="denounce")
+    assert aa.settle_cases(world, t) == 1 and accused["status"] == "open"       # the debt case is void, the accusation stands
+
+
 def test_a_denunciation_is_heard_in_a_city_with_no_loan_gift_or_petition(world):
     """The docket's condition: before, the rule Governor sat only when a loan, a gift or a petition was open."""
     good = _made_by_two(world)
