@@ -3580,17 +3580,31 @@ def _rule_governor_active(sim: Any) -> bool:
     return not getattr(sim, "governor_is_agent", False) and GOVERNOR not in PERSISTENT_HOUSES
 
 
+def _nothing_to_take(sim: Any, name: str) -> bool:
+    """The house has no cash and no goods a seizure could take (the SEIZE gate's own measure)."""
+    a = _find_agent(sim, name)
+    if a is None:
+        return True
+    return max(0.0, float(a.gold)) + sum(float(q or 0.0) * _value_of(sim, g) for g, q in (a.inventory or {}).items()) <= 0.5
+
+
 def settle_cases(sim: Any, turn: int) -> int:
-    """A debt case with nothing overdue left between its two houses is closed as paid: the loan was repaid, collected
-    when due, written off, or one of the houses failed. Until 2026-12-29 such a case stayed open, the Governor's
-    SEIZE on it found nothing owed and was refused every turn, and two of them filled what he hears in a turn
-    (GOV_HEAR_PER_TURN) for the rest of the run (QA, 2026-12-29, F1). Whoever holds the office."""
+    """A debt case the Governor could do nothing with is closed before he sits, whoever holds the office. "settled":
+    nothing overdue is left between its two houses (the loan was repaid, collected when due or written off). "void":
+    the debtor has no cash and no goods to take; the debt stands, and the creditor may demand again when he has.
+    Until 2026-12-29 both stayed open, his SEIZE on them was refused every turn, and two of them filled what he hears
+    in a turn (GOV_HEAR_PER_TURN) for the rest of the run (QA, 2026-12-29, F1 and round 2 R1)."""
     book, n = _sim_politics(sim), 0
     if book is None:
         return 0
     for c in book.open_cases():
-        if c.get("kind", "debt") == "debt" and not any(book.overdue(l, turn) for l in book.owed_to(c["by"], c["against"])):
-            book.close_case(c, turn, "paid", "nothing overdue is left")
+        if c.get("kind", "debt") != "debt":
+            continue
+        if not any(book.overdue(l, turn) for l in book.owed_to(c["by"], c["against"])):
+            book.close_case(c, turn, "settled", "nothing overdue is left")
+            n += 1
+        elif _nothing_to_take(sim, c["against"]):
+            book.close_case(c, turn, "void", "nothing to take")
             n += 1
     return n
 
@@ -3608,7 +3622,8 @@ def rule_house_debts(sim: Any, turn: int) -> int:
         if a is None or getattr(a, "is_player", False) or getattr(a, "bankrupt", False):
             continue
         if turn > l["due"] + int(_p._cfg("DEMAND_GRACE")) and l["balance"] > 1.0 \
-                and not any(c["by"] == l["lender"] and c["against"] == l["borrower"] for c in book.open_cases()):
+                and not any(c["by"] == l["lender"] and c["against"] == l["borrower"] for c in book.open_cases()) \
+                and not _nothing_to_take(sim, l["borrower"]):     # a case against a man with nothing is void (settle_cases)
             ok, _m = apply(sim, l["lender"], "DEMAND {}".format(l["borrower"]), turn)
             n += 1 if ok else 0
     return n

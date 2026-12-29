@@ -200,10 +200,45 @@ def test_a_debt_case_is_closed_once_nothing_overdue_is_left_and_stays_open_while
     paid = world.politics.file_case(t, other.name, debtor.name, 80.0)          # nothing is owed to this one
     assert world.politics.overdue(loan, t)
     assert aa.settle_cases(world, t) == 1
-    assert owed["status"] == "open" and paid["status"] == "paid"
+    assert owed["status"] == "open" and paid["status"] == "settled"
     world.politics.pay(loan, loan["balance"], t, how="repaid")
-    assert aa.settle_cases(world, t) == 1 and owed["status"] == "paid"
+    assert aa.settle_cases(world, t) == 1 and owed["status"] == "settled"
     assert not [c for c in world.politics.open_cases() if c.get("kind", "debt") == "debt"]
+
+
+def _three(world):
+    return sorted((a for a in world.agents if aa._rule_house(world, a.name)), key=lambda a: a.name)[:3]
+
+
+def test_a_paid_debt_s_case_is_closed_by_the_turn_itself(world):
+    """Round 2, R2: the fix must be in the turn, not only callable."""
+    lender, debtor, _o = _three(world)
+    case = world.politics.file_case(world.turn, lender.name, debtor.name, 100.0)       # nothing is owed
+    world.run_turn()
+    assert case["status"] == "settled"
+
+
+def test_a_case_goes_by_the_debt_between_its_own_two_houses_and_only_by_what_is_overdue(world):
+    lender, debtor, other = _three(world)
+    t = world.turn
+    world.politics.lend(t - 5, lender.name, other.name, 100.0, 0.04, t - 1, "offer", lender.id)    # overdue, another debtor
+    world.politics.lend(t, lender.name, debtor.name, 100.0, 0.04, t + 5, "offer", lender.id)       # this debtor, not yet due
+    case = world.politics.file_case(t, lender.name, debtor.name, 100.0)
+    assert aa.settle_cases(world, t) == 1 and case["status"] == "settled"
+
+
+def test_a_case_against_a_house_with_nothing_to_take_is_void_and_is_not_demanded_again(world):
+    """Round 2, R1: SEIZE on a debtor with no cash and no goods was refused every turn and held a hearing place."""
+    lender, debtor, _o = _three(world)
+    t = world.turn
+    loan = world.politics.lend(t - 9, lender.name, debtor.name, 100.0, 0.04, t - 8, "offer", lender.id)
+    case = world.politics.file_case(t, lender.name, debtor.name, 100.0)
+    debtor.gold, debtor.inventory = 0.0, {}
+    assert aa.settle_cases(world, t) == 1 and case["status"] == "void"
+    assert loan["balance"] > 0                                                  # the debt stands
+    assert aa.rule_house_debts(world, t) == 0 and not world.politics.open_cases()
+    debtor.gold = 500.0
+    assert aa.rule_house_debts(world, t) == 1                                   # he has means again: demanded again
 
 
 def test_a_denunciation_is_heard_in_a_city_with_no_loan_gift_or_petition(world):
