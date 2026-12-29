@@ -2022,6 +2022,30 @@ GREMIO_MAX_BREACHES:      int   = 3     # breaches before expulsion
 GREMIO_BAN_TURNS:         int   = 12    # turns an expelled house may not rejoin
 GREMIO_RULE_JOIN_MIN:     float = 0.95  # a rule-driven house joins if floor >= its own ask × this
 
+# The rule houses' opening moves (ruling A3; Daniel, 2026-12-29: "okey we can do this"). Until now a rule house only
+# answered: it joined a guild, lent, and the rule Governor heard cases and petitions, but no rule house proposed a
+# guild, asked to borrow, landed contraband, denounced or petitioned, so those answers never fired in a rule-driven
+# city. Each opening is given through the same verb and gates as an agent's (agent_actions.rule_house_openers), at
+# most one of each kind a turn, and has its own switch. A draw is agent_actions._roll, never the engine's dice.
+RULE_GREMIO_ON:          bool  = False  # off until Daniel rules: the guilds alone cost the city about 0.02 of contentment (journal, 2026-12-29)
+RULE_GREMIO_PRICE_MULT:  float = 0.80   # a good is "cheap" when its price has averaged this x base or less ...
+RULE_GREMIO_TURNS:       int   = 6      # ... over this many turns: its richest rule maker proposes a guild at the makers' dearest ask
+RULE_OPENER_EVERY:       int   = 12     # a good's makers (a guild, a petition) try once in this many turns, each good on its own turn
+RULE_BORROW_ON:          bool  = True
+RULE_BORROW_AMOUNT:      float = 150.0  # what a rule house short of cash (politics RULE_BORROW_CASH) asks of the richest house ...
+RULE_BORROW_TURNS:       int   = 8      # ... for this many turns, at the middle of the rule's lending and borrowing rates
+RULE_SMUGGLE_ON:         bool  = True
+RULE_SMUGGLE_MARGIN:     float = 0.20   # a head who may cheat (fiel.would_cheat) lands an input when contraband is this much under the plaza
+RULE_SMUGGLE_QTY:        int   = 20
+RULE_SMUGGLE_STOCK_TURNS: float = 2.0   # ... and only while its store holds fewer than this many landings' worth,
+#                                         and no landing of its own is within the inquiry's reach (politics SMUGGLE_MEMORY)
+RULE_DENOUNCE_ON:        bool  = True
+RULE_DENOUNCE_CHANCE:    float = 0.03   # each turn, that a rule maker or user of a good denounces a house with a hidden landing of it
+RULE_PETITION_ON:        bool  = True
+RULE_PETITION_PRICE_MULT: float = 0.80  # a maker of a good that also comes by sea asks a higher tariff when its price is this cheap
+RULE_PETITION_CASH_TURNS: int  = 6      # it gives for the Governor's favour first, keeping this many turns of its costs
+RULE_PETITION_TARIFF_MAX: float = 0.30  # ... and asks no more once the tariff on its good stands this high
+
 # ── The Governor's orders and the petitions put to him (petitions.py; design doc section 22) ──
 GOV_ORDER_TAX_STEP:     float = 0.01   # largest move of the alcabala in one order (one point)
 GOV_ORDER_TAX_MIN:      float = 0.01

@@ -144,6 +144,8 @@ def test_gifts_are_seen_only_by_giver_and_receiver_and_the_money_is_named(world)
 
 
 def test_the_governor_grants_revokes_fines_seizes_and_pardons(world, monkeypatch):
+    for _s in ("RULE_GREMIO_ON", "RULE_BORROW_ON", "RULE_SMUGGLE_ON", "RULE_DENOUNCE_ON", "RULE_PETITION_ON"):
+        monkeypatch.setattr(config, _s, False)        # only the moves this test makes (the rule houses' openings: tests/core/test_rule_openers.py)
     monkeypatch.setattr(config, "CROWN_REVOKE_ON", False)     # REVOKE at his will, as before E83 (tests/core/test_crown_revoke.py)
     e, aa = world
     gov = lambda o: aa.apply_order(e, aa.GOVERNOR, o, e.turn)

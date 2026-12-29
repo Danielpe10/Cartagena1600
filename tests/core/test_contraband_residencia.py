@@ -15,8 +15,10 @@ A, B, C = "Casa Aguirre", "Compañía de Algodón", "Taller Moreau"
 
 
 @pytest.fixture
-def world(tmp_path):
+def world(tmp_path, monkeypatch):
     from c1600.orders import agent_actions as aa
+    for _s in ("RULE_GREMIO_ON", "RULE_BORROW_ON", "RULE_SMUGGLE_ON", "RULE_DENOUNCE_ON", "RULE_PETITION_ON"):
+        monkeypatch.setattr(config, _s, False)        # only the landings and cases these tests make (the rule houses' openings: tests/core/test_rule_openers.py)
     aa.DECISIONS_FILE = str(tmp_path / "decisions.jsonl")
     aa.PERSISTENT_HOUSES = set()
     e = SimEngine(seed=1700, verbose=False, scenario="cartagena_1600")

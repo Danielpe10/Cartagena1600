@@ -118,7 +118,7 @@ Read in `c1600/brain/cerebro_cartagena.py` and `c1600/orders/agent_actions.py`. 
 | Any HTTP 400 or 422 is filed as "schema refused" (`_with_schema`); the code-version stamp hashes line endings and leaves out the engine | `docs/agents/TOKEN_ECONOMY.md` §8 |
 | Fallback provider when xAI's limit is hit (decision 1b); grok-4-1-fast, the ruled cheap tier (A15), is not on the account | `docs/agents/TOKEN_ECONOMY.md` §6, §8 |
 | Replay of a run without the model | `docs/agents/AGENTS_AND_WORLD.md` §8 (A6); `docs/agents/AGENT_LITERATURE_REVIEW.md` §2.1 |
-| Rule houses do not yet have every verb an agent has (A3, ruled, not built) | `docs/project/DECISIONS.md` A3 |
+| Rule houses do not yet have every verb an agent has (A3, built in part: since 2026-12-29 they open guilds, loans, contraband, denunciations and tariff petitions; nine verbs and three kinds of offer still have no rule) | `docs/project/DECISIONS.md` A3 |
 | Bake-off plan decisions 7 to 9 (the vote question, high effort, caching for Claude); not recorded as answered | `docs/archive/BAKEOFF_PLAN_2026-12-15.md` §11 |
 
 ## What is next

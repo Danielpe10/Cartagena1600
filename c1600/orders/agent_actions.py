@@ -1323,6 +1323,120 @@ def rule_house_orders(sim: Any, turn: int) -> int:
     return n
 
 
+def _cheap_for(sim: Any, good: str, mult: float, turns: int) -> bool:
+    """The good's price has averaged mult x its base or less over the last turns."""
+    hist = (getattr(getattr(sim, "market", None), "price_history", {}).get(good) or [])[-int(turns):]
+    base = float(BASE_PRICES.get(good, 0.0) or 0.0)
+    return len(hist) >= int(turns) and base > 0 and sum(hist) / len(hist) <= base * float(mult)
+
+
+def _its_turn(sim: Any, good: str, turn: int) -> bool:
+    """One turn in RULE_OPENER_EVERY is the good's own: no state to save, and the goods do not all move at once."""
+    every = max(1, int(config.RULE_OPENER_EVERY))
+    return int(_roll(sim, "opener", good) * every) == int(turn) % every
+
+
+def rule_house_openers(sim: Any, turn: int) -> int:
+    """Rule-driven houses open what until now they only answered (ruling A3; the config block RULE_GREMIO_ON...):
+    a guild proposed, a loan asked, contraband landed and denounced, a tariff petitioned. Each is the agent's own
+    verb through the same gates; at most one of each kind a turn; the first house by name where several qualify
+    equally. Returns the orders that passed."""
+    from c1600.systems import fiel, obras, politics as _p
+    pol, gremios, msgs, pets = _sim_politics(sim), getattr(sim, "gremios", None), getattr(sim, "messages", None), getattr(sim, "petitions", None)
+    houses = sorted((a for a in (getattr(sim, "agents", None) or []) if _rule_house(sim, a.name) and _npc_buildings(a)
+                     and not any(getattr(b, "is_player_owned", False) for b in a.buildings)), key=lambda a: a.name)
+    made = sorted({g for a in houses for g in (_output_good(b) for b in a.buildings) if g})
+    n = 0
+    # 1. A guild: the richest rule maker of a good that has stayed cheap proposes one at the makers' dearest ask.
+    if config.RULE_GREMIO_ON and gremios is not None:
+        for good in made:
+            if good in gremios.gremios or good in gremios.proposals or not _its_turn(sim, good, turn) \
+                    or not _cheap_for(sim, good, config.RULE_GREMIO_PRICE_MULT, config.RULE_GREMIO_TURNS):
+                continue
+            makers = _makers(sim, good)
+            mine = [a for a in houses if a in makers and not gremios.is_banned(a.name, good, turn)]
+            asks = [b.ask_prices.get(good, 0.0) for a in makers for b in a.buildings if _output_good(b) == good]
+            if len(makers) < int(config.GREMIO_MIN_MEMBERS) or not mine or max(asks or [0.0]) <= 0:
+                continue
+            a = max(mine, key=lambda x: (float(x.gold), x.name))
+            if apply(sim, a.name, "GREMIO {} {:.2f}".format(good, max(asks)), turn)[0]:
+                n += 1
+                break
+    # 2. A loan: a house short of cash that owes nobody asks the richest house.
+    if config.RULE_BORROW_ON and pol is not None and msgs is not None:
+        rate = (float(_p._cfg("RULE_LEND_RATE_MIN")) + float(_p._cfg("RULE_BORROW_RATE_MAX"))) / 2.0
+        asking = {o["from"] for o in msgs.open.values() if o["terms"].get("verb") in ("LOAN", "BORROW")}
+        for a in houses:
+            if float(a.gold) >= float(_p._cfg("RULE_BORROW_CASH")) or pol.owed_by(a.name) or a.name in asking:
+                continue
+            amount = float(config.RULE_BORROW_AMOUNT)
+            lenders = [x for x in (getattr(sim, "agents", None) or []) if x is not a and not getattr(x, "bankrupt", False)
+                       and not getattr(x, "is_player", False) and float(x.gold) * float(_p._cfg("LOAN_MAX_SHARE")) >= amount]
+            if not lenders:
+                continue
+            to = max(lenders, key=lambda x: (float(x.gold), x.name))
+            if apply(sim, a.name, "OFFER {} | BORROW {:.0f} {:g}% {}".format(to.name, amount, 100.0 * rate, int(config.RULE_BORROW_TURNS)), turn)[0]:
+                n += 1
+                break
+    # 3. Contraband: a head who may cheat lands an input that comes by sea, when it is well under the plaza's price.
+    if config.RULE_SMUGGLE_ON and pol is not None:
+        for a in houses:
+            if not fiel.would_cheat(sim, a.name) or any(r["house"] == a.name and turn - r["turn"] <= int(_p._cfg("SMUGGLE_MEMORY"))
+                                                        for r in pol.contraband):
+                continue
+            done = False
+            for good in sorted({g for b in a.buildings for g in [_input_good(b)] if g and g in config.FOB_PRICES}):
+                unit = float(config.FOB_PRICES[good]) * float(_p._cfg("SMUGGLE_PRICE_MULT"))
+                qty = int(min(config.RULE_SMUGGLE_QTY, _p._cfg("SMUGGLE_MAX_QTY")))
+                if unit > _market_price(sim, good) * (1.0 - float(config.RULE_SMUGGLE_MARGIN)) \
+                        or float(a.inventory.get(good, 0.0) or 0.0) >= qty * float(config.RULE_SMUGGLE_STOCK_TURNS) \
+                        or unit * qty > max(0.0, float(a.gold)) * float(_p._cfg("SMUGGLE_MAX_SHARE")) \
+                        or float(a.gold) - unit * qty < obras.running_cost(a) * int(config.RULE_WORKS_CASH_TURNS):
+                    continue
+                done = apply(sim, a.name, "SMUGGLE {} {}".format(good, qty), turn)[0]
+                break
+            if done:
+                n += 1
+                break
+    # 4. A denunciation: a rule house that makes or uses the good of a hidden landing may denounce the house.
+    if config.RULE_DENOUNCE_ON and pol is not None:
+        reach = int(_p._cfg("SMUGGLE_MEMORY"))
+        open_by = {c["by"] for c in pol.open_cases() if c.get("kind") == "denounce"}
+        accused = {c["against"] for c in pol.open_cases() if c.get("kind") == "denounce"}
+        for r in [r for r in pol.contraband if r["status"] == "hidden" and 0 < turn - r["turn"] <= reach and r["house"] not in accused]:
+            near = [a for a in houses if a.name != r["house"] and a.name not in open_by
+                    and any(r["good"] in (_output_good(b), _input_good(b)) for b in a.buildings)
+                    and _roll(sim, "denounce", turn, r["id"], a.name) < float(config.RULE_DENOUNCE_CHANCE)]
+            if near and apply(sim, near[0].name, "DENOUNCE {}".format(r["house"]), turn)[0]:
+                n += 1
+                break
+    # 5. A petition: the richest rule maker of a cheap good that also comes by sea asks the Governor for a higher
+    #    tariff on it, and gives first what his favour still asks (as a rule house does before it founds).
+    if config.RULE_PETITION_ON and pets is not None and pol is not None:
+        need_f = float(_p._cfg("GOV_RULE_FAVOUR_GRANT"))
+        for good in made:
+            cur = float(sim.directives.trade_policy.import_tariff(good))
+            if good not in config.FOB_PRICES or not _its_turn(sim, good, turn) \
+                    or cur >= min(float(config.GOV_ORDER_TARIFF_MAX), float(config.RULE_PETITION_TARIFF_MAX)) - 1e-9 \
+                    or not _cheap_for(sim, good, config.RULE_PETITION_PRICE_MULT, config.RULE_GREMIO_TURNS) \
+                    or any(p.get("verb") == "TARIFF" and p.get("subject") == good for p in pets.open.values()):
+                continue
+            mine = [a for a in houses if a.name not in pets.open and any(_output_good(b) == good for b in a.buildings)]
+            if not mine:
+                continue
+            a = max(mine, key=lambda x: (float(x.gold), x.name))
+            gift = max(0.0, need_f - pol.favour(a.name, turn))
+            gift = gift + float(config.RULE_FOUND_GIFT_MARGIN) if gift > 0 else 0.0
+            if gift > 0 and gift <= float(a.gold) * float(_p._cfg("GIFT_MAX_SHARE")) \
+                    and float(a.gold) - gift >= obras.running_cost(a) * int(config.RULE_PETITION_CASH_TURNS):
+                apply(sim, a.name, "GIFT {} {:.0f}".format(GOVERNOR, gift), turn)
+            want = min(float(config.GOV_ORDER_TARIFF_MAX), float(config.RULE_PETITION_TARIFF_MAX), cur + float(config.GOV_ORDER_TARIFF_STEP))
+            if apply(sim, a.name, "PETITION TARIFF {} {:.0f}%".format(good, 100.0 * want), turn)[0]:
+                n += 1
+                break
+    return n
+
+
 def _lift(b: Any, key: Tuple[int, str, str]) -> None:
     """Remove one override, but only if it is still the value we set --
     a human player's own setting is never undone."""
@@ -3156,6 +3270,9 @@ def _house_politics(sim: Any, agent: Any, name: str, act: dict, turn: int) -> Tu
         if last:
             act["_gate"] = "rate"
             return False, "el Gobernador dejó estar su demanda la vuelta {}: espere".format(last[-1]["closed"])
+        if _nothing_to_take(sim, other):          # nothing a seizure could take: the case would be void (settle_cases)
+            act["_gate"] = "means"
+            return False, "{} no tiene caja ni géneros que embargar: la deuda sigue en pie, reclame cuando los tenga".format(other)
         amount = sum(l["balance"] for l in due)
         if not _DRY:
             book.file_case(turn, name, other, amount)
@@ -3466,6 +3583,35 @@ def _rule_governor_active(sim: Any) -> bool:
     return not getattr(sim, "governor_is_agent", False) and GOVERNOR not in PERSISTENT_HOUSES
 
 
+def _nothing_to_take(sim: Any, name: str) -> bool:
+    """The house has no cash and no goods a seizure could take (the SEIZE gate's own measure)."""
+    a = _find_agent(sim, name)
+    if a is None:
+        return True
+    return max(0.0, float(a.gold)) + sum(float(q or 0.0) * _value_of(sim, g) for g, q in (a.inventory or {}).items()) <= 0.5
+
+
+def settle_cases(sim: Any, turn: int) -> int:
+    """A debt case the Governor could do nothing with is closed before he sits, whoever holds the office. "settled":
+    nothing overdue is left between its two houses (the loan was repaid, collected when due or written off). "void":
+    the debtor has no cash and no goods to take; the debt stands, and the creditor may demand again when he has.
+    Until 2026-12-29 both stayed open, his SEIZE on them was refused every turn, and two of them filled what he hears
+    in a turn (GOV_HEAR_PER_TURN) for the rest of the run (QA, 2026-12-29, F1 and round 2 R1)."""
+    book, n = _sim_politics(sim), 0
+    if book is None:
+        return 0
+    for c in book.open_cases():
+        if c.get("kind", "debt") != "debt":
+            continue
+        if not any(book.overdue(l, turn) for l in book.owed_to(c["by"], c["against"])):
+            book.close_case(c, turn, "settled", "nothing overdue is left")
+            n += 1
+        elif _nothing_to_take(sim, c["against"]):
+            book.close_case(c, turn, "void", "nothing to take")
+            n += 1
+    return n
+
+
 def rule_house_debts(sim: Any, turn: int) -> int:
     """Rule-driven creditors demand what is overdue, through the same verb and gates."""
     from c1600.systems import politics as _p
@@ -3479,7 +3625,8 @@ def rule_house_debts(sim: Any, turn: int) -> int:
         if a is None or getattr(a, "is_player", False) or getattr(a, "bankrupt", False):
             continue
         if turn > l["due"] + int(_p._cfg("DEMAND_GRACE")) and l["balance"] > 1.0 \
-                and not any(c["by"] == l["lender"] and c["against"] == l["borrower"] for c in book.open_cases()):
+                and not any(c["by"] == l["lender"] and c["against"] == l["borrower"] for c in book.open_cases()) \
+                and not _nothing_to_take(sim, l["borrower"]):     # a case against a man with nothing is void (settle_cases)
             ok, _m = apply(sim, l["lender"], "DEMAND {}".format(l["borrower"]), turn)
             n += 1 if ok else 0
     return n

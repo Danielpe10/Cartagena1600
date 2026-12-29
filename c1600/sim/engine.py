@@ -975,6 +975,8 @@ class SimEngine(SeaTradeSteps, Reporter, PlayerSteps, BodegaSteps, CreditSteps, 
             from c1600.orders import agent_actions            # once a year rule-driven houses may seek a match for a son
             agent_actions.rule_house_probanzas(self, t)     # a doubted house of clean blood has it proved
             agent_actions.rule_house_marriages(self, t)
+        from c1600.orders import agent_actions as _aa_open    # rule-driven houses open: a guild, a loan, contraband, a denunciation, a petition (A3)
+        _aa_open.rule_house_openers(self, t)
         if self.messages.open:
             from c1600.orders import agent_actions            # rule-driven houses answer what was offered to them, through the same gates
             agent_actions.rule_house_answers(self, t)
@@ -984,7 +986,9 @@ class SimEngine(SeaTradeSteps, Reporter, PlayerSteps, BodegaSteps, CreditSteps, 
         from c1600.orders import agent_actions                # the Cabildo sits: elections, motions, the Governor's veto
         agent_actions.cabildo_step(self, t)
         self.market.tasas = self.cabildo.tasas
-        if self.politics.loans or self.politics.gifts or self.petitions.open:
+        from c1600.orders import agent_actions as _aa_cases   # a debt case with nothing overdue left, or nothing to take, is closed (QA 2026-12-29)
+        _aa_cases.settle_cases(self, t)
+        if self.politics.loans or self.politics.gifts or self.petitions.open or self.politics.open_cases():
             from c1600.orders import agent_actions            # rule creditors demand what is overdue; a rule Governor hears his docket
             agent_actions.rule_house_debts(self, t)
             agent_actions.rule_governor(self, t)
