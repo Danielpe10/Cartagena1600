@@ -109,39 +109,36 @@
   "seed": 11,
   "unexplained_max": 0.0,
   "failed_100": 1,
-  "failed_end": 3,
+  "failed_end": 2,
   "failed_names": [
-   "Confiter\u00eda Porras",
    "La Casa Flamenca",
    "La Compa\u00f1\u00eda Sevillana"
   ],
-  "pinned": [
-   "grain"
-  ],
-  "contentment": 0.682,
+  "pinned": [],
+  "contentment": 0.689,
   "class_contentment": {
-   "poor": 0.648,
-   "middle": 0.909,
-   "high": 0.57
+   "poor": 0.649,
+   "middle": 0.92,
+   "high": 0.58
   },
-  "basic_met": 0.866,
+  "basic_met": 0.88,
   "food_met": {
-   "poor": 0.9,
-   "middle": 0.956,
-   "high": 0.914
+   "poor": 0.931,
+   "middle": 0.976,
+   "high": 0.935
   },
-  "spent_over_asked": 0.302,
+  "spent_over_asked": 0.305,
   "basket": {
    "grain": 0.03,
-   "flour": 0.5,
+   "flour": 0.49,
    "bread": 0.26,
-   "fresh_fish": 0.3,
-   "salted_fish": 0.83
+   "fresh_fish": 0.31,
+   "salted_fish": 0.86
   },
-  "money": 365293,
-  "houses_share": 0.902,
-  "hands_over_room": 0.218,
-  "pop": 24791,
+  "money": 361285,
+  "houses_share": 0.904,
+  "hands_over_room": 0.223,
+  "pop": 25000,
   "houses": 45
  },
  {

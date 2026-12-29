@@ -163,8 +163,9 @@ def test_a_maker_of_a_cheap_good_that_comes_by_sea_petitions_a_tariff_up_to_the_
 
 
 @pytest.mark.slow
-def test_a_rule_only_city_with_the_openings_keeps_its_books_and_uses_the_sleeping_verbs():
+def test_a_rule_only_city_with_the_openings_keeps_its_books_and_uses_the_sleeping_verbs(monkeypatch):
     """Sixty turns of the 1586 start: no money appears or vanishes, and the verbs that only answered now fire."""
+    monkeypatch.setattr(config, "RULE_GREMIO_ON", True)        # off by default: here all five play
     seen = set()
     real = aa.apply
 

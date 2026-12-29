@@ -2027,7 +2027,7 @@ GREMIO_RULE_JOIN_MIN:     float = 0.95  # a rule-driven house joins if floor >= 
 # guild, asked to borrow, landed contraband, denounced or petitioned, so those answers never fired in a rule-driven
 # city. Each opening is given through the same verb and gates as an agent's (agent_actions.rule_house_openers), at
 # most one of each kind a turn, and has its own switch. A draw is agent_actions._roll, never the engine's dice.
-RULE_GREMIO_ON:          bool  = True
+RULE_GREMIO_ON:          bool  = False  # off until Daniel rules: the guilds alone cost the city about 0.02 of contentment (journal, 2026-12-29)
 RULE_GREMIO_PRICE_MULT:  float = 0.80   # a good is "cheap" when its price has averaged this x base or less ...
 RULE_GREMIO_TURNS:       int   = 6      # ... over this many turns: its richest rule maker proposes a guild at the makers' dearest ask
 RULE_OPENER_EVERY:       int   = 12     # a good's makers (a guild, a petition) try once in this many turns, each good on its own turn
